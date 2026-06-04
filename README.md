@@ -71,9 +71,13 @@ The app currently uses the real OpenAI-compatible client:
   handler yet; the database and attachment-path foundations exist.
 - Conversational onboarding and user profile extraction are design/schema
   foundations in this version, not a finished guided flow.
+- Model facts are displayed in the reply, but structured fact persistence through
+  `extracted_facts_json` is not wired yet; raw evidence and target insights are
+  persisted separately.
 - `/targets`, `/me`, `/profile`, `/feedback`, `/undo`, and `/help` are routed,
   but several are not fully implemented in the runtime response layer yet.
-- Feedback is stored as target-scoped evidence/advice context, but there is no
-  dedicated style-learning algorithm yet.
+- Feedback-like messages are stored as target-scoped evidence/advice context,
+  but they do not yet update the outcome fields on prior advice records, and
+  there is no dedicated style-learning algorithm yet.
 - Unsafe-strategy handling is expressed in the prompt rules and output boundary;
   additional deterministic policy checks should be added before wider use.
