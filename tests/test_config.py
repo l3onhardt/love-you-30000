@@ -1,8 +1,6 @@
-from pathlib import Path
-
 import pytest
 
-from date_agent.config import Config, load_config
+from date_agent.config import load_config
 from date_agent.paths import resolve_data_dir
 
 
@@ -65,5 +63,8 @@ def test_resolve_data_dir_expands_home(monkeypatch):
     monkeypatch.setenv("USERPROFILE", "C:/Users/example")
 
     resolved = resolve_data_dir("~/.date-agent")
+    normalized = str(resolved).replace("\\", "/")
 
-    assert str(resolved).replace("\\", "/").endswith("/.date-agent")
+    assert normalized == "C:/Users/example/.date-agent" or normalized.startswith(
+        "C:/Users/example/.date-agent/"
+    )
