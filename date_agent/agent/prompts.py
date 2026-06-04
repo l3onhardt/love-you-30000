@@ -28,12 +28,15 @@ Return only valid JSON with this exact top-level structure:
   },
   "observe_after_send": ["string"],
   "memory_patch": {
-    "new_events": ["string"],
-    "new_insights": ["string"],
-    "updated_stage": "string or null",
-    "pending_feedback": ["string"]
+    "new_events": [],
+    "new_insights": [],
+    "updated_stage": null,
+    "pending_feedback": true
   }
 }
 Each inference requires non-empty evidence_refs and confidence between 0 and 1.
+new_events and new_insights must contain structured objects accepted by the validator.
+updated_stage may be a string or null.
+pending_feedback must be boolean.
 Use only evidence refs present in the prompt.
 """.strip()
