@@ -139,6 +139,7 @@ class Repository:
         raw_content: str | None = None,
         attachment_path: str | None = None,
         caption: str | None = None,
+        commit: bool = True,
     ) -> EvidenceItem:
         now = time.time()
         cur = self.conn.execute(
@@ -155,7 +156,8 @@ class Repository:
             """,
             (target_id, source_type, raw_content, attachment_path, caption, now),
         )
-        self.conn.commit()
+        if commit:
+            self.conn.commit()
         return self.get_evidence(cur.lastrowid)
 
     def get_evidence(self, evidence_id: int) -> EvidenceItem:
