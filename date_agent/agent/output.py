@@ -30,10 +30,10 @@ class Drafts(StrictOutputModel):
 
 
 class MemoryPatch(StrictOutputModel):
-    new_events: list[dict] = Field(default_factory=list)
-    new_insights: list[dict] = Field(default_factory=list)
-    updated_stage: RelationshipStage | None = None
-    pending_feedback: StrictBool = False
+    new_events: list[dict]
+    new_insights: list[dict]
+    updated_stage: RelationshipStage | None
+    pending_feedback: StrictBool
 
 
 class AgentOutput(StrictOutputModel):

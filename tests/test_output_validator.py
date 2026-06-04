@@ -5,6 +5,17 @@ from date_agent.agent.output import AgentOutput, validate_agent_output
 from date_agent.llm.fake import FakeLlmClient
 
 
+def valid_memory_patch(**overrides):
+    patch = {
+        "new_events": [],
+        "new_insights": [],
+        "updated_stage": None,
+        "pending_feedback": True,
+    }
+    patch.update(overrides)
+    return patch
+
+
 def valid_output_payload(**overrides):
     payload = {
         "facts": [{"text": "She said next week is easier.", "evidence_ref": "current_input"}],
@@ -24,12 +35,7 @@ def valid_output_payload(**overrides):
             "progressive": "Then I will ask again when next week feels lighter.",
         },
         "observe_after_send": ["Watch whether she keeps next week open."],
-        "memory_patch": {
-            "new_events": [],
-            "new_insights": [],
-            "updated_stage": None,
-            "pending_feedback": True,
-        },
+        "memory_patch": valid_memory_patch(),
     }
     payload.update(overrides)
     return payload
@@ -87,7 +93,7 @@ def test_confidence_allows_boundary_values(confidence):
 
 def test_unresolved_target_rejects_updated_stage():
     output = AgentOutput.model_validate(
-        valid_output_payload(memory_patch={"updated_stage": "warming"})
+        valid_output_payload(memory_patch=valid_memory_patch(updated_stage="warming"))
     )
 
     with pytest.raises(ValueError, match="target|stage"):
@@ -98,8 +104,25 @@ def test_unresolved_target_rejects_updated_stage():
 def test_pending_feedback_must_be_strict_bool(pending_feedback):
     with pytest.raises(ValidationError):
         AgentOutput.model_validate(
-            valid_output_payload(memory_patch={"pending_feedback": pending_feedback})
+            valid_output_payload(
+                memory_patch=valid_memory_patch(pending_feedback=pending_feedback)
+            )
         )
+
+
+@pytest.mark.parametrize(
+    "memory_patch",
+    [
+        {},
+        {"new_events": [], "new_insights": [], "updated_stage": None},
+        {"new_insights": [], "updated_stage": None, "pending_feedback": True},
+        {"new_events": [], "updated_stage": None, "pending_feedback": True},
+        {"new_events": [], "new_insights": [], "pending_feedback": True},
+    ],
+)
+def test_memory_patch_requires_all_contract_fields(memory_patch):
+    with pytest.raises(ValidationError):
+        AgentOutput.model_validate(valid_output_payload(memory_patch=memory_patch))
 
 
 def test_top_level_extra_field_is_rejected():
@@ -179,7 +202,9 @@ def test_drafts_must_be_non_empty(safe_draft):
 
 
 def test_new_events_are_not_supported_until_structured_contract_exists():
-    output = AgentOutput.model_validate(valid_output_payload(memory_patch={"new_events": [{}]}))
+    output = AgentOutput.model_validate(
+        valid_output_payload(memory_patch=valid_memory_patch(new_events=[{}]))
+    )
 
     with pytest.raises(ValueError, match="structured|unsupported|not yet supported"):
         validate_agent_output(output, target_resolved=True)
@@ -187,7 +212,7 @@ def test_new_events_are_not_supported_until_structured_contract_exists():
 
 def test_new_insights_are_not_supported_until_structured_contract_exists():
     output = AgentOutput.model_validate(
-        valid_output_payload(memory_patch={"new_insights": [{}]})
+        valid_output_payload(memory_patch=valid_memory_patch(new_insights=[{}]))
     )
 
     with pytest.raises(ValueError, match="structured|unsupported|not yet supported"):
