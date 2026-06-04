@@ -1,4 +1,69 @@
+from pathlib import Path
+
+import pytest
+
+from date_agent.config import Config, load_config
+from date_agent.paths import resolve_data_dir
+
+
 def test_package_imports():
     import date_agent
 
     assert date_agent.__version__ == "0.1.0"
+
+
+def test_load_config_uses_env_api_key(tmp_path, monkeypatch):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        """
+telegram:
+  bot_token: test-token
+  allowed_user_ids: [123]
+  mode: polling
+llm:
+  provider: openai-compatible
+  base_url: https://api.example.com/v1
+  api_key_env: DATE_AGENT_API_KEY
+  model: test-model
+storage:
+  data_dir: ./data
+""",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("DATE_AGENT_API_KEY", "secret")
+
+    config = load_config(config_path)
+
+    assert config.telegram.bot_token == "test-token"
+    assert config.telegram.allowed_user_ids == [123]
+    assert config.llm.api_key == "secret"
+
+
+def test_load_config_requires_api_key_env(tmp_path, monkeypatch):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        """
+telegram:
+  bot_token: test-token
+  allowed_user_ids: [123]
+llm:
+  provider: openai-compatible
+  api_key_env: DATE_AGENT_API_KEY
+  model: test-model
+storage:
+  data_dir: ./data
+""",
+        encoding="utf-8",
+    )
+    monkeypatch.delenv("DATE_AGENT_API_KEY", raising=False)
+
+    with pytest.raises(ValueError, match="DATE_AGENT_API_KEY"):
+        load_config(config_path)
+
+
+def test_resolve_data_dir_expands_home(monkeypatch):
+    monkeypatch.setenv("USERPROFILE", "C:/Users/example")
+
+    resolved = resolve_data_dir("~/.date-agent")
+
+    assert str(resolved).replace("\\", "/").endswith("/.date-agent")

@@ -1,0 +1,15 @@
+telegram:
+  bot_token: "put-your-telegram-bot-token-here"
+  allowed_user_ids:
+    - 123456789
+  mode: "polling"
+
+llm:
+  provider: "openai-compatible"
+  base_url: "https://api.openai.com/v1"
+  api_key_env: "DATE_AGENT_API_KEY"
+  model: "gpt-4.1-mini"
+  vision_model: "gpt-4.1-mini"
+
+storage:
+  data_dir: "~/.date-agent"
