@@ -13,7 +13,7 @@ ADVICE_INTENTS = {"chat_advice", "evidence_ingest", "feedback", "date_review"}
 
 
 class AgentRuntime:
-    def __init__(self, *, conn: sqlite3.Connection, llm: LlmClient):
+    def __init__(self, conn: sqlite3.Connection, llm: LlmClient):
         self.conn = conn
         self.repo = Repository(conn)
         self.llm = llm
@@ -21,7 +21,7 @@ class AgentRuntime:
         self.context_builder = ContextBuilder()
         self.memory_writer = MemoryWriter(conn)
 
-    def handle_text(self, *, telegram_user_id: int, text: str) -> str:
+    def handle_text(self, telegram_user_id: int, text: str) -> str:
         intent = self.router.route(text)
 
         if intent.name == "target_create":

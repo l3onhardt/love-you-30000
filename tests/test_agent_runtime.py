@@ -61,6 +61,28 @@ def _table_count(conn: sqlite3.Connection, table: str) -> int:
     return conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
 
 
+def test_runtime_constructor_accepts_positional_args(conn):
+    output = AgentOutput.model_validate(output_payload())
+
+    runtime = AgentRuntime(conn, FakeLlmClient(output))
+
+    assert isinstance(runtime, AgentRuntime)
+
+
+def test_runtime_handle_text_accepts_positional_args_when_switching_target(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.create_target(alias="target-a", source="telegram")
+    runtime, _llm = _runtime(conn)
+
+    response = runtime.handle_text(123, "/use target-a")
+
+    assert "已切换到对象：target-a" in response
+    active = repo.get_active_target(123)
+    assert active is not None
+    assert active.alias == "target-a"
+
+
 def test_runtime_requires_target_for_advice(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
