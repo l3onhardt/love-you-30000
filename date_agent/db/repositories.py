@@ -2,7 +2,7 @@ import sqlite3
 import time
 import uuid
 
-from date_agent.domain.models import EvidenceItem, Target
+from date_agent.domain.models import AdviceRecord, EvidenceItem, Insight, Target
 from date_agent.domain.stages import RelationshipStage
 
 
@@ -96,6 +96,16 @@ class Repository:
             return None
         return _target_from_row(row)
 
+    def list_targets(self) -> list[Target]:
+        rows = self.conn.execute(
+            """
+            SELECT id, alias, source, relationship_stage, current_strategy, status
+            FROM targets
+            ORDER BY created_at, alias
+            """
+        ).fetchall()
+        return [_target_from_row(row) for row in rows]
+
     def set_active_target(self, telegram_user_id: int, target_id: str | None) -> None:
         now = time.time()
         cur = self.conn.execute(
@@ -185,6 +195,38 @@ class Repository:
         ).fetchall()
         return [_evidence_from_row(row) for row in rows]
 
+    def list_recent_insights_for_target(
+        self, target_id: str, *, limit: int = 5
+    ) -> list[Insight]:
+        rows = self.conn.execute(
+            """
+            SELECT id, claim, confidence
+            FROM insights
+            WHERE subject_type = 'target'
+              AND subject_id = ?
+              AND status = 'active'
+            ORDER BY created_at DESC, id DESC
+            LIMIT ?
+            """,
+            (target_id, limit),
+        ).fetchall()
+        return [_insight_from_row(row) for row in rows]
+
+    def list_recent_advice_for_target(
+        self, target_id: str, *, limit: int = 5
+    ) -> list[AdviceRecord]:
+        rows = self.conn.execute(
+            """
+            SELECT id, strategy, draft_natural
+            FROM advice_records
+            WHERE target_id = ?
+            ORDER BY created_at DESC, id DESC
+            LIMIT ?
+            """,
+            (target_id, limit),
+        ).fetchall()
+        return [_advice_from_row(row) for row in rows]
+
 
 def _target_from_row(row: sqlite3.Row) -> Target:
     return Target(
@@ -205,4 +247,20 @@ def _evidence_from_row(row: sqlite3.Row) -> EvidenceItem:
         raw_content=row["raw_content"],
         attachment_path=row["attachment_path"],
         caption=row["caption"],
+    )
+
+
+def _insight_from_row(row: sqlite3.Row) -> Insight:
+    return Insight(
+        id=row["id"],
+        claim=row["claim"],
+        confidence=row["confidence"],
+    )
+
+
+def _advice_from_row(row: sqlite3.Row) -> AdviceRecord:
+    return AdviceRecord(
+        id=row["id"],
+        strategy=row["strategy"],
+        draft_natural=row["draft_natural"],
     )

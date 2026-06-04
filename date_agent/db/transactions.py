@@ -3,9 +3,22 @@ from __future__ import annotations
 import json
 import sqlite3
 import time
+from dataclasses import dataclass, field
 
 
-UNDO_TABLE_PRIMARY_KEYS = {"evidence_items": "id"}
+UNDO_TABLE_PRIMARY_KEYS = {
+    "advice_records": "id",
+    "evidence_items": "id",
+    "insights": "id",
+}
+
+
+@dataclass(frozen=True)
+class UndoResult:
+    reverted: bool
+    transaction_id: int | None = None
+    transaction_type: str | None = None
+    deleted_rows: list[dict[str, object]] = field(default_factory=list)
 
 
 class MemoryTransaction:
@@ -66,7 +79,7 @@ class MemoryTransaction:
             self.conn.rollback()
             raise
 
-    def undo_latest(self) -> None:
+    def undo_latest(self) -> UndoResult:
         row = self.conn.execute(
             """
             SELECT *
@@ -77,7 +90,7 @@ class MemoryTransaction:
             """
         ).fetchone()
         if row is None:
-            return
+            return UndoResult(reverted=False)
 
         self.conn.execute("BEGIN")
         try:
@@ -99,6 +112,12 @@ class MemoryTransaction:
                 (time.time(), row["id"]),
             )
             self.conn.commit()
+            return UndoResult(
+                reverted=True,
+                transaction_id=row["id"],
+                transaction_type=row["transaction_type"],
+                deleted_rows=created_rows,
+            )
         except Exception:
             self.conn.rollback()
             raise

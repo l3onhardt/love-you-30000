@@ -5,6 +5,7 @@ from date_agent.agent.intent import IntentRouter
 from date_agent.agent.memory_writer import MemoryWriter
 from date_agent.agent.output import AgentOutput
 from date_agent.db.repositories import Repository
+from date_agent.db.transactions import MemoryTransaction
 from date_agent.domain.models import EvidenceItem, Target
 from date_agent.llm.client import LlmClient
 
@@ -38,6 +39,16 @@ class AgentRuntime:
             )
         if intent.name == "command_error":
             return "请提供对象代号，例如：/new 小A 或 /use 小A。"
+        if intent.name == "target_list":
+            return self._handle_target_list(telegram_user_id)
+        if intent.name == "target_profile_query":
+            return self._handle_target_profile(telegram_user_id)
+        if intent.name == "target_timeline":
+            return self._handle_target_timeline(telegram_user_id)
+        if intent.name == "undo":
+            return self._handle_undo()
+        if intent.name in {"help", "onboarding"}:
+            return self._handle_help()
         if intent.name in ADVICE_INTENTS:
             return self._handle_advice_intent(
                 telegram_user_id=telegram_user_id,
@@ -68,6 +79,99 @@ class AgentRuntime:
         self.repo.set_active_target(telegram_user_id, target.id)
         return f"已切换到对象：{target.alias}"
 
+    def _handle_target_list(self, telegram_user_id: int) -> str:
+        targets = self.repo.list_targets()
+        if not targets:
+            return "No targets yet. Use /new <alias> to create one."
+
+        active_target = self.repo.get_active_target(telegram_user_id)
+        active_id = active_target.id if active_target is not None else None
+        lines = ["Targets"]
+        for target in targets:
+            marker = " [active]" if target.id == active_id else ""
+            source = target.source or "unknown"
+            lines.append(
+                f"- {target.alias}{marker} | source: {source} | stage: {target.relationship_stage.value}"
+            )
+        return "\n".join(lines)
+
+    def _handle_target_profile(self, telegram_user_id: int) -> str:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return "No active target. Use /new <alias> to create one, or /use <alias> to switch."
+
+        insights = self.repo.list_recent_insights_for_target(active_target.id)
+        lines = [
+            f"Profile: {active_target.alias}",
+            f"Source: {active_target.source or 'unknown'}",
+            f"Stage: {active_target.relationship_stage.value}",
+            f"Current strategy: {active_target.current_strategy or 'not set'}",
+            "",
+            "Recent insights",
+        ]
+        self._append_list(
+            lines,
+            [
+                f"{insight.claim} (confidence {insight.confidence:.2f})"
+                for insight in insights
+            ],
+        )
+        return "\n".join(lines)
+
+    def _handle_target_timeline(self, telegram_user_id: int) -> str:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return "No active target. Use /new <alias> to create one, or /use <alias> to switch."
+
+        evidence_items = self._recent_evidence(active_target.id)
+        insights = self.repo.list_recent_insights_for_target(active_target.id)
+        advice_records = self.repo.list_recent_advice_for_target(active_target.id)
+        lines = [f"Timeline: {active_target.alias}", "", "Recent evidence"]
+        self._append_list(
+            lines, [self._evidence_event_text(item) for item in evidence_items]
+        )
+        lines.extend(["", "Recent insights"])
+        self._append_list(
+            lines,
+            [
+                f"{insight.claim} (confidence {insight.confidence:.2f})"
+                for insight in insights
+            ],
+        )
+        lines.extend(["", "Recent advice"])
+        self._append_list(
+            lines,
+            [
+                f"{record.strategy}: {record.draft_natural or 'no draft'}"
+                for record in advice_records
+            ],
+        )
+        return "\n".join(lines)
+
+    def _handle_undo(self) -> str:
+        result = MemoryTransaction(self.conn, transaction_type="undo").undo_latest()
+        if not result.reverted:
+            return "Nothing to undo."
+
+        return (
+            f"Undone latest memory write ({result.transaction_type}); "
+            f"removed {len(result.deleted_rows)} row(s)."
+        )
+
+    def _handle_help(self) -> str:
+        return "\n".join(
+            [
+                "Date Agent commands",
+                "/new <alias> - create and activate a target",
+                "/use <alias> - switch active target",
+                "/targets - list targets",
+                "/profile - show active target profile",
+                "/timeline - show active target timeline",
+                "/undo - revert latest memory write",
+                "/help - show this help",
+            ]
+        )
+
     def _handle_advice_intent(
         self, *, telegram_user_id: int, text: str, task: str
     ) -> str:
@@ -89,23 +193,31 @@ class AgentRuntime:
         output = self.llm.complete(prompt)
 
         try:
-            self.conn.execute("BEGIN")
-            evidence = self.repo.add_evidence(
+            with MemoryTransaction(
+                self.conn,
                 target_id=active_target.id,
-                source_type="chat_text",
-                raw_content=text,
-                commit=False,
-            )
-            self.memory_writer.write_advice(
-                target_id=active_target.id,
-                trigger_evidence_id=evidence.id,
-                output=output,
-                evidence_ref_map=evidence_ref_map,
-                commit=False,
-            )
-            self.conn.commit()
+                transaction_type=task,
+            ) as transaction:
+                evidence = self.repo.add_evidence(
+                    target_id=active_target.id,
+                    source_type="chat_text",
+                    raw_content=text,
+                    commit=False,
+                )
+                transaction.record_created("evidence_items", evidence.id)
+                write_result = self.memory_writer.write_advice(
+                    target_id=active_target.id,
+                    trigger_evidence_id=evidence.id,
+                    output=output,
+                    evidence_ref_map=evidence_ref_map,
+                    commit=False,
+                )
+                for insight_id in write_result.insight_ids:
+                    transaction.record_created("insights", insight_id)
+                transaction.record_created(
+                    "advice_records", write_result.advice_record_id
+                )
         except Exception:
-            self.conn.rollback()
             raise
 
         return self._format_response(output)

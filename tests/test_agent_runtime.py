@@ -70,6 +70,64 @@ def _table_count(conn: sqlite3.Connection, table: str) -> int:
     return conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
 
 
+def _insert_insight(
+    conn: sqlite3.Connection,
+    *,
+    target_id: str,
+    claim: str,
+    confidence: float,
+    evidence_id: int,
+    created_at: float = 1.0,
+) -> int:
+    cur = conn.execute(
+        """
+        INSERT INTO insights(
+          subject_type,
+          subject_id,
+          claim,
+          confidence,
+          evidence_ids_json,
+          status,
+          created_at,
+          updated_at
+        )
+        VALUES ('target', ?, ?, ?, ?, 'active', ?, ?)
+        """,
+        (target_id, claim, confidence, json.dumps([evidence_id]), created_at, created_at),
+    )
+    conn.commit()
+    return cur.lastrowid
+
+
+def _insert_advice(
+    conn: sqlite3.Connection,
+    *,
+    target_id: str,
+    trigger_evidence_id: int,
+    strategy: str,
+    draft_natural: str,
+    created_at: float = 1.0,
+) -> int:
+    cur = conn.execute(
+        """
+        INSERT INTO advice_records(
+          target_id,
+          trigger_evidence_id,
+          strategy,
+          draft_safe,
+          draft_natural,
+          draft_progressive,
+          created_at,
+          updated_at
+        )
+        VALUES (?, ?, ?, 'safe', ?, 'progressive', ?, ?)
+        """,
+        (target_id, trigger_evidence_id, strategy, draft_natural, created_at, created_at),
+    )
+    conn.commit()
+    return cur.lastrowid
+
+
 def test_runtime_constructor_accepts_positional_args(conn):
     output = AgentOutput.model_validate(output_payload())
 
@@ -203,6 +261,181 @@ def test_runtime_use_missing_returns_message_without_changing_active(conn):
     assert "/new missing" in response
     active = repo.get_active_target(123)
     assert active == target
+
+
+def test_runtime_lists_targets_and_marks_active_target(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="offline")
+    repo.set_active_target(123, target_b.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/targets")
+
+    assert "target-a" in response
+    assert "target-b" in response
+    assert "active" in response.lower()
+    assert "offline" in response
+    assert llm.prompts == []
+
+
+def test_runtime_targets_empty_state(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/targets")
+
+    assert "No targets" in response
+    assert "/new" in response
+    assert llm.prompts == []
+
+
+def test_runtime_profile_requires_active_target(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/profile")
+
+    assert "No active target" in response
+    assert "/new" in response
+    assert llm.prompts == []
+
+
+def test_runtime_profile_shows_active_target_summary_and_recent_insights(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She said next week is easier.",
+    )
+    _insert_insight(
+        conn,
+        target_id=target.id,
+        claim="She left the scheduling window open.",
+        confidence=0.72,
+        evidence_id=evidence.id,
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/profile")
+
+    assert "target-a" in response
+    assert "telegram" in response
+    assert "unknown" in response
+    assert "She left the scheduling window open." in response
+    assert "0.72" in response
+    assert llm.prompts == []
+
+
+def test_runtime_timeline_requires_active_target(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/timeline")
+
+    assert "No active target" in response
+    assert "/use" in response
+    assert llm.prompts == []
+
+
+def test_runtime_timeline_shows_recent_active_target_history_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    evidence_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="A target message.",
+    )
+    evidence_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="B target message.",
+    )
+    _insert_insight(
+        conn,
+        target_id=target_a.id,
+        claim="A target insight.",
+        confidence=0.64,
+        evidence_id=evidence_a.id,
+    )
+    _insert_advice(
+        conn,
+        target_id=target_a.id,
+        trigger_evidence_id=evidence_a.id,
+        strategy="A target strategy.",
+        draft_natural="A natural draft.",
+    )
+    _insert_insight(
+        conn,
+        target_id=target_b.id,
+        claim="B target insight.",
+        confidence=0.8,
+        evidence_id=evidence_b.id,
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/timeline")
+
+    assert "target-a" in response
+    assert "A target message." in response
+    assert "A target insight." in response
+    assert "A target strategy." in response
+    assert "A natural draft." in response
+    assert "B target message." not in response
+    assert "B target insight." not in response
+    assert llm.prompts == []
+
+
+def test_runtime_help_lists_available_commands(conn):
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/help")
+
+    for command in ["/new", "/use", "/targets", "/profile", "/timeline", "/undo"]:
+        assert command in response
+    assert llm.prompts == []
+
+
+def test_runtime_undo_reverts_latest_advice_memory(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(conn)
+    runtime.handle_text(telegram_user_id=123, text="She replied haha.")
+    assert _table_count(conn, "evidence_items") == 1
+    assert _table_count(conn, "advice_records") == 1
+    assert _table_count(conn, "insights") == 1
+
+    response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    assert "Undone" in response
+    assert _table_count(conn, "evidence_items") == 0
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "insights") == 0
+    tx_row = conn.execute("SELECT status FROM memory_transactions").fetchone()
+    assert tx_row["status"] == "reverted"
+
+
+def test_runtime_undo_empty_state(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    assert "Nothing to undo" in response
+    assert llm.prompts == []
 
 
 @pytest.mark.parametrize("command", ["/new", "/use"])

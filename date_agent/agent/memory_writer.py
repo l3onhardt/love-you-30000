@@ -1,8 +1,15 @@
 import json
 import sqlite3
 import time
+from dataclasses import dataclass
 
 from date_agent.agent.output import AgentOutput, validate_agent_output
+
+
+@dataclass(frozen=True)
+class MemoryWriteResult:
+    insight_ids: list[int]
+    advice_record_id: int
 
 
 class MemoryWriter:
@@ -17,7 +24,7 @@ class MemoryWriter:
         output: AgentOutput,
         evidence_ref_map: dict[str, int] | None = None,
         commit: bool = True,
-    ) -> None:
+    ) -> MemoryWriteResult:
         validate_agent_output(output, target_resolved=True)
         if commit and self.conn.in_transaction:
             raise RuntimeError("Cannot write advice inside an active sqlite transaction")
@@ -28,7 +35,7 @@ class MemoryWriter:
         ref_map["current_input"] = trigger_evidence_id
         now = time.time()
         if not commit:
-            self._write_advice_rows(
+            return self._write_advice_rows(
                 target_id=target_id,
                 trigger_evidence_id=trigger_evidence_id,
                 output=output,
@@ -39,7 +46,7 @@ class MemoryWriter:
 
         try:
             self.conn.execute("BEGIN")
-            self._write_advice_rows(
+            result = self._write_advice_rows(
                 target_id=target_id,
                 trigger_evidence_id=trigger_evidence_id,
                 output=output,
@@ -47,6 +54,7 @@ class MemoryWriter:
                 now=now,
             )
             self.conn.commit()
+            return result
         except Exception:
             self.conn.rollback()
             raise
@@ -59,7 +67,7 @@ class MemoryWriter:
         output: AgentOutput,
         evidence_ref_map: dict[str, int],
         now: float,
-    ) -> None:
+    ) -> MemoryWriteResult:
         self._require_evidence_for_target(
             target_id=target_id,
             evidence_id=trigger_evidence_id,
@@ -86,8 +94,9 @@ class MemoryWriter:
             )
             for inference in output.inferences
         ]
+        insight_ids: list[int] = []
         for inference, evidence_ids in resolved_inferences:
-            self.conn.execute(
+            cur = self.conn.execute(
                 """
                 INSERT INTO insights(
                   subject_type,
@@ -110,7 +119,8 @@ class MemoryWriter:
                     now,
                 ),
             )
-        self.conn.execute(
+            insight_ids.append(cur.lastrowid)
+        cur = self.conn.execute(
             """
             INSERT INTO advice_records(
               target_id,
@@ -136,6 +146,10 @@ class MemoryWriter:
                 now,
                 now,
             ),
+        )
+        return MemoryWriteResult(
+            insight_ids=insight_ids,
+            advice_record_id=cur.lastrowid,
         )
 
     def _resolve_evidence_refs(

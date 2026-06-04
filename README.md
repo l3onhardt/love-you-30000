@@ -16,6 +16,8 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
 - Local SQLite database and local evidence storage schema.
 - `/new <alias>` to create and activate a target.
 - `/use <alias>` to switch active targets.
+- `/targets`, `/profile`, `/timeline`, `/undo`, and `/help` for basic target
+  archive management.
 - Target-scoped text evidence, recent target context, advice records, and insights.
 - OpenAI-compatible chat client configured through `config.yaml`.
 - Strict model output validation before memory writes.
@@ -57,6 +59,8 @@ She replied: "haha, you are kind of funny." How should I answer?
 5. Send `/new target-b`, add different context, then switch with `/use target-a`.
 6. Send another advice request for target A. The prompt and advice for target A
    should not include target B's history.
+7. Send `/targets`, `/profile`, and `/timeline` to inspect stored target context.
+8. Send `/undo` to revert the latest advice memory write if you want to remove it.
 
 ## Configuration
 
@@ -91,13 +95,12 @@ The app currently uses the real OpenAI-compatible client:
 - User voice samples are not collected or used yet, so the default `natural`
   draft is model-generated from the current prompt and target context rather
   than a learned imitation of the user's voice.
-- `/new` and `/use` have dedicated runtime behavior, and text advice/evidence
-  works after an active target is selected.
+- `/new`, `/use`, `/targets`, `/profile`, `/timeline`, `/undo`, `/help`, and
+  `/start` have dedicated runtime behavior. Text advice/evidence works after an
+  active target is selected.
 - `/feedback` is routed as target-scoped advice/evidence context, but it does
   not update prior advice outcome fields or run a dedicated style-learning
   algorithm yet.
-- `/targets`, `/me`, `/profile`, `/undo`, `/help`, and `/start` are routed but
-  do not yet have dedicated runtime behavior. Transaction primitives exist, but
-  `/undo` is not wired as a usable Telegram command yet.
+- `/me` is routed but does not yet have dedicated user-profile runtime behavior.
 - Unsafe-strategy handling is expressed in the prompt rules and output boundary;
   additional deterministic policy checks should be added before wider use.

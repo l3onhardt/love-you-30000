@@ -21,3 +21,17 @@ class EvidenceItem:
     raw_content: str | None
     attachment_path: str | None
     caption: str | None
+
+
+@dataclass(frozen=True)
+class Insight:
+    id: int
+    claim: str
+    confidence: float
+
+
+@dataclass(frozen=True)
+class AdviceRecord:
+    id: int
+    strategy: str
+    draft_natural: str | None

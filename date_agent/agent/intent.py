@@ -30,6 +30,10 @@ class IntentRouter:
             return Intent("user_profile_query")
         if _matches_command(text, "/profile"):
             return Intent("target_profile_query")
+        if _matches_command(text, "/timeline"):
+            return Intent("target_timeline")
+        if _matches_command(text, "/help"):
+            return Intent("help")
         if "怎么接" in text or "怎么回" in text:
             return Intent("chat_advice")
         if _matches_command(text, "/feedback") or "我发了" in text or "她回" in text:
