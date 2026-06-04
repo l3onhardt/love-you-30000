@@ -4,7 +4,15 @@ from date_agent.config import Config, LlmConfig, StorageConfig, TelegramConfig
 from date_agent.telegram.gateway import TelegramGateway
 
 
-def test_build_application_wires_runtime_and_handlers(tmp_path):
+def test_build_application_wires_runtime_and_handlers(tmp_path, monkeypatch):
+    created_clients = []
+
+    class FakeOpenAiCompatibleClient:
+        def __init__(self, llm_config):
+            self.config = llm_config
+            created_clients.append(self)
+
+    monkeypatch.setattr(app_module, "OpenAiCompatibleClient", FakeOpenAiCompatibleClient)
     config = Config(
         telegram=TelegramConfig(
             bot_token="123:ABC",
@@ -16,6 +24,8 @@ def test_build_application_wires_runtime_and_handlers(tmp_path):
 
     app = app_module.build_application(config)
 
+    assert len(created_clients) == 1
+    assert created_clients[0].config is config.llm
     assert isinstance(app.bot_data["runtime"], AgentRuntime)
     assert isinstance(app.bot_data["gateway"], TelegramGateway)
     assert app.handlers
@@ -24,7 +34,12 @@ def test_build_application_wires_runtime_and_handlers(tmp_path):
     assert (tmp_path / "state.db").exists()
 
 
-async def test_close_runtime_connection_closes_sqlite_connection(tmp_path):
+async def test_close_runtime_connection_closes_sqlite_connection(tmp_path, monkeypatch):
+    class FakeOpenAiCompatibleClient:
+        def __init__(self, llm_config):
+            self.config = llm_config
+
+    monkeypatch.setattr(app_module, "OpenAiCompatibleClient", FakeOpenAiCompatibleClient)
     config = Config(
         telegram=TelegramConfig(
             bot_token="123:ABC",
