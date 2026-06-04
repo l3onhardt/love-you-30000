@@ -1,9 +1,35 @@
+import json
 import sqlite3
 import time
 import uuid
 
-from date_agent.domain.models import AdviceRecord, EvidenceItem, Insight, Target
+from date_agent.domain.models import (
+    AdviceRecord,
+    EvidenceItem,
+    Insight,
+    Target,
+    UserProfile,
+    UserProfileSaveResult,
+)
 from date_agent.domain.stages import RelationshipStage
+
+
+DEFAULT_USER_PROFILE_ID = "default"
+USER_PROFILE_SNAPSHOT_COLUMNS = (
+    "basic_facts_json",
+    "dating_goals_json",
+    "communication_style_json",
+    "personality_patterns_json",
+    "strengths_json",
+    "weaknesses_json",
+    "constraints_json",
+    "boundaries_json",
+    "voice_samples_json",
+    "coaching_preference",
+    "summary",
+    "created_at",
+    "updated_at",
+)
 
 
 class Repository:
@@ -227,6 +253,143 @@ class Repository:
         ).fetchall()
         return [_advice_from_row(row) for row in rows]
 
+    def get_user_profile(
+        self, profile_id: str = DEFAULT_USER_PROFILE_ID
+    ) -> UserProfile | None:
+        row = self.conn.execute(
+            """
+            SELECT id, summary, voice_samples_json, coaching_preference
+            FROM user_profile
+            WHERE id = ?
+            """,
+            (profile_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        return _user_profile_from_row(row)
+
+    def get_user_profile_snapshot(
+        self, profile_id: str = DEFAULT_USER_PROFILE_ID
+    ) -> dict[str, object] | None:
+        columns = ", ".join(USER_PROFILE_SNAPSHOT_COLUMNS)
+        row = self.conn.execute(
+            f"""
+            SELECT {columns}
+            FROM user_profile
+            WHERE id = ?
+            """,
+            (profile_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        return {column: row[column] for column in USER_PROFILE_SNAPSHOT_COLUMNS}
+
+    def save_user_profile_intro(
+        self,
+        raw_intro: str,
+        *,
+        profile_id: str = DEFAULT_USER_PROFILE_ID,
+        source_type: str = "self_intro",
+        commit: bool = True,
+    ) -> UserProfileSaveResult:
+        intro = raw_intro.strip()
+        if not intro:
+            raise ValueError("User profile intro cannot be empty")
+
+        now = time.time()
+        previous_snapshot = self.get_user_profile_snapshot(profile_id)
+        previous_profile = self.get_user_profile(profile_id)
+        profile_created = previous_profile is None
+        voice_samples = (
+            [] if previous_profile is None else list(previous_profile.voice_samples)
+        )
+        voice_samples.append(intro)
+        summary = self._updated_user_summary(previous_profile, intro)
+
+        try:
+            if profile_created:
+                self.conn.execute(
+                    """
+                    INSERT INTO user_profile(
+                      id,
+                      summary,
+                      voice_samples_json,
+                      created_at,
+                      updated_at
+                    )
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (
+                        profile_id,
+                        summary,
+                        json.dumps(voice_samples),
+                        now,
+                        now,
+                    ),
+                )
+            else:
+                self.conn.execute(
+                    """
+                    UPDATE user_profile
+                    SET summary = ?,
+                        voice_samples_json = ?,
+                        updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        summary,
+                        json.dumps(voice_samples),
+                        now,
+                        profile_id,
+                    ),
+                )
+
+            cur = self.conn.execute(
+                """
+                INSERT INTO user_profile_evidence(
+                  source_type,
+                  raw_content,
+                  extracted_facts_json,
+                  linked_profile_fields_json,
+                  created_at
+                )
+                VALUES (?, ?, '[]', ?, ?)
+                """,
+                (
+                    source_type,
+                    intro,
+                    json.dumps(["summary", "voice_samples"]),
+                    now,
+                ),
+            )
+            if commit:
+                self.conn.commit()
+        except Exception:
+            if commit:
+                self.conn.rollback()
+            raise
+
+        profile = self.get_user_profile(profile_id)
+        if profile is None:
+            raise RuntimeError("User profile was not saved")
+        return UserProfileSaveResult(
+            profile=profile,
+            evidence_id=cur.lastrowid,
+            profile_created=profile_created,
+            previous_profile_snapshot=previous_snapshot,
+        )
+
+    def _updated_user_summary(
+        self, previous_profile: UserProfile | None, intro: str
+    ) -> str:
+        if previous_profile is None or not previous_profile.summary.strip():
+            return intro
+        return (
+            f"{previous_profile.summary.strip()}\n\n"
+            "Additional self-introduction:\n"
+            f"{intro}"
+        )
+
 
 def _target_from_row(row: sqlite3.Row) -> Target:
     return Target(
@@ -263,4 +426,13 @@ def _advice_from_row(row: sqlite3.Row) -> AdviceRecord:
         id=row["id"],
         strategy=row["strategy"],
         draft_natural=row["draft_natural"],
+    )
+
+
+def _user_profile_from_row(row: sqlite3.Row) -> UserProfile:
+    return UserProfile(
+        id=row["id"],
+        summary=row["summary"],
+        voice_samples=json.loads(row["voice_samples_json"]),
+        coaching_preference=row["coaching_preference"],
     )

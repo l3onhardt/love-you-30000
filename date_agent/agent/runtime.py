@@ -45,9 +45,15 @@ class AgentRuntime:
             return self._handle_target_profile(telegram_user_id)
         if intent.name == "target_timeline":
             return self._handle_target_timeline(telegram_user_id)
+        if intent.name == "user_profile_query":
+            return self._handle_user_profile_query()
+        if intent.name == "user_profile_update":
+            return self._handle_user_profile_update(intent.args["intro"])
         if intent.name == "undo":
             return self._handle_undo()
-        if intent.name in {"help", "onboarding"}:
+        if intent.name == "onboarding":
+            return self._handle_start()
+        if intent.name == "help":
             return self._handle_help()
         if intent.name in ADVICE_INTENTS:
             return self._handle_advice_intent(
@@ -148,6 +154,50 @@ class AgentRuntime:
         )
         return "\n".join(lines)
 
+    def _handle_start(self) -> str:
+        profile = self.repo.get_user_profile()
+        if profile is None or not profile.summary.strip():
+            return self._onboarding_prompt()
+        return self._handle_help()
+
+    def _handle_user_profile_query(self) -> str:
+        profile = self.repo.get_user_profile()
+        if profile is None or not profile.summary.strip():
+            return self._onboarding_prompt()
+
+        lines = [
+            "Your profile",
+            "",
+            profile.summary,
+            "",
+            "Voice samples",
+        ]
+        self._append_list(lines, profile.voice_samples[-3:])
+        if profile.coaching_preference:
+            lines.extend(["", f"Coaching preference: {profile.coaching_preference}"])
+        return "\n".join(lines)
+
+    def _handle_user_profile_update(self, intro: str) -> str:
+        with MemoryTransaction(self.conn, transaction_type="user_profile") as transaction:
+            result = self.repo.save_user_profile_intro(intro, commit=False)
+            if result.profile_created:
+                transaction.record_created("user_profile", result.profile.id)
+            else:
+                transaction.record_updated(
+                    "user_profile",
+                    result.profile.id,
+                    result.previous_profile_snapshot,
+                )
+            transaction.record_created("user_profile_evidence", result.evidence_id)
+
+        return "\n".join(
+            [
+                "Saved your profile.",
+                "I will use this as your real-world baseline and voice sample.",
+                "You can add more with /me <more context>, or use /undo to revert the latest profile write.",
+            ]
+        )
+
     def _handle_undo(self) -> str:
         result = MemoryTransaction(self.conn, transaction_type="undo").undo_latest()
         if not result.reverted:
@@ -162,6 +212,7 @@ class AgentRuntime:
         return "\n".join(
             [
                 "Date Agent commands",
+                "/me - show or add your own profile",
                 "/new <alias> - create and activate a target",
                 "/use <alias> - switch active target",
                 "/targets - list targets",
@@ -182,7 +233,7 @@ class AgentRuntime:
         recent_evidence = self._recent_evidence(active_target.id)
         evidence_ref_map = self._evidence_ref_map(recent_evidence)
         prompt = self.context_builder.build(
-            user_summary="用户画像暂未完成。",
+            user_summary=self._user_summary(),
             target_summary=self._target_summary(active_target),
             recent_events=[
                 self._evidence_event_text(evidence) for evidence in recent_evidence
@@ -244,6 +295,23 @@ class AgentRuntime:
             f"对象代号：{target.alias}\n"
             f"关系阶段：{target.relationship_stage.value}\n"
             f"当前策略：{target.current_strategy or '暂未设置'}"
+        )
+
+    def _user_summary(self) -> str:
+        profile = self.repo.get_user_profile()
+        if profile is None or not profile.summary.strip():
+            return "User profile has not been completed yet."
+        return profile.summary
+
+    def _onboarding_prompt(self) -> str:
+        return "\n".join(
+            [
+                "Tell me about yourself in one natural paragraph.",
+                "Include what you are comfortable sharing: age range, city or region, education, work, income range or lifestyle constraints, daily rhythm, dating goal, past sticking points, communication style, strengths, insecurities, boundaries, and how direct you want my coaching to be.",
+                "",
+                "Use: /me <your self-introduction>",
+                "If you skip key context, I can still help, but my advice will be less grounded in your real situation.",
+            ]
         )
 
     def _format_response(self, output: AgentOutput) -> str:

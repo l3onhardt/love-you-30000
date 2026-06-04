@@ -27,6 +27,9 @@ class IntentRouter:
         if _matches_command(text, "/targets"):
             return Intent("target_list")
         if _matches_command(text, "/me"):
+            intro = text.removeprefix("/me").strip()
+            if intro:
+                return Intent("user_profile_update", {"intro": intro})
             return Intent("user_profile_query")
         if _matches_command(text, "/profile"):
             return Intent("target_profile_query")

@@ -45,6 +45,15 @@ def test_routes_user_profile_query_command():
     assert intent.name == "user_profile_query"
 
 
+def test_routes_user_profile_update_command():
+    router = IntentRouter()
+
+    intent = router.route("/me I am a quiet engineer.")
+
+    assert intent.name == "user_profile_update"
+    assert intent.args["intro"] == "I am a quiet engineer."
+
+
 def test_routes_target_profile_query_command():
     router = IntentRouter()
 

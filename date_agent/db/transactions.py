@@ -10,6 +10,26 @@ UNDO_TABLE_PRIMARY_KEYS = {
     "advice_records": "id",
     "evidence_items": "id",
     "insights": "id",
+    "user_profile": "id",
+    "user_profile_evidence": "id",
+}
+
+UNDO_TABLE_UPDATE_COLUMNS = {
+    "user_profile": {
+        "basic_facts_json",
+        "dating_goals_json",
+        "communication_style_json",
+        "personality_patterns_json",
+        "strengths_json",
+        "weaknesses_json",
+        "constraints_json",
+        "boundaries_json",
+        "voice_samples_json",
+        "coaching_preference",
+        "summary",
+        "created_at",
+        "updated_at",
+    },
 }
 
 
@@ -35,6 +55,7 @@ class MemoryTransaction:
         self.transaction_type = transaction_type
         self.telegram_update_id = telegram_update_id
         self.created_rows: list[dict[str, object]] = []
+        self.updated_rows: list[dict[str, object]] = []
         self.id: int | None = None
 
     def __enter__(self) -> MemoryTransaction:
@@ -50,6 +71,22 @@ class MemoryTransaction:
             raise ValueError(f"Cannot undo created rows for table: {table}")
         self.created_rows.append({"table": table, "id": row_id})
 
+    def record_updated(
+        self,
+        table: str,
+        row_id: int | str,
+        before: dict[str, object] | None,
+    ) -> None:
+        if before is None:
+            raise ValueError("Updated row snapshot cannot be None")
+        if table not in UNDO_TABLE_UPDATE_COLUMNS:
+            raise ValueError(f"Cannot undo updated rows for table: {table}")
+        unsupported_columns = set(before) - UNDO_TABLE_UPDATE_COLUMNS[table]
+        if unsupported_columns:
+            columns = ", ".join(sorted(unsupported_columns))
+            raise ValueError(f"Unsupported columns for undo on {table}: {columns}")
+        self.updated_rows.append({"table": table, "id": row_id, "before": before})
+
     def __exit__(self, exc_type, exc, tb) -> None:
         if exc_type is not None:
             self.conn.rollback()
@@ -63,13 +100,14 @@ class MemoryTransaction:
                   telegram_update_id, target_id, transaction_type, created_rows_json,
                   updated_rows_json, status, created_at
                 )
-                VALUES (?, ?, ?, ?, '[]', 'active', ?)
+                VALUES (?, ?, ?, ?, ?, 'active', ?)
                 """,
                 (
                     self.telegram_update_id,
                     self.target_id,
                     self.transaction_type,
                     json.dumps(self.created_rows),
+                    json.dumps(self.updated_rows),
                     now,
                 ),
             )
@@ -95,6 +133,7 @@ class MemoryTransaction:
         self.conn.execute("BEGIN")
         try:
             created_rows = json.loads(row["created_rows_json"])
+            updated_rows = json.loads(row["updated_rows_json"])
             for item in reversed(created_rows):
                 table = item["table"]
                 primary_key = UNDO_TABLE_PRIMARY_KEYS.get(table)
@@ -103,6 +142,8 @@ class MemoryTransaction:
                 self.conn.execute(
                     f"DELETE FROM {table} WHERE {primary_key} = ?", (item["id"],)
                 )
+            for item in reversed(updated_rows):
+                self._restore_updated_row(item)
             self.conn.execute(
                 """
                 UPDATE memory_transactions
@@ -121,3 +162,29 @@ class MemoryTransaction:
         except Exception:
             self.conn.rollback()
             raise
+
+    def _restore_updated_row(self, item: dict[str, object]) -> None:
+        table = item["table"]
+        primary_key = UNDO_TABLE_PRIMARY_KEYS.get(table)
+        columns = UNDO_TABLE_UPDATE_COLUMNS.get(table)
+        if primary_key is None or columns is None:
+            raise ValueError(f"Cannot undo updated rows for table: {table}")
+
+        before = item["before"]
+        if not isinstance(before, dict) or not before:
+            raise ValueError(f"Invalid update snapshot for table: {table}")
+        unsupported_columns = set(before) - columns
+        if unsupported_columns:
+            column_list = ", ".join(sorted(unsupported_columns))
+            raise ValueError(
+                f"Unsupported columns for undo on {table}: {column_list}"
+            )
+
+        ordered_columns = sorted(before)
+        assignments = ", ".join(f"{column} = ?" for column in ordered_columns)
+        values = [before[column] for column in ordered_columns]
+        values.append(item["id"])
+        self.conn.execute(
+            f"UPDATE {table} SET {assignments} WHERE {primary_key} = ?",
+            values,
+        )

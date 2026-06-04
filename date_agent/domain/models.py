@@ -35,3 +35,19 @@ class AdviceRecord:
     id: int
     strategy: str
     draft_natural: str | None
+
+
+@dataclass(frozen=True)
+class UserProfile:
+    id: str
+    summary: str
+    voice_samples: list[str]
+    coaching_preference: str | None
+
+
+@dataclass(frozen=True)
+class UserProfileSaveResult:
+    profile: UserProfile
+    evidence_id: int
+    profile_created: bool
+    previous_profile_snapshot: dict[str, object] | None

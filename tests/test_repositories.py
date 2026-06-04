@@ -5,7 +5,7 @@ import pytest
 from date_agent.db.connection import connect
 from date_agent.db.migrations import migrate
 from date_agent.db.repositories import Repository
-from date_agent.domain.models import EvidenceItem, Target
+from date_agent.domain.models import EvidenceItem, Target, UserProfile
 from date_agent.domain.stages import RelationshipStage
 
 
@@ -220,4 +220,76 @@ def test_list_evidence_for_target_is_ordered_by_created_at_then_id(conn, monkeyp
         first.id,
         first_tie_breaker.id,
         second.id,
+    ]
+
+
+def test_get_user_profile_returns_none_before_onboarding(conn):
+    repo = Repository(conn)
+
+    profile = repo.get_user_profile()
+
+    assert profile is None
+
+
+def test_save_user_profile_intro_creates_profile_and_evidence(conn):
+    repo = Repository(conn)
+
+    result = repo.save_user_profile_intro(
+        "I am 29, live in Shenzhen, and want calmer dating advice."
+    )
+
+    assert isinstance(result.profile, UserProfile)
+    assert result.profile.summary == (
+        "I am 29, live in Shenzhen, and want calmer dating advice."
+    )
+    assert result.profile.voice_samples == [
+        "I am 29, live in Shenzhen, and want calmer dating advice."
+    ]
+    assert result.profile_created is True
+    assert result.previous_profile_snapshot is None
+
+    evidence_row = conn.execute(
+        """
+        SELECT source_type, raw_content, extracted_facts_json, linked_profile_fields_json
+        FROM user_profile_evidence
+        WHERE id = ?
+        """,
+        (result.evidence_id,),
+    ).fetchone()
+    assert dict(evidence_row) == {
+        "source_type": "self_intro",
+        "raw_content": "I am 29, live in Shenzhen, and want calmer dating advice.",
+        "extracted_facts_json": "[]",
+        "linked_profile_fields_json": '["summary", "voice_samples"]',
+    }
+
+
+def test_save_user_profile_intro_appends_to_existing_profile(conn):
+    repo = Repository(conn)
+    repo.save_user_profile_intro("I am a quiet engineer.")
+
+    result = repo.save_user_profile_intro("I prefer direct but warm coaching.")
+
+    assert result.profile_created is False
+    assert result.previous_profile_snapshot is not None
+    assert result.previous_profile_snapshot["summary"] == "I am a quiet engineer."
+    assert result.profile.summary == (
+        "I am a quiet engineer.\n\n"
+        "Additional self-introduction:\n"
+        "I prefer direct but warm coaching."
+    )
+    assert result.profile.voice_samples == [
+        "I am a quiet engineer.",
+        "I prefer direct but warm coaching.",
+    ]
+    evidence_rows = conn.execute(
+        """
+        SELECT raw_content
+        FROM user_profile_evidence
+        ORDER BY id
+        """
+    ).fetchall()
+    assert [row["raw_content"] for row in evidence_rows] == [
+        "I am a quiet engineer.",
+        "I prefer direct but warm coaching.",
     ]

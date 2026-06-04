@@ -396,6 +396,81 @@ def test_runtime_timeline_shows_recent_active_target_history_only(conn):
     assert llm.prompts == []
 
 
+def test_runtime_me_without_profile_returns_onboarding_prompt(conn):
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/me")
+
+    assert "Tell me about yourself" in response
+    assert "age" in response.lower()
+    assert "city" in response.lower()
+    assert llm.prompts == []
+
+
+def test_runtime_me_saves_profile_intro_and_records_transaction(conn):
+    repo = Repository(conn)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/me I am 29, live in Shenzhen, and speak a bit cautiously.",
+    )
+
+    assert "Saved your profile" in response
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert profile.summary == (
+        "I am 29, live in Shenzhen, and speak a bit cautiously."
+    )
+    assert profile.voice_samples == [
+        "I am 29, live in Shenzhen, and speak a bit cautiously."
+    ]
+    assert conn.execute("SELECT COUNT(*) FROM user_profile_evidence").fetchone()[0] == 1
+    tx_row = conn.execute(
+        "SELECT transaction_type, created_rows_json FROM memory_transactions"
+    ).fetchone()
+    assert tx_row["transaction_type"] == "user_profile"
+    assert "user_profile_evidence" in tx_row["created_rows_json"]
+    assert llm.prompts == []
+
+
+def test_runtime_me_shows_existing_profile(conn):
+    repo = Repository(conn)
+    repo.save_user_profile_intro("I am a quiet engineer.")
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/me")
+
+    assert "Your profile" in response
+    assert "I am a quiet engineer." in response
+    assert llm.prompts == []
+
+
+def test_runtime_advice_prompt_uses_saved_user_profile(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro("I am a quiet engineer who tends to over-explain.")
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(telegram_user_id=123, text="She replied haha.")
+
+    assert "I am a quiet engineer who tends to over-explain." in llm.prompts[0]
+
+
+def test_runtime_undo_reverts_latest_user_profile_write(conn):
+    repo = Repository(conn)
+    runtime, _llm = _runtime(conn)
+    runtime.handle_text(telegram_user_id=123, text="/me I am a quiet engineer.")
+
+    response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    assert "Undone" in response
+    assert repo.get_user_profile() is None
+    assert conn.execute("SELECT COUNT(*) FROM user_profile_evidence").fetchone()[0] == 0
+
+
 def test_runtime_help_lists_available_commands(conn):
     runtime, llm = _runtime(conn)
 

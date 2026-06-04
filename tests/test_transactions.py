@@ -44,6 +44,57 @@ def test_undo_reverts_created_evidence(tmp_path):
         conn.close()
 
 
+def test_undo_reverts_new_user_profile_intro(conn):
+    repo = Repository(conn)
+
+    with MemoryTransaction(conn, transaction_type="user_profile") as tx:
+        result = repo.save_user_profile_intro(
+            "I am 29 and want grounded dating advice.",
+            commit=False,
+        )
+        tx.record_created("user_profile", result.profile.id)
+        tx.record_created("user_profile_evidence", result.evidence_id)
+
+    MemoryTransaction(conn, transaction_type="undo").undo_latest()
+
+    assert repo.get_user_profile() is None
+    assert conn.execute("SELECT COUNT(*) FROM user_profile_evidence").fetchone()[0] == 0
+
+
+def test_undo_restores_updated_user_profile_intro(conn):
+    repo = Repository(conn)
+    repo.save_user_profile_intro("I am a quiet engineer.")
+
+    with MemoryTransaction(conn, transaction_type="user_profile") as tx:
+        result = repo.save_user_profile_intro(
+            "I prefer direct but warm coaching.",
+            commit=False,
+        )
+        tx.record_updated(
+            "user_profile",
+            result.profile.id,
+            result.previous_profile_snapshot,
+        )
+        tx.record_created("user_profile_evidence", result.evidence_id)
+
+    MemoryTransaction(conn, transaction_type="undo").undo_latest()
+
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert profile.summary == "I am a quiet engineer."
+    assert profile.voice_samples == ["I am a quiet engineer."]
+    evidence_rows = conn.execute(
+        """
+        SELECT raw_content
+        FROM user_profile_evidence
+        ORDER BY id
+        """
+    ).fetchall()
+    assert [row["raw_content"] for row in evidence_rows] == [
+        "I am a quiet engineer."
+    ]
+
+
 def test_context_manager_rollback_on_exception_leaves_no_transaction(conn):
     repo = Repository(conn)
     target = repo.create_target("target-a")

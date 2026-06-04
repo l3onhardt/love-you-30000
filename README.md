@@ -18,6 +18,8 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
 - `/use <alias>` to switch active targets.
 - `/targets`, `/profile`, `/timeline`, `/undo`, and `/help` for basic target
   archive management.
+- `/me` for basic user onboarding: stores a natural self-introduction, keeps it
+  as user-profile evidence, and uses it in later advice prompts.
 - Target-scoped text evidence, recent target context, advice records, and insights.
 - OpenAI-compatible chat client configured through `config.yaml`.
 - Strict model output validation before memory writes.
@@ -47,20 +49,23 @@ python -m date_agent --config config.yaml
 ## Manual Smoke Test
 
 1. Send `/start` to the bot.
-2. Send `/new target-a`.
-3. Send a short dating-context message, for example:
+2. Send `/me <your natural self-introduction>` to create the basic user profile.
+3. Send `/me` to inspect the stored profile.
+4. Send `/new target-a`.
+5. Send a short dating-context message, for example:
 
 ```text
 She replied: "haha, you are kind of funny." How should I answer?
 ```
 
-4. Verify the bot replies with facts, inferences, risk reminders, a current goal,
+6. Verify the bot replies with facts, inferences, risk reminders, a current goal,
    a strategy, a recommended draft, alternatives, and observation points.
-5. Send `/new target-b`, add different context, then switch with `/use target-a`.
-6. Send another advice request for target A. The prompt and advice for target A
+7. Send `/new target-b`, add different context, then switch with `/use target-a`.
+8. Send another advice request for target A. The prompt and advice for target A
    should not include target B's history.
-7. Send `/targets`, `/profile`, and `/timeline` to inspect stored target context.
-8. Send `/undo` to revert the latest advice memory write if you want to remove it.
+9. Send `/targets`, `/profile`, and `/timeline` to inspect stored target context.
+10. Send `/undo` to revert the latest advice or profile memory write if you want
+    to remove it.
 
 ## Configuration
 
@@ -87,20 +92,19 @@ The app currently uses the real OpenAI-compatible client:
 - No vector database in v0.1.
 - Telegram attachment-path and database foundations exist, but download handling
   is not wired into the polling handler yet.
-- Conversational onboarding and user profile extraction are design/schema
-  foundations in this version, not a finished guided flow.
+- Basic conversational onboarding works through `/me <self-introduction>`, but
+  structured user profile extraction is not implemented yet.
 - Model facts are displayed in the reply, but structured fact persistence through
   `extracted_facts_json` is not wired yet; raw evidence and target insights are
   persisted separately.
-- User voice samples are not collected or used yet, so the default `natural`
-  draft is model-generated from the current prompt and target context rather
-  than a learned imitation of the user's voice.
+- User voice samples are collected from `/me` input and included through the
+  profile summary. The app does not yet run a dedicated style-learning or
+  voice-imitation algorithm.
 - `/new`, `/use`, `/targets`, `/profile`, `/timeline`, `/undo`, `/help`, and
-  `/start` have dedicated runtime behavior. Text advice/evidence works after an
-  active target is selected.
+  `/start` have dedicated runtime behavior. `/me` has dedicated basic profile
+  behavior. Text advice/evidence works after an active target is selected.
 - `/feedback` is routed as target-scoped advice/evidence context, but it does
   not update prior advice outcome fields or run a dedicated style-learning
   algorithm yet.
-- `/me` is routed but does not yet have dedicated user-profile runtime behavior.
 - Unsafe-strategy handling is expressed in the prompt rules and output boundary;
   additional deterministic policy checks should be added before wider use.
