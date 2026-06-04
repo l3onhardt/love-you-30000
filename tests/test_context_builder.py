@@ -1,0 +1,66 @@
+from date_agent.agent.context import ContextBuilder
+
+
+def test_context_includes_user_and_active_target_only():
+    builder = ContextBuilder()
+
+    prompt = builder.build(
+        user_summary="用户慢热，表达朴素。",
+        target_summary="target-a 回复慢但会延展话题。",
+        recent_events=["她说下周轻松点。"],
+        current_input="她回：哈哈你还挺会说",
+        task="chat_advice",
+    )
+
+    assert "Stable Layer" in prompt
+    assert "用户慢热" in prompt
+    assert "target-a 回复慢" in prompt
+    assert "她说下周轻松点" in prompt
+    assert "哈哈你还挺会说" in prompt
+    assert "facts" in prompt.lower() or "事实" in prompt
+    assert "inferences" in prompt.lower() or "推断" in prompt
+
+
+def test_context_without_target_uses_explicit_fallback():
+    builder = ContextBuilder()
+
+    prompt = builder.build(
+        user_summary="用户表达直接。",
+        target_summary=None,
+        recent_events=["她提到最近很忙。"],
+        current_input="怎么回？",
+        task="chat_advice",
+    )
+
+    assert "Target Layer" in prompt
+    assert "No active target resolved." in prompt
+
+
+def test_context_with_empty_recent_events_uses_none_marker():
+    builder = ContextBuilder()
+
+    prompt = builder.build(
+        user_summary="用户想慢慢了解。",
+        target_summary="target-b 喜欢短句。",
+        recent_events=[],
+        current_input="她说今天先这样。",
+        task="feedback",
+    )
+
+    assert "Timeline Layer" in prompt
+    assert "- None" in prompt
+
+
+def test_output_contract_contains_safe_natural_progressive_drafts():
+    builder = ContextBuilder()
+
+    prompt = builder.build(
+        user_summary="用户语气温和。",
+        target_summary="target-c 对轻松玩笑有反应。",
+        recent_events=["她问周末安排。"],
+        current_input="我想约她喝咖啡。",
+        task="chat_advice",
+    )
+
+    assert "Output Contract" in prompt
+    assert "safe/natural/progressive drafts" in prompt
