@@ -5,7 +5,7 @@ import sqlite3
 import time
 
 
-_UNDOABLE_CREATED_TABLES = {"evidence_items"}
+UNDO_TABLE_PRIMARY_KEYS = {"evidence_items": "id"}
 
 
 class MemoryTransaction:
@@ -25,11 +25,15 @@ class MemoryTransaction:
         self.id: int | None = None
 
     def __enter__(self) -> MemoryTransaction:
+        if self.conn.in_transaction:
+            raise RuntimeError(
+                "Cannot start MemoryTransaction while an active sqlite transaction exists"
+            )
         self.conn.execute("BEGIN")
         return self
 
     def record_created(self, table: str, row_id: int | str) -> None:
-        if table not in _UNDOABLE_CREATED_TABLES:
+        if table not in UNDO_TABLE_PRIMARY_KEYS:
             raise ValueError(f"Cannot undo created rows for table: {table}")
         self.created_rows.append({"table": table, "id": row_id})
 
@@ -38,25 +42,29 @@ class MemoryTransaction:
             self.conn.rollback()
             return
 
-        now = time.time()
-        cur = self.conn.execute(
-            """
-            INSERT INTO memory_transactions(
-              telegram_update_id, target_id, transaction_type, created_rows_json,
-              updated_rows_json, status, created_at
+        try:
+            now = time.time()
+            cur = self.conn.execute(
+                """
+                INSERT INTO memory_transactions(
+                  telegram_update_id, target_id, transaction_type, created_rows_json,
+                  updated_rows_json, status, created_at
+                )
+                VALUES (?, ?, ?, ?, '[]', 'active', ?)
+                """,
+                (
+                    self.telegram_update_id,
+                    self.target_id,
+                    self.transaction_type,
+                    json.dumps(self.created_rows),
+                    now,
+                ),
             )
-            VALUES (?, ?, ?, ?, '[]', 'active', ?)
-            """,
-            (
-                self.telegram_update_id,
-                self.target_id,
-                self.transaction_type,
-                json.dumps(self.created_rows),
-                now,
-            ),
-        )
-        self.id = cur.lastrowid
-        self.conn.commit()
+            self.id = cur.lastrowid
+            self.conn.commit()
+        except Exception:
+            self.conn.rollback()
+            raise
 
     def undo_latest(self) -> None:
         row = self.conn.execute(
@@ -71,18 +79,26 @@ class MemoryTransaction:
         if row is None:
             return
 
-        created_rows = json.loads(row["created_rows_json"])
-        for item in reversed(created_rows):
-            table = item["table"]
-            if table not in _UNDOABLE_CREATED_TABLES:
-                raise ValueError(f"Cannot undo created rows for table: {table}")
-            self.conn.execute(f"DELETE FROM {table} WHERE id = ?", (item["id"],))
-        self.conn.execute(
-            """
-            UPDATE memory_transactions
-            SET status = 'reverted', reverted_at = ?
-            WHERE id = ?
-            """,
-            (time.time(), row["id"]),
-        )
-        self.conn.commit()
+        self.conn.execute("BEGIN")
+        try:
+            created_rows = json.loads(row["created_rows_json"])
+            for item in reversed(created_rows):
+                table = item["table"]
+                primary_key = UNDO_TABLE_PRIMARY_KEYS.get(table)
+                if primary_key is None:
+                    raise ValueError(f"Cannot undo created rows for table: {table}")
+                self.conn.execute(
+                    f"DELETE FROM {table} WHERE {primary_key} = ?", (item["id"],)
+                )
+            self.conn.execute(
+                """
+                UPDATE memory_transactions
+                SET status = 'reverted', reverted_at = ?
+                WHERE id = ?
+                """,
+                (time.time(), row["id"]),
+            )
+            self.conn.commit()
+        except Exception:
+            self.conn.rollback()
+            raise
