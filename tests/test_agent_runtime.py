@@ -5,6 +5,7 @@ import pytest
 
 from date_agent.agent.output import AgentOutput
 from date_agent.agent.runtime import AgentRuntime
+from date_agent.agent.target_profile_output import TargetProfileOutput
 from date_agent.agent.user_profile_output import UserProfileOutput
 from date_agent.db.connection import connect
 from date_agent.db.migrations import migrate
@@ -61,6 +62,26 @@ def user_profile_payload(**overrides):
     return payload
 
 
+def target_profile_payload(**overrides):
+    payload = {
+        "summary": "She replies warmly but slowly.",
+        "identity": {"source": "Douyin"},
+        "relationship_context": {"how_met": "social media"},
+        "communication_style": ["warm", "short replies"],
+        "interest_signals": ["replied with humor"],
+        "hesitation_signals": ["slow response"],
+        "preferences": {"topics": ["travel", "food"]},
+        "boundaries_and_taboo": ["avoid pressure"],
+        "match_assessment": {"fit": "uncertain"},
+        "risk_summary": "Evidence is thin; keep things low pressure.",
+        "open_questions": ["What pace is comfortable for her?"],
+        "current_strategy": "Keep rapport light.",
+        "evidence_refs": ["current_input"],
+    }
+    payload.update(overrides)
+    return payload
+
+
 @pytest.fixture
 def conn(tmp_path):
     db_conn = connect(tmp_path / "state.db")
@@ -75,6 +96,7 @@ def _runtime(
     conn: sqlite3.Connection,
     *,
     user_profile_overrides: dict | None = None,
+    target_profile_overrides: dict | None = None,
     **payload_overrides,
 ):
     output = AgentOutput.model_validate(output_payload(**payload_overrides))
@@ -83,7 +105,16 @@ def _runtime(
         user_profile_output = UserProfileOutput.model_validate(
             user_profile_payload(**user_profile_overrides)
         )
-    llm = FakeLlmClient(output, user_profile_output=user_profile_output)
+    target_profile_output = None
+    if target_profile_overrides is not None:
+        target_profile_output = TargetProfileOutput.model_validate(
+            target_profile_payload(**target_profile_overrides)
+        )
+    llm = FakeLlmClient(
+        output,
+        user_profile_output=user_profile_output,
+        target_profile_output=target_profile_output,
+    )
     return AgentRuntime(conn=conn, llm=llm), llm
 
 
@@ -100,6 +131,12 @@ class RaisingUserProfileLlmClient(FakeLlmClient):
     def complete_user_profile(self, prompt: str) -> UserProfileOutput:
         self.user_profile_prompts.append(prompt)
         raise RuntimeError("profile extraction failed")
+
+
+class RaisingTargetProfileLlmClient(FakeLlmClient):
+    def complete_target_profile(self, prompt: str) -> TargetProfileOutput:
+        self.target_profile_prompts.append(prompt)
+        raise RuntimeError("target profile extraction failed")
 
 
 def _table_count(conn: sqlite3.Connection, table: str) -> int:
@@ -228,6 +265,49 @@ def test_runtime_generates_advice_for_active_target(conn):
     assert len(llm.prompts) == 1
     assert '<current_evidence ref="current_input">' in llm.prompts[0]
     assert "target-a" in llm.prompts[0]
+
+
+def test_runtime_updates_structured_target_profile_for_active_target(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn, target_profile_overrides={})
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha but usually takes half a day to answer.",
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.summary == "She replies warmly but slowly."
+    assert profile.interest_signals == ["replied with humor"]
+    assert profile.hesitation_signals == ["slow response"]
+    assert repo.get_target(target.id).current_strategy == "Keep rapport light."
+    assert len(llm.target_profile_prompts) == 1
+    assert '<current_evidence ref="current_input">' in llm.target_profile_prompts[0]
+    assert "target-a" in llm.target_profile_prompts[0]
+
+
+def test_runtime_target_profile_extraction_failure_keeps_advice_memory(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    output = AgentOutput.model_validate(output_payload())
+    llm = RaisingTargetProfileLlmClient(output)
+    runtime = AgentRuntime(conn, llm)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha but usually takes half a day to answer.",
+    )
+
+    assert "推荐发法" in response
+    assert _table_count(conn, "evidence_items") == 1
+    assert _table_count(conn, "advice_records") == 1
+    profile = repo.get_target_profile(target.id)
+    assert profile.summary == ""
 
 
 def test_runtime_switches_target_by_alias(conn):
@@ -366,6 +446,27 @@ def test_runtime_profile_shows_active_target_summary_and_recent_insights(conn):
     assert "unknown" in response
     assert "She left the scheduling window open." in response
     assert "0.72" in response
+    assert llm.prompts == []
+
+
+def test_runtime_profile_shows_structured_target_profile(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/profile")
+
+    assert "She replies warmly but slowly." in response
+    assert "replied with humor" in response
+    assert "slow response" in response
+    assert "avoid pressure" in response
+    assert "Evidence is thin" in response
     assert llm.prompts == []
 
 

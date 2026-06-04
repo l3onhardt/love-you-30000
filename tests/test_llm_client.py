@@ -5,11 +5,13 @@ import pytest
 from pydantic import ValidationError
 
 from date_agent.agent.output import AgentOutput
+from date_agent.agent.target_profile_output import TargetProfileOutput
 from date_agent.agent.user_profile_output import UserProfileOutput
 from date_agent.config import LlmConfig
 from date_agent.llm.client import (
     OpenAiCompatibleClient,
     parse_agent_output_json,
+    parse_target_profile_output_json,
     parse_user_profile_output_json,
 )
 
@@ -52,6 +54,24 @@ def valid_user_profile_payload():
     }
 
 
+def valid_target_profile_payload():
+    return {
+        "summary": "She is a social-media contact who replies warmly but slowly.",
+        "identity": {"source": "Douyin"},
+        "relationship_context": {"how_met": "social media"},
+        "communication_style": ["warm", "short replies"],
+        "interest_signals": ["replied with humor"],
+        "hesitation_signals": ["slow response"],
+        "preferences": {"topics": ["travel", "food"]},
+        "boundaries_and_taboo": ["avoid pressure"],
+        "match_assessment": {"fit": "uncertain"},
+        "risk_summary": "Evidence is thin.",
+        "open_questions": ["What pace is comfortable for her?"],
+        "current_strategy": "Keep rapport light.",
+        "evidence_refs": ["current_input"],
+    }
+
+
 def test_parse_agent_output_json():
     output = parse_agent_output_json(json.dumps(valid_payload()))
 
@@ -64,6 +84,16 @@ def test_parse_user_profile_output_json():
 
     assert isinstance(output, UserProfileOutput)
     assert output.basic_facts["city"] == "Shenzhen"
+
+
+def test_parse_target_profile_output_json():
+    output = parse_target_profile_output_json(
+        json.dumps(valid_target_profile_payload()),
+        allowed_evidence_refs={"current_input"},
+    )
+
+    assert isinstance(output, TargetProfileOutput)
+    assert output.identity["source"] == "Douyin"
 
 
 def test_parse_agent_output_json_raises_for_invalid_json():
@@ -147,6 +177,25 @@ def test_openai_compatible_client_completes_user_profile_extraction():
         "role": "user",
         "content": "extract this",
     }
+
+
+def test_openai_compatible_client_completes_target_profile_extraction():
+    sdk_client = FakeOpenAiSdkClient(json.dumps(valid_target_profile_payload()))
+    config = LlmConfig(
+        model="test-model",
+        base_url="https://example.test/v1",
+        api_key="test-key",
+    )
+    client = OpenAiCompatibleClient(config, client=sdk_client)
+
+    output = client.complete_target_profile(
+        "extract target",
+        allowed_evidence_refs={"current_input"},
+    )
+
+    assert isinstance(output, TargetProfileOutput)
+    assert output.current_strategy == "Keep rapport light."
+    assert sdk_client.completions.kwargs["model"] == "test-model"
 
 
 @pytest.mark.parametrize("content", [None, "", "   "])

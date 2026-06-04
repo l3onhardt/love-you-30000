@@ -8,6 +8,7 @@ from date_agent.domain.models import (
     EvidenceItem,
     Insight,
     Target,
+    TargetProfile,
     UserProfile,
     UserProfileSaveResult,
 )
@@ -29,6 +30,30 @@ USER_PROFILE_SNAPSHOT_COLUMNS = (
     "summary",
     "created_at",
     "updated_at",
+)
+
+TARGET_PROFILE_SNAPSHOT_COLUMNS = (
+    "identity_json",
+    "relationship_context_json",
+    "communication_style_json",
+    "interest_signals_json",
+    "hesitation_signals_json",
+    "preferences_json",
+    "boundaries_and_taboo_json",
+    "match_assessment_json",
+    "risk_summary",
+    "open_questions_json",
+    "summary",
+    "updated_at",
+)
+
+TARGET_SNAPSHOT_COLUMNS = (
+    "source",
+    "relationship_stage",
+    "current_strategy",
+    "status",
+    "created_at",
+    "last_active_at",
 )
 
 
@@ -121,6 +146,20 @@ class Repository:
         if row is None:
             return None
         return _target_from_row(row)
+
+    def get_target_snapshot(self, target_id: str) -> dict[str, object]:
+        columns = ", ".join(TARGET_SNAPSHOT_COLUMNS)
+        row = self.conn.execute(
+            f"""
+            SELECT {columns}
+            FROM targets
+            WHERE id = ?
+            """,
+            (target_id,),
+        ).fetchone()
+        if row is None:
+            raise KeyError(target_id)
+        return {column: row[column] for column in TARGET_SNAPSHOT_COLUMNS}
 
     def list_targets(self) -> list[Target]:
         rows = self.conn.execute(
@@ -252,6 +291,108 @@ class Repository:
             (target_id, limit),
         ).fetchall()
         return [_advice_from_row(row) for row in rows]
+
+    def get_target_profile(self, target_id: str) -> TargetProfile:
+        row = self.conn.execute(
+            """
+            SELECT
+              target_id,
+              identity_json,
+              relationship_context_json,
+              communication_style_json,
+              interest_signals_json,
+              hesitation_signals_json,
+              preferences_json,
+              boundaries_and_taboo_json,
+              match_assessment_json,
+              risk_summary,
+              open_questions_json,
+              summary
+            FROM target_profile
+            WHERE target_id = ?
+            """,
+            (target_id,),
+        ).fetchone()
+        if row is None:
+            raise KeyError(target_id)
+        return _target_profile_from_row(row)
+
+    def get_target_profile_snapshot(self, target_id: str) -> dict[str, object]:
+        columns = ", ".join(TARGET_PROFILE_SNAPSHOT_COLUMNS)
+        row = self.conn.execute(
+            f"""
+            SELECT {columns}
+            FROM target_profile
+            WHERE target_id = ?
+            """,
+            (target_id,),
+        ).fetchone()
+        if row is None:
+            raise KeyError(target_id)
+        return {column: row[column] for column in TARGET_PROFILE_SNAPSHOT_COLUMNS}
+
+    def update_target_profile(
+        self,
+        target_id: str,
+        *,
+        structured_profile: dict[str, object],
+        commit: bool = True,
+    ) -> TargetProfile:
+        now = time.time()
+        try:
+            self.conn.execute(
+                """
+                UPDATE target_profile
+                SET identity_json = ?,
+                    relationship_context_json = ?,
+                    communication_style_json = ?,
+                    interest_signals_json = ?,
+                    hesitation_signals_json = ?,
+                    preferences_json = ?,
+                    boundaries_and_taboo_json = ?,
+                    match_assessment_json = ?,
+                    risk_summary = ?,
+                    open_questions_json = ?,
+                    summary = ?,
+                    updated_at = ?
+                WHERE target_id = ?
+                """,
+                (
+                    json.dumps(structured_profile.get("identity", {})),
+                    json.dumps(structured_profile.get("relationship_context", {})),
+                    json.dumps(structured_profile.get("communication_style", [])),
+                    json.dumps(structured_profile.get("interest_signals", [])),
+                    json.dumps(structured_profile.get("hesitation_signals", [])),
+                    json.dumps(structured_profile.get("preferences", {})),
+                    json.dumps(structured_profile.get("boundaries_and_taboo", [])),
+                    json.dumps(structured_profile.get("match_assessment", {})),
+                    structured_profile.get("risk_summary") or "",
+                    json.dumps(structured_profile.get("open_questions", [])),
+                    structured_profile.get("summary") or "",
+                    now,
+                    target_id,
+                ),
+            )
+            self.conn.execute(
+                """
+                UPDATE targets
+                SET current_strategy = ?, last_active_at = ?
+                WHERE id = ?
+                """,
+                (
+                    structured_profile.get("current_strategy"),
+                    now,
+                    target_id,
+                ),
+            )
+            if commit:
+                self.conn.commit()
+        except Exception:
+            if commit:
+                self.conn.rollback()
+            raise
+
+        return self.get_target_profile(target_id)
 
     def get_user_profile(
         self, profile_id: str = DEFAULT_USER_PROFILE_ID
@@ -518,6 +659,23 @@ def _target_from_row(row: sqlite3.Row) -> Target:
         relationship_stage=RelationshipStage(row["relationship_stage"]),
         current_strategy=row["current_strategy"],
         status=row["status"],
+    )
+
+
+def _target_profile_from_row(row: sqlite3.Row) -> TargetProfile:
+    return TargetProfile(
+        target_id=row["target_id"],
+        identity=json.loads(row["identity_json"]),
+        relationship_context=json.loads(row["relationship_context_json"]),
+        communication_style=json.loads(row["communication_style_json"]),
+        interest_signals=json.loads(row["interest_signals_json"]),
+        hesitation_signals=json.loads(row["hesitation_signals_json"]),
+        preferences=json.loads(row["preferences_json"]),
+        boundaries_and_taboo=json.loads(row["boundaries_and_taboo_json"]),
+        match_assessment=json.loads(row["match_assessment_json"]),
+        risk_summary=row["risk_summary"],
+        open_questions=json.loads(row["open_questions_json"]),
+        summary=row["summary"],
     )
 
 

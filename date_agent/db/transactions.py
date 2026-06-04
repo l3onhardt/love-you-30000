@@ -10,11 +10,35 @@ UNDO_TABLE_PRIMARY_KEYS = {
     "advice_records": "id",
     "evidence_items": "id",
     "insights": "id",
+    "target_profile": "target_id",
+    "targets": "id",
     "user_profile": "id",
     "user_profile_evidence": "id",
 }
 
 UNDO_TABLE_UPDATE_COLUMNS = {
+    "target_profile": {
+        "identity_json",
+        "relationship_context_json",
+        "communication_style_json",
+        "interest_signals_json",
+        "hesitation_signals_json",
+        "preferences_json",
+        "boundaries_and_taboo_json",
+        "match_assessment_json",
+        "risk_summary",
+        "open_questions_json",
+        "summary",
+        "updated_at",
+    },
+    "targets": {
+        "source",
+        "relationship_stage",
+        "current_strategy",
+        "status",
+        "created_at",
+        "last_active_at",
+    },
     "user_profile": {
         "basic_facts_json",
         "dating_goals_json",

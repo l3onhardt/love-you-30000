@@ -6,7 +6,7 @@ import pytest
 from date_agent.db.connection import connect
 from date_agent.db.migrations import migrate
 from date_agent.db.repositories import Repository
-from date_agent.domain.models import EvidenceItem, Target, UserProfile
+from date_agent.domain.models import EvidenceItem, Target, TargetProfile, UserProfile
 from date_agent.domain.stages import RelationshipStage
 
 
@@ -60,6 +60,19 @@ def test_create_target_creates_profile_row(conn):
     assert isinstance(row["updated_at"], float)
 
 
+def test_get_target_profile_returns_empty_profile_for_new_target(conn):
+    repo = Repository(conn)
+    target = repo.create_target(alias="target-a", source="telegram")
+
+    profile = repo.get_target_profile(target.id)
+
+    assert isinstance(profile, TargetProfile)
+    assert profile.target_id == target.id
+    assert profile.summary == ""
+    assert profile.identity == {}
+    assert profile.interest_signals == []
+
+
 def test_create_target_rejects_duplicate_alias_without_extra_rows(conn):
     repo = Repository(conn)
     repo.create_target(alias="target-a", source="telegram")
@@ -69,6 +82,77 @@ def test_create_target_rejects_duplicate_alias_without_extra_rows(conn):
 
     assert conn.execute("SELECT COUNT(*) FROM targets").fetchone()[0] == 1
     assert conn.execute("SELECT COUNT(*) FROM target_profile").fetchone()[0] == 1
+
+
+def test_update_target_profile_persists_structured_fields(conn):
+    repo = Repository(conn)
+    target = repo.create_target(alias="target-a", source="telegram")
+
+    profile = repo.update_target_profile(
+        target.id,
+        structured_profile={
+            "summary": "She replies warmly but slowly.",
+            "identity": {"source": "Douyin"},
+            "relationship_context": {"how_met": "social media"},
+            "communication_style": ["warm", "short replies"],
+            "interest_signals": ["replied with humor"],
+            "hesitation_signals": ["slow response"],
+            "preferences": {"topics": ["travel", "food"]},
+            "boundaries_and_taboo": ["avoid pressure"],
+            "match_assessment": {"fit": "uncertain"},
+            "risk_summary": "Evidence is thin.",
+            "open_questions": ["What pace is comfortable for her?"],
+            "current_strategy": "Keep rapport light.",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    assert profile.summary == "She replies warmly but slowly."
+    assert profile.identity == {"source": "Douyin"}
+    assert profile.communication_style == ["warm", "short replies"]
+    assert profile.interest_signals == ["replied with humor"]
+    assert profile.hesitation_signals == ["slow response"]
+    assert profile.preferences == {"topics": ["travel", "food"]}
+    assert profile.boundaries_and_taboo == ["avoid pressure"]
+    assert profile.match_assessment == {"fit": "uncertain"}
+    assert profile.risk_summary == "Evidence is thin."
+    assert profile.open_questions == ["What pace is comfortable for her?"]
+
+    loaded_target = repo.get_target(target.id)
+    assert loaded_target.current_strategy == "Keep rapport light."
+
+
+def test_update_target_profile_is_target_scoped(conn):
+    repo = Repository(conn)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+
+    repo.update_target_profile(
+        target_a.id,
+        structured_profile={
+            "summary": "A-only summary.",
+            "identity": {"source": "offline"},
+            "relationship_context": {},
+            "communication_style": [],
+            "interest_signals": ["A signal"],
+            "hesitation_signals": [],
+            "preferences": {},
+            "boundaries_and_taboo": [],
+            "match_assessment": {},
+            "risk_summary": "",
+            "open_questions": [],
+            "current_strategy": "A strategy.",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    profile_a = repo.get_target_profile(target_a.id)
+    profile_b = repo.get_target_profile(target_b.id)
+
+    assert profile_a.summary == "A-only summary."
+    assert profile_a.interest_signals == ["A signal"]
+    assert profile_b.summary == ""
+    assert profile_b.interest_signals == []
 
 
 def test_add_evidence_is_target_scoped(conn):

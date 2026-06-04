@@ -95,6 +95,48 @@ def test_undo_restores_updated_user_profile_intro(conn):
     ]
 
 
+def test_undo_restores_updated_target_profile_and_strategy(conn):
+    repo = Repository(conn)
+    target = repo.create_target("target-a")
+    profile_before = repo.get_target_profile_snapshot(target.id)
+    target_before = repo.get_target_snapshot(target.id)
+
+    with MemoryTransaction(
+        conn,
+        target_id=target.id,
+        transaction_type="target_profile",
+    ) as tx:
+        repo.update_target_profile(
+            target.id,
+            structured_profile={
+                "summary": "She replies warmly but slowly.",
+                "identity": {"source": "Douyin"},
+                "relationship_context": {},
+                "communication_style": [],
+                "interest_signals": ["warm reply"],
+                "hesitation_signals": [],
+                "preferences": {},
+                "boundaries_and_taboo": [],
+                "match_assessment": {},
+                "risk_summary": "",
+                "open_questions": [],
+                "current_strategy": "Keep rapport light.",
+                "evidence_refs": ["current_input"],
+            },
+            commit=False,
+        )
+        tx.record_updated("target_profile", target.id, profile_before)
+        tx.record_updated("targets", target.id, target_before)
+
+    MemoryTransaction(conn, transaction_type="undo").undo_latest()
+
+    profile = repo.get_target_profile(target.id)
+    restored_target = repo.get_target(target.id)
+    assert profile.summary == ""
+    assert profile.interest_signals == []
+    assert restored_target.current_strategy is None
+
+
 def test_context_manager_rollback_on_exception_leaves_no_transaction(conn):
     repo = Repository(conn)
     target = repo.create_target("target-a")

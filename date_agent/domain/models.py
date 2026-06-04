@@ -15,6 +15,22 @@ class Target:
 
 
 @dataclass(frozen=True)
+class TargetProfile:
+    target_id: str
+    identity: dict[str, Any]
+    relationship_context: dict[str, Any]
+    communication_style: Any
+    interest_signals: Any
+    hesitation_signals: Any
+    preferences: dict[str, Any]
+    boundaries_and_taboo: Any
+    match_assessment: dict[str, Any]
+    risk_summary: str
+    open_questions: Any
+    summary: str
+
+
+@dataclass(frozen=True)
 class EvidenceItem:
     id: int
     target_id: str | None

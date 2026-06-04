@@ -5,6 +5,7 @@ from date_agent.agent.context import ContextBuilder
 from date_agent.agent.intent import IntentRouter
 from date_agent.agent.memory_writer import MemoryWriter
 from date_agent.agent.output import AgentOutput
+from date_agent.agent.target_profile_output import validate_target_profile_output
 from date_agent.agent.user_profile_output import validate_user_profile_output
 from date_agent.db.repositories import Repository
 from date_agent.db.transactions import MemoryTransaction
@@ -110,11 +111,21 @@ class AgentRuntime:
             return "No active target. Use /new <alias> to create one, or /use <alias> to switch."
 
         insights = self.repo.list_recent_insights_for_target(active_target.id)
+        profile = self.repo.get_target_profile(active_target.id)
         lines = [
             f"Profile: {active_target.alias}",
             f"Source: {active_target.source or 'unknown'}",
             f"Stage: {active_target.relationship_stage.value}",
             f"Current strategy: {active_target.current_strategy or 'not set'}",
+            "",
+            "Structured profile",
+            profile.summary or "not set",
+            f"Communication style: {self._format_collection(profile.communication_style) if profile.communication_style else 'not set'}",
+            f"Interest signals: {self._format_collection(profile.interest_signals) if profile.interest_signals else 'not set'}",
+            f"Hesitation signals: {self._format_collection(profile.hesitation_signals) if profile.hesitation_signals else 'not set'}",
+            f"Boundaries and taboo: {self._format_collection(profile.boundaries_and_taboo) if profile.boundaries_and_taboo else 'not set'}",
+            f"Risk summary: {profile.risk_summary or 'not set'}",
+            f"Open questions: {self._format_collection(profile.open_questions) if profile.open_questions else 'not set'}",
             "",
             "Recent insights",
         ]
@@ -255,6 +266,8 @@ class AgentRuntime:
 
         recent_evidence = self._recent_evidence(active_target.id)
         evidence_ref_map = self._evidence_ref_map(recent_evidence)
+        allowed_evidence_refs = set(evidence_ref_map)
+        allowed_evidence_refs.add("current_input")
         prompt = self.context_builder.build(
             user_summary=self._user_summary(),
             target_summary=self._target_summary(active_target),
@@ -265,6 +278,13 @@ class AgentRuntime:
             task=task,
         )
         output = self.llm.complete(prompt)
+        target_profile_update = self._extract_target_profile_update(
+            target=active_target,
+            recent_evidence=recent_evidence,
+            current_input=text,
+            task=task,
+            allowed_evidence_refs=allowed_evidence_refs,
+        )
 
         try:
             with MemoryTransaction(
@@ -291,6 +311,26 @@ class AgentRuntime:
                 transaction.record_created(
                     "advice_records", write_result.advice_record_id
                 )
+                if target_profile_update is not None:
+                    target_profile_snapshot = self.repo.get_target_profile_snapshot(
+                        active_target.id
+                    )
+                    target_snapshot = self.repo.get_target_snapshot(active_target.id)
+                    self.repo.update_target_profile(
+                        active_target.id,
+                        structured_profile=target_profile_update,
+                        commit=False,
+                    )
+                    transaction.record_updated(
+                        "target_profile",
+                        active_target.id,
+                        target_profile_snapshot,
+                    )
+                    transaction.record_updated(
+                        "targets",
+                        active_target.id,
+                        target_snapshot,
+                    )
         except Exception:
             raise
 
@@ -314,11 +354,117 @@ class AgentRuntime:
         return text
 
     def _target_summary(self, target: Target) -> str:
-        return (
-            f"对象代号：{target.alias}\n"
-            f"关系阶段：{target.relationship_stage.value}\n"
-            f"当前策略：{target.current_strategy or '暂未设置'}"
+        profile = self.repo.get_target_profile(target.id)
+        lines = [
+            f"对象代号：{target.alias}",
+            f"关系阶段：{target.relationship_stage.value}",
+            f"当前策略：{target.current_strategy or '暂未设置'}",
+        ]
+        if profile.summary:
+            lines.append(f"Profile summary: {profile.summary}")
+        if profile.communication_style:
+            lines.append(
+                "Communication style: "
+                + self._format_collection(profile.communication_style)
+            )
+        if profile.interest_signals:
+            lines.append(
+                "Interest signals: "
+                + self._format_collection(profile.interest_signals)
+            )
+        if profile.hesitation_signals:
+            lines.append(
+                "Hesitation signals: "
+                + self._format_collection(profile.hesitation_signals)
+            )
+        if profile.boundaries_and_taboo:
+            lines.append(
+                "Boundaries and taboo: "
+                + self._format_collection(profile.boundaries_and_taboo)
+            )
+        if profile.risk_summary:
+            lines.append(f"Risk summary: {profile.risk_summary}")
+        return "\n".join(lines)
+
+    def _extract_target_profile_update(
+        self,
+        *,
+        target: Target,
+        recent_evidence: list[EvidenceItem],
+        current_input: str,
+        task: str,
+        allowed_evidence_refs: set[str],
+    ) -> dict[str, object] | None:
+        try:
+            extracted = self.llm.complete_target_profile(
+                self._target_profile_extraction_prompt(
+                    target=target,
+                    recent_evidence=recent_evidence,
+                    current_input=current_input,
+                    task=task,
+                ),
+                allowed_evidence_refs=allowed_evidence_refs,
+            )
+            validate_target_profile_output(
+                extracted,
+                allowed_evidence_refs=allowed_evidence_refs,
+            )
+            return extracted.model_dump()
+        except Exception:
+            return None
+
+    def _target_profile_extraction_prompt(
+        self,
+        *,
+        target: Target,
+        recent_evidence: list[EvidenceItem],
+        current_input: str,
+        task: str,
+    ) -> str:
+        timeline = (
+            "\n".join(
+                f"- timeline_event_{index}: {self._evidence_event_text(evidence)}"
+                for index, evidence in enumerate(recent_evidence, start=1)
+            )
+            or "- None"
         )
+        current_profile = self.repo.get_target_profile(target.id)
+        return f"""
+Update the active target profile using only the visible evidence.
+
+Rules:
+- Active target alias: {target.alias}
+- Task: {task}
+- Use only <timeline> and <current_evidence ref="current_input">.
+- Do not infer private facts, diagnosis, wealth, or intentions beyond evidence.
+- Keep uncertain claims cautious.
+- evidence_refs may only use current_input or timeline_event_N shown below.
+- Return only valid JSON with these fields:
+  summary: string
+  identity: object
+  relationship_context: object
+  communication_style: array of strings
+  interest_signals: array of strings
+  hesitation_signals: array of strings
+  preferences: object
+  boundaries_and_taboo: array of strings
+  match_assessment: object
+  risk_summary: string
+  open_questions: array of strings
+  current_strategy: string or null
+  evidence_refs: array of strings
+
+Existing target profile:
+{current_profile.summary or "No structured profile yet."}
+
+<timeline>
+{timeline}
+</timeline>
+
+<current_evidence ref="current_input">
+{current_input}
+</current_evidence>
+""".strip()
 
     def _user_summary(self) -> str:
         profile = self.repo.get_user_profile()

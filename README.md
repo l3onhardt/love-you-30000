@@ -16,17 +16,21 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
 - Local SQLite database and local evidence storage schema.
 - `/new <alias>` to create and activate a target.
 - `/use <alias>` to switch active targets.
-- `/targets`, `/profile`, `/timeline`, `/undo`, and `/help` for basic target
-  archive management.
+- `/targets`, `/profile`, `/timeline`, `/undo`, and `/help` for target archive
+  management.
 - `/me` for user onboarding: stores a natural self-introduction, extracts a
   structured user profile, keeps the raw intro as evidence, and uses the profile
   in later advice prompts.
-- Target-scoped text evidence, recent target context, advice records, and insights.
+- Target-scoped text evidence, recent target context, advice records, insights,
+  and structured target profiles.
 - OpenAI-compatible chat client configured through `config.yaml`.
 - Strict model output validation before advice and user-profile memory writes.
 - Structured user-profile extraction for basic facts, dating goals,
   communication style, personality patterns, strengths, weaknesses, constraints,
   boundaries, coaching preference, and missing fields.
+- Structured target-profile extraction for identity/context, communication
+  style, interest signals, hesitation signals, preferences, boundaries, match
+  assessment, risk summary, open questions, and current strategy.
 - Evidence-backed inferences with confidence scores.
 - Safe, natural, and progressive draft variants.
 - Automated tests for authorization, persistence rollback, and target isolation.
@@ -68,8 +72,10 @@ She replied: "haha, you are kind of funny." How should I answer?
 8. Send another advice request for target A. The prompt and advice for target A
    should not include target B's history.
 9. Send `/targets`, `/profile`, and `/timeline` to inspect stored target context.
-10. Send `/undo` to revert the latest advice or profile memory write if you want
-    to remove it.
+   `/profile` includes the structured target profile after the first active
+   target message.
+10. Send `/undo` to revert the latest advice, user-profile, or target-profile
+    memory write if you want to remove it.
 
 ## Configuration
 
@@ -102,6 +108,9 @@ The app currently uses the real OpenAI-compatible client:
 - Model facts are displayed in the reply, but structured fact persistence through
   `extracted_facts_json` is not wired yet; raw evidence and target insights are
   persisted separately.
+- Active-target messages run structured target-profile extraction. This is still
+  text-only and depends on evidence visible in the current prompt; screenshot and
+  social-profile image understanding is not wired yet.
 - User voice samples are collected from `/me` input and included through the
   profile summary. The app does not yet run a dedicated style-learning or
   voice-imitation algorithm.
