@@ -9,6 +9,9 @@ from date_agent.config import LlmConfig
 from date_agent.llm.client import OpenAiCompatibleClient, parse_agent_output_json
 
 
+DEFAULT_CONTENT = object()
+
+
 def valid_payload():
     return {
         "facts": [],
@@ -48,23 +51,26 @@ def test_parse_agent_output_json_raises_for_schema_invalid_json():
 
 
 class FakeCompletions:
-    def __init__(self):
+    def __init__(self, content=DEFAULT_CONTENT):
         self.kwargs = None
+        self.content = (
+            json.dumps(valid_payload()) if content is DEFAULT_CONTENT else content
+        )
 
     def create(self, **kwargs):
         self.kwargs = kwargs
         return SimpleNamespace(
             choices=[
                 SimpleNamespace(
-                    message=SimpleNamespace(content=json.dumps(valid_payload()))
+                    message=SimpleNamespace(content=self.content)
                 )
             ]
         )
 
 
 class FakeOpenAiSdkClient:
-    def __init__(self):
-        self.completions = FakeCompletions()
+    def __init__(self, content=DEFAULT_CONTENT):
+        self.completions = FakeCompletions(content)
         self.chat = SimpleNamespace(completions=self.completions)
 
 
@@ -91,4 +97,48 @@ def test_openai_compatible_client_completes_with_chat_completion():
             {"role": "user", "content": "reply to this"},
         ],
         "temperature": 0.4,
+    }
+
+
+@pytest.mark.parametrize("content", [None, "", "   "])
+def test_openai_compatible_client_rejects_empty_message_content(content):
+    sdk_client = FakeOpenAiSdkClient(content)
+    config = LlmConfig(model="test-model")
+    client = OpenAiCompatibleClient(config, client=sdk_client)
+
+    with pytest.raises(ValueError, match="(?i)(empty|LLM)"):
+        client.complete("reply to this")
+
+
+def test_openai_compatible_client_requires_api_key_without_injected_client(monkeypatch):
+    def fail_if_sdk_is_constructed(**kwargs):
+        raise AssertionError("OpenAI constructor should not run without an API key")
+
+    monkeypatch.setattr("date_agent.llm.client.OpenAI", fail_if_sdk_is_constructed)
+    config = LlmConfig(model="test-model", api_key=None, api_key_env="TEST_API_KEY")
+
+    with pytest.raises(ValueError, match="TEST_API_KEY"):
+        OpenAiCompatibleClient(config)
+
+
+def test_openai_compatible_client_passes_api_key_and_base_url_to_sdk(monkeypatch):
+    captured_kwargs = {}
+
+    class FakeOpenAI:
+        def __init__(self, **kwargs):
+            captured_kwargs.update(kwargs)
+
+    monkeypatch.setattr("date_agent.llm.client.OpenAI", FakeOpenAI)
+    config = LlmConfig(
+        model="test-model",
+        base_url="https://example.test/v1",
+        api_key="test-key",
+    )
+
+    client = OpenAiCompatibleClient(config)
+
+    assert isinstance(client.client, FakeOpenAI)
+    assert captured_kwargs == {
+        "api_key": "test-key",
+        "base_url": "https://example.test/v1",
     }
