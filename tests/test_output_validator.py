@@ -68,22 +68,130 @@ def test_confidence_must_be_between_zero_and_one(confidence):
         )
 
 
-def test_unresolved_target_rejects_new_events():
+@pytest.mark.parametrize("confidence", [0.0, 1.0])
+def test_confidence_allows_boundary_values(confidence):
     output = AgentOutput.model_validate(
-        valid_output_payload(memory_patch={"new_events": [{"kind": "reply"}]})
+        valid_output_payload(
+            inferences=[
+                {
+                    "claim": "She left the scheduling window open.",
+                    "confidence": confidence,
+                    "evidence_refs": ["current_input"],
+                }
+            ]
+        )
     )
 
-    with pytest.raises(ValueError, match="target events"):
+    validate_agent_output(output, target_resolved=True)
+
+
+def test_unresolved_target_rejects_updated_stage():
+    output = AgentOutput.model_validate(
+        valid_output_payload(memory_patch={"updated_stage": "warming"})
+    )
+
+    with pytest.raises(ValueError, match="target|stage"):
         validate_agent_output(output, target_resolved=False)
 
 
-def test_unresolved_target_rejects_new_insights():
-    output = AgentOutput.model_validate(
-        valid_output_payload(memory_patch={"new_insights": [{"text": "She prefers weekdays."}]})
+@pytest.mark.parametrize("pending_feedback", ["false", "yes", 0, 1])
+def test_pending_feedback_must_be_strict_bool(pending_feedback):
+    with pytest.raises(ValidationError):
+        AgentOutput.model_validate(
+            valid_output_payload(memory_patch={"pending_feedback": pending_feedback})
+        )
+
+
+def test_top_level_extra_field_is_rejected():
+    payload = valid_output_payload(extra_field="unexpected")
+
+    with pytest.raises(ValidationError):
+        AgentOutput.model_validate(payload)
+
+
+def test_nested_extra_field_is_rejected():
+    payload = valid_output_payload(
+        facts=[
+            {
+                "text": "She said next week is easier.",
+                "evidence_ref": "current_input",
+                "extra_field": "unexpected",
+            }
+        ]
     )
 
-    with pytest.raises(ValueError, match="target insights"):
-        validate_agent_output(output, target_resolved=False)
+    with pytest.raises(ValidationError):
+        AgentOutput.model_validate(payload)
+
+
+def test_fact_evidence_ref_must_be_non_empty():
+    payload = valid_output_payload(
+        facts=[{"text": "She said next week is easier.", "evidence_ref": ""}]
+    )
+
+    with pytest.raises(ValidationError):
+        AgentOutput.model_validate(payload)
+
+
+@pytest.mark.parametrize("evidence_ref", ["", "   "])
+def test_inference_evidence_refs_must_be_non_empty(evidence_ref):
+    with pytest.raises(ValidationError):
+        AgentOutput.model_validate(
+            valid_output_payload(
+                inferences=[
+                    {
+                        "claim": "She left the scheduling window open.",
+                        "confidence": 0.66,
+                        "evidence_refs": [evidence_ref],
+                    }
+                ]
+            )
+        )
+
+
+def test_inference_claim_must_be_non_empty():
+    with pytest.raises(ValidationError):
+        AgentOutput.model_validate(
+            valid_output_payload(
+                inferences=[
+                    {
+                        "claim": "",
+                        "confidence": 0.66,
+                        "evidence_refs": ["current_input"],
+                    }
+                ]
+            )
+        )
+
+
+@pytest.mark.parametrize("safe_draft", ["", "   "])
+def test_drafts_must_be_non_empty(safe_draft):
+    with pytest.raises(ValidationError):
+        AgentOutput.model_validate(
+            valid_output_payload(
+                drafts={
+                    "safe": safe_draft,
+                    "natural": "All good, get through this week first.",
+                    "progressive": "Then I will ask again when next week feels lighter.",
+                }
+            )
+        )
+
+
+def test_new_events_are_not_supported_until_structured_contract_exists():
+    output = AgentOutput.model_validate(valid_output_payload(memory_patch={"new_events": [{}]}))
+
+    with pytest.raises(ValueError, match="structured|unsupported|not yet supported"):
+        validate_agent_output(output, target_resolved=True)
+
+
+def test_new_insights_are_not_supported_until_structured_contract_exists():
+    output = AgentOutput.model_validate(
+        valid_output_payload(memory_patch={"new_insights": [{}]})
+    )
+
+    with pytest.raises(ValueError, match="structured|unsupported|not yet supported"):
+        validate_agent_output(output, target_resolved=True)
 
 
 def test_fake_llm_client_records_prompts_and_returns_configured_output():
