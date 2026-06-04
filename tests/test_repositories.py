@@ -1,3 +1,5 @@
+import sqlite3
+
 import pytest
 
 from date_agent.db.connection import connect
@@ -34,10 +36,38 @@ def test_create_and_switch_targets(tmp_path):
         assert isinstance(loaded, Target)
         assert loaded.alias == "target-a"
         assert loaded.source == "telegram"
-        assert loaded.relationship_stage == RelationshipStage.UNKNOWN
+        assert loaded.relationship_stage is RelationshipStage.UNKNOWN
         assert loaded.status == "active"
     finally:
         conn.close()
+
+
+def test_create_target_creates_profile_row(conn):
+    repo = Repository(conn)
+
+    target = repo.create_target(alias="target-a", source="telegram")
+
+    row = conn.execute(
+        """
+        SELECT updated_at
+        FROM target_profile
+        WHERE target_id = ?
+        """,
+        (target.id,),
+    ).fetchone()
+    assert row is not None
+    assert isinstance(row["updated_at"], float)
+
+
+def test_create_target_rejects_duplicate_alias_without_extra_rows(conn):
+    repo = Repository(conn)
+    repo.create_target(alias="target-a", source="telegram")
+
+    with pytest.raises(sqlite3.IntegrityError):
+        repo.create_target(alias="target-a", source="telegram")
+
+    assert conn.execute("SELECT COUNT(*) FROM targets").fetchone()[0] == 1
+    assert conn.execute("SELECT COUNT(*) FROM target_profile").fetchone()[0] == 1
 
 
 def test_add_evidence_is_target_scoped(conn):
@@ -106,6 +136,16 @@ def test_set_active_target_can_clear_active_target(conn):
     repo.set_active_target(user_id, None)
 
     assert repo.get_active_target(user_id) is None
+
+
+def test_set_active_target_raises_key_error_for_missing_telegram_user(conn):
+    repo = Repository(conn)
+    target = repo.create_target(alias="target-a")
+
+    with pytest.raises(KeyError) as exc_info:
+        repo.set_active_target(123, target.id)
+
+    assert exc_info.value.args == (123,)
 
 
 def test_get_target_raises_key_error_for_missing_target(conn):

@@ -1,12 +1,14 @@
 from dataclasses import dataclass
 
+from date_agent.domain.stages import RelationshipStage
+
 
 @dataclass(frozen=True)
 class Target:
     id: str
     alias: str
     source: str | None
-    relationship_stage: str
+    relationship_stage: RelationshipStage
     current_strategy: str | None
     status: str
 

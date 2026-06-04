@@ -98,7 +98,7 @@ class Repository:
 
     def set_active_target(self, telegram_user_id: int, target_id: str | None) -> None:
         now = time.time()
-        self.conn.execute(
+        cur = self.conn.execute(
             """
             UPDATE telegram_users
             SET active_target_id = ?, updated_at = ?
@@ -106,6 +106,9 @@ class Repository:
             """,
             (target_id, now, telegram_user_id),
         )
+        if cur.rowcount == 0:
+            self.conn.rollback()
+            raise KeyError(telegram_user_id)
         self.conn.commit()
 
     def get_active_target(self, telegram_user_id: int) -> Target | None:
@@ -186,7 +189,7 @@ def _target_from_row(row: sqlite3.Row) -> Target:
         id=row["id"],
         alias=row["alias"],
         source=row["source"],
-        relationship_stage=row["relationship_stage"],
+        relationship_stage=RelationshipStage(row["relationship_stage"]),
         current_strategy=row["current_strategy"],
         status=row["status"],
     )
