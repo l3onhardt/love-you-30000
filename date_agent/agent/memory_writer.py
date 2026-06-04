@@ -10,16 +10,39 @@ class MemoryWriter:
         self.conn = conn
 
     def write_advice(
-        self, *, target_id: str, trigger_evidence_id: int, output: AgentOutput
+        self,
+        *,
+        target_id: str,
+        trigger_evidence_id: int,
+        output: AgentOutput,
+        evidence_ref_map: dict[str, int] | None = None,
     ) -> None:
         validate_agent_output(output, target_resolved=True)
         if self.conn.in_transaction:
             raise RuntimeError("Cannot write advice inside an active sqlite transaction")
 
+        ref_map = dict(evidence_ref_map or {})
+        ref_map["current_input"] = trigger_evidence_id
         now = time.time()
         try:
             self.conn.execute("BEGIN")
-            for inference in output.inferences:
+            self._require_evidence_for_target(
+                target_id=target_id,
+                evidence_id=trigger_evidence_id,
+                label="trigger evidence",
+            )
+            resolved_inferences = [
+                (
+                    inference,
+                    self._resolve_evidence_refs(
+                        inference.evidence_refs,
+                        target_id=target_id,
+                        evidence_ref_map=ref_map,
+                    ),
+                )
+                for inference in output.inferences
+            ]
+            for inference, evidence_ids in resolved_inferences:
                 self.conn.execute(
                     """
                     INSERT INTO insights(
@@ -38,7 +61,7 @@ class MemoryWriter:
                         target_id,
                         inference.claim,
                         inference.confidence,
-                        json.dumps(inference.evidence_refs),
+                        json.dumps(evidence_ids),
                         now,
                         now,
                     ),
@@ -74,3 +97,49 @@ class MemoryWriter:
         except Exception:
             self.conn.rollback()
             raise
+
+    def _resolve_evidence_refs(
+        self,
+        refs: list[str],
+        *,
+        target_id: str,
+        evidence_ref_map: dict[str, int],
+    ) -> list[int]:
+        evidence_ids: list[int] = []
+        for ref in refs:
+            evidence_id = self._resolve_evidence_ref(ref, evidence_ref_map)
+            self._require_evidence_for_target(
+                target_id=target_id,
+                evidence_id=evidence_id,
+                label=f"evidence ref {ref!r}",
+            )
+            evidence_ids.append(evidence_id)
+        return evidence_ids
+
+    def _resolve_evidence_ref(
+        self, ref: str, evidence_ref_map: dict[str, int]
+    ) -> int:
+        if ref in evidence_ref_map:
+            evidence_id = evidence_ref_map[ref]
+            if isinstance(evidence_id, bool) or not isinstance(evidence_id, int):
+                raise ValueError(f"evidence ref {ref!r} maps to an invalid evidence id")
+            return evidence_id
+        if ref.isdigit():
+            return int(ref)
+        raise ValueError(f"Unknown evidence ref: {ref}")
+
+    def _require_evidence_for_target(
+        self, *, target_id: str, evidence_id: int, label: str
+    ) -> None:
+        row = self.conn.execute(
+            """
+            SELECT 1
+            FROM evidence_items
+            WHERE id = ? AND target_id = ?
+            """,
+            (evidence_id, target_id),
+        ).fetchone()
+        if row is None:
+            raise ValueError(
+                f"{label} {evidence_id} does not belong to target {target_id}"
+            )

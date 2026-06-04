@@ -12,12 +12,14 @@ from date_agent.db.repositories import Repository
 
 def valid_output_payload():
     return {
-        "facts": [{"text": "She said next week is easier.", "evidence_ref": "1"}],
+        "facts": [
+            {"text": "She said next week is easier.", "evidence_ref": "current_input"}
+        ],
         "inferences": [
             {
                 "claim": "She left the scheduling window open.",
                 "confidence": 0.66,
-                "evidence_refs": ["1"],
+                "evidence_refs": ["current_input"],
             }
         ],
         "risk_for_user": ["Do not over-push."],
@@ -55,10 +57,8 @@ def target_with_evidence(tmp_path):
         conn.close()
 
 
-def _valid_output_for_evidence(evidence_id: int) -> AgentOutput:
+def _valid_output() -> AgentOutput:
     payload = valid_output_payload()
-    payload["facts"][0]["evidence_ref"] = str(evidence_id)
-    payload["inferences"][0]["evidence_refs"] = [str(evidence_id)]
     return AgentOutput.model_validate(payload)
 
 
@@ -68,7 +68,7 @@ def _table_count(conn: sqlite3.Connection, table: str) -> int:
 
 def test_memory_writer_persists_advice_and_insight(target_with_evidence):
     conn, target, evidence = target_with_evidence
-    output = _valid_output_for_evidence(evidence.id)
+    output = _valid_output()
 
     writer = MemoryWriter(conn)
     writer.write_advice(
@@ -83,7 +83,7 @@ def test_memory_writer_persists_advice_and_insight(target_with_evidence):
 
 def test_memory_writer_persists_advice_fields(target_with_evidence):
     conn, target, evidence = target_with_evidence
-    output = _valid_output_for_evidence(evidence.id)
+    output = _valid_output()
 
     MemoryWriter(conn).write_advice(
         target_id=target.id, trigger_evidence_id=evidence.id, output=output
@@ -113,7 +113,7 @@ def test_memory_writer_persists_advice_fields(target_with_evidence):
 
 def test_memory_writer_persists_target_insight_fields(target_with_evidence):
     conn, target, evidence = target_with_evidence
-    output = _valid_output_for_evidence(evidence.id)
+    output = _valid_output()
 
     MemoryWriter(conn).write_advice(
         target_id=target.id, trigger_evidence_id=evidence.id, output=output
@@ -136,8 +136,178 @@ def test_memory_writer_persists_target_insight_fields(target_with_evidence):
     assert row["subject_id"] == target.id
     assert row["claim"] == inference.claim
     assert row["confidence"] == inference.confidence
-    assert json.loads(row["evidence_ids_json"]) == inference.evidence_refs
+    assert json.loads(row["evidence_ids_json"]) == [evidence.id]
     assert row["status"] == "active"
+
+
+def test_memory_writer_maps_current_input_to_trigger_evidence_id(target_with_evidence):
+    conn, target, evidence = target_with_evidence
+    output = AgentOutput.model_validate(valid_output_payload())
+
+    MemoryWriter(conn).write_advice(
+        target_id=target.id, trigger_evidence_id=evidence.id, output=output
+    )
+
+    row = conn.execute("SELECT evidence_ids_json FROM insights").fetchone()
+    assert json.loads(row["evidence_ids_json"]) == [evidence.id]
+
+
+def test_memory_writer_uses_supplied_evidence_ref_map(target_with_evidence):
+    conn, target, evidence = target_with_evidence
+    repo = Repository(conn)
+    timeline_evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="Earlier timeline event.",
+    )
+    payload = valid_output_payload()
+    payload["inferences"][0]["evidence_refs"] = ["timeline_event_1", "current_input"]
+    output = AgentOutput.model_validate(payload)
+
+    MemoryWriter(conn).write_advice(
+        target_id=target.id,
+        trigger_evidence_id=evidence.id,
+        output=output,
+        evidence_ref_map={"timeline_event_1": timeline_evidence.id},
+    )
+
+    row = conn.execute("SELECT evidence_ids_json FROM insights").fetchone()
+    assert json.loads(row["evidence_ids_json"]) == [timeline_evidence.id, evidence.id]
+
+
+def test_memory_writer_accepts_numeric_ref_when_evidence_belongs_to_target(
+    target_with_evidence,
+):
+    conn, target, evidence = target_with_evidence
+    payload = valid_output_payload()
+    payload["facts"][0]["evidence_ref"] = str(evidence.id)
+    payload["inferences"][0]["evidence_refs"] = [str(evidence.id)]
+    output = AgentOutput.model_validate(payload)
+
+    MemoryWriter(conn).write_advice(
+        target_id=target.id, trigger_evidence_id=evidence.id, output=output
+    )
+
+    row = conn.execute("SELECT evidence_ids_json FROM insights").fetchone()
+    assert json.loads(row["evidence_ids_json"]) == [evidence.id]
+
+
+def test_memory_writer_rejects_unknown_evidence_ref_and_rolls_back(
+    target_with_evidence,
+):
+    conn, target, evidence = target_with_evidence
+    payload = valid_output_payload()
+    payload["inferences"][0]["evidence_refs"] = ["timeline_event_9"]
+    output = AgentOutput.model_validate(payload)
+
+    with pytest.raises(ValueError, match="evidence ref"):
+        MemoryWriter(conn).write_advice(
+            target_id=target.id, trigger_evidence_id=evidence.id, output=output
+        )
+
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "insights") == 0
+    assert conn.in_transaction is False
+
+
+def test_memory_writer_rejects_trigger_evidence_from_another_target(
+    target_with_evidence,
+):
+    conn, target, _evidence = target_with_evidence
+    repo = Repository(conn)
+    other_target = repo.create_target("target-b")
+    other_evidence = repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="Other target message.",
+    )
+    output = AgentOutput.model_validate(valid_output_payload())
+
+    with pytest.raises(ValueError, match="trigger evidence"):
+        MemoryWriter(conn).write_advice(
+            target_id=target.id, trigger_evidence_id=other_evidence.id, output=output
+        )
+
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "insights") == 0
+    assert conn.in_transaction is False
+
+
+def test_memory_writer_rejects_mapped_evidence_from_another_target(
+    target_with_evidence,
+):
+    conn, target, evidence = target_with_evidence
+    repo = Repository(conn)
+    other_target = repo.create_target("target-b")
+    other_evidence = repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="Other target timeline.",
+    )
+    payload = valid_output_payload()
+    payload["inferences"][0]["evidence_refs"] = ["timeline_event_1"]
+    output = AgentOutput.model_validate(payload)
+
+    with pytest.raises(ValueError, match="target"):
+        MemoryWriter(conn).write_advice(
+            target_id=target.id,
+            trigger_evidence_id=evidence.id,
+            output=output,
+            evidence_ref_map={"timeline_event_1": other_evidence.id},
+        )
+
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "insights") == 0
+    assert conn.in_transaction is False
+
+
+def test_memory_writer_persists_multiple_inferences(target_with_evidence):
+    conn, target, evidence = target_with_evidence
+    repo = Repository(conn)
+    timeline_evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She also kept a softer tone.",
+    )
+    payload = valid_output_payload()
+    payload["inferences"] = [
+        {
+            "claim": "She left the scheduling window open.",
+            "confidence": 0.66,
+            "evidence_refs": ["current_input"],
+        },
+        {
+            "claim": "She is still engaged enough to continue lightly.",
+            "confidence": 0.52,
+            "evidence_refs": ["timeline_event_1", "current_input"],
+        },
+    ]
+    output = AgentOutput.model_validate(payload)
+
+    MemoryWriter(conn).write_advice(
+        target_id=target.id,
+        trigger_evidence_id=evidence.id,
+        output=output,
+        evidence_ref_map={"timeline_event_1": timeline_evidence.id},
+    )
+
+    rows = conn.execute(
+        """
+        SELECT claim, confidence, evidence_ids_json
+        FROM insights
+        ORDER BY id
+        """
+    ).fetchall()
+    assert len(rows) == 2
+    assert rows[0]["claim"] == "She left the scheduling window open."
+    assert rows[0]["confidence"] == 0.66
+    assert json.loads(rows[0]["evidence_ids_json"]) == [evidence.id]
+    assert rows[1]["claim"] == "She is still engaged enough to continue lightly."
+    assert rows[1]["confidence"] == 0.52
+    assert json.loads(rows[1]["evidence_ids_json"]) == [
+        timeline_evidence.id,
+        evidence.id,
+    ]
 
 
 def test_memory_writer_rejects_inference_without_evidence_and_writes_nothing(
@@ -156,21 +326,47 @@ def test_memory_writer_rejects_inference_without_evidence_and_writes_nothing(
 
     assert _table_count(conn, "advice_records") == 0
     assert _table_count(conn, "insights") == 0
+    assert conn.in_transaction is False
 
 
 def test_memory_writer_rolls_back_insights_when_advice_insert_fails(
     target_with_evidence,
 ):
     conn, target, evidence = target_with_evidence
-    output = _valid_output_for_evidence(evidence.id)
+    output = _valid_output()
+    conn.execute(
+        """
+        CREATE TRIGGER fail_advice_insert
+        BEFORE INSERT ON advice_records
+        BEGIN
+          SELECT RAISE(FAIL, 'advice insert failed');
+        END
+        """
+    )
+    conn.commit()
 
     with pytest.raises(sqlite3.IntegrityError):
         MemoryWriter(conn).write_advice(
             target_id=target.id,
-            trigger_evidence_id=evidence.id + 999,
+            trigger_evidence_id=evidence.id,
             output=output,
         )
 
     assert _table_count(conn, "advice_records") == 0
     assert _table_count(conn, "insights") == 0
     assert conn.in_transaction is False
+
+
+def test_memory_writer_rejects_active_sqlite_transaction(target_with_evidence):
+    conn, target, evidence = target_with_evidence
+    output = _valid_output()
+    conn.execute("BEGIN")
+
+    try:
+        with pytest.raises(RuntimeError, match="active sqlite transaction"):
+            MemoryWriter(conn).write_advice(
+                target_id=target.id, trigger_evidence_id=evidence.id, output=output
+            )
+        assert conn.in_transaction is True
+    finally:
+        conn.rollback()
