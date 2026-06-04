@@ -3,6 +3,10 @@ from .models import NormalizedUpdate
 
 class TelegramGateway:
     def __init__(self, allowed_user_ids: list[int]):
+        for user_id in allowed_user_ids:
+            if type(user_id) is not int:
+                raise ValueError("allowed_user_ids must contain only integers")
+
         self.allowed_user_ids = set(allowed_user_ids)
 
     def authorize(self, update: NormalizedUpdate) -> None:

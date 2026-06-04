@@ -1,11 +1,11 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, StrictInt
 
 
 class NormalizedUpdate(BaseModel):
-    update_id: int
-    telegram_user_id: int
-    chat_id: int
-    message_id: int
+    update_id: StrictInt
+    telegram_user_id: StrictInt
+    chat_id: StrictInt
+    message_id: StrictInt
     message_type: str
     text: str | None = None
     caption: str | None = None
