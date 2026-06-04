@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS telegram_users (
   telegram_user_id INTEGER PRIMARY KEY,
   allowed INTEGER NOT NULL DEFAULT 0,
-  active_target_id TEXT,
+  active_target_id TEXT REFERENCES targets(id) ON DELETE SET NULL,
   onboarding_state TEXT,
   created_at REAL NOT NULL,
   updated_at REAL NOT NULL
@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS telegram_users (
 
 CREATE TABLE IF NOT EXISTS telegram_updates (
   update_id INTEGER PRIMARY KEY,
-  telegram_user_id INTEGER,
+  telegram_user_id INTEGER REFERENCES telegram_users(telegram_user_id) ON DELETE SET NULL,
   chat_id INTEGER,
   message_id INTEGER,
   message_type TEXT NOT NULL,
@@ -166,3 +166,9 @@ CREATE TABLE IF NOT EXISTS memory_summaries (
 CREATE INDEX IF NOT EXISTS idx_evidence_target_created ON evidence_items(target_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_events_target_time ON interaction_events(target_id, event_time DESC);
 CREATE INDEX IF NOT EXISTS idx_insights_subject ON insights(subject_type, subject_id, status);
+CREATE INDEX IF NOT EXISTS idx_advice_target_created ON advice_records(target_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_advice_trigger_evidence ON advice_records(trigger_evidence_id);
+CREATE INDEX IF NOT EXISTS idx_advice_outcome_evidence ON advice_records(outcome_evidence_id);
+CREATE INDEX IF NOT EXISTS idx_memory_transactions_update ON memory_transactions(telegram_update_id);
+CREATE INDEX IF NOT EXISTS idx_memory_transactions_target_created ON memory_transactions(target_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_telegram_updates_user_received ON telegram_updates(telegram_user_id, received_at DESC);
