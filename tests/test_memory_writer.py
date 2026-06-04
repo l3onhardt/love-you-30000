@@ -200,7 +200,7 @@ def test_memory_writer_can_join_existing_transaction_when_commit_false(
     assert _table_count(conn, "insights") == 0
 
 
-def test_memory_writer_accepts_numeric_ref_when_evidence_belongs_to_target(
+def test_memory_writer_rejects_numeric_ref_not_exposed_in_prompt(
     target_with_evidence,
 ):
     conn, target, evidence = target_with_evidence
@@ -209,12 +209,60 @@ def test_memory_writer_accepts_numeric_ref_when_evidence_belongs_to_target(
     payload["inferences"][0]["evidence_refs"] = [str(evidence.id)]
     output = AgentOutput.model_validate(payload)
 
-    MemoryWriter(conn).write_advice(
-        target_id=target.id, trigger_evidence_id=evidence.id, output=output
-    )
+    with pytest.raises(ValueError, match="Unknown evidence ref"):
+        MemoryWriter(conn).write_advice(
+            target_id=target.id, trigger_evidence_id=evidence.id, output=output
+        )
 
-    row = conn.execute("SELECT evidence_ids_json FROM insights").fetchone()
-    assert json.loads(row["evidence_ids_json"]) == [evidence.id]
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "insights") == 0
+    assert conn.in_transaction is False
+
+
+def test_memory_writer_rejects_unknown_fact_evidence_ref_and_rolls_back(
+    target_with_evidence,
+):
+    conn, target, evidence = target_with_evidence
+    payload = valid_output_payload()
+    payload["facts"][0]["evidence_ref"] = "not_in_prompt"
+    output = AgentOutput.model_validate(payload)
+
+    with pytest.raises(ValueError, match="Unknown evidence ref"):
+        MemoryWriter(conn).write_advice(
+            target_id=target.id, trigger_evidence_id=evidence.id, output=output
+        )
+
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "insights") == 0
+    assert conn.in_transaction is False
+
+
+def test_memory_writer_rejects_fact_ref_mapped_to_another_target(
+    target_with_evidence,
+):
+    conn, target, evidence = target_with_evidence
+    repo = Repository(conn)
+    other_target = repo.create_target("target-b")
+    other_evidence = repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="Other target timeline.",
+    )
+    payload = valid_output_payload()
+    payload["facts"][0]["evidence_ref"] = "timeline_event_1"
+    output = AgentOutput.model_validate(payload)
+
+    with pytest.raises(ValueError, match="target"):
+        MemoryWriter(conn).write_advice(
+            target_id=target.id,
+            trigger_evidence_id=evidence.id,
+            output=output,
+            evidence_ref_map={"timeline_event_1": other_evidence.id},
+        )
+
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "insights") == 0
+    assert conn.in_transaction is False
 
 
 def test_memory_writer_rejects_unknown_evidence_ref_and_rolls_back(

@@ -99,6 +99,19 @@ async def test_handle_text_rejects_unauthorized_user_without_runtime_call():
 
 
 @pytest.mark.asyncio
+async def test_handle_text_ignores_non_private_chat_without_runtime_call():
+    runtime = RecordingRuntime()
+    gateway = TelegramGateway(allowed_user_ids=[123])
+    update = FakeUpdate(telegram_user_id=123, text="hi", chat_type="group")
+    context = FakeContext(runtime, gateway)
+
+    await handle_text(update, context)
+
+    assert runtime.calls == []
+    assert update.message.replies == []
+
+
+@pytest.mark.asyncio
 async def test_handle_text_runtime_failure_replies_with_fixed_message():
     runtime = RaisingRuntime()
     gateway = TelegramGateway(allowed_user_ids=[123])

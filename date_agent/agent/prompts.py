@@ -35,8 +35,8 @@ Return only valid JSON with this exact top-level structure:
   }
 }
 Each inference requires non-empty evidence_refs and confidence between 0 and 1.
-new_events and new_insights must contain structured objects accepted by the validator.
-updated_stage may be a string or null.
+new_events and new_insights must be empty arrays in v0.1.
+updated_stage must be null in v0.1.
 pending_feedback must be boolean.
 Use only evidence refs present in the prompt.
 """.strip()

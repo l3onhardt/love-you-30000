@@ -55,5 +55,7 @@ def validate_agent_output(output: AgentOutput, *, target_resolved: bool) -> None
         raise ValueError("structured target events are not yet supported")
     if output.memory_patch.new_insights:
         raise ValueError("structured target insights are not yet supported")
-    if output.memory_patch.updated_stage is not None and not target_resolved:
-        raise ValueError("Cannot write target stage without resolved target")
+    if output.memory_patch.updated_stage is not None:
+        if not target_resolved:
+            raise ValueError("Cannot write target stage without resolved target")
+        raise ValueError("updated_stage is not yet supported")

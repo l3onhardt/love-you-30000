@@ -59,6 +59,31 @@ storage:
         load_config(config_path)
 
 
+@pytest.mark.parametrize("allowed_user_ids", ["[]", "[123, 456]"])
+def test_load_config_requires_exactly_one_allowed_user_id(
+    tmp_path, monkeypatch, allowed_user_ids
+):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        f"""
+telegram:
+  bot_token: test-token
+  allowed_user_ids: {allowed_user_ids}
+llm:
+  provider: openai-compatible
+  api_key_env: DATE_AGENT_API_KEY
+  model: test-model
+storage:
+  data_dir: ./data
+""",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("DATE_AGENT_API_KEY", "secret")
+
+    with pytest.raises(ValueError, match="exactly one"):
+        load_config(config_path)
+
+
 def test_resolve_data_dir_expands_home(monkeypatch):
     monkeypatch.setenv("USERPROFILE", "C:/Users/example")
 

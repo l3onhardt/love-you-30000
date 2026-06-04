@@ -40,6 +40,12 @@ def test_rejects_bool_allowed_user_id():
         TelegramGateway(allowed_user_ids=[True])
 
 
+@pytest.mark.parametrize("allowed_user_ids", [[], [123, 456]])
+def test_rejects_non_single_operator_whitelist(allowed_user_ids):
+    with pytest.raises(ValueError, match="exactly one"):
+        TelegramGateway(allowed_user_ids=allowed_user_ids)
+
+
 def test_normalized_update_rejects_coerced_telegram_user_id():
     with pytest.raises(ValidationError):
         NormalizedUpdate(

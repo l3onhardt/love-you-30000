@@ -65,6 +65,16 @@ class MemoryWriter:
             evidence_id=trigger_evidence_id,
             label="trigger evidence",
         )
+        for fact in output.facts:
+            evidence_id = self._resolve_evidence_ref(
+                fact.evidence_ref, evidence_ref_map
+            )
+            self._require_evidence_for_target(
+                target_id=target_id,
+                evidence_id=evidence_id,
+                label=f"fact evidence ref {fact.evidence_ref!r}",
+            )
+
         resolved_inferences = [
             (
                 inference,
@@ -154,8 +164,6 @@ class MemoryWriter:
             if isinstance(evidence_id, bool) or not isinstance(evidence_id, int):
                 raise ValueError(f"evidence ref {ref!r} maps to an invalid evidence id")
             return evidence_id
-        if ref.isdigit():
-            return int(ref)
         raise ValueError(f"Unknown evidence ref: {ref}")
 
     def _require_evidence_for_target(

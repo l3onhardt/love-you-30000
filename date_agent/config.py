@@ -3,13 +3,20 @@ import os
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt, field_validator
 
 
 class TelegramConfig(BaseModel):
     bot_token: str
-    allowed_user_ids: list[int]
+    allowed_user_ids: list[StrictInt]
     mode: Literal["polling"] = "polling"
+
+    @field_validator("allowed_user_ids")
+    @classmethod
+    def require_single_operator(cls, value: list[int]) -> list[int]:
+        if len(value) != 1:
+            raise ValueError("allowed_user_ids must contain exactly one Telegram user ID")
+        return value
 
 
 class LlmConfig(BaseModel):

@@ -100,6 +100,15 @@ def test_unresolved_target_rejects_updated_stage():
         validate_agent_output(output, target_resolved=False)
 
 
+def test_updated_stage_is_not_supported_until_stage_writer_exists():
+    output = AgentOutput.model_validate(
+        valid_output_payload(memory_patch=valid_memory_patch(updated_stage="warming"))
+    )
+
+    with pytest.raises(ValueError, match="updated_stage|not yet supported"):
+        validate_agent_output(output, target_resolved=True)
+
+
 @pytest.mark.parametrize("pending_feedback", ["false", "yes", 0, 1])
 def test_pending_feedback_must_be_strict_bool(pending_feedback):
     with pytest.raises(ValidationError):

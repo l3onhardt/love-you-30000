@@ -134,11 +134,8 @@ def test_output_contract_declares_precise_json_fields_and_constraints():
     assert '"new_insights": ["string"]' not in OUTPUT_CONTRACT
     assert '"updated_stage": null' in OUTPUT_CONTRACT
     assert '"updated_stage": "string or null"' not in OUTPUT_CONTRACT
-    assert "updated_stage may be a string or null" in OUTPUT_CONTRACT
+    assert "updated_stage must be null in v0.1" in OUTPUT_CONTRACT
     assert '"pending_feedback": true' in OUTPUT_CONTRACT
     assert '"pending_feedback": ["string"]' not in OUTPUT_CONTRACT
     assert "pending_feedback must be boolean" in OUTPUT_CONTRACT
-    assert (
-        "new_events and new_insights must contain structured objects accepted by the validator"
-        in OUTPUT_CONTRACT
-    )
+    assert "new_events and new_insights must be empty arrays in v0.1" in OUTPUT_CONTRACT
