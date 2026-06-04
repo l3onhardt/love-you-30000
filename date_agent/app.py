@@ -7,7 +7,14 @@ from date_agent.db.connection import connect
 from date_agent.db.migrations import migrate
 from date_agent.llm.fake import FakeLlmClient
 from date_agent.paths import database_path
+from date_agent.telegram.gateway import TelegramGateway
 from date_agent.telegram.handlers import handle_text
+
+
+async def close_runtime_connection(app: Application) -> None:
+    runtime = app.bot_data.get("runtime")
+    if runtime is not None:
+        runtime.conn.close()
 
 
 def build_application(config: Config) -> Application:
@@ -41,8 +48,15 @@ def build_application(config: Config) -> Application:
         }
     )
     runtime = AgentRuntime(conn=conn, llm=FakeLlmClient(fake_output))
-    app = Application.builder().token(config.telegram.bot_token).build()
+    gateway = TelegramGateway(config.telegram.allowed_user_ids)
+    app = (
+        Application.builder()
+        .token(config.telegram.bot_token)
+        .post_shutdown(close_runtime_connection)
+        .build()
+    )
     app.bot_data["runtime"] = runtime
+    app.bot_data["gateway"] = gateway
     app.add_handler(
         CommandHandler(
             [

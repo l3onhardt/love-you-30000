@@ -16,4 +16,4 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md`.
 8. Send `她回我：哈哈，你还挺会说，怎么接？`.
 9. Verify the bot replies with facts, judgment, goal, recommended draft, and observation points.
 
-Note: the initial v0.1 scaffold may use fake output until the OpenAI-compatible client is configured.
+Note: Task 12 still uses the fake LLM client. `DATE_AGENT_API_KEY` is currently a non-empty placeholder required by the config loader; the real OpenAI-compatible client will be wired in Task 13.
