@@ -11,15 +11,27 @@ class IntentRouter:
     def route(self, text: str | None) -> Intent:
         text = (text or "").strip()
         if _matches_command(text, "/new"):
-            return Intent("target_create", {"alias": text.removeprefix("/new").strip()})
+            alias = text.removeprefix("/new").strip()
+            if not alias:
+                return Intent(
+                    "command_error", {"command": "/new", "reason": "missing_alias"}
+                )
+            return Intent("target_create", {"alias": alias})
         if _matches_command(text, "/use"):
-            return Intent("target_switch", {"alias": text.removeprefix("/use").strip()})
+            alias = text.removeprefix("/use").strip()
+            if not alias:
+                return Intent(
+                    "command_error", {"command": "/use", "reason": "missing_alias"}
+                )
+            return Intent("target_switch", {"alias": alias})
         if _matches_command(text, "/targets"):
             return Intent("target_list")
         if _matches_command(text, "/me"):
             return Intent("user_profile_query")
         if _matches_command(text, "/profile"):
             return Intent("target_profile_query")
+        if "怎么接" in text or "怎么回" in text:
+            return Intent("chat_advice")
         if _matches_command(text, "/feedback") or "我发了" in text or "她回" in text:
             return Intent("feedback")
         if _matches_command(text, "/undo"):
@@ -28,8 +40,6 @@ class IntentRouter:
             return Intent("onboarding")
         if "复盘" in text or "见面" in text:
             return Intent("date_review")
-        if "怎么接" in text or "怎么回" in text:
-            return Intent("chat_advice")
         return Intent("evidence_ingest")
 
 

@@ -1,3 +1,5 @@
+import pytest
+
 from date_agent.agent.intent import IntentRouter
 
 
@@ -91,9 +93,55 @@ def test_routes_chat_advice_natural_language():
     assert intent.name == "chat_advice"
 
 
-def test_newbie_command_is_not_new_target():
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她回这周忙，我怎么回",
+        "今天见面后，我怎么接",
+    ],
+)
+def test_routes_chat_advice_before_broader_natural_language_matches(text):
     router = IntentRouter()
 
-    intent = router.route("/newbie")
+    intent = router.route(text)
+
+    assert intent.name == "chat_advice"
+
+
+@pytest.mark.parametrize("text", ["/new", "/new   "])
+def test_new_target_command_requires_alias(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "command_error"
+    assert intent.args == {"command": "/new", "reason": "missing_alias"}
+
+
+@pytest.mark.parametrize("text", ["/use", "/use   "])
+def test_use_target_command_requires_alias(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "command_error"
+    assert intent.args == {"command": "/use", "reason": "missing_alias"}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "/newbie",
+        "/useful",
+        "/meow",
+        "/profiled",
+        "/feedbacked",
+        "/targets2",
+    ],
+)
+def test_similar_command_prefixes_route_as_evidence_ingest(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
 
     assert intent.name == "evidence_ingest"
