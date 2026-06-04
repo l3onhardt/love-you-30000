@@ -1,0 +1,183 @@
+import pytest
+
+from date_agent.db.connection import connect
+from date_agent.db.migrations import migrate
+from date_agent.db.repositories import Repository
+from date_agent.domain.models import EvidenceItem, Target
+from date_agent.domain.stages import RelationshipStage
+
+
+@pytest.fixture
+def conn(tmp_path):
+    db_conn = connect(tmp_path / "state.db")
+    migrate(db_conn)
+    try:
+        yield db_conn
+    finally:
+        db_conn.close()
+
+
+def test_create_and_switch_targets(tmp_path):
+    conn = connect(tmp_path / "state.db")
+    migrate(conn)
+    try:
+        repo = Repository(conn)
+        user_id = 123
+
+        repo.upsert_telegram_user(user_id, allowed=True)
+        target = repo.create_target(alias="target-a", source="telegram")
+        repo.set_active_target(user_id, target.id)
+
+        loaded = repo.get_active_target(user_id)
+
+        assert loaded is not None
+        assert isinstance(loaded, Target)
+        assert loaded.alias == "target-a"
+        assert loaded.source == "telegram"
+        assert loaded.relationship_stage == RelationshipStage.UNKNOWN
+        assert loaded.status == "active"
+    finally:
+        conn.close()
+
+
+def test_evidence_is_target_scoped(conn):
+    repo = Repository(conn)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+
+    evidence_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="hello from a",
+    )
+    evidence_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="hello from b",
+    )
+
+    list_a = repo.list_evidence_for_target(target_a.id)
+    list_b = repo.list_evidence_for_target(target_b.id)
+
+    assert [item.id for item in list_a] == [evidence_a.id]
+    assert [item.raw_content for item in list_a] == ["hello from a"]
+    assert [item.id for item in list_b] == [evidence_b.id]
+    assert [item.raw_content for item in list_b] == ["hello from b"]
+
+
+def test_find_target_by_alias(conn):
+    repo = Repository(conn)
+    created = repo.create_target(alias="target-a", source="telegram")
+
+    found = repo.find_target_by_alias("target-a")
+    missing = repo.find_target_by_alias("missing-target")
+
+    assert found == created
+    assert missing is None
+
+
+def test_upsert_telegram_user_preserves_created_at_and_updates_allowed(conn, monkeypatch):
+    import date_agent.db.repositories as repositories
+
+    timestamps = iter([10.0, 25.0])
+    monkeypatch.setattr(repositories.time, "time", lambda: next(timestamps))
+    repo = Repository(conn)
+
+    repo.upsert_telegram_user(123, allowed=False)
+    repo.upsert_telegram_user(123, allowed=True)
+
+    row = conn.execute(
+        """
+        SELECT allowed, created_at, updated_at
+        FROM telegram_users
+        WHERE telegram_user_id = 123
+        """
+    ).fetchone()
+    assert dict(row) == {"allowed": 1, "created_at": 10.0, "updated_at": 25.0}
+
+
+def test_set_active_target_can_clear_active_target(conn):
+    repo = Repository(conn)
+    user_id = 123
+    repo.upsert_telegram_user(user_id, allowed=True)
+    target = repo.create_target(alias="target-a")
+    repo.set_active_target(user_id, target.id)
+
+    repo.set_active_target(user_id, None)
+
+    assert repo.get_active_target(user_id) is None
+
+
+def test_get_target_raises_key_error_for_missing_target(conn):
+    repo = Repository(conn)
+
+    with pytest.raises(KeyError) as exc_info:
+        repo.get_target("missing-target")
+
+    assert exc_info.value.args == ("missing-target",)
+
+
+def test_add_and_get_evidence(conn):
+    repo = Repository(conn)
+    target = repo.create_target(alias="target-a")
+
+    created = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="hello",
+        attachment_path="/tmp/example.txt",
+        caption="Example",
+    )
+    loaded = repo.get_evidence(created.id)
+
+    assert isinstance(loaded, EvidenceItem)
+    assert loaded == EvidenceItem(
+        id=created.id,
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="hello",
+        attachment_path="/tmp/example.txt",
+        caption="Example",
+    )
+
+
+def test_get_evidence_raises_key_error_for_missing_evidence(conn):
+    repo = Repository(conn)
+
+    with pytest.raises(KeyError) as exc_info:
+        repo.get_evidence(999)
+
+    assert exc_info.value.args == (999,)
+
+
+def test_list_evidence_for_target_is_ordered_by_created_at_then_id(conn, monkeypatch):
+    import date_agent.db.repositories as repositories
+
+    timestamps = iter([100.0, 2.0, 1.0, 1.0])
+    monkeypatch.setattr(repositories.time, "time", lambda: next(timestamps))
+    repo = Repository(conn)
+    target = repo.create_target(alias="target-a")
+
+    second = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="second",
+    )
+    first = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="first",
+    )
+    first_tie_breaker = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="first-tie-breaker",
+    )
+
+    items = repo.list_evidence_for_target(target.id)
+
+    assert [item.id for item in items] == [
+        first.id,
+        first_tie_breaker.id,
+        second.id,
+    ]
