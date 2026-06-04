@@ -5,8 +5,13 @@ import pytest
 from pydantic import ValidationError
 
 from date_agent.agent.output import AgentOutput
+from date_agent.agent.user_profile_output import UserProfileOutput
 from date_agent.config import LlmConfig
-from date_agent.llm.client import OpenAiCompatibleClient, parse_agent_output_json
+from date_agent.llm.client import (
+    OpenAiCompatibleClient,
+    parse_agent_output_json,
+    parse_user_profile_output_json,
+)
 
 
 DEFAULT_CONTENT = object()
@@ -30,11 +35,35 @@ def valid_payload():
     }
 
 
+def valid_user_profile_payload():
+    return {
+        "summary": "A 29-year-old Shenzhen engineer who communicates cautiously.",
+        "basic_facts": {"age": "29", "city": "Shenzhen", "work": "engineer"},
+        "dating_goals": ["serious relationship"],
+        "communication_style": ["cautious"],
+        "personality_patterns": ["over-explains when anxious"],
+        "strengths": ["steady"],
+        "weaknesses": ["over-explains"],
+        "constraints": ["busy weekdays"],
+        "boundaries": ["no fake wealth or status"],
+        "coaching_preference": "direct but warm",
+        "missing_fields": ["income range"],
+        "evidence_refs": ["self_intro"],
+    }
+
+
 def test_parse_agent_output_json():
     output = parse_agent_output_json(json.dumps(valid_payload()))
 
     assert isinstance(output, AgentOutput)
     assert output.drafts.natural == "b"
+
+
+def test_parse_user_profile_output_json():
+    output = parse_user_profile_output_json(json.dumps(valid_user_profile_payload()))
+
+    assert isinstance(output, UserProfileOutput)
+    assert output.basic_facts["city"] == "Shenzhen"
 
 
 def test_parse_agent_output_json_raises_for_invalid_json():
@@ -97,6 +126,26 @@ def test_openai_compatible_client_completes_with_chat_completion():
             {"role": "user", "content": "reply to this"},
         ],
         "temperature": 0.4,
+    }
+
+
+def test_openai_compatible_client_completes_user_profile_extraction():
+    sdk_client = FakeOpenAiSdkClient(json.dumps(valid_user_profile_payload()))
+    config = LlmConfig(
+        model="test-model",
+        base_url="https://example.test/v1",
+        api_key="test-key",
+    )
+    client = OpenAiCompatibleClient(config, client=sdk_client)
+
+    output = client.complete_user_profile("extract this")
+
+    assert isinstance(output, UserProfileOutput)
+    assert output.summary.startswith("A 29-year-old")
+    assert sdk_client.completions.kwargs["model"] == "test-model"
+    assert sdk_client.completions.kwargs["messages"][1] == {
+        "role": "user",
+        "content": "extract this",
     }
 
 

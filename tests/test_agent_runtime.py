@@ -5,6 +5,7 @@ import pytest
 
 from date_agent.agent.output import AgentOutput
 from date_agent.agent.runtime import AgentRuntime
+from date_agent.agent.user_profile_output import UserProfileOutput
 from date_agent.db.connection import connect
 from date_agent.db.migrations import migrate
 from date_agent.db.repositories import Repository
@@ -41,6 +42,25 @@ def output_payload(**overrides):
     return payload
 
 
+def user_profile_payload(**overrides):
+    payload = {
+        "summary": "A 29-year-old Shenzhen engineer who tends to over-explain.",
+        "basic_facts": {"age": "29", "city": "Shenzhen", "work": "engineer"},
+        "dating_goals": ["serious relationship"],
+        "communication_style": ["cautious"],
+        "personality_patterns": ["over-explains when anxious"],
+        "strengths": ["steady"],
+        "weaknesses": ["over-explains"],
+        "constraints": ["busy weekdays"],
+        "boundaries": ["no fake wealth or status"],
+        "coaching_preference": "direct but warm",
+        "missing_fields": ["income range"],
+        "evidence_refs": ["self_intro"],
+    }
+    payload.update(overrides)
+    return payload
+
+
 @pytest.fixture
 def conn(tmp_path):
     db_conn = connect(tmp_path / "state.db")
@@ -51,9 +71,19 @@ def conn(tmp_path):
         db_conn.close()
 
 
-def _runtime(conn: sqlite3.Connection, **payload_overrides):
+def _runtime(
+    conn: sqlite3.Connection,
+    *,
+    user_profile_overrides: dict | None = None,
+    **payload_overrides,
+):
     output = AgentOutput.model_validate(output_payload(**payload_overrides))
-    llm = FakeLlmClient(output)
+    user_profile_output = None
+    if user_profile_overrides is not None:
+        user_profile_output = UserProfileOutput.model_validate(
+            user_profile_payload(**user_profile_overrides)
+        )
+    llm = FakeLlmClient(output, user_profile_output=user_profile_output)
     return AgentRuntime(conn=conn, llm=llm), llm
 
 
@@ -64,6 +94,12 @@ class RaisingLlmClient:
     def complete(self, prompt: str) -> AgentOutput:
         self.prompts.append(prompt)
         raise RuntimeError("llm failed")
+
+
+class RaisingUserProfileLlmClient(FakeLlmClient):
+    def complete_user_profile(self, prompt: str) -> UserProfileOutput:
+        self.user_profile_prompts.append(prompt)
+        raise RuntimeError("profile extraction failed")
 
 
 def _table_count(conn: sqlite3.Connection, table: str) -> int:
@@ -409,7 +445,7 @@ def test_runtime_me_without_profile_returns_onboarding_prompt(conn):
 
 def test_runtime_me_saves_profile_intro_and_records_transaction(conn):
     repo = Repository(conn)
-    runtime, llm = _runtime(conn)
+    runtime, llm = _runtime(conn, user_profile_overrides={})
 
     response = runtime.handle_text(
         telegram_user_id=123,
@@ -420,8 +456,11 @@ def test_runtime_me_saves_profile_intro_and_records_transaction(conn):
     profile = repo.get_user_profile()
     assert profile is not None
     assert profile.summary == (
-        "I am 29, live in Shenzhen, and speak a bit cautiously."
+        "A 29-year-old Shenzhen engineer who tends to over-explain."
     )
+    assert profile.basic_facts["city"] == "Shenzhen"
+    assert profile.communication_style == ["cautious"]
+    assert profile.coaching_preference == "direct but warm"
     assert profile.voice_samples == [
         "I am 29, live in Shenzhen, and speak a bit cautiously."
     ]
@@ -432,6 +471,27 @@ def test_runtime_me_saves_profile_intro_and_records_transaction(conn):
     assert tx_row["transaction_type"] == "user_profile"
     assert "user_profile_evidence" in tx_row["created_rows_json"]
     assert llm.prompts == []
+    assert len(llm.user_profile_prompts) == 1
+    assert '<self_intro ref="self_intro">' in llm.user_profile_prompts[0]
+
+
+def test_runtime_me_falls_back_to_raw_profile_when_extraction_fails(conn):
+    repo = Repository(conn)
+    output = AgentOutput.model_validate(output_payload())
+    llm = RaisingUserProfileLlmClient(output)
+    runtime = AgentRuntime(conn, llm)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/me I am 29 and still figuring out dating.",
+    )
+
+    assert "Saved your profile" in response
+    assert "structured extraction was skipped" in response
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert profile.summary == "I am 29 and still figuring out dating."
+    assert profile.basic_facts == {}
 
 
 def test_runtime_me_shows_existing_profile(conn):
@@ -457,6 +517,25 @@ def test_runtime_advice_prompt_uses_saved_user_profile(conn):
     runtime.handle_text(telegram_user_id=123, text="She replied haha.")
 
     assert "I am a quiet engineer who tends to over-explain." in llm.prompts[0]
+
+
+def test_runtime_advice_prompt_includes_structured_user_profile(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29 and live in Shenzhen.",
+        structured_profile=user_profile_payload(),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(telegram_user_id=123, text="She replied haha.")
+
+    assert "Basic facts: age: 29; city: Shenzhen; work: engineer" in llm.prompts[0]
+    assert "Strengths: steady" in llm.prompts[0]
+    assert "Risks to watch: over-explains" in llm.prompts[0]
+    assert "Boundaries: no fake wealth or status" in llm.prompts[0]
 
 
 def test_runtime_undo_reverts_latest_user_profile_write(conn):

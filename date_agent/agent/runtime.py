@@ -1,12 +1,15 @@
 import sqlite3
+from typing import Any
 
 from date_agent.agent.context import ContextBuilder
 from date_agent.agent.intent import IntentRouter
 from date_agent.agent.memory_writer import MemoryWriter
 from date_agent.agent.output import AgentOutput
+from date_agent.agent.user_profile_output import validate_user_profile_output
 from date_agent.db.repositories import Repository
 from date_agent.db.transactions import MemoryTransaction
 from date_agent.domain.models import EvidenceItem, Target
+from date_agent.domain.models import UserProfile
 from date_agent.llm.client import LlmClient
 
 
@@ -178,8 +181,23 @@ class AgentRuntime:
         return "\n".join(lines)
 
     def _handle_user_profile_update(self, intro: str) -> str:
+        structured_profile: dict[str, object] | None = None
+        extraction_error: Exception | None = None
+        try:
+            extracted = self.llm.complete_user_profile(
+                self._user_profile_extraction_prompt(intro)
+            )
+            validate_user_profile_output(extracted)
+            structured_profile = extracted.model_dump()
+        except Exception as exc:
+            extraction_error = exc
+
         with MemoryTransaction(self.conn, transaction_type="user_profile") as transaction:
-            result = self.repo.save_user_profile_intro(intro, commit=False)
+            result = self.repo.save_user_profile_intro(
+                intro,
+                structured_profile=structured_profile,
+                commit=False,
+            )
             if result.profile_created:
                 transaction.record_created("user_profile", result.profile.id)
             else:
@@ -190,13 +208,18 @@ class AgentRuntime:
                 )
             transaction.record_created("user_profile_evidence", result.evidence_id)
 
-        return "\n".join(
-            [
-                "Saved your profile.",
-                "I will use this as your real-world baseline and voice sample.",
-                "You can add more with /me <more context>, or use /undo to revert the latest profile write.",
-            ]
+        lines = [
+            "Saved your profile.",
+            "I will use this as your real-world baseline and voice sample.",
+        ]
+        if extraction_error is not None:
+            lines.append(
+                "The raw profile was saved, but structured extraction was skipped this turn."
+            )
+        lines.append(
+            "You can add more with /me <more context>, or use /undo to revert the latest profile write."
         )
+        return "\n".join(lines)
 
     def _handle_undo(self) -> str:
         result = MemoryTransaction(self.conn, transaction_type="undo").undo_latest()
@@ -301,7 +324,78 @@ class AgentRuntime:
         profile = self.repo.get_user_profile()
         if profile is None or not profile.summary.strip():
             return "User profile has not been completed yet."
-        return profile.summary
+        return self._format_user_profile_for_context(profile)
+
+    def _format_user_profile_for_context(self, profile: UserProfile) -> str:
+        lines = [profile.summary]
+        if profile.basic_facts:
+            lines.append(f"Basic facts: {self._format_mapping(profile.basic_facts)}")
+        if profile.dating_goals:
+            lines.append(
+                f"Dating goals: {self._format_collection(profile.dating_goals)}"
+            )
+        if profile.communication_style:
+            lines.append(
+                "Communication style: "
+                + self._format_collection(profile.communication_style)
+            )
+        if profile.personality_patterns:
+            lines.append(
+                "Personality patterns: "
+                + self._format_collection(profile.personality_patterns)
+            )
+        if profile.strengths:
+            lines.append(f"Strengths: {self._format_collection(profile.strengths)}")
+        if profile.weaknesses:
+            lines.append(
+                f"Risks to watch: {self._format_collection(profile.weaknesses)}"
+            )
+        if profile.constraints:
+            lines.append(f"Constraints: {self._format_collection(profile.constraints)}")
+        if profile.boundaries:
+            lines.append(f"Boundaries: {self._format_collection(profile.boundaries)}")
+        if profile.coaching_preference:
+            lines.append(f"Coaching preference: {profile.coaching_preference}")
+        return "\n".join(lines)
+
+    def _format_mapping(self, value: dict[str, Any]) -> str:
+        return "; ".join(f"{key}: {item}" for key, item in value.items())
+
+    def _format_collection(self, value: Any) -> str:
+        if isinstance(value, dict):
+            return self._format_mapping(value)
+        if isinstance(value, list):
+            return "; ".join(str(item) for item in value)
+        return str(value)
+
+    def _user_profile_extraction_prompt(self, intro: str) -> str:
+        return f"""
+Extract a grounded user dating profile from the self-introduction.
+
+Rules:
+- Use only the text inside <self_intro ref="self_intro">.
+- Do not invent identity, wealth, job, education, relationship experience, or personality traits.
+- Separate explicit facts from cautious low-risk summaries.
+- Keep missing important fields in missing_fields.
+- evidence_refs must be exactly ["self_intro"].
+- Return only valid JSON with these fields:
+  summary: string
+  basic_facts: object
+  dating_goals: array of strings
+  communication_style: array of strings
+  personality_patterns: array of strings
+  strengths: array of strings
+  weaknesses: array of strings
+  constraints: array of strings
+  boundaries: array of strings
+  coaching_preference: string or null
+  missing_fields: array of strings
+  evidence_refs: array of strings
+
+<self_intro ref="self_intro">
+{intro}
+</self_intro>
+""".strip()
 
     def _onboarding_prompt(self) -> str:
         return "\n".join(

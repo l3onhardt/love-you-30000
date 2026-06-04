@@ -1,3 +1,4 @@
+import json
 import sqlite3
 
 import pytest
@@ -293,3 +294,58 @@ def test_save_user_profile_intro_appends_to_existing_profile(conn):
         "I am a quiet engineer.",
         "I prefer direct but warm coaching.",
     ]
+
+
+def test_save_user_profile_intro_persists_structured_profile_fields(conn):
+    repo = Repository(conn)
+
+    result = repo.save_user_profile_intro(
+        "I am 29, live in Shenzhen, work as an engineer, and tend to over-explain.",
+        structured_profile={
+            "summary": "A 29-year-old Shenzhen engineer who tends to over-explain.",
+            "basic_facts": {"age": "29", "city": "Shenzhen", "work": "engineer"},
+            "dating_goals": ["serious relationship"],
+            "communication_style": ["cautious"],
+            "personality_patterns": ["over-explains when anxious"],
+            "strengths": ["steady"],
+            "weaknesses": ["over-explains"],
+            "constraints": ["busy weekdays"],
+            "boundaries": ["no fake wealth or status"],
+            "coaching_preference": "direct but warm",
+            "missing_fields": ["income range"],
+            "evidence_refs": ["self_intro"],
+        },
+    )
+
+    profile = result.profile
+    assert profile.summary == (
+        "A 29-year-old Shenzhen engineer who tends to over-explain."
+    )
+    assert profile.basic_facts == {
+        "age": "29",
+        "city": "Shenzhen",
+        "work": "engineer",
+    }
+    assert profile.dating_goals == ["serious relationship"]
+    assert profile.communication_style == ["cautious"]
+    assert profile.personality_patterns == ["over-explains when anxious"]
+    assert profile.strengths == ["steady"]
+    assert profile.weaknesses == ["over-explains"]
+    assert profile.constraints == ["busy weekdays"]
+    assert profile.boundaries == ["no fake wealth or status"]
+    assert profile.coaching_preference == "direct but warm"
+
+    evidence_row = conn.execute(
+        """
+        SELECT extracted_facts_json, linked_profile_fields_json
+        FROM user_profile_evidence
+        WHERE id = ?
+        """,
+        (result.evidence_id,),
+    ).fetchone()
+    extracted = json.loads(evidence_row["extracted_facts_json"])
+    linked_fields = json.loads(evidence_row["linked_profile_fields_json"])
+    assert extracted["basic_facts"]["city"] == "Shenzhen"
+    assert extracted["missing_fields"] == ["income range"]
+    assert "basic_facts" in linked_fields
+    assert "voice_samples" in linked_fields

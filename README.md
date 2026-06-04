@@ -18,11 +18,15 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
 - `/use <alias>` to switch active targets.
 - `/targets`, `/profile`, `/timeline`, `/undo`, and `/help` for basic target
   archive management.
-- `/me` for basic user onboarding: stores a natural self-introduction, keeps it
-  as user-profile evidence, and uses it in later advice prompts.
+- `/me` for user onboarding: stores a natural self-introduction, extracts a
+  structured user profile, keeps the raw intro as evidence, and uses the profile
+  in later advice prompts.
 - Target-scoped text evidence, recent target context, advice records, and insights.
 - OpenAI-compatible chat client configured through `config.yaml`.
-- Strict model output validation before memory writes.
+- Strict model output validation before advice and user-profile memory writes.
+- Structured user-profile extraction for basic facts, dating goals,
+  communication style, personality patterns, strengths, weaknesses, constraints,
+  boundaries, coaching preference, and missing fields.
 - Evidence-backed inferences with confidence scores.
 - Safe, natural, and progressive draft variants.
 - Automated tests for authorization, persistence rollback, and target isolation.
@@ -49,7 +53,7 @@ python -m date_agent --config config.yaml
 ## Manual Smoke Test
 
 1. Send `/start` to the bot.
-2. Send `/me <your natural self-introduction>` to create the basic user profile.
+2. Send `/me <your natural self-introduction>` to create the user profile.
 3. Send `/me` to inspect the stored profile.
 4. Send `/new target-a`.
 5. Send a short dating-context message, for example:
@@ -92,8 +96,9 @@ The app currently uses the real OpenAI-compatible client:
 - No vector database in v0.1.
 - Telegram attachment-path and database foundations exist, but download handling
   is not wired into the polling handler yet.
-- Basic conversational onboarding works through `/me <self-introduction>`, but
-  structured user profile extraction is not implemented yet.
+- Conversational onboarding works through `/me <self-introduction>` and runs
+  structured user-profile extraction. It does not yet run a multi-turn guided
+  follow-up flow for missing fields.
 - Model facts are displayed in the reply, but structured fact persistence through
   `extracted_facts_json` is not wired yet; raw evidence and target insights are
   persisted separately.

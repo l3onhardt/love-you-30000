@@ -4,6 +4,10 @@ from typing import Protocol
 from openai import OpenAI
 
 from date_agent.agent.output import AgentOutput
+from date_agent.agent.user_profile_output import (
+    UserProfileOutput,
+    validate_user_profile_output,
+)
 from date_agent.config import LlmConfig
 
 
@@ -11,9 +15,18 @@ class LlmClient(Protocol):
     def complete(self, prompt: str) -> AgentOutput:
         ...
 
+    def complete_user_profile(self, prompt: str) -> UserProfileOutput:
+        ...
+
 
 def parse_agent_output_json(content: str) -> AgentOutput:
     return AgentOutput.model_validate(json.loads(content))
+
+
+def parse_user_profile_output_json(content: str) -> UserProfileOutput:
+    output = UserProfileOutput.model_validate(json.loads(content))
+    validate_user_profile_output(output)
+    return output
 
 
 class OpenAiCompatibleClient:
@@ -45,3 +58,20 @@ class OpenAiCompatibleClient:
         if content is None or not content.strip():
             raise ValueError("LLM returned empty message content")
         return parse_agent_output_json(content)
+
+    def complete_user_profile(self, prompt: str) -> UserProfileOutput:
+        response = self.client.chat.completions.create(
+            model=self.config.model,
+            messages=[
+                {
+                    "role": "system",
+                    "content": "Return only valid JSON matching the requested user profile schema.",
+                },
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.2,
+        )
+        content = response.choices[0].message.content
+        if content is None or not content.strip():
+            raise ValueError("LLM returned empty message content")
+        return parse_user_profile_output_json(content)

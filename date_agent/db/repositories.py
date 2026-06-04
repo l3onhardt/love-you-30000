@@ -258,7 +258,19 @@ class Repository:
     ) -> UserProfile | None:
         row = self.conn.execute(
             """
-            SELECT id, summary, voice_samples_json, coaching_preference
+            SELECT
+              id,
+              basic_facts_json,
+              dating_goals_json,
+              communication_style_json,
+              personality_patterns_json,
+              strengths_json,
+              weaknesses_json,
+              constraints_json,
+              boundaries_json,
+              voice_samples_json,
+              coaching_preference,
+              summary
             FROM user_profile
             WHERE id = ?
             """,
@@ -290,6 +302,7 @@ class Repository:
         *,
         profile_id: str = DEFAULT_USER_PROFILE_ID,
         source_type: str = "self_intro",
+        structured_profile: dict[str, object] | None = None,
         commit: bool = True,
     ) -> UserProfileSaveResult:
         intro = raw_intro.strip()
@@ -304,7 +317,12 @@ class Repository:
             [] if previous_profile is None else list(previous_profile.voice_samples)
         )
         voice_samples.append(intro)
-        summary = self._updated_user_summary(previous_profile, intro)
+        summary = self._updated_user_summary(
+            previous_profile, intro, structured_profile
+        )
+        structured_fields = self._structured_profile_columns(structured_profile)
+        linked_fields = self._linked_profile_fields(structured_profile)
+        extracted_facts = structured_profile if structured_profile is not None else []
 
         try:
             if profile_created:
@@ -312,22 +330,40 @@ class Repository:
                     """
                     INSERT INTO user_profile(
                       id,
+                      basic_facts_json,
+                      dating_goals_json,
+                      communication_style_json,
+                      personality_patterns_json,
+                      strengths_json,
+                      weaknesses_json,
+                      constraints_json,
+                      boundaries_json,
                       summary,
                       voice_samples_json,
+                      coaching_preference,
                       created_at,
                       updated_at
                     )
-                    VALUES (?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         profile_id,
+                        structured_fields["basic_facts_json"],
+                        structured_fields["dating_goals_json"],
+                        structured_fields["communication_style_json"],
+                        structured_fields["personality_patterns_json"],
+                        structured_fields["strengths_json"],
+                        structured_fields["weaknesses_json"],
+                        structured_fields["constraints_json"],
+                        structured_fields["boundaries_json"],
                         summary,
                         json.dumps(voice_samples),
+                        structured_fields["coaching_preference"],
                         now,
                         now,
                     ),
                 )
-            else:
+            elif structured_profile is None:
                 self.conn.execute(
                     """
                     UPDATE user_profile
@@ -343,6 +379,40 @@ class Repository:
                         profile_id,
                     ),
                 )
+            else:
+                self.conn.execute(
+                    """
+                    UPDATE user_profile
+                    SET basic_facts_json = ?,
+                        dating_goals_json = ?,
+                        communication_style_json = ?,
+                        personality_patterns_json = ?,
+                        strengths_json = ?,
+                        weaknesses_json = ?,
+                        constraints_json = ?,
+                        boundaries_json = ?,
+                        summary = ?,
+                        voice_samples_json = ?,
+                        coaching_preference = ?,
+                        updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        structured_fields["basic_facts_json"],
+                        structured_fields["dating_goals_json"],
+                        structured_fields["communication_style_json"],
+                        structured_fields["personality_patterns_json"],
+                        structured_fields["strengths_json"],
+                        structured_fields["weaknesses_json"],
+                        structured_fields["constraints_json"],
+                        structured_fields["boundaries_json"],
+                        summary,
+                        json.dumps(voice_samples),
+                        structured_fields["coaching_preference"],
+                        now,
+                        profile_id,
+                    ),
+                )
 
             cur = self.conn.execute(
                 """
@@ -353,12 +423,13 @@ class Repository:
                   linked_profile_fields_json,
                   created_at
                 )
-                VALUES (?, ?, '[]', ?, ?)
+                VALUES (?, ?, ?, ?, ?)
                 """,
                 (
                     source_type,
                     intro,
-                    json.dumps(["summary", "voice_samples"]),
+                    json.dumps(extracted_facts),
+                    json.dumps(linked_fields),
                     now,
                 ),
             )
@@ -380,8 +451,15 @@ class Repository:
         )
 
     def _updated_user_summary(
-        self, previous_profile: UserProfile | None, intro: str
+        self,
+        previous_profile: UserProfile | None,
+        intro: str,
+        structured_profile: dict[str, object] | None,
     ) -> str:
+        if structured_profile is not None:
+            summary = structured_profile.get("summary")
+            if isinstance(summary, str) and summary.strip():
+                return summary.strip()
         if previous_profile is None or not previous_profile.summary.strip():
             return intro
         return (
@@ -389,6 +467,47 @@ class Repository:
             "Additional self-introduction:\n"
             f"{intro}"
         )
+
+    def _structured_profile_columns(
+        self, structured_profile: dict[str, object] | None
+    ) -> dict[str, object]:
+        profile = structured_profile or {}
+        return {
+            "basic_facts_json": json.dumps(profile.get("basic_facts", {})),
+            "dating_goals_json": json.dumps(profile.get("dating_goals", {})),
+            "communication_style_json": json.dumps(
+                profile.get("communication_style", {})
+            ),
+            "personality_patterns_json": json.dumps(
+                profile.get("personality_patterns", {})
+            ),
+            "strengths_json": json.dumps(profile.get("strengths", {})),
+            "weaknesses_json": json.dumps(profile.get("weaknesses", {})),
+            "constraints_json": json.dumps(profile.get("constraints", {})),
+            "boundaries_json": json.dumps(profile.get("boundaries", {})),
+            "coaching_preference": profile.get("coaching_preference"),
+        }
+
+    def _linked_profile_fields(
+        self, structured_profile: dict[str, object] | None
+    ) -> list[str]:
+        fields = ["summary", "voice_samples"]
+        if structured_profile is None:
+            return fields
+        fields.extend(
+            [
+                "basic_facts",
+                "dating_goals",
+                "communication_style",
+                "personality_patterns",
+                "strengths",
+                "weaknesses",
+                "constraints",
+                "boundaries",
+                "coaching_preference",
+            ]
+        )
+        return fields
 
 
 def _target_from_row(row: sqlite3.Row) -> Target:
@@ -435,4 +554,12 @@ def _user_profile_from_row(row: sqlite3.Row) -> UserProfile:
         summary=row["summary"],
         voice_samples=json.loads(row["voice_samples_json"]),
         coaching_preference=row["coaching_preference"],
+        basic_facts=json.loads(row["basic_facts_json"]),
+        dating_goals=json.loads(row["dating_goals_json"]),
+        communication_style=json.loads(row["communication_style_json"]),
+        personality_patterns=json.loads(row["personality_patterns_json"]),
+        strengths=json.loads(row["strengths_json"]),
+        weaknesses=json.loads(row["weaknesses_json"]),
+        constraints=json.loads(row["constraints_json"]),
+        boundaries=json.loads(row["boundaries_json"]),
     )

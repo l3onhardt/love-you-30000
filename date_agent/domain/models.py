@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Any
 
 from date_agent.domain.stages import RelationshipStage
 
@@ -43,6 +44,14 @@ class UserProfile:
     summary: str
     voice_samples: list[str]
     coaching_preference: str | None
+    basic_facts: dict[str, Any]
+    dating_goals: Any
+    communication_style: Any
+    personality_patterns: Any
+    strengths: Any
+    weaknesses: Any
+    constraints: Any
+    boundaries: Any
 
 
 @dataclass(frozen=True)
