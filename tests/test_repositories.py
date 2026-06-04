@@ -40,7 +40,7 @@ def test_create_and_switch_targets(tmp_path):
         conn.close()
 
 
-def test_evidence_is_target_scoped(conn):
+def test_add_evidence_is_target_scoped(conn):
     repo = Repository(conn)
     target_a = repo.create_target(alias="target-a", source="telegram")
     target_b = repo.create_target(alias="target-b", source="telegram")
