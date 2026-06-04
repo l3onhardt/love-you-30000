@@ -5,11 +5,12 @@ from date_agent.agent.intent import IntentRouter
 from date_agent.agent.memory_writer import MemoryWriter
 from date_agent.agent.output import AgentOutput
 from date_agent.db.repositories import Repository
-from date_agent.domain.models import Target
+from date_agent.domain.models import EvidenceItem, Target
 from date_agent.llm.client import LlmClient
 
 
 ADVICE_INTENTS = {"chat_advice", "evidence_ingest", "feedback", "date_review"}
+MAX_RECENT_EVENTS = 5
 
 
 class AgentRuntime:
@@ -22,6 +23,7 @@ class AgentRuntime:
         self.memory_writer = MemoryWriter(conn)
 
     def handle_text(self, telegram_user_id: int, text: str) -> str:
+        self.repo.upsert_telegram_user(telegram_user_id, allowed=True)
         intent = self.router.route(text)
 
         if intent.name == "target_create":
@@ -73,25 +75,57 @@ class AgentRuntime:
         if active_target is None:
             return "这条内容是关于哪个对象？你可以先用 /new 小A 建档，或 /use 小A 切换。"
 
-        evidence = self.repo.add_evidence(
-            target_id=active_target.id,
-            source_type="chat_text",
-            raw_content=text,
-        )
+        recent_evidence = self._recent_evidence(active_target.id)
+        evidence_ref_map = self._evidence_ref_map(recent_evidence)
         prompt = self.context_builder.build(
             user_summary="用户画像暂未完成。",
             target_summary=self._target_summary(active_target),
-            recent_events=[],
+            recent_events=[
+                self._evidence_event_text(evidence) for evidence in recent_evidence
+            ],
             current_input=text,
             task=task,
         )
         output = self.llm.complete(prompt)
-        self.memory_writer.write_advice(
-            target_id=active_target.id,
-            trigger_evidence_id=evidence.id,
-            output=output,
-        )
+
+        try:
+            self.conn.execute("BEGIN")
+            evidence = self.repo.add_evidence(
+                target_id=active_target.id,
+                source_type="chat_text",
+                raw_content=text,
+                commit=False,
+            )
+            self.memory_writer.write_advice(
+                target_id=active_target.id,
+                trigger_evidence_id=evidence.id,
+                output=output,
+                evidence_ref_map=evidence_ref_map,
+                commit=False,
+            )
+            self.conn.commit()
+        except Exception:
+            self.conn.rollback()
+            raise
+
         return self._format_response(output)
+
+    def _recent_evidence(self, target_id: str) -> list[EvidenceItem]:
+        return self.repo.list_evidence_for_target(target_id)[-MAX_RECENT_EVENTS:]
+
+    def _evidence_ref_map(self, evidence_items: list[EvidenceItem]) -> dict[str, int]:
+        return {
+            f"timeline_event_{index}": evidence.id
+            for index, evidence in enumerate(evidence_items, start=1)
+        }
+
+    def _evidence_event_text(self, evidence: EvidenceItem) -> str:
+        text = evidence.raw_content or evidence.caption or evidence.attachment_path
+        text = (text or f"{evidence.source_type} evidence {evidence.id}").strip()
+        text = " ".join(text.split())
+        if len(text) > 200:
+            return f"{text[:197]}..."
+        return text
 
     def _target_summary(self, target: Target) -> str:
         return (
@@ -103,18 +137,21 @@ class AgentRuntime:
     def _format_response(self, output: AgentOutput) -> str:
         lines: list[str] = []
         lines.append("事实")
-        lines.extend(f"- {fact.text}" for fact in output.facts)
+        self._append_list(lines, [fact.text for fact in output.facts])
 
         lines.append("")
         lines.append("推断")
-        lines.extend(
-            f"- {inference.claim}（信心 {inference.confidence:.2f}）"
-            for inference in output.inferences
+        self._append_list(
+            lines,
+            [
+                f"{inference.claim}（信心 {inference.confidence:.2f}）"
+                for inference in output.inferences
+            ],
         )
 
         lines.append("")
         lines.append("风险提醒")
-        lines.extend(f"- {risk}" for risk in output.risk_for_user)
+        self._append_list(lines, output.risk_for_user)
 
         lines.append("")
         lines.append(f"当前目标：{output.current_goal}")
@@ -132,6 +169,12 @@ class AgentRuntime:
 
         lines.append("")
         lines.append("发送后观察")
-        lines.extend(f"- {item}" for item in output.observe_after_send)
+        self._append_list(lines, output.observe_after_send)
 
         return "\n".join(lines)
+
+    def _append_list(self, lines: list[str], items: list[str]) -> None:
+        if not items:
+            lines.append("- 暂无")
+            return
+        lines.extend(f"- {item}" for item in items)

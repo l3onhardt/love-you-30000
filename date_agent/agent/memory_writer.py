@@ -16,87 +16,117 @@ class MemoryWriter:
         trigger_evidence_id: int,
         output: AgentOutput,
         evidence_ref_map: dict[str, int] | None = None,
+        commit: bool = True,
     ) -> None:
         validate_agent_output(output, target_resolved=True)
-        if self.conn.in_transaction:
+        if commit and self.conn.in_transaction:
             raise RuntimeError("Cannot write advice inside an active sqlite transaction")
+        if not commit and not self.conn.in_transaction:
+            raise RuntimeError("commit=False requires an active sqlite transaction")
 
         ref_map = dict(evidence_ref_map or {})
         ref_map["current_input"] = trigger_evidence_id
         now = time.time()
+        if not commit:
+            self._write_advice_rows(
+                target_id=target_id,
+                trigger_evidence_id=trigger_evidence_id,
+                output=output,
+                evidence_ref_map=ref_map,
+                now=now,
+            )
+            return
+
         try:
             self.conn.execute("BEGIN")
-            self._require_evidence_for_target(
+            self._write_advice_rows(
                 target_id=target_id,
-                evidence_id=trigger_evidence_id,
-                label="trigger evidence",
-            )
-            resolved_inferences = [
-                (
-                    inference,
-                    self._resolve_evidence_refs(
-                        inference.evidence_refs,
-                        target_id=target_id,
-                        evidence_ref_map=ref_map,
-                    ),
-                )
-                for inference in output.inferences
-            ]
-            for inference, evidence_ids in resolved_inferences:
-                self.conn.execute(
-                    """
-                    INSERT INTO insights(
-                      subject_type,
-                      subject_id,
-                      claim,
-                      confidence,
-                      evidence_ids_json,
-                      status,
-                      created_at,
-                      updated_at
-                    )
-                    VALUES ('target', ?, ?, ?, ?, 'active', ?, ?)
-                    """,
-                    (
-                        target_id,
-                        inference.claim,
-                        inference.confidence,
-                        json.dumps(evidence_ids),
-                        now,
-                        now,
-                    ),
-                )
-            self.conn.execute(
-                """
-                INSERT INTO advice_records(
-                  target_id,
-                  trigger_evidence_id,
-                  strategy,
-                  draft_safe,
-                  draft_natural,
-                  draft_progressive,
-                  observe_after_send_json,
-                  created_at,
-                  updated_at
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    target_id,
-                    trigger_evidence_id,
-                    output.strategy,
-                    output.drafts.safe,
-                    output.drafts.natural,
-                    output.drafts.progressive,
-                    json.dumps(output.observe_after_send),
-                    now,
-                    now,
-                ),
+                trigger_evidence_id=trigger_evidence_id,
+                output=output,
+                evidence_ref_map=ref_map,
+                now=now,
             )
             self.conn.commit()
         except Exception:
             self.conn.rollback()
             raise
+
+    def _write_advice_rows(
+        self,
+        *,
+        target_id: str,
+        trigger_evidence_id: int,
+        output: AgentOutput,
+        evidence_ref_map: dict[str, int],
+        now: float,
+    ) -> None:
+        self._require_evidence_for_target(
+            target_id=target_id,
+            evidence_id=trigger_evidence_id,
+            label="trigger evidence",
+        )
+        resolved_inferences = [
+            (
+                inference,
+                self._resolve_evidence_refs(
+                    inference.evidence_refs,
+                    target_id=target_id,
+                    evidence_ref_map=evidence_ref_map,
+                ),
+            )
+            for inference in output.inferences
+        ]
+        for inference, evidence_ids in resolved_inferences:
+            self.conn.execute(
+                """
+                INSERT INTO insights(
+                  subject_type,
+                  subject_id,
+                  claim,
+                  confidence,
+                  evidence_ids_json,
+                  status,
+                  created_at,
+                  updated_at
+                )
+                VALUES ('target', ?, ?, ?, ?, 'active', ?, ?)
+                """,
+                (
+                    target_id,
+                    inference.claim,
+                    inference.confidence,
+                    json.dumps(evidence_ids),
+                    now,
+                    now,
+                ),
+            )
+        self.conn.execute(
+            """
+            INSERT INTO advice_records(
+              target_id,
+              trigger_evidence_id,
+              strategy,
+              draft_safe,
+              draft_natural,
+              draft_progressive,
+              observe_after_send_json,
+              created_at,
+              updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                target_id,
+                trigger_evidence_id,
+                output.strategy,
+                output.drafts.safe,
+                output.drafts.natural,
+                output.drafts.progressive,
+                json.dumps(output.observe_after_send),
+                now,
+                now,
+            ),
+        )
 
     def _resolve_evidence_refs(
         self,

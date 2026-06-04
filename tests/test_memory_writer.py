@@ -175,6 +175,31 @@ def test_memory_writer_uses_supplied_evidence_ref_map(target_with_evidence):
     assert json.loads(row["evidence_ids_json"]) == [timeline_evidence.id, evidence.id]
 
 
+def test_memory_writer_can_join_existing_transaction_when_commit_false(
+    target_with_evidence,
+):
+    conn, target, evidence = target_with_evidence
+    output = _valid_output()
+    conn.execute("BEGIN")
+
+    try:
+        MemoryWriter(conn).write_advice(
+            target_id=target.id,
+            trigger_evidence_id=evidence.id,
+            output=output,
+            commit=False,
+        )
+
+        assert conn.in_transaction is True
+        assert _table_count(conn, "advice_records") == 1
+        assert _table_count(conn, "insights") == 1
+    finally:
+        conn.rollback()
+
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "insights") == 0
+
+
 def test_memory_writer_accepts_numeric_ref_when_evidence_belongs_to_target(
     target_with_evidence,
 ):
