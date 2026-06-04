@@ -1,3 +1,7 @@
+from date_agent.agent.feedback_output import (
+    FeedbackOutput,
+    validate_feedback_output,
+)
 from date_agent.agent.output import AgentOutput
 from date_agent.agent.target_profile_output import TargetProfileOutput
 from date_agent.agent.user_profile_output import UserProfileOutput
@@ -10,13 +14,16 @@ class FakeLlmClient:
         *,
         user_profile_output: UserProfileOutput | None = None,
         target_profile_output: TargetProfileOutput | None = None,
+        feedback_output: FeedbackOutput | None = None,
     ):
         self.output = output
         self.user_profile_output = user_profile_output
         self.target_profile_output = target_profile_output
+        self.feedback_output = feedback_output
         self.prompts: list[str] = []
         self.user_profile_prompts: list[str] = []
         self.target_profile_prompts: list[str] = []
+        self.feedback_prompts: list[str] = []
 
     def complete(self, prompt: str) -> AgentOutput:
         self.prompts.append(prompt)
@@ -38,3 +45,18 @@ class FakeLlmClient:
         if self.target_profile_output is None:
             raise RuntimeError("No fake target profile output configured")
         return self.target_profile_output
+
+    def complete_feedback(
+        self,
+        prompt: str,
+        *,
+        allowed_evidence_refs: set[str],
+    ) -> FeedbackOutput:
+        self.feedback_prompts.append(prompt)
+        if self.feedback_output is None:
+            raise RuntimeError("No fake feedback output configured")
+        validate_feedback_output(
+            self.feedback_output,
+            allowed_evidence_refs=allowed_evidence_refs,
+        )
+        return self.feedback_output

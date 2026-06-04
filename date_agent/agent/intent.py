@@ -39,7 +39,7 @@ class IntentRouter:
             return Intent("help")
         if "怎么接" in text or "怎么回" in text:
             return Intent("chat_advice")
-        if _matches_command(text, "/feedback") or "我发了" in text or "她回" in text:
+        if _matches_command(text, "/feedback") or "我发了" in text:
             return Intent("feedback")
         if _matches_command(text, "/undo"):
             return Intent("undo")

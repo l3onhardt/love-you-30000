@@ -76,3 +76,12 @@ class UserProfileSaveResult:
     evidence_id: int
     profile_created: bool
     previous_profile_snapshot: dict[str, object] | None
+
+
+@dataclass(frozen=True)
+class FeedbackApplyResult:
+    advice_record_id: int
+    user_profile_created: bool
+    user_profile_updated: bool
+    user_profile_evidence_id: int | None
+    target_updated: bool

@@ -21,10 +21,14 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
 - `/me` for user onboarding: stores a natural self-introduction, extracts a
   structured user profile, keeps the raw intro as evidence, and uses the profile
   in later advice prompts.
+- `/feedback` for outcome learning after you try a suggested draft: updates the
+  latest advice record, stores target-scoped feedback evidence, learns user
+  voice notes, and can adjust the active target strategy.
 - Target-scoped text evidence, recent target context, advice records, insights,
   and structured target profiles.
 - OpenAI-compatible chat client configured through `config.yaml`.
-- Strict model output validation before advice and user-profile memory writes.
+- Strict model output validation before advice, feedback, and profile memory
+  writes.
 - Structured user-profile extraction for basic facts, dating goals,
   communication style, personality patterns, strengths, weaknesses, constraints,
   boundaries, coaching preference, and missing fields.
@@ -74,8 +78,14 @@ She replied: "haha, you are kind of funny." How should I answer?
 9. Send `/targets`, `/profile`, and `/timeline` to inspect stored target context.
    `/profile` includes the structured target profile after the first active
    target message.
-10. Send `/undo` to revert the latest advice, user-profile, or target-profile
-    memory write if you want to remove it.
+10. After trying a suggested draft, send feedback such as:
+
+```text
+/feedback I sent the natural version. She laughed and kept chatting.
+```
+
+11. Send `/undo` to revert the latest advice, feedback, user-profile, or
+    target-profile memory write if you want to remove it.
 
 ## Configuration
 
@@ -111,14 +121,14 @@ The app currently uses the real OpenAI-compatible client:
 - Active-target messages run structured target-profile extraction. This is still
   text-only and depends on evidence visible in the current prompt; screenshot and
   social-profile image understanding is not wired yet.
-- User voice samples are collected from `/me` input and included through the
-  profile summary. The app does not yet run a dedicated style-learning or
-  voice-imitation algorithm.
+- User voice samples are collected from `/me` input and `/feedback` learning.
+  This is still lightweight list-based voice memory, not a full style-learning
+  or voice-imitation algorithm.
 - `/new`, `/use`, `/targets`, `/profile`, `/timeline`, `/undo`, `/help`, and
   `/start` have dedicated runtime behavior. `/me` has dedicated basic profile
   behavior. Text advice/evidence works after an active target is selected.
-- `/feedback` is routed as target-scoped advice/evidence context, but it does
-  not update prior advice outcome fields or run a dedicated style-learning
-  algorithm yet.
+- `/feedback` updates the latest advice outcome fields and lightweight voice
+  memory. It still requires a prior advice record for the active target and does
+  not infer long-term compatibility from a single feedback item.
 - Unsafe-strategy handling is expressed in the prompt rules and output boundary;
   additional deterministic policy checks should be added before wider use.

@@ -17,6 +17,13 @@ UNDO_TABLE_PRIMARY_KEYS = {
 }
 
 UNDO_TABLE_UPDATE_COLUMNS = {
+    "advice_records": {
+        "user_selected_variant",
+        "user_sent",
+        "outcome_summary",
+        "outcome_evidence_id",
+        "updated_at",
+    },
     "target_profile": {
         "identity_json",
         "relationship_context_json",
@@ -158,6 +165,8 @@ class MemoryTransaction:
         try:
             created_rows = json.loads(row["created_rows_json"])
             updated_rows = json.loads(row["updated_rows_json"])
+            for item in reversed(updated_rows):
+                self._restore_updated_row(item)
             for item in reversed(created_rows):
                 table = item["table"]
                 primary_key = UNDO_TABLE_PRIMARY_KEYS.get(table)
@@ -166,8 +175,6 @@ class MemoryTransaction:
                 self.conn.execute(
                     f"DELETE FROM {table} WHERE {primary_key} = ?", (item["id"],)
                 )
-            for item in reversed(updated_rows):
-                self._restore_updated_row(item)
             self.conn.execute(
                 """
                 UPDATE memory_transactions

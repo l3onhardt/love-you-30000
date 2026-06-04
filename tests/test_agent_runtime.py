@@ -3,6 +3,7 @@ import sqlite3
 
 import pytest
 
+from date_agent.agent.feedback_output import FeedbackOutput
 from date_agent.agent.output import AgentOutput
 from date_agent.agent.runtime import AgentRuntime
 from date_agent.agent.target_profile_output import TargetProfileOutput
@@ -82,6 +83,21 @@ def target_profile_payload(**overrides):
     return payload
 
 
+def feedback_payload(**overrides):
+    payload = {
+        "user_selected_variant": "natural",
+        "user_sent": True,
+        "outcome_summary": "She replied with a laugh and kept the thread open.",
+        "target_interest_delta": "increased",
+        "target_strategy_adjustment": "Keep the next reply light.",
+        "voice_notes": ["The natural draft fit the user's voice."],
+        "user_voice_sample": "That line felt like me.",
+        "evidence_refs": ["current_feedback", "last_advice"],
+    }
+    payload.update(overrides)
+    return payload
+
+
 @pytest.fixture
 def conn(tmp_path):
     db_conn = connect(tmp_path / "state.db")
@@ -97,6 +113,7 @@ def _runtime(
     *,
     user_profile_overrides: dict | None = None,
     target_profile_overrides: dict | None = None,
+    feedback_overrides: dict | None = None,
     **payload_overrides,
 ):
     output = AgentOutput.model_validate(output_payload(**payload_overrides))
@@ -110,10 +127,16 @@ def _runtime(
         target_profile_output = TargetProfileOutput.model_validate(
             target_profile_payload(**target_profile_overrides)
         )
+    feedback_output = None
+    if feedback_overrides is not None:
+        feedback_output = FeedbackOutput.model_validate(
+            feedback_payload(**feedback_overrides)
+        )
     llm = FakeLlmClient(
         output,
         user_profile_output=user_profile_output,
         target_profile_output=target_profile_output,
+        feedback_output=feedback_output,
     )
     return AgentRuntime(conn=conn, llm=llm), llm
 
@@ -308,6 +331,138 @@ def test_runtime_target_profile_extraction_failure_keeps_advice_memory(conn):
     assert _table_count(conn, "advice_records") == 1
     profile = repo.get_target_profile(target.id)
     assert profile.summary == ""
+
+
+def test_runtime_feedback_updates_latest_advice_without_creating_new_advice(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied haha.",
+    )
+    advice_id = _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Reply lightly.",
+        draft_natural="Haha, fair.",
+    )
+    runtime, llm = _runtime(conn, feedback_overrides={})
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She laughed. That line felt like me.",
+    )
+
+    assert "Feedback saved" in response
+    assert _table_count(conn, "advice_records") == 1
+    advice_row = conn.execute(
+        """
+        SELECT user_selected_variant, user_sent, outcome_summary, outcome_evidence_id
+        FROM advice_records
+        WHERE id = ?
+        """,
+        (advice_id,),
+    ).fetchone()
+    assert advice_row["user_selected_variant"] == "natural"
+    assert advice_row["user_sent"] == 1
+    assert advice_row["outcome_summary"] == (
+        "She replied with a laugh and kept the thread open."
+    )
+    feedback_evidence = repo.get_evidence(advice_row["outcome_evidence_id"])
+    assert feedback_evidence.source_type == "user_feedback"
+    assert "She laughed" in feedback_evidence.raw_content
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert profile.voice_samples == ["That line felt like me."]
+    assert profile.communication_style == [
+        "The natural draft fit the user's voice."
+    ]
+    assert repo.get_target(target.id).current_strategy == "Keep the next reply light."
+    assert llm.prompts == []
+    assert len(llm.feedback_prompts) == 1
+    assert '<feedback ref="current_feedback">' in llm.feedback_prompts[0]
+    assert '<last_advice ref="last_advice">' in llm.feedback_prompts[0]
+
+
+def test_runtime_feedback_requires_active_target(conn):
+    runtime, llm = _runtime(conn, feedback_overrides={})
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural and she laughed.",
+    )
+
+    assert "/new" in response or "哪个对象" in response
+    assert llm.feedback_prompts == []
+    assert _table_count(conn, "evidence_items") == 0
+
+
+def test_runtime_feedback_requires_prior_advice(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn, feedback_overrides={})
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural and she laughed.",
+    )
+
+    assert "No prior advice" in response
+    assert llm.feedback_prompts == []
+    assert _table_count(conn, "evidence_items") == 0
+
+
+def test_runtime_undo_reverts_latest_feedback_learning(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied haha.",
+    )
+    advice_id = _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Reply lightly.",
+        draft_natural="Haha, fair.",
+    )
+    runtime, _llm = _runtime(conn, feedback_overrides={})
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She laughed. That line felt like me.",
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    assert "Undone" in response
+    advice_row = conn.execute(
+        """
+        SELECT user_selected_variant, user_sent, outcome_summary, outcome_evidence_id
+        FROM advice_records
+        WHERE id = ?
+        """,
+        (advice_id,),
+    ).fetchone()
+    assert dict(advice_row) == {
+        "user_selected_variant": None,
+        "user_sent": None,
+        "outcome_summary": None,
+        "outcome_evidence_id": None,
+    }
+    assert repo.get_user_profile() is None
+    assert repo.get_target(target.id).current_strategy is None
+    assert [
+        item.source_type for item in repo.list_evidence_for_target(target.id)
+    ] == ["chat_text"]
 
 
 def test_runtime_switches_target_by_alias(conn):

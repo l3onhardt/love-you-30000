@@ -5,12 +5,14 @@ import pytest
 from pydantic import ValidationError
 
 from date_agent.agent.output import AgentOutput
+from date_agent.agent.feedback_output import FeedbackOutput
 from date_agent.agent.target_profile_output import TargetProfileOutput
 from date_agent.agent.user_profile_output import UserProfileOutput
 from date_agent.config import LlmConfig
 from date_agent.llm.client import (
     OpenAiCompatibleClient,
     parse_agent_output_json,
+    parse_feedback_output_json,
     parse_target_profile_output_json,
     parse_user_profile_output_json,
 )
@@ -72,6 +74,19 @@ def valid_target_profile_payload():
     }
 
 
+def valid_feedback_payload():
+    return {
+        "user_selected_variant": "natural",
+        "user_sent": True,
+        "outcome_summary": "She replied with a laugh and kept the thread open.",
+        "target_interest_delta": "increased",
+        "target_strategy_adjustment": "Keep the next reply light.",
+        "voice_notes": ["The natural draft fit the user's voice."],
+        "user_voice_sample": "That line felt like me.",
+        "evidence_refs": ["current_feedback", "last_advice"],
+    }
+
+
 def test_parse_agent_output_json():
     output = parse_agent_output_json(json.dumps(valid_payload()))
 
@@ -94,6 +109,16 @@ def test_parse_target_profile_output_json():
 
     assert isinstance(output, TargetProfileOutput)
     assert output.identity["source"] == "Douyin"
+
+
+def test_parse_feedback_output_json():
+    output = parse_feedback_output_json(
+        json.dumps(valid_feedback_payload()),
+        allowed_evidence_refs={"current_feedback", "last_advice"},
+    )
+
+    assert isinstance(output, FeedbackOutput)
+    assert output.user_selected_variant == "natural"
 
 
 def test_parse_agent_output_json_raises_for_invalid_json():
@@ -195,6 +220,25 @@ def test_openai_compatible_client_completes_target_profile_extraction():
 
     assert isinstance(output, TargetProfileOutput)
     assert output.current_strategy == "Keep rapport light."
+    assert sdk_client.completions.kwargs["model"] == "test-model"
+
+
+def test_openai_compatible_client_completes_feedback_analysis():
+    sdk_client = FakeOpenAiSdkClient(json.dumps(valid_feedback_payload()))
+    config = LlmConfig(
+        model="test-model",
+        base_url="https://example.test/v1",
+        api_key="test-key",
+    )
+    client = OpenAiCompatibleClient(config, client=sdk_client)
+
+    output = client.complete_feedback(
+        "analyze feedback",
+        allowed_evidence_refs={"current_feedback", "last_advice"},
+    )
+
+    assert isinstance(output, FeedbackOutput)
+    assert output.target_interest_delta == "increased"
     assert sdk_client.completions.kwargs["model"] == "test-model"
 
 

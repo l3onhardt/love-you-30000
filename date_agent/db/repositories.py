@@ -6,6 +6,7 @@ import uuid
 from date_agent.domain.models import (
     AdviceRecord,
     EvidenceItem,
+    FeedbackApplyResult,
     Insight,
     Target,
     TargetProfile,
@@ -54,6 +55,14 @@ TARGET_SNAPSHOT_COLUMNS = (
     "status",
     "created_at",
     "last_active_at",
+)
+
+ADVICE_RECORD_SNAPSHOT_COLUMNS = (
+    "user_selected_variant",
+    "user_sent",
+    "outcome_summary",
+    "outcome_evidence_id",
+    "updated_at",
 )
 
 
@@ -291,6 +300,130 @@ class Repository:
             (target_id, limit),
         ).fetchall()
         return [_advice_from_row(row) for row in rows]
+
+    def get_latest_advice_for_target(self, target_id: str) -> AdviceRecord | None:
+        row = self.conn.execute(
+            """
+            SELECT id, strategy, draft_natural
+            FROM advice_records
+            WHERE target_id = ?
+            ORDER BY created_at DESC, id DESC
+            LIMIT 1
+            """,
+            (target_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        return _advice_from_row(row)
+
+    def get_advice_snapshot(self, advice_record_id: int) -> dict[str, object]:
+        columns = ", ".join(ADVICE_RECORD_SNAPSHOT_COLUMNS)
+        row = self.conn.execute(
+            f"""
+            SELECT {columns}
+            FROM advice_records
+            WHERE id = ?
+            """,
+            (advice_record_id,),
+        ).fetchone()
+        if row is None:
+            raise KeyError(advice_record_id)
+        return {column: row[column] for column in ADVICE_RECORD_SNAPSHOT_COLUMNS}
+
+    def apply_feedback_to_latest_advice(
+        self,
+        *,
+        target_id: str,
+        feedback_evidence_id: int,
+        feedback: dict[str, object],
+        commit: bool = True,
+    ) -> FeedbackApplyResult:
+        latest = self.get_latest_advice_for_target(target_id)
+        if latest is None:
+            raise ValueError("No prior advice for target")
+
+        self._require_evidence_for_target(
+            target_id=target_id,
+            evidence_id=feedback_evidence_id,
+            label="feedback evidence",
+        )
+
+        now = time.time()
+        variant = self._clean_optional_str(feedback.get("user_selected_variant"))
+        user_sent = feedback.get("user_sent")
+        user_sent_value = None if user_sent is None else int(bool(user_sent))
+        outcome_summary = self._clean_optional_str(feedback.get("outcome_summary"))
+        strategy_adjustment = self._clean_optional_str(
+            feedback.get("target_strategy_adjustment")
+        )
+        voice_notes = self._clean_str_list(feedback.get("voice_notes"))
+        voice_sample = self._clean_optional_str(feedback.get("user_voice_sample"))
+
+        profile_created = False
+        profile_updated = False
+        profile_evidence_id: int | None = None
+        target_updated = False
+
+        try:
+            self.conn.execute(
+                """
+                UPDATE advice_records
+                SET user_selected_variant = ?,
+                    user_sent = ?,
+                    outcome_summary = ?,
+                    outcome_evidence_id = ?,
+                    updated_at = ?
+                WHERE id = ? AND target_id = ?
+                """,
+                (
+                    variant,
+                    user_sent_value,
+                    outcome_summary,
+                    feedback_evidence_id,
+                    now,
+                    latest.id,
+                    target_id,
+                ),
+            )
+
+            if strategy_adjustment is not None:
+                self.conn.execute(
+                    """
+                    UPDATE targets
+                    SET current_strategy = ?,
+                        last_active_at = ?
+                    WHERE id = ?
+                    """,
+                    (strategy_adjustment, now, target_id),
+                )
+                target_updated = True
+
+            if voice_notes or voice_sample is not None:
+                profile_created, profile_evidence_id = (
+                    self._apply_feedback_voice_learning(
+                        voice_notes=voice_notes,
+                        voice_sample=voice_sample,
+                        feedback=feedback,
+                        feedback_evidence_id=feedback_evidence_id,
+                        now=now,
+                    )
+                )
+                profile_updated = True
+
+            if commit:
+                self.conn.commit()
+        except Exception:
+            if commit:
+                self.conn.rollback()
+            raise
+
+        return FeedbackApplyResult(
+            advice_record_id=latest.id,
+            user_profile_created=profile_created,
+            user_profile_updated=profile_updated,
+            user_profile_evidence_id=profile_evidence_id,
+            target_updated=target_updated,
+        )
 
     def get_target_profile(self, target_id: str) -> TargetProfile:
         row = self.conn.execute(
@@ -590,6 +723,173 @@ class Repository:
             profile_created=profile_created,
             previous_profile_snapshot=previous_snapshot,
         )
+
+    def _apply_feedback_voice_learning(
+        self,
+        *,
+        voice_notes: list[str],
+        voice_sample: str | None,
+        feedback: dict[str, object],
+        feedback_evidence_id: int,
+        now: float,
+    ) -> tuple[bool, int]:
+        previous_profile = self.get_user_profile()
+        profile_created = previous_profile is None
+        voice_samples = (
+            []
+            if previous_profile is None
+            else self._coerce_str_list(previous_profile.voice_samples)
+        )
+        communication_style = (
+            []
+            if previous_profile is None
+            else self._coerce_str_list(previous_profile.communication_style)
+        )
+
+        if voice_sample is not None:
+            self._append_unique(voice_samples, voice_sample)
+        for note in voice_notes:
+            self._append_unique(communication_style, note)
+
+        if profile_created:
+            self.conn.execute(
+                """
+                INSERT INTO user_profile(
+                  id,
+                  basic_facts_json,
+                  dating_goals_json,
+                  communication_style_json,
+                  personality_patterns_json,
+                  strengths_json,
+                  weaknesses_json,
+                  constraints_json,
+                  boundaries_json,
+                  summary,
+                  voice_samples_json,
+                  coaching_preference,
+                  created_at,
+                  updated_at
+                )
+                VALUES (?, '{}', '[]', ?, '[]', '[]', '[]', '[]', '[]', '', ?, NULL, ?, ?)
+                """,
+                (
+                    DEFAULT_USER_PROFILE_ID,
+                    json.dumps(communication_style),
+                    json.dumps(voice_samples),
+                    now,
+                    now,
+                ),
+            )
+        else:
+            self.conn.execute(
+                """
+                UPDATE user_profile
+                SET communication_style_json = ?,
+                    voice_samples_json = ?,
+                    updated_at = ?
+                WHERE id = ?
+                """,
+                (
+                    json.dumps(communication_style),
+                    json.dumps(voice_samples),
+                    now,
+                    DEFAULT_USER_PROFILE_ID,
+                ),
+            )
+
+        linked_fields = []
+        if voice_notes:
+            linked_fields.append("communication_style")
+        if voice_sample is not None:
+            linked_fields.append("voice_samples")
+        cur = self.conn.execute(
+            """
+            INSERT INTO user_profile_evidence(
+              source_type,
+              raw_content,
+              extracted_facts_json,
+              linked_profile_fields_json,
+              created_at
+            )
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                "feedback_voice_learning",
+                self._feedback_learning_raw_content(
+                    voice_notes=voice_notes,
+                    voice_sample=voice_sample,
+                    feedback=feedback,
+                ),
+                json.dumps(
+                    {
+                        "voice_notes": voice_notes,
+                        "user_voice_sample": voice_sample,
+                        "feedback_evidence_id": feedback_evidence_id,
+                        "evidence_refs": feedback.get("evidence_refs", []),
+                    }
+                ),
+                json.dumps(linked_fields),
+                now,
+            ),
+        )
+        return profile_created, cur.lastrowid
+
+    def _require_evidence_for_target(
+        self, *, target_id: str, evidence_id: int, label: str
+    ) -> None:
+        row = self.conn.execute(
+            """
+            SELECT 1
+            FROM evidence_items
+            WHERE id = ? AND target_id = ?
+            """,
+            (evidence_id, target_id),
+        ).fetchone()
+        if row is None:
+            raise ValueError(
+                f"{label} {evidence_id} does not belong to target {target_id}"
+            )
+
+    def _clean_optional_str(self, value: object) -> str | None:
+        if value is None:
+            return None
+        text = str(value).strip()
+        return text or None
+
+    def _clean_str_list(self, value: object) -> list[str]:
+        if not isinstance(value, list):
+            return []
+        return [text for item in value if (text := self._clean_optional_str(item))]
+
+    def _coerce_str_list(self, value: object) -> list[str]:
+        if isinstance(value, list):
+            return [text for item in value if (text := self._clean_optional_str(item))]
+        if isinstance(value, dict):
+            return [
+                text
+                for key, item in value.items()
+                if (text := self._clean_optional_str(f"{key}: {item}"))
+            ]
+        text = self._clean_optional_str(value)
+        return [] if text is None else [text]
+
+    def _append_unique(self, items: list[str], value: str) -> None:
+        if value not in items:
+            items.append(value)
+
+    def _feedback_learning_raw_content(
+        self,
+        *,
+        voice_notes: list[str],
+        voice_sample: str | None,
+        feedback: dict[str, object],
+    ) -> str:
+        if voice_sample is not None:
+            return voice_sample
+        if voice_notes:
+            return "; ".join(voice_notes)
+        outcome = self._clean_optional_str(feedback.get("outcome_summary"))
+        return outcome or "Feedback voice learning"
 
     def _updated_user_summary(
         self,

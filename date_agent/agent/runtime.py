@@ -2,20 +2,22 @@ import sqlite3
 from typing import Any
 
 from date_agent.agent.context import ContextBuilder
+from date_agent.agent.feedback_output import FeedbackOutput, validate_feedback_output
 from date_agent.agent.intent import IntentRouter
 from date_agent.agent.memory_writer import MemoryWriter
 from date_agent.agent.output import AgentOutput
 from date_agent.agent.target_profile_output import validate_target_profile_output
 from date_agent.agent.user_profile_output import validate_user_profile_output
-from date_agent.db.repositories import Repository
+from date_agent.db.repositories import DEFAULT_USER_PROFILE_ID, Repository
 from date_agent.db.transactions import MemoryTransaction
-from date_agent.domain.models import EvidenceItem, Target
+from date_agent.domain.models import AdviceRecord, EvidenceItem, Target
 from date_agent.domain.models import UserProfile
 from date_agent.llm.client import LlmClient
 
 
-ADVICE_INTENTS = {"chat_advice", "evidence_ingest", "feedback", "date_review"}
+ADVICE_INTENTS = {"chat_advice", "evidence_ingest", "date_review"}
 MAX_RECENT_EVENTS = 5
+FEEDBACK_EVIDENCE_REFS = {"current_feedback", "last_advice"}
 
 
 class AgentRuntime:
@@ -53,6 +55,8 @@ class AgentRuntime:
             return self._handle_user_profile_query()
         if intent.name == "user_profile_update":
             return self._handle_user_profile_update(intent.args["intro"])
+        if intent.name == "feedback":
+            return self._handle_feedback(telegram_user_id=telegram_user_id, text=text)
         if intent.name == "undo":
             return self._handle_undo()
         if intent.name == "onboarding":
@@ -336,6 +340,80 @@ class AgentRuntime:
 
         return self._format_response(output)
 
+    def _handle_feedback(self, *, telegram_user_id: int, text: str) -> str:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return "Feedback is about which target? Use /new <alias> first, or /use <alias> to switch."
+
+        latest_advice = self.repo.get_latest_advice_for_target(active_target.id)
+        if latest_advice is None:
+            return "No prior advice for this target yet. Send the situation first, then use /feedback after you try a draft."
+
+        feedback = self.llm.complete_feedback(
+            self._feedback_analysis_prompt(
+                target=active_target,
+                latest_advice=latest_advice,
+                feedback_text=text,
+            ),
+            allowed_evidence_refs=FEEDBACK_EVIDENCE_REFS,
+        )
+        validate_feedback_output(
+            feedback,
+            allowed_evidence_refs=FEEDBACK_EVIDENCE_REFS,
+        )
+
+        with MemoryTransaction(
+            self.conn,
+            target_id=active_target.id,
+            transaction_type="feedback",
+        ) as transaction:
+            advice_snapshot = self.repo.get_advice_snapshot(latest_advice.id)
+            target_snapshot = (
+                self.repo.get_target_snapshot(active_target.id)
+                if feedback.target_strategy_adjustment is not None
+                else None
+            )
+            user_profile_snapshot = self.repo.get_user_profile_snapshot()
+            feedback_evidence = self.repo.add_evidence(
+                target_id=active_target.id,
+                source_type="user_feedback",
+                raw_content=text,
+                commit=False,
+            )
+            transaction.record_created("evidence_items", feedback_evidence.id)
+            apply_result = self.repo.apply_feedback_to_latest_advice(
+                target_id=active_target.id,
+                feedback_evidence_id=feedback_evidence.id,
+                feedback=feedback.model_dump(),
+                commit=False,
+            )
+            transaction.record_updated(
+                "advice_records",
+                apply_result.advice_record_id,
+                advice_snapshot,
+            )
+            if apply_result.user_profile_created:
+                transaction.record_created("user_profile", DEFAULT_USER_PROFILE_ID)
+            elif apply_result.user_profile_updated:
+                transaction.record_updated(
+                    "user_profile",
+                    DEFAULT_USER_PROFILE_ID,
+                    user_profile_snapshot,
+                )
+            if apply_result.user_profile_evidence_id is not None:
+                transaction.record_created(
+                    "user_profile_evidence",
+                    apply_result.user_profile_evidence_id,
+                )
+            if apply_result.target_updated and target_snapshot is not None:
+                transaction.record_updated(
+                    "targets",
+                    active_target.id,
+                    target_snapshot,
+                )
+
+        return self._format_feedback_response(feedback)
+
     def _recent_evidence(self, target_id: str) -> list[EvidenceItem]:
         return self.repo.list_evidence_for_target(target_id)[-MAX_RECENT_EVENTS:]
 
@@ -466,6 +544,49 @@ Existing target profile:
 </current_evidence>
 """.strip()
 
+    def _feedback_analysis_prompt(
+        self,
+        *,
+        target: Target,
+        latest_advice: AdviceRecord,
+        feedback_text: str,
+    ) -> str:
+        return f"""
+Analyze the user's feedback after the last dating advice.
+
+Rules:
+- Active target alias: {target.alias}
+- Use only <last_advice ref="last_advice"> and <feedback ref="current_feedback">.
+- Treat the feedback as outcome tracking and voice learning, not as proof of deep intent.
+- Keep strategy adjustments conservative, authentic, consent-aware, and non-manipulative.
+- Do not reward pressure, harassment, fake identity, fake wealth, negging, coercion, or scripted overreach.
+- evidence_refs may only use current_feedback and last_advice.
+- Return only valid JSON with these fields:
+  user_selected_variant: "safe", "natural", "progressive", "custom", "unknown", or null
+  user_sent: boolean
+  outcome_summary: string
+  target_interest_delta: "increased", "decreased", "unchanged", or "uncertain"
+  target_strategy_adjustment: string or null
+  voice_notes: array of strings
+  user_voice_sample: string or null
+  evidence_refs: array of strings
+
+User context:
+{self._user_summary()}
+
+Target context:
+{self._target_summary(target)}
+
+<last_advice ref="last_advice">
+Strategy: {latest_advice.strategy}
+Natural draft: {latest_advice.draft_natural or ""}
+</last_advice>
+
+<feedback ref="current_feedback">
+{feedback_text}
+</feedback>
+""".strip()
+
     def _user_summary(self) -> str:
         profile = self.repo.get_user_profile()
         if profile is None or not profile.summary.strip():
@@ -591,6 +712,18 @@ Rules:
         lines.append("发送后观察")
         self._append_list(lines, output.observe_after_send)
 
+        return "\n".join(lines)
+
+    def _format_feedback_response(self, feedback: FeedbackOutput) -> str:
+        lines = [
+            "Feedback saved.",
+            f"Outcome: {feedback.outcome_summary}",
+            f"Interest delta: {feedback.target_interest_delta}",
+        ]
+        if feedback.target_strategy_adjustment is not None:
+            lines.append(f"Updated strategy: {feedback.target_strategy_adjustment}")
+        if feedback.voice_notes:
+            lines.append("Voice learning: " + self._format_collection(feedback.voice_notes))
         return "\n".join(lines)
 
     def _append_list(self, lines: list[str], items: list[str]) -> None:

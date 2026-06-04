@@ -20,6 +20,35 @@ def conn(tmp_path):
         db_conn.close()
 
 
+def _insert_advice(
+    conn: sqlite3.Connection,
+    *,
+    target_id: str,
+    trigger_evidence_id: int,
+    strategy: str,
+    draft_natural: str,
+    created_at: float = 1.0,
+) -> int:
+    cur = conn.execute(
+        """
+        INSERT INTO advice_records(
+          target_id,
+          trigger_evidence_id,
+          strategy,
+          draft_safe,
+          draft_natural,
+          draft_progressive,
+          created_at,
+          updated_at
+        )
+        VALUES (?, ?, ?, 'safe', ?, 'progressive', ?, ?)
+        """,
+        (target_id, trigger_evidence_id, strategy, draft_natural, created_at, created_at),
+    )
+    conn.commit()
+    return cur.lastrowid
+
+
 def test_create_and_switch_targets(tmp_path):
     conn = connect(tmp_path / "state.db")
     migrate(conn)
@@ -153,6 +182,101 @@ def test_update_target_profile_is_target_scoped(conn):
     assert profile_a.interest_signals == ["A signal"]
     assert profile_b.summary == ""
     assert profile_b.interest_signals == []
+
+
+def test_apply_feedback_updates_latest_advice_and_user_voice(conn):
+    repo = Repository(conn)
+    target = repo.create_target(alias="target-a", source="telegram")
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied haha.",
+    )
+    advice_id = _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Reply lightly.",
+        draft_natural="Haha, fair.",
+    )
+    feedback = repo.add_evidence(
+        target_id=target.id,
+        source_type="user_feedback",
+        raw_content="I sent the natural version and she replied haha.",
+    )
+
+    repo.apply_feedback_to_latest_advice(
+        target_id=target.id,
+        feedback_evidence_id=feedback.id,
+        feedback={
+            "user_selected_variant": "natural",
+            "user_sent": True,
+            "outcome_summary": "She replied with a laugh.",
+            "target_interest_delta": "increased",
+            "target_strategy_adjustment": "Keep the next reply light.",
+            "voice_notes": ["The natural draft felt like the user."],
+            "user_voice_sample": "That line felt like me.",
+            "evidence_refs": ["current_feedback", "last_advice"],
+        },
+    )
+
+    advice_row = conn.execute(
+        """
+        SELECT user_selected_variant, user_sent, outcome_summary, outcome_evidence_id
+        FROM advice_records
+        WHERE id = ?
+        """,
+        (advice_id,),
+    ).fetchone()
+    assert dict(advice_row) == {
+        "user_selected_variant": "natural",
+        "user_sent": 1,
+        "outcome_summary": "She replied with a laugh.",
+        "outcome_evidence_id": feedback.id,
+    }
+    assert repo.get_target(target.id).current_strategy == "Keep the next reply light."
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert profile.voice_samples == ["That line felt like me."]
+    assert profile.communication_style == ["The natural draft felt like the user."]
+
+
+def test_get_latest_advice_for_target_is_target_scoped(conn):
+    repo = Repository(conn)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    evidence_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="A message.",
+    )
+    evidence_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="B message.",
+    )
+    advice_a = _insert_advice(
+        conn,
+        target_id=target_a.id,
+        trigger_evidence_id=evidence_a.id,
+        strategy="A strategy.",
+        draft_natural="A draft.",
+        created_at=1.0,
+    )
+    _insert_advice(
+        conn,
+        target_id=target_b.id,
+        trigger_evidence_id=evidence_b.id,
+        strategy="B strategy.",
+        draft_natural="B draft.",
+        created_at=2.0,
+    )
+
+    latest = repo.get_latest_advice_for_target(target_a.id)
+
+    assert latest is not None
+    assert latest.id == advice_a
+    assert latest.strategy == "A strategy."
 
 
 def test_add_evidence_is_target_scoped(conn):

@@ -3,6 +3,10 @@ from typing import Protocol
 
 from openai import OpenAI
 
+from date_agent.agent.feedback_output import (
+    FeedbackOutput,
+    validate_feedback_output,
+)
 from date_agent.agent.output import AgentOutput
 from date_agent.agent.target_profile_output import (
     TargetProfileOutput,
@@ -30,6 +34,14 @@ class LlmClient(Protocol):
     ) -> TargetProfileOutput:
         ...
 
+    def complete_feedback(
+        self,
+        prompt: str,
+        *,
+        allowed_evidence_refs: set[str],
+    ) -> FeedbackOutput:
+        ...
+
 
 def parse_agent_output_json(content: str) -> AgentOutput:
     return AgentOutput.model_validate(json.loads(content))
@@ -48,6 +60,19 @@ def parse_target_profile_output_json(
 ) -> TargetProfileOutput:
     output = TargetProfileOutput.model_validate(json.loads(content))
     validate_target_profile_output(
+        output,
+        allowed_evidence_refs=allowed_evidence_refs,
+    )
+    return output
+
+
+def parse_feedback_output_json(
+    content: str,
+    *,
+    allowed_evidence_refs: set[str],
+) -> FeedbackOutput:
+    output = FeedbackOutput.model_validate(json.loads(content))
+    validate_feedback_output(
         output,
         allowed_evidence_refs=allowed_evidence_refs,
     )
@@ -122,6 +147,31 @@ class OpenAiCompatibleClient:
         if content is None or not content.strip():
             raise ValueError("LLM returned empty message content")
         return parse_target_profile_output_json(
+            content,
+            allowed_evidence_refs=allowed_evidence_refs,
+        )
+
+    def complete_feedback(
+        self,
+        prompt: str,
+        *,
+        allowed_evidence_refs: set[str],
+    ) -> FeedbackOutput:
+        response = self.client.chat.completions.create(
+            model=self.config.model,
+            messages=[
+                {
+                    "role": "system",
+                    "content": "Return only valid JSON matching the requested feedback schema.",
+                },
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.2,
+        )
+        content = response.choices[0].message.content
+        if content is None or not content.strip():
+            raise ValueError("LLM returned empty message content")
+        return parse_feedback_output_json(
             content,
             allowed_evidence_refs=allowed_evidence_refs,
         )
