@@ -3034,6 +3034,63 @@ def test_runtime_target_profile_clarification_updates_profile_without_advice(con
     assert second_llm.prompts == []
 
 
+def test_runtime_target_profile_clarification_shows_extracted_target_clues(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    first_runtime, _first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text="/new target-a")
+    target = repo.find_target_by_alias("target-a")
+    assert target is not None
+    second_runtime, second_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "They are coworkers who met three times.",
+            "identity": {"source": "offline coworker"},
+            "relationship_context": {
+                "how_met": "coworkers",
+                "channel": "offline",
+                "what_happened_so_far": "met three times",
+                "sensitive_context": "workplace context",
+            },
+            "interest_signals": ["asks about weekend plans"],
+            "hesitation_signals": ["slow replies"],
+            "preferences": {"topics": ["coffee"]},
+            "boundaries_and_taboo": ["respect workplace boundaries"],
+            "match_assessment": {"desired_next_step": "continue lightly"},
+            "risk_summary": "Workplace context means the next step should stay respectful.",
+            "open_questions": [],
+            "relationship_stage": RelationshipStage.DISCOVERED.value,
+            "current_strategy": "Keep the next message light.",
+        },
+    )
+
+    response = second_runtime.handle_text(
+        telegram_user_id=123,
+        text="她是我同事，见过三次，回复慢但会问我周末安排，也喜欢咖啡。",
+    )
+
+    assert "对象背景已保存" in response
+    assert "本次提炼到的对象线索" in response
+    assert "认识背景：coworkers" in response
+    assert "已发生：met three times" in response
+    assert "兴趣线索：topics: coffee" in response
+    assert "兴趣信号：asks about weekend plans" in response
+    assert "犹豫信号：slow replies" in response
+    assert "边界/敏感背景：respect workplace boundaries" in response
+    assert "下一步方向：continue lightly" in response
+    assert "还缺的对象信息" not in response
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="target_profile_clarification",
+            target_id=target.id,
+        )
+        is None
+    )
+    assert _table_count(conn, "advice_records") == 0
+    assert len(second_llm.target_profile_prompts) == 1
+    assert second_llm.prompts == []
+
+
 def test_runtime_advice_after_target_clarification_uses_completed_profile(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -3115,11 +3172,16 @@ def test_runtime_target_profile_clarification_reasks_for_missing_baseline_contex
     )
 
     assert "对象背景已保存" in response
+    assert "本次提炼到的对象线索" in response
+    assert "认识背景：channel: online" in response
     assert "还需要补几件事" in response
+    assert "还缺的对象信息" in response
     assert "你们怎么认识" in response
     assert "兴趣或主页线索" in response
     assert "边界、雷区或敏感背景" in response
     assert "你希望下一步" in response
+    assert "下一条最该补" in response
+    assert "优先一条消息补清楚" in response
     action = repo.get_latest_open_pending_action(
         action_type="target_profile_clarification",
         target_id=target.id,

@@ -1697,7 +1697,15 @@ class AgentRuntime:
             lines.append(
                 "这一轮结构化画像没有成功提取，但原始背景已经进了她的时间线。"
             )
-        elif missing_fields:
+        else:
+            clue_lines = self._target_profile_extracted_clue_lines(
+                target_profile_update
+            )
+            if clue_lines:
+                lines.extend(["", "本次提炼到的对象线索"])
+                self._append_list(lines, clue_lines)
+
+        if target_profile_update is not None and missing_fields:
             lines.extend(
                 [
                     "",
@@ -1707,7 +1715,20 @@ class AgentRuntime:
                     ),
                 ]
             )
-        else:
+            display_gap_lines = self._target_profile_display_context_gap_lines_from_fields(
+                missing_fields
+            )
+            if display_gap_lines:
+                lines.extend(["", "还缺的对象信息"])
+                self._append_list(lines, display_gap_lines)
+            next_context_lines = self._target_profile_next_context_lines_from_fields(
+                missing_fields,
+                target_profile_update,
+            )
+            if next_context_lines:
+                lines.extend(["", "下一条最该补"])
+                self._append_list(lines, next_context_lines)
+        elif target_profile_update is not None:
             lines.append(
                 "基础档案够用了；下一轮可以开始帮你想开场、策略或回复。"
             )
@@ -1821,6 +1842,119 @@ class AgentRuntime:
             if field in TARGET_PROFILE_BASELINE_FIELD_PROMPTS
         ]
 
+    def _target_profile_extracted_clue_lines(
+        self,
+        profile: dict[str, object] | None,
+    ) -> list[str]:
+        if profile is None:
+            return []
+
+        relationship_context = self._coerce_mapping(
+            profile.get("relationship_context")
+        )
+        preferences = self._coerce_mapping(profile.get("preferences"))
+        match_assessment = self._coerce_mapping(profile.get("match_assessment"))
+        interest_signals = self._coerce_list(profile.get("interest_signals"))
+        hesitation_signals = self._coerce_list(profile.get("hesitation_signals"))
+        boundaries = self._coerce_list(profile.get("boundaries_and_taboo"))
+
+        lines: list[str] = []
+        how_met = relationship_context.get("how_met")
+        if self._has_meaningful_value(how_met):
+            self._append_target_profile_clue(lines, "认识背景", how_met)
+        elif self._has_meaningful_value(relationship_context):
+            self._append_target_profile_clue(
+                lines,
+                "认识背景",
+                relationship_context,
+            )
+
+        for field in (
+            "what_happened_so_far",
+            "conversation_status",
+            "current_status",
+            "history",
+            "interaction_history",
+        ):
+            happened = relationship_context.get(field)
+            if self._has_meaningful_value(happened):
+                self._append_target_profile_clue(lines, "已发生", happened)
+                break
+
+        self._append_target_profile_clue(lines, "兴趣线索", preferences)
+        self._append_target_profile_clue(lines, "兴趣信号", interest_signals)
+        self._append_target_profile_clue(lines, "犹豫信号", hesitation_signals)
+
+        boundary_values = [
+            *boundaries,
+            *[
+                relationship_context.get(field)
+                for field in (
+                    "sensitive_context",
+                    "boundaries",
+                    "taboo",
+                    "power_imbalance",
+                    "shared_circle",
+                )
+            ],
+        ]
+        self._append_target_profile_clue(
+            lines,
+            "边界/敏感背景",
+            self._unique_target_profile_clue_values(boundary_values),
+        )
+
+        desired_next_step = match_assessment.get("desired_next_step")
+        if self._has_meaningful_value(desired_next_step):
+            self._append_target_profile_clue(
+                lines,
+                "下一步方向",
+                desired_next_step,
+            )
+        else:
+            self._append_target_profile_clue(
+                lines,
+                "下一步方向",
+                profile.get("current_strategy"),
+            )
+        return lines
+
+    def _append_target_profile_clue(
+        self,
+        lines: list[str],
+        label: str,
+        value: object,
+    ) -> None:
+        if self._has_meaningful_value(value):
+            lines.append(f"{label}：{self._format_target_profile_clue_value(value)}")
+
+    def _unique_target_profile_clue_values(self, values: list[object]) -> list[str]:
+        unique_values: list[str] = []
+        seen: set[str] = set()
+        for value in values:
+            if not self._has_meaningful_value(value):
+                continue
+            formatted = self._format_target_profile_clue_value(value)
+            if formatted and formatted not in seen:
+                unique_values.append(formatted)
+                seen.add(formatted)
+        return unique_values
+
+    def _format_target_profile_clue_value(self, value: object) -> str:
+        if isinstance(value, dict):
+            return "; ".join(
+                f"{key}: {self._format_target_profile_clue_value(item)}"
+                for key, item in value.items()
+                if self._has_meaningful_value(item)
+            )
+        if isinstance(value, list):
+            return "; ".join(
+                self._format_target_profile_clue_value(item)
+                for item in value
+                if self._has_meaningful_value(item)
+            )
+        return str(value)
+
     def _target_profile_display_context_gap_lines(
         self,
         target: Target,
@@ -1829,6 +1963,14 @@ class AgentRuntime:
         missing_fields = self._target_profile_missing_baseline_fields(
             self._target_profile_dict(target, profile)
         )
+        return self._target_profile_display_context_gap_lines_from_fields(
+            missing_fields
+        )
+
+    def _target_profile_display_context_gap_lines_from_fields(
+        self,
+        missing_fields: list[str],
+    ) -> list[str]:
         return [
             TARGET_PROFILE_BASELINE_FIELD_DISPLAY_PROMPTS[field].removeprefix("- ")
             for field in missing_fields
@@ -1845,11 +1987,35 @@ class AgentRuntime:
         if not missing_fields:
             return []
 
-        field_prompts = [
-            TARGET_PROFILE_BASELINE_FIELD_DISPLAY_PROMPTS[field].removeprefix("- ")
-            for field in missing_fields
-            if field in TARGET_PROFILE_BASELINE_FIELD_DISPLAY_PROMPTS
-        ]
+        field_prompts = self._target_profile_display_context_gap_lines_from_fields(
+            missing_fields
+        )
+        return self._target_profile_next_context_lines_from_prompts(
+            field_prompts,
+            profile_dict,
+        )
+
+    def _target_profile_next_context_lines_from_fields(
+        self,
+        missing_fields: list[str],
+        profile: dict[str, object] | None,
+    ) -> list[str]:
+        if not missing_fields:
+            return []
+
+        field_prompts = self._target_profile_display_context_gap_lines_from_fields(
+            missing_fields
+        )
+        return self._target_profile_next_context_lines_from_prompts(
+            field_prompts,
+            profile,
+        )
+
+    def _target_profile_next_context_lines_from_prompts(
+        self,
+        field_prompts: list[str],
+        profile: dict[str, object] | None,
+    ) -> list[str]:
         lines = []
         if field_prompts:
             lines.append(
@@ -1859,7 +2025,7 @@ class AgentRuntime:
             )
             if len(field_prompts) > 3:
                 lines.append("剩下的缺口可以后续慢慢补，不需要一次写完。")
-        lines.extend(self._target_profile_scene_hint_lines(profile_dict))
+        lines.extend(self._target_profile_scene_hint_lines(profile))
         lines.append("我会把这些事实合并进当前对象档案。")
         return lines
 

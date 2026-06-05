@@ -53,13 +53,17 @@ python -m date_agent --config config.yaml
   target's first isolated profile context.
 - Target-profile clarification follow-ups are stored as target-scoped evidence
   and update the structured target profile without creating an advice record.
+  Successful extraction now echoes a compact `本次提炼到的对象线索` block, including
+  relationship context, known interests or signals, hesitation signals,
+  boundary/sensitive context, and the current next-step direction when present.
   If structured extraction fails or key baseline context is still missing, the
   raw context stays in the target timeline and the clarification remains open
-  with concrete follow-up questions. Offline/coworker/shared-circle profiles
-  get an extra reality-context hint asking for how many times you have met, the
-  setting, shared-circle boundaries, and her offline initiative level. Online
-  public-profile contexts get a separate hint asking whether you have direct
-  chat yet, where profile/comment clues came from, whether comment replies are
+  with concrete follow-up questions, a `还缺的对象信息` section, and a
+  `下一条最该补` suggestion. Offline/coworker/shared-circle profiles get an extra
+  reality-context hint asking for how many times you have met, the setting,
+  shared-circle boundaries, and her offline initiative level. Online
+  public-profile contexts get a separate hint asking whether you have direct chat
+  yet, where profile/comment clues came from, whether comment replies are
   actually from her, and a reminder not to treat public material as intimacy.
 - Later clarification follow-ups are merged with the existing target profile,
   the pending missing-field list, and previous target timeline evidence, so the
@@ -263,13 +267,14 @@ python -m date_agent --config config.yaml
 I saw her on Douyin. We have not chatted yet. Her profile mentions coffee and weekend hiking, and I want a natural opening.
 ```
 
-6. Verify the bot replies with `对象背景已保存`, and that `/profile`
-   now shows the structured target profile when extraction succeeds. If the
-   baseline is still too thin, the bot should ask for specific missing details
-   such as how you met, what has happened so far, interests, boundaries or
-   sensitive context, and the desired next step. If the baseline is complete,
-   the bot should say the target baseline is ready for opener, strategy, or
-   reply drafting.
+6. Verify the bot replies with `对象背景已保存` and a
+   `本次提炼到的对象线索` block, and that `/profile` now shows the structured target
+   profile when extraction succeeds. If the baseline is still too thin, the bot
+   should ask for specific missing details such as how you met, what has happened
+   so far, interests, boundaries or sensitive context, and the desired next step,
+   plus `还缺的对象信息` and `下一条最该补` sections. If the baseline is complete, the
+   bot should say the target baseline is ready for opener, strategy, or reply
+   drafting.
 7. Alternatively, from a blank target state, send:
 
 ```text
