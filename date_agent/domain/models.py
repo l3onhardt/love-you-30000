@@ -50,6 +50,14 @@ class InteractionEvent:
 
 
 @dataclass(frozen=True)
+class PendingAction:
+    id: int
+    action_type: str
+    payload: dict[str, Any]
+    status: str
+
+
+@dataclass(frozen=True)
 class Insight:
     id: int
     claim: str

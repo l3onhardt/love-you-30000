@@ -14,7 +14,7 @@ from date_agent.agent.target_profile_output import validate_target_profile_outpu
 from date_agent.agent.user_profile_output import validate_user_profile_output
 from date_agent.db.repositories import DEFAULT_USER_PROFILE_ID, Repository
 from date_agent.db.transactions import MemoryTransaction
-from date_agent.domain.models import AdviceRecord, EvidenceItem, Target
+from date_agent.domain.models import AdviceRecord, EvidenceItem, PendingAction, Target
 from date_agent.domain.models import UserProfile
 from date_agent.llm.client import LlmClient
 
@@ -23,6 +23,7 @@ ADVICE_INTENTS = {"chat_advice", "evidence_ingest"}
 MAX_RECENT_EVENTS = 5
 FEEDBACK_EVIDENCE_REFS = {"current_feedback", "last_advice"}
 ATTACHMENT_VISION_EVIDENCE_REFS = {"attachment_image"}
+DATE_REVIEW_CLARIFICATION_ACTION = "date_review_clarification"
 
 
 class AgentRuntime:
@@ -68,6 +69,17 @@ class AgentRuntime:
             return self._handle_start()
         if intent.name == "help":
             return self._handle_help()
+        pending_date_review = self._active_target_pending_date_review(telegram_user_id)
+        if pending_date_review is not None and intent.name in {
+            "chat_advice",
+            "date_review",
+            "evidence_ingest",
+        }:
+            return self._handle_date_review_followup(
+                telegram_user_id=telegram_user_id,
+                text=text,
+                pending_action=pending_date_review,
+            )
         if intent.name == "date_review":
             return self._handle_date_review(
                 telegram_user_id=telegram_user_id,
@@ -278,6 +290,7 @@ class AgentRuntime:
                 "/profile - show active target profile",
                 "/timeline - show active target timeline",
                 "/feedback <what happened> - update the latest advice outcome",
+                "Send a date review - if details are thin, I will ask follow-up questions first",
                 "Send a photo or image document - save screenshot evidence and get advice when vision succeeds",
                 "/undo - revert latest memory write",
                 "/help - show this help",
@@ -371,12 +384,55 @@ class AgentRuntime:
                 "or /use <alias> to switch."
             )
 
-        recent_evidence = self._recent_evidence(active_target.id)
+        if self._date_review_needs_clarification(text):
+            return self._open_date_review_clarification(
+                target=active_target,
+                text=text,
+            )
+
+        return self._complete_date_review(
+            target=active_target,
+            text=text,
+            response_prefix="Date review saved.",
+        )
+
+    def _handle_date_review_followup(
+        self,
+        *,
+        telegram_user_id: int,
+        text: str,
+        pending_action: PendingAction,
+    ) -> str:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return (
+                "Date review is about which target? Use /new <alias> first, "
+                "or /use <alias> to switch."
+            )
+        if self._date_review_needs_clarification(text):
+            return self._date_review_clarification_prompt(still_thin=True)
+        original_text = str(pending_action.payload.get("original_text") or "").strip()
+        return self._complete_date_review(
+            target=active_target,
+            text=self._combined_date_review_text(original_text, text),
+            response_prefix="Date review saved with your added details.",
+            pending_action=pending_action,
+        )
+
+    def _complete_date_review(
+        self,
+        *,
+        target: Target,
+        text: str,
+        response_prefix: str,
+        pending_action: PendingAction | None = None,
+    ) -> str:
+        recent_evidence = self._recent_evidence(target.id)
         evidence_ref_map = self._evidence_ref_map(recent_evidence)
         allowed_evidence_refs = {*evidence_ref_map, "current_input"}
         prompt = self.context_builder.build(
             user_summary=self._user_summary(),
-            target_summary=self._target_summary(active_target),
+            target_summary=self._target_summary(target),
             recent_events=[
                 self._evidence_event_text(evidence) for evidence in recent_evidence
             ],
@@ -385,27 +441,39 @@ class AgentRuntime:
         )
         output = self.llm.complete(prompt)
         target_profile_update = self._extract_target_profile_update(
-            target=active_target,
+            target=target,
             recent_evidence=recent_evidence,
             current_input=text,
             task="date_review",
             allowed_evidence_refs=allowed_evidence_refs,
         )
+        pending_snapshot = (
+            self.repo.get_pending_action_snapshot(pending_action.id)
+            if pending_action is not None
+            else None
+        )
 
         with MemoryTransaction(
             self.conn,
-            target_id=active_target.id,
+            target_id=target.id,
             transaction_type="date_review",
         ) as transaction:
+            if pending_action is not None:
+                self.repo.close_pending_action(pending_action.id, commit=False)
+                transaction.record_updated(
+                    "pending_actions",
+                    pending_action.id,
+                    pending_snapshot,
+                )
             evidence = self.repo.add_evidence(
-                target_id=active_target.id,
+                target_id=target.id,
                 source_type="date_review",
                 raw_content=text,
                 commit=False,
             )
             transaction.record_created("evidence_items", evidence.id)
             event = self.repo.add_interaction_event(
-                target_id=active_target.id,
+                target_id=target.id,
                 event_type="date_review",
                 summary=self._date_review_event_summary(output, text),
                 evidence_ids=[evidence.id],
@@ -413,7 +481,7 @@ class AgentRuntime:
             )
             transaction.record_created("interaction_events", event.id)
             write_result = self.memory_writer.write_advice(
-                target_id=active_target.id,
+                target_id=target.id,
                 trigger_evidence_id=evidence.id,
                 output=output,
                 evidence_ref_map=evidence_ref_map,
@@ -424,22 +492,94 @@ class AgentRuntime:
             transaction.record_created("advice_records", write_result.advice_record_id)
             if target_profile_update is not None:
                 target_profile_snapshot = self.repo.get_target_profile_snapshot(
-                    active_target.id
+                    target.id
                 )
-                target_snapshot = self.repo.get_target_snapshot(active_target.id)
+                target_snapshot = self.repo.get_target_snapshot(target.id)
                 self.repo.update_target_profile(
-                    active_target.id,
+                    target.id,
                     structured_profile=target_profile_update,
                     commit=False,
                 )
                 transaction.record_updated(
                     "target_profile",
-                    active_target.id,
+                    target.id,
                     target_profile_snapshot,
                 )
-                transaction.record_updated("targets", active_target.id, target_snapshot)
+                transaction.record_updated("targets", target.id, target_snapshot)
 
-        return "Date review saved.\n\n" + self._format_response(output)
+        return response_prefix + "\n\n" + self._format_response(output)
+
+    def _active_target_pending_date_review(
+        self,
+        telegram_user_id: int,
+    ) -> PendingAction | None:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return None
+        return self.repo.get_latest_open_pending_action(
+            action_type=DATE_REVIEW_CLARIFICATION_ACTION,
+            target_id=active_target.id,
+        )
+
+    def _open_date_review_clarification(self, *, target: Target, text: str) -> str:
+        with MemoryTransaction(
+            self.conn,
+            target_id=target.id,
+            transaction_type="date_review_clarification",
+        ) as transaction:
+            pending = self.repo.create_pending_action(
+                action_type=DATE_REVIEW_CLARIFICATION_ACTION,
+                payload={
+                    "target_id": target.id,
+                    "original_text": text.strip(),
+                },
+                commit=False,
+            )
+            transaction.record_created("pending_actions", pending.id)
+
+        return self._date_review_clarification_prompt(still_thin=False)
+
+    def _date_review_clarification_prompt(self, *, still_thin: bool) -> str:
+        lead = (
+            "信息还是有点薄，我先不急着下结论。"
+            if still_thin
+            else "这次复盘信息有点薄，我先不急着下结论。"
+        )
+        return "\n".join(
+            [
+                lead,
+                "请补充几个关键细节：",
+                "- 见面多久？整体是谁更主动？",
+                "- 她有没有主动延展话题、问你问题，或提到下次？",
+                "- 结束时氛围怎么样？有没有明显冷场、赶时间、回避或开心的细节？",
+                "你直接回复这些细节，我会合并到这次复盘里。",
+            ]
+        )
+
+    def _date_review_needs_clarification(self, text: str) -> bool:
+        normalized = "".join(text.split())
+        if len(normalized) >= 18:
+            return False
+        concrete_markers = [
+            "她",
+            "他",
+            "说",
+            "聊",
+            "笑",
+            "主动",
+            "迟到",
+            "下次",
+            "再约",
+            "冷场",
+            "结束",
+            "问我",
+        ]
+        return not any(marker in normalized for marker in concrete_markers)
+
+    def _combined_date_review_text(self, original_text: str, followup_text: str) -> str:
+        original = original_text.strip() or "用户请求复盘一次线下见面。"
+        followup = followup_text.strip()
+        return f"{original}\n\n补充细节：\n{followup}"
 
     def _handle_feedback(self, *, telegram_user_id: int, text: str) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)

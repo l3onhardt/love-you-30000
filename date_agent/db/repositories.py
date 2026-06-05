@@ -9,6 +9,7 @@ from date_agent.domain.models import (
     FeedbackApplyResult,
     Insight,
     InteractionEvent,
+    PendingAction,
     Target,
     TargetProfile,
     UserProfile,
@@ -63,6 +64,12 @@ ADVICE_RECORD_SNAPSHOT_COLUMNS = (
     "user_sent",
     "outcome_summary",
     "outcome_evidence_id",
+    "updated_at",
+)
+
+PENDING_ACTION_SNAPSHOT_COLUMNS = (
+    "payload_json",
+    "status",
     "updated_at",
 )
 
@@ -387,6 +394,114 @@ class Repository:
             (target_id, limit),
         ).fetchall()
         return [_interaction_event_from_row(row) for row in rows]
+
+    def create_pending_action(
+        self,
+        *,
+        action_type: str,
+        payload: dict[str, object],
+        commit: bool = True,
+    ) -> PendingAction:
+        now = time.time()
+        try:
+            cur = self.conn.execute(
+                """
+                INSERT INTO pending_actions(
+                  action_type,
+                  payload_json,
+                  status,
+                  created_at,
+                  updated_at
+                )
+                VALUES (?, ?, 'open', ?, ?)
+                """,
+                (action_type, json.dumps(payload), now, now),
+            )
+            if commit:
+                self.conn.commit()
+        except Exception:
+            if commit:
+                self.conn.rollback()
+            raise
+
+        return self.get_pending_action(cur.lastrowid)
+
+    def get_pending_action(self, action_id: int) -> PendingAction:
+        row = self.conn.execute(
+            """
+            SELECT id, action_type, payload_json, status
+            FROM pending_actions
+            WHERE id = ?
+            """,
+            (action_id,),
+        ).fetchone()
+        if row is None:
+            raise KeyError(action_id)
+        return _pending_action_from_row(row)
+
+    def get_pending_action_snapshot(self, action_id: int) -> dict[str, object]:
+        columns = ", ".join(PENDING_ACTION_SNAPSHOT_COLUMNS)
+        row = self.conn.execute(
+            f"""
+            SELECT {columns}
+            FROM pending_actions
+            WHERE id = ?
+            """,
+            (action_id,),
+        ).fetchone()
+        if row is None:
+            raise KeyError(action_id)
+        return {column: row[column] for column in PENDING_ACTION_SNAPSHOT_COLUMNS}
+
+    def get_latest_open_pending_action(
+        self,
+        *,
+        action_type: str,
+        target_id: str | None = None,
+    ) -> PendingAction | None:
+        rows = self.conn.execute(
+            """
+            SELECT id, action_type, payload_json, status
+            FROM pending_actions
+            WHERE action_type = ?
+              AND status = 'open'
+            ORDER BY created_at DESC, id DESC
+            """,
+            (action_type,),
+        ).fetchall()
+        for row in rows:
+            action = _pending_action_from_row(row)
+            if target_id is None or action.payload.get("target_id") == target_id:
+                return action
+        return None
+
+    def close_pending_action(
+        self,
+        action_id: int,
+        *,
+        commit: bool = True,
+    ) -> PendingAction:
+        now = time.time()
+        try:
+            cur = self.conn.execute(
+                """
+                UPDATE pending_actions
+                SET status = 'closed',
+                    updated_at = ?
+                WHERE id = ?
+                """,
+                (now, action_id),
+            )
+            if cur.rowcount == 0:
+                raise KeyError(action_id)
+            if commit:
+                self.conn.commit()
+        except Exception:
+            if commit:
+                self.conn.rollback()
+            raise
+
+        return self.get_pending_action(action_id)
 
     def list_recent_insights_for_target(
         self, target_id: str, *, limit: int = 5
@@ -1116,6 +1231,15 @@ def _interaction_event_from_row(row: sqlite3.Row) -> InteractionEvent:
         event_type=row["event_type"],
         summary=row["summary"],
         evidence_ids=json.loads(row["evidence_ids_json"]),
+    )
+
+
+def _pending_action_from_row(row: sqlite3.Row) -> PendingAction:
+    return PendingAction(
+        id=row["id"],
+        action_type=row["action_type"],
+        payload=json.loads(row["payload_json"]),
+        status=row["status"],
     )
 
 

@@ -449,6 +449,117 @@ def test_runtime_date_review_requires_active_target(conn):
     assert _table_count(conn, "interaction_events") == 0
 
 
+def test_runtime_thin_date_review_asks_for_clarification_without_llm(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="帮我复盘今天见面",
+    )
+
+    assert "信息有点薄" in response
+    assert "见面多久" in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+    assert _table_count(conn, "pending_actions") == 1
+    assert _table_count(conn, "evidence_items") == 0
+    assert _table_count(conn, "interaction_events") == 0
+    assert _table_count(conn, "advice_records") == 0
+    action = repo.get_latest_open_pending_action(
+        action_type="date_review_clarification",
+        target_id=target.id,
+    )
+    assert action is not None
+    assert action.payload["original_text"] == "帮我复盘今天见面"
+
+
+def test_runtime_date_review_followup_completes_pending_review(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        facts=[
+            {
+                "text": "They met for two hours and she brought up meeting again.",
+                "evidence_ref": "current_input",
+            }
+        ],
+        inferences=[
+            {
+                "claim": "The review now has enough concrete details for cautious advice.",
+                "confidence": 0.6,
+                "evidence_refs": ["current_input"],
+            }
+        ],
+        target_profile_overrides={
+            "summary": "They had a warm offline meeting with enough details to review.",
+            "interest_signals": ["brought up meeting again"],
+            "current_strategy": "Send one calm follow-up tied to the meeting.",
+        },
+    )
+    runtime.handle_text(telegram_user_id=123, text="帮我复盘今天见面")
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="我们聊了两个小时，她主动问我周末安排，结束时说下次可以再约。",
+    )
+
+    assert "Date review saved" in response
+    assert _table_count(conn, "pending_actions") == 1
+    pending_row = conn.execute(
+        "SELECT status FROM pending_actions"
+    ).fetchone()
+    assert pending_row["status"] == "closed"
+    evidence_rows = conn.execute(
+        "SELECT source_type, raw_content FROM evidence_items"
+    ).fetchall()
+    assert len(evidence_rows) == 1
+    assert evidence_rows[0]["source_type"] == "date_review"
+    assert "帮我复盘今天见面" in evidence_rows[0]["raw_content"]
+    assert "我们聊了两个小时" in evidence_rows[0]["raw_content"]
+    assert _table_count(conn, "interaction_events") == 1
+    assert _table_count(conn, "advice_records") == 1
+    assert _table_count(conn, "insights") == 1
+    assert len(llm.prompts) == 1
+    assert "帮我复盘今天见面" in llm.prompts[0]
+    assert "我们聊了两个小时" in llm.prompts[0]
+    assert repo.get_latest_open_pending_action(
+        action_type="date_review_clarification",
+        target_id=target.id,
+    ) is None
+    profile = repo.get_target_profile(target.id)
+    assert profile.summary == (
+        "They had a warm offline meeting with enough details to review."
+    )
+
+
+def test_runtime_pending_date_review_reasks_when_followup_is_still_thin(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    runtime.handle_text(telegram_user_id=123, text="帮我复盘今天见面")
+
+    response = runtime.handle_text(telegram_user_id=123, text="就是复盘一下")
+
+    assert "信息还是有点薄" in response
+    assert "见面多久" in response
+    assert llm.prompts == []
+    assert _table_count(conn, "pending_actions") == 1
+    assert _table_count(conn, "evidence_items") == 0
+    assert repo.get_latest_open_pending_action(
+        action_type="date_review_clarification",
+        target_id=target.id,
+    ) is not None
+
+
 def test_runtime_feedback_updates_latest_advice_without_creating_new_advice(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -1261,6 +1372,43 @@ def test_runtime_undo_reverts_latest_date_review_memory(conn):
     profile = repo.get_target_profile(target.id)
     assert profile.summary == ""
     assert repo.get_target(target.id).current_strategy is None
+
+
+def test_runtime_undo_reopens_pending_date_review_after_followup(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "They had a warm offline meeting.",
+            "current_strategy": "Send a calm follow-up.",
+        },
+    )
+    runtime.handle_text(telegram_user_id=123, text="帮我复盘今天见面")
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她主动问我周末安排，结束时说下次可以再约。",
+    )
+    assert repo.get_latest_open_pending_action(
+        action_type="date_review_clarification",
+        target_id=target.id,
+    ) is None
+
+    response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    assert "Undone" in response
+    assert _table_count(conn, "evidence_items") == 0
+    assert _table_count(conn, "interaction_events") == 0
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "insights") == 0
+    reopened = repo.get_latest_open_pending_action(
+        action_type="date_review_clarification",
+        target_id=target.id,
+    )
+    assert reopened is not None
+    assert reopened.payload["original_text"] == "帮我复盘今天见面"
 
 
 def test_runtime_undo_empty_state(conn):

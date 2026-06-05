@@ -11,6 +11,7 @@ UNDO_TABLE_PRIMARY_KEYS = {
     "evidence_items": "id",
     "insights": "id",
     "interaction_events": "id",
+    "pending_actions": "id",
     "target_profile": "target_id",
     "targets": "id",
     "user_profile": "id",
@@ -23,6 +24,11 @@ UNDO_TABLE_UPDATE_COLUMNS = {
         "user_sent",
         "outcome_summary",
         "outcome_evidence_id",
+        "updated_at",
+    },
+    "pending_actions": {
+        "payload_json",
+        "status",
         "updated_at",
     },
     "target_profile": {

@@ -28,6 +28,9 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
   review a meeting/date are stored as target-scoped `date_review` evidence,
   recorded as interaction events, shown in `/timeline`, and can update the
   active target profile.
+- Thin date-review requests are held as pending actions and the bot asks for
+  a few concrete follow-up details before generating advice. The follow-up is
+  merged into the original review, and `/undo` can reopen that pending review.
 - Telegram photo and document messages are downloaded to local attachment
   storage, recorded as target-scoped evidence for the active target, and image
   attachments are passed through the configured vision model for grounded
@@ -100,15 +103,18 @@ She replied: "haha, you are kind of funny." How should I answer?
 帮我复盘今天见面，她迟到了但一直笑，最后说下次再约。
 ```
 
-12. Verify `/timeline` shows a recent `date_review` event for target A, and the
+12. For a thin review such as `帮我复盘今天见面`, verify the bot asks for
+    concrete follow-up details before calling the model. Reply with the missing
+    details, then verify the combined review is saved.
+13. Verify `/timeline` shows a recent `date_review` event for target A, and the
     advice/profile update remains scoped to target A only.
-13. After trying a suggested draft, send feedback such as:
+14. After trying a suggested draft, send feedback such as:
 
 ```text
 /feedback I sent the natural version. She laughed and kept chatting.
 ```
 
-14. Send `/undo` to revert the latest attachment, advice, feedback, date-review,
+15. Send `/undo` to revert the latest attachment, advice, feedback, date-review,
     user-profile, or target-profile memory write if you want to remove it.
 
 ## Configuration
@@ -156,7 +162,9 @@ The app currently uses the real OpenAI-compatible client:
   evidence is still kept in the target timeline so the context is not lost.
 - Offline/date review support is a basic free-text loop. It stores a
   target-scoped event, creates advice from the current review, and can refresh
-  the active target profile, but it does not yet have a guided questionnaire,
+  the active target profile. Very thin review requests trigger a simple
+  follow-up prompt and pending-action state, but it does not yet have a full
+  adaptive questionnaire,
   calendar/location context, or date-preparation workflow.
 - User voice samples are collected from `/me` input and `/feedback` learning.
   This is still lightweight list-based voice memory, not a full style-learning

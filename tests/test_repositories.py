@@ -9,6 +9,7 @@ from date_agent.db.repositories import Repository
 from date_agent.domain.models import (
     EvidenceItem,
     InteractionEvent,
+    PendingAction,
     Target,
     TargetProfile,
     UserProfile,
@@ -386,6 +387,51 @@ def test_list_recent_interaction_events_for_target_orders_newest_first(
     assert events[0].summary == "Third date review."
     assert events[1].summary == "Second date review."
     assert first.id not in [event.id for event in events]
+
+
+def test_create_pending_action_and_find_latest_open_for_target(conn):
+    repo = Repository(conn)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.create_pending_action(
+        action_type="date_review_clarification",
+        payload={"target_id": target_b.id, "original_text": "B review"},
+    )
+    action_a = repo.create_pending_action(
+        action_type="date_review_clarification",
+        payload={"target_id": target_a.id, "original_text": "A review"},
+    )
+
+    latest = repo.get_latest_open_pending_action(
+        action_type="date_review_clarification",
+        target_id=target_a.id,
+    )
+
+    assert latest == PendingAction(
+        id=action_a.id,
+        action_type="date_review_clarification",
+        payload={"target_id": target_a.id, "original_text": "A review"},
+        status="open",
+    )
+
+
+def test_close_pending_action_hides_it_from_open_lookup(conn):
+    repo = Repository(conn)
+    target = repo.create_target(alias="target-a", source="telegram")
+    action = repo.create_pending_action(
+        action_type="date_review_clarification",
+        payload={"target_id": target.id, "original_text": "A review"},
+    )
+
+    repo.close_pending_action(action.id)
+
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="date_review_clarification",
+            target_id=target.id,
+        )
+        is None
+    )
 
 
 def test_find_target_by_alias(conn):
