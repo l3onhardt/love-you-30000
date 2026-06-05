@@ -6088,6 +6088,63 @@ def test_runtime_timeline_shows_recent_interaction_events_only(conn):
     assert llm.prompts == []
 
 
+def test_runtime_timeline_shows_offline_review_followup_context(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    review = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content="We had coffee and she asked whether next week works.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Coffee stayed warm; she asked whether next week works.",
+        evidence_ids=[review.id],
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="After coffee she replied: next week is okay.",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/timeline")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "线下复盘闭环" in response
+    assert (
+        "最近复盘：Coffee stayed warm; she asked whether next week works."
+        in response
+    )
+    assert "约后延续：复盘后已经有新的直接互动证据" in response
+    assert "判断要看见面后的延续质量" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_me_without_profile_returns_onboarding_prompt(conn):
     runtime, llm = _runtime(conn)
 

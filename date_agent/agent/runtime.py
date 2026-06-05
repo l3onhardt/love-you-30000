@@ -1024,6 +1024,13 @@ class AgentRuntime:
                 for event in interaction_events
             ],
         )
+        offline_review_lines = self._status_recent_offline_review_lines(
+            interaction_events=interaction_events,
+            evidence_items=evidence_items,
+        )
+        if offline_review_lines:
+            lines.extend(["", "线下复盘闭环"])
+            self._append_list(lines, offline_review_lines)
         lines.extend(["", "近期判断"])
         self._append_list(
             lines,
