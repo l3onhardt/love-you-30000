@@ -35,6 +35,10 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
 - Thin date-review requests are held as pending actions and the bot asks for
   a few concrete follow-up details before generating advice. The follow-up is
   merged into the original review, and `/undo` can reopen that pending review.
+- Natural-language conflict repair: messages about arguments, coldness,
+  misunderstandings, apologies, or repair are stored as target-scoped
+  `conflict_repair` evidence, recorded as interaction events, and turned into
+  grounded de-escalation advice that avoids pressure or repeated chasing.
 - Telegram photo and document messages are downloaded to local attachment
   storage, recorded as target-scoped evidence for the active target, and image
   attachments are passed through the configured vision model for grounded
@@ -118,17 +122,25 @@ She replied: "haha, you are kind of funny." How should I answer?
 14. For a thin review such as `帮我复盘今天见面`, verify the bot asks for
     concrete follow-up details before calling the model. Reply with the missing
     details, then verify the combined review is saved.
-15. Verify `/timeline` shows a recent `date_review` event for target A, and the
+15. Send a conflict repair request, for example:
+
+```text
+她因为我昨晚没回消息生气了，现在不理我，帮我修复一下误会。
+```
+
+16. Verify the bot replies with a repair strategy and `/timeline` shows a
+    recent `conflict_repair` event for target A only.
+17. Verify `/timeline` shows a recent `date_review` event for target A, and the
     advice/profile update remains scoped to target A only.
-16. After trying a suggested draft, send feedback such as:
+18. After trying a suggested draft, send feedback such as:
 
 ```text
 /feedback I sent the natural version. She laughed and kept chatting.
 ```
 
-17. Send `/undo` to revert the latest attachment, advice, feedback,
-    date-preparation, date-review, user-profile, or target-profile memory write
-    if you want to remove it.
+19. Send `/undo` to revert the latest attachment, advice, feedback,
+    date-preparation, date-review, conflict-repair, user-profile, or
+    target-profile memory write if you want to remove it.
 
 ## Configuration
 
@@ -183,6 +195,10 @@ The app currently uses the real OpenAI-compatible client:
   follow-up prompt and pending-action state, but it does not yet have a full
   adaptive questionnaire,
   calendar/location context, or date-preparation workflow.
+- Conflict repair support is a basic free-text loop. It stores a target-scoped
+  event and creates de-escalation advice, but it does not yet have a dedicated
+  safety classifier, multi-turn mediation flow, or structured repair plan
+  schema.
 - User voice samples are collected from `/me` input and `/feedback` learning.
   This is still lightweight list-based voice memory, not a full style-learning
   or voice-imitation algorithm.

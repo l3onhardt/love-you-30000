@@ -544,6 +544,106 @@ def test_runtime_date_prepare_requires_active_target(conn):
     assert _table_count(conn, "advice_records") == 0
 
 
+def test_runtime_conflict_repair_creates_event_advice_and_target_profile_update(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="Other target conflict history must not leak.",
+    )
+    repo.set_active_target(123, target.id)
+    conflict_text = "她因为我昨晚没回消息生气了，现在不理我，帮我修复一下误会。"
+    runtime, llm = _runtime(
+        conn,
+        facts=[
+            {
+                "text": "She is upset after the user missed messages and is not replying.",
+                "evidence_ref": "current_input",
+            }
+        ],
+        inferences=[
+            {
+                "claim": "Repair should acknowledge impact once and avoid pressure.",
+                "confidence": 0.62,
+                "evidence_refs": ["current_input"],
+            }
+        ],
+        strategy="Acknowledge the missed reply, give space, and avoid repeated chasing.",
+        target_profile_overrides={
+            "summary": "They are in a repair moment after a missed reply caused tension.",
+            "hesitation_signals": ["not replying after conflict"],
+            "boundaries_and_taboo": ["avoid repeated pressure while she is upset"],
+            "current_strategy": "Offer one sincere repair message and give her room.",
+        },
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text=conflict_text)
+
+    assert "Conflict repair saved" in response
+    evidence_rows = conn.execute(
+        "SELECT id, target_id, source_type, raw_content FROM evidence_items"
+    ).fetchall()
+    event_rows = conn.execute(
+        "SELECT target_id, event_type, summary, evidence_ids_json FROM interaction_events"
+    ).fetchall()
+    advice_rows = conn.execute(
+        "SELECT target_id, trigger_evidence_id FROM advice_records"
+    ).fetchall()
+    insight_rows = conn.execute("SELECT evidence_ids_json FROM insights").fetchall()
+    assert len(evidence_rows) == 2
+    conflict_evidence = [
+        row for row in evidence_rows if row["target_id"] == target.id
+    ][0]
+    assert conflict_evidence["source_type"] == "conflict_repair"
+    assert conflict_evidence["raw_content"] == conflict_text
+    assert len(event_rows) == 1
+    assert event_rows[0]["target_id"] == target.id
+    assert event_rows[0]["event_type"] == "conflict_repair"
+    assert event_rows[0]["summary"] == (
+        "She is upset after the user missed messages and is not replying."
+    )
+    assert json.loads(event_rows[0]["evidence_ids_json"]) == [conflict_evidence["id"]]
+    assert len(advice_rows) == 1
+    assert advice_rows[0]["target_id"] == target.id
+    assert advice_rows[0]["trigger_evidence_id"] == conflict_evidence["id"]
+    assert len(insight_rows) == 1
+    assert json.loads(insight_rows[0]["evidence_ids_json"]) == [
+        conflict_evidence["id"]
+    ]
+    profile = repo.get_target_profile(target.id)
+    assert profile.summary == (
+        "They are in a repair moment after a missed reply caused tension."
+    )
+    assert repo.get_target(target.id).current_strategy == (
+        "Offer one sincere repair message and give her room."
+    )
+    assert len(llm.prompts) == 1
+    assert "conflict_repair" in llm.prompts[0]
+    assert conflict_text in llm.prompts[0]
+    assert "target-a" in llm.prompts[0]
+    assert "Other target conflict history must not leak." not in llm.prompts[0]
+    assert len(llm.target_profile_prompts) == 1
+    assert "conflict_repair" in llm.target_profile_prompts[0]
+
+
+def test_runtime_conflict_repair_requires_active_target(conn):
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她生气了现在不理我，帮我修复一下。",
+    )
+
+    assert "/new" in response or "/use" in response
+    assert llm.prompts == []
+    assert _table_count(conn, "evidence_items") == 0
+    assert _table_count(conn, "interaction_events") == 0
+    assert _table_count(conn, "advice_records") == 0
+
+
 def test_runtime_thin_date_review_asks_for_clarification_without_llm(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -1484,6 +1584,39 @@ def test_runtime_undo_reverts_latest_date_prepare_memory(conn):
     runtime.handle_text(
         telegram_user_id=123,
         text="明天要和她吃饭，帮我准备一下约会。她喜欢咖啡。",
+    )
+    assert _table_count(conn, "evidence_items") == 1
+    assert _table_count(conn, "interaction_events") == 1
+    assert _table_count(conn, "advice_records") == 1
+    assert _table_count(conn, "insights") == 1
+
+    response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    assert "Undone" in response
+    assert _table_count(conn, "evidence_items") == 0
+    assert _table_count(conn, "interaction_events") == 0
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "insights") == 0
+    profile = repo.get_target_profile(target.id)
+    assert profile.summary == ""
+    assert repo.get_target(target.id).current_strategy is None
+
+
+def test_runtime_undo_reverts_latest_conflict_repair_memory(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "They are repairing after a missed reply.",
+            "current_strategy": "Apologize once and give space.",
+        },
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她因为我没回消息生气了，现在不理我，帮我修复一下误会。",
     )
     assert _table_count(conn, "evidence_items") == 1
     assert _table_count(conn, "interaction_events") == 1

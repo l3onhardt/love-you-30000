@@ -72,6 +72,7 @@ class AgentRuntime:
         pending_date_review = self._active_target_pending_date_review(telegram_user_id)
         if pending_date_review is not None and intent.name in {
             "chat_advice",
+            "conflict_repair",
             "date_review",
             "evidence_ingest",
         }:
@@ -87,6 +88,11 @@ class AgentRuntime:
             )
         if intent.name == "date_review":
             return self._handle_date_review(
+                telegram_user_id=telegram_user_id,
+                text=text,
+            )
+        if intent.name == "conflict_repair":
+            return self._handle_conflict_repair(
                 telegram_user_id=telegram_user_id,
                 text=text,
             )
@@ -298,6 +304,8 @@ class AgentRuntime:
                 "Send a date preparation request - save an upcoming-date plan "
                 "and get a grounded prep strategy",
                 "Send a date review - if details are thin, I will ask follow-up questions first",
+                "Send a conflict repair request - save a tension/repair event "
+                "and get a grounded de-escalation strategy",
                 "Send a photo or image document - save screenshot evidence and get advice when vision succeeds",
                 "/undo - revert latest memory write",
                 "/help - show this help",
@@ -418,6 +426,23 @@ class AgentRuntime:
             target=active_target,
             text=text,
             response_prefix="Date review saved.",
+        )
+
+    def _handle_conflict_repair(self, *, telegram_user_id: int, text: str) -> str:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return (
+                "Conflict repair is about which target? Use /new <alias> first, "
+                "or /use <alias> to switch."
+            )
+
+        return self._complete_target_event_advice(
+            target=active_target,
+            text=text,
+            task="conflict_repair",
+            source_type="conflict_repair",
+            event_type="conflict_repair",
+            response_prefix="Conflict repair saved.",
         )
 
     def _handle_date_review_followup(

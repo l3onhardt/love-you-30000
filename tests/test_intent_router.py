@@ -102,6 +102,22 @@ def test_routes_date_prepare_natural_language():
     assert intent.name == "date_prepare"
 
 
+def test_routes_conflict_repair_natural_language():
+    router = IntentRouter()
+
+    intent = router.route("她因为我没回消息生气了，现在不理我，帮我修复一下误会")
+
+    assert intent.name == "conflict_repair"
+
+
+def test_routes_general_target_emotion_as_evidence_ingest():
+    router = IntentRouter()
+
+    intent = router.route("她今天因为工作上的事情有点生气")
+
+    assert intent.name == "evidence_ingest"
+
+
 def test_routes_chat_advice_natural_language():
     router = IntentRouter()
 

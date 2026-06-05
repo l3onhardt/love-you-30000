@@ -37,14 +37,16 @@ class IntentRouter:
             return Intent("target_timeline")
         if _matches_command(text, "/help"):
             return Intent("help")
-        if "怎么接" in text or "怎么回" in text:
-            return Intent("chat_advice")
         if _matches_command(text, "/feedback") or "我发了" in text:
             return Intent("feedback")
         if _matches_command(text, "/undo"):
             return Intent("undo")
         if _matches_command(text, "/start"):
             return Intent("onboarding")
+        if _looks_like_conflict_repair(text):
+            return Intent("conflict_repair")
+        if "怎么接" in text or "怎么回" in text:
+            return Intent("chat_advice")
         if "准备" in text or "约会" in text:
             return Intent("date_prepare")
         if "复盘" in text or "见面" in text:
@@ -56,3 +58,38 @@ def _matches_command(text: str, command: str) -> bool:
     if text == command:
         return True
     return text.startswith(command) and text[len(command)].isspace()
+
+
+def _looks_like_conflict_repair(text: str) -> bool:
+    repair_keywords = [
+        "道歉",
+        "修复",
+        "不理我",
+        "冷战",
+        "闹别扭",
+    ]
+    if any(keyword in text for keyword in repair_keywords):
+        return True
+
+    conflict_keywords = ["吵架", "生气", "误会"]
+    user_involvement_cues = [
+        "因为我",
+        "怪我",
+        "对我",
+        "跟我",
+        "和我",
+        "我和",
+        "我跟",
+        "我们",
+        "咱们",
+        "我没",
+        "我说",
+        "我做",
+        "误会我",
+        "怎么回",
+        "怎么接",
+        "怎么办",
+    ]
+    return any(keyword in text for keyword in conflict_keywords) and any(
+        cue in text for cue in user_involvement_cues
+    )
