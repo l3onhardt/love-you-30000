@@ -401,6 +401,10 @@ class AgentRuntime:
         if user_profile is not None:
             lines.extend(["", "User grounding"])
             self._append_list(lines, self._deep_report_user_grounding(user_profile))
+            user_risk_lines = self._deep_report_user_risk_lines(user_profile)
+            if user_risk_lines:
+                lines.extend(["", "User risk lens"])
+                self._append_list(lines, user_risk_lines)
 
         lines.extend(["", "Evidence anchors"])
         self._append_list(
@@ -1970,6 +1974,18 @@ class AgentRuntime:
                 "boundaries: " + self._format_collection(profile.boundaries)
             )
         return grounding
+
+    def _deep_report_user_risk_lines(self, profile: UserProfile) -> list[str]:
+        risk_lines = []
+        if profile.personality_patterns:
+            risk_lines.append(
+                "patterns: " + self._format_collection(profile.personality_patterns)
+            )
+        if profile.weaknesses:
+            risk_lines.append(
+                "watch risks: " + self._format_collection(profile.weaknesses)
+            )
+        return risk_lines
 
     def _deep_report_next_observation(self, profile: TargetProfile) -> str:
         open_questions = [

@@ -520,6 +520,9 @@ def test_runtime_deep_judgment_with_mature_profiles_is_read_only_report(conn):
     assert "Compatibility radar: promising but provisional" in response
     assert "Boundaries / taboo: avoid workplace gossip and pressure" in response
     assert "Risk: Shared workplace context makes heavy pursuit risky." in response
+    assert "User risk lens" in response
+    assert "patterns: over-explains when anxious" in response
+    assert "watch risks: over-explains" in response
     assert "Evidence anchors" in response
     assert "event: date_review: Coffee break stayed warm and low pressure." in response
     assert (

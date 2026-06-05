@@ -47,8 +47,8 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
   of calling the model or writing advice memory.
 - Once both user and target profiles have enough baseline context, those same
   deep-context questions return a read-only relationship report with stage,
-  fit, evidence anchors, risk, boundaries, open questions, and the next
-  observation, instead of writing a new advice record.
+  fit, evidence anchors, target risk, user risk patterns, boundaries, open
+  questions, and the next observation, instead of writing a new advice record.
 - Advice generation has lightweight draft-style guardrails that reject obvious
   generic AI romantic copy, dramatic soul-language, high-value persona scripts,
   and chase-style pickup jargon before memory is written.
