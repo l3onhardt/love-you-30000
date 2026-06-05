@@ -2515,6 +2515,8 @@ def test_runtime_video_caption_updates_target_profile_without_image_vision(
     assert "兴趣线索：topics: coffee; light conversation" in response
     assert "兴趣信号：she replied warmly in the comment area" in response
     assert "下一步方向：Use the coffee clue as a light opener." in response
+    assert "证据边界" in response
+    assert "公开资料只适合找话题和避雷，不能替代她对你的实际投入" in response
     evidence = repo.list_evidence_for_target(target.id)
     assert len(evidence) == 1
     assert evidence[0].source_type == "telegram_video"
@@ -2567,6 +2569,44 @@ def test_runtime_video_caption_profile_prompt_classifies_current_attachment_capt
     assert "No evidence type summary yet." not in prompt
 
 
+def test_runtime_attachment_caption_response_shows_public_source_boundary(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "profile-notes.txt"
+    local_path.write_text("notes", encoding="utf-8")
+    runtime, llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "Her public notes mention coffee and weekend markets.",
+            "preferences": {"topics": ["coffee", "weekend markets"]},
+            "current_strategy": "Use the coffee clue lightly.",
+        },
+    )
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_document",
+        attachment_path=str(local_path),
+        caption=(
+            "This document has copied public profile notes about coffee "
+            "and weekend markets."
+        ),
+    )
+
+    assert "附件已保存到当前对象时间线" in response
+    assert "本次附件附注提炼到的对象线索" in response
+    assert "兴趣线索：topics: coffee; weekend markets" in response
+    assert "证据边界" in response
+    assert "公开资料只适合找话题和避雷，不能替代她对你的实际投入" in response
+    assert len(llm.target_profile_prompts) == 1
+    assert llm.prompts == []
+
+
 def test_runtime_video_caption_followup_updates_target_profile(conn, tmp_path):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -2613,6 +2653,8 @@ def test_runtime_video_caption_followup_updates_target_profile(conn, tmp_path):
     assert "已发生：user added follow-up notes about the video" in response
     assert "兴趣线索：topics: coffee; easy chat" in response
     assert "下一步方向：Open from coffee without pushing." in response
+    assert "证据边界" in response
+    assert "公开资料只适合找话题和避雷，不能替代她对你的实际投入" in response
     evidence = repo.list_evidence_for_target(target.id)
     assert len(evidence) == 2
     assert evidence[0].source_type == "telegram_video"

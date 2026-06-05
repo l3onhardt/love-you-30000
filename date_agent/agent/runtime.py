@@ -2143,7 +2143,23 @@ class AgentRuntime:
             return None
         formatted = [title]
         self._append_list(formatted, lines)
+        boundary_lines = self._target_event_profile_boundary_lines(task)
+        if boundary_lines:
+            formatted.append("证据边界")
+            self._append_list(formatted, boundary_lines)
         return "\n".join(formatted)
+
+    def _target_event_profile_boundary_lines(self, task: str) -> list[str]:
+        if task not in {
+            "video_caption_ingest",
+            VIDEO_CAPTION_FOLLOWUP_ACTION,
+            "attachment_caption_ingest",
+        }:
+            return []
+        return [
+            "公开资料只适合找话题和避雷，不能替代她对你的实际投入。",
+            "先把主页、视频、评论区当低压开场素材；投入判断要等她对你本人的回复和互动。",
+        ]
 
     def _target_event_profile_change_lines(
         self,
