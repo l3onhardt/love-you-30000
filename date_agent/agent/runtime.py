@@ -984,6 +984,11 @@ class AgentRuntime:
             if self_control_reminder:
                 lines.extend(["", *self_control_reminder])
 
+        evidence_type_lines = self._status_evidence_type_lines(evidence_items)
+        if evidence_type_lines:
+            lines.extend(["", "证据类型分层", "Evidence type layer"])
+            self._append_list(lines, evidence_type_lines)
+
         lines.extend(["", "证据锚点", "Evidence anchors"])
         self._append_list(
             lines,

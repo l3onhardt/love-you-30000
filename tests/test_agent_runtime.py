@@ -740,6 +740,11 @@ def test_runtime_deep_judgment_with_mature_profiles_is_read_only_report(conn):
         summary="Coffee break stayed warm and low pressure.",
         evidence_ids=[evidence.id],
     )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她约后还没回，我怎么回",
+    )
     _insert_insight(
         conn,
         target_id=target.id,
@@ -806,6 +811,11 @@ def test_runtime_deep_judgment_with_mature_profiles_is_read_only_report(conn):
         "因为她的敏感边界是 avoid workplace gossip and pressure"
         in response
     )
+    assert "证据类型分层" in response
+    assert "Evidence type layer" in response
+    assert "用户求助/主观判断：1 条" in response
+    assert "女方直接互动：1 条" in response
+    assert "不要把你的焦虑、猜测或求助当成她的投入" in response
     assert "证据锚点" in response
     assert "Evidence anchors" in response
     assert "event: date_review: Coffee break stayed warm and low pressure." in response
