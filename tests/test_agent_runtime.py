@@ -3445,7 +3445,8 @@ def test_runtime_me_shows_existing_profile(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/me")
 
-    assert "Your profile" in response
+    assert "你的画像" in response
+    assert "语气样本" in response
     assert "I am a quiet engineer." in response
     assert llm.prompts == []
 
@@ -3479,25 +3480,16 @@ def test_runtime_me_shows_maturity_and_profile_gaps_for_thin_user_profile(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/me")
 
-    assert "User profile maturity" in response
-    assert "level: thin" in response
-    assert (
-        "advice_guardrail: advice can use your raw voice, but should not invent "
-        "strengths, lifestyle, constraints, or dating goals yet" in response
-    )
-    assert "Profile gaps" in response
-    assert "basic_facts: age/city/work or lifestyle baseline" in response
-    assert (
-        "dating_goals: what kind of relationship or dating outcome you want"
-        in response
-    )
-    assert "communication_style: how you naturally speak and text" in response
-    assert "strengths: real advantages to amplify" in response
-    assert (
-        "constraints: time, money, lifestyle, distance, or energy limits"
-        in response
-    )
-    assert "boundaries: lines we should not cross or fake" in response
+    assert "用户画像成熟度" in response
+    assert "成熟度：信息很薄" in response
+    assert "建议提醒：可以使用你的原始语气，但还不能替你编优势、生活方式、限制或恋爱目标" in response
+    assert "还缺的信息" in response
+    assert "基础信息：年龄、地区、工作或生活基线" in response
+    assert "恋爱目标：你想要什么关系或约会结果" in response
+    assert "沟通风格：你平时怎么说话、怎么发消息" in response
+    assert "真实优势：后续建议要放大的优点" in response
+    assert "现实限制：时间、金钱、生活方式、距离或精力限制" in response
+    assert "边界：不能越过、不能伪装的线" in response
     assert llm.prompts == []
 
 

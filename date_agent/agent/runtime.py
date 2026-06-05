@@ -64,6 +64,14 @@ USER_PROFILE_GAP_PROMPTS = {
     "constraints": "time, money, lifestyle, distance, or energy limits",
     "boundaries": "lines we should not cross or fake",
 }
+USER_PROFILE_DISPLAY_GAP_PROMPTS = {
+    "basic_facts": "基础信息：年龄、地区、工作或生活基线",
+    "dating_goals": "恋爱目标：你想要什么关系或约会结果",
+    "communication_style": "沟通风格：你平时怎么说话、怎么发消息",
+    "strengths": "真实优势：后续建议要放大的优点",
+    "constraints": "现实限制：时间、金钱、生活方式、距离或精力限制",
+    "boundaries": "边界：不能越过、不能伪装的线",
+}
 RECENT_FEEDBACK_SELF_CONTROL_RISKS = (
     (
         "解释太多",
@@ -685,19 +693,19 @@ class AgentRuntime:
             return self._onboarding_prompt()
 
         lines = [
-            "Your profile",
+            "你的画像",
             "",
             profile.summary,
             "",
-            "Voice samples",
+            "语气样本",
         ]
         self._append_list(lines, profile.voice_samples[-3:])
-        lines.extend(["", "User profile maturity"])
-        self._append_list(lines, self._user_profile_maturity_lines(profile))
-        lines.extend(["", "Profile gaps"])
-        self._append_list(lines, self._user_profile_gap_lines(profile))
+        lines.extend(["", "用户画像成熟度"])
+        self._append_list(lines, self._user_profile_display_maturity_lines(profile))
+        lines.extend(["", "还缺的信息"])
+        self._append_list(lines, self._user_profile_display_gap_lines(profile))
         if profile.coaching_preference:
-            lines.extend(["", f"Coaching preference: {profile.coaching_preference}"])
+            lines.extend(["", f"教练风格偏好：{profile.coaching_preference}"])
         return "\n".join(lines)
 
     def _handle_user_profile_update(self, intro: str) -> str:
@@ -2190,11 +2198,41 @@ class AgentRuntime:
             )
         return lines
 
+    def _user_profile_display_maturity_lines(
+        self,
+        profile: UserProfile,
+    ) -> list[str]:
+        missing_fields = self._user_profile_missing_fields(profile)
+        if len(missing_fields) >= 4:
+            level = "信息很薄"
+        elif missing_fields:
+            level = "部分可用"
+        else:
+            level = "可用于落地建议"
+
+        lines = [f"成熟度：{level}"]
+        if missing_fields:
+            lines.append(
+                "建议提醒：可以使用你的原始语气，但还不能替你编优势、生活方式、限制或恋爱目标"
+            )
+        else:
+            lines.append(
+                "建议提醒：用户基线可用，但仍要继续用真实反馈和语气样本更新"
+            )
+        return lines
+
     def _user_profile_gap_lines(self, profile: UserProfile) -> list[str]:
         return [
             f"{field}: {USER_PROFILE_GAP_PROMPTS[field]}"
             for field in self._user_profile_missing_fields(profile)
             if field in USER_PROFILE_GAP_PROMPTS
+        ]
+
+    def _user_profile_display_gap_lines(self, profile: UserProfile) -> list[str]:
+        return [
+            USER_PROFILE_DISPLAY_GAP_PROMPTS[field]
+            for field in self._user_profile_missing_fields(profile)
+            if field in USER_PROFILE_DISPLAY_GAP_PROMPTS
         ]
 
     def _deep_context_maturity_guard(
