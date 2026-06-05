@@ -284,7 +284,11 @@ def test_runtime_requires_target_for_advice(conn):
     response = runtime.handle_text(telegram_user_id=123, text="她回我这个怎么接")
 
     assert "哪个对象" in response or "/new" in response
+    assert "用户画像：未建立；用 /me 补一段自然自我介绍。" in response
+    assert "落地提醒：不能替你编身份、收入、状态或经历。" in response
     assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert _table_count(conn, "user_profile") == 0
     assert _table_count(conn, "evidence_items") == 0
     assert _table_count(conn, "advice_records") == 0
 

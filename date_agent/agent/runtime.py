@@ -1519,7 +1519,11 @@ class AgentRuntime:
     ) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
-            return "这条内容是关于哪个对象？你可以先用 /new 小A 建档，或 /use 小A 切换。"
+            lines = [
+                "这条内容是关于哪个对象？你可以先用 /new 小A 建档，或 /use 小A 切换。"
+            ]
+            lines.extend(self._brief_user_profile_lines(self.repo.get_user_profile()))
+            return "\n".join(lines)
 
         maturity_guard = self._deep_context_maturity_guard(active_target, text)
         if maturity_guard is not None:
