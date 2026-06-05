@@ -223,6 +223,12 @@ class AgentRuntime:
             return self._handle_start()
         if intent.name == "help":
             return self._handle_help()
+        if self._should_treat_as_initial_user_profile(
+            telegram_user_id=telegram_user_id,
+            intent_name=intent.name,
+            text=text,
+        ):
+            return self._handle_user_profile_update(text)
         active_target_for_deep_guard = self.repo.get_active_target(telegram_user_id)
         if active_target_for_deep_guard is not None:
             maturity_guard = self._deep_context_maturity_guard(
@@ -788,6 +794,24 @@ class AgentRuntime:
             return self._onboarding_prompt()
         return self._handle_help()
 
+    def _should_treat_as_initial_user_profile(
+        self,
+        *,
+        telegram_user_id: int,
+        intent_name: str,
+        text: str,
+    ) -> bool:
+        if intent_name != "evidence_ingest":
+            return False
+        if self.repo.get_active_target(telegram_user_id) is not None:
+            return False
+        profile = self.repo.get_user_profile()
+        if profile is not None and profile.summary.strip():
+            return False
+        if self._open_user_profile_clarification() is not None:
+            return False
+        return _looks_like_initial_user_self_intro(text)
+
     def _handle_user_profile_query(self) -> str:
         profile = self.repo.get_user_profile()
         if profile is None or not profile.summary.strip():
@@ -893,7 +917,7 @@ class AgentRuntime:
         return "\n".join(
             [
                 "可用命令",
-                "/me - 查看或补充你的个人画像",
+                "/me - 查看或补充你的个人画像；首次也可以直接发一段自我介绍",
                 "/new <代号> - 新建并切换到一个对象档案",
                 "直接发“新认识的女生，帮我建档” - 我会先问对象代号，并把这段背景存进档案",
                 "/use <代号> - 切换当前对象",
@@ -3198,7 +3222,7 @@ Rules:
                 "用一段自然的话介绍你自己，不用像填表。",
                 "你愿意说多少就说多少：年龄段、地区、学历、工作、收入范围或生活约束、日常节奏、想要的关系、过去在聊天/约会里卡住的地方、你的说话习惯、真实优势、不安全感、边界，以及你希望我多直接地提醒你。",
                 "",
-                "用法：/me <你的自我介绍>",
+                "用法：/me <你的自我介绍>；第一次也可以直接把这段自我介绍发给我。",
                 "如果这些先不说，我也能帮你，但建议会更保守，因为我不能替你编身份、收入、状态或经历。",
             ]
         )
@@ -3280,3 +3304,92 @@ Rules:
             lines.append("- 暂无")
             return
         lines.extend(f"- {item}" for item in items)
+
+
+def _looks_like_initial_user_self_intro(text: str) -> bool:
+    compact = text.strip()
+    if len(compact) < 18:
+        return False
+
+    target_context_markers = ["她", "这个女生", "这个对象"]
+    if any(marker in compact for marker in target_context_markers):
+        return False
+
+    lower = compact.lower()
+    english_self_markers = [
+        "i am",
+        "i'm",
+        "i live",
+        "i work",
+        "my ",
+    ]
+    english_profile_cues = [
+        "age",
+        "years old",
+        "city",
+        "live",
+        "work",
+        "job",
+        "engineer",
+        "income",
+        "dating",
+        "relationship",
+        "introvert",
+        "anxious",
+        "direct",
+        "boundary",
+        "strength",
+        "weakness",
+    ]
+    if any(marker in lower for marker in english_self_markers):
+        cue_count = sum(1 for cue in english_profile_cues if cue in lower)
+        if cue_count >= 2:
+            return True
+
+    chinese_self_markers = [
+        "我是",
+        "我今年",
+        "我在",
+        "我住",
+        "我目前",
+        "我做",
+        "我的",
+        "我平时",
+        "我想找",
+        "我希望",
+    ]
+    chinese_profile_cues = [
+        "岁",
+        "年龄",
+        "地区",
+        "城市",
+        "学历",
+        "本科",
+        "硕士",
+        "工作",
+        "职业",
+        "工程师",
+        "收入",
+        "上班",
+        "生活",
+        "性格",
+        "说话",
+        "聊天",
+        "约会",
+        "恋爱",
+        "关系",
+        "内向",
+        "外向",
+        "慢热",
+        "社恐",
+        "优势",
+        "缺点",
+        "弱点",
+        "不安全感",
+        "边界",
+        "提醒我",
+    ]
+    if not any(marker in compact for marker in chinese_self_markers):
+        return False
+    cue_count = sum(1 for cue in chinese_profile_cues if cue in compact)
+    return cue_count >= 2

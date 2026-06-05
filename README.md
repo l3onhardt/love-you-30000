@@ -32,7 +32,8 @@ python -m date_agent --config config.yaml
 ```
 
 6. 在 Telegram 私聊 bot，按这个顺序试：
-   `/start`，`/me <用自然语言介绍你自己>`，`/new 小A`，然后补充这个对象的背景。
+   `/start`，直接发一段自然自我介绍或用 `/me <自我介绍>`，`/new 小A`，
+   然后补充这个对象的背景。
    后续可以发截图、她的回复、约会准备、约会复盘、冲突修复，或者用
    `/status`、`/profile`、`/timeline` 查看状态。
 
@@ -329,8 +330,9 @@ The app currently uses the real OpenAI-compatible client:
   vision extraction, can refresh the active target profile, and can produce
   immediate advice when extraction and advice generation both succeed.
   Non-image documents are stored as attachments but are not deeply parsed yet.
-- Conversational onboarding works through `/me <self-introduction>` and runs
-  structured user-profile extraction. It now has a basic missing-field
+- Conversational onboarding works through `/me <self-introduction>` or a first
+  plain self-introduction when no user profile and no active target exist, then
+  runs structured user-profile extraction. It now has a basic missing-field
   follow-up loop, but not yet a full adaptive questionnaire or personality
   assessment workflow.
 - Advice facts are persisted into `extracted_facts_json` on the evidence item

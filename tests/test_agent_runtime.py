@@ -3496,6 +3496,47 @@ def test_runtime_me_without_profile_returns_onboarding_prompt(conn):
     assert llm.prompts == []
 
 
+def test_runtime_initial_plain_self_intro_saves_user_profile(conn):
+    repo = Repository(conn)
+    runtime, llm = _runtime(conn, user_profile_overrides={})
+    intro = (
+        "我是29岁，在深圳做工程师，平时说话比较谨慎，"
+        "想找认真关系，也希望你直接一点提醒我。"
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text=intro)
+
+    assert "已保存你的画像" in response
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert profile.summary == (
+        "A 29-year-old Shenzhen engineer who tends to over-explain."
+    )
+    assert profile.voice_samples == [intro]
+    assert repo.get_active_target(123) is None
+    assert len(llm.user_profile_prompts) == 1
+    assert intro in llm.user_profile_prompts[0]
+    assert llm.prompts == []
+
+
+def test_runtime_initial_plain_self_intro_can_mention_dating_difficulty(conn):
+    repo = Repository(conn)
+    runtime, llm = _runtime(conn, user_profile_overrides={})
+    intro = (
+        "我今年28岁，在广州做设计，和女孩子聊天容易紧张，"
+        "想找长期关系。"
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text=intro)
+
+    assert "已保存你的画像" in response
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert profile.voice_samples == [intro]
+    assert len(llm.user_profile_prompts) == 1
+    assert llm.prompts == []
+
+
 def test_runtime_me_saves_profile_intro_and_records_transaction(conn):
     repo = Repository(conn)
     runtime, llm = _runtime(conn, user_profile_overrides={})
