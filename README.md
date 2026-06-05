@@ -111,7 +111,10 @@ python -m date_agent --config config.yaml
   outcome feedback yet, a natural target-reply message such as
   `她回哈哈哈，我怎么回` is treated the same way. A chat screenshot sent after
   pending advice can also be used as the feedback evidence for that prior
-  advice while still producing fresh screenshot-based advice.
+  advice while still producing fresh screenshot-based advice. The fresh
+  screenshot advice receives an immediate feedback-learning block with the
+  outcome, strategy update, voice notes, and real user voice sample from that
+  prior-advice feedback.
 - Feedback voice learning is used in later advice prompts even when the user has
   not completed full `/me` onboarding, while still forbidding invented identity,
   strengths, status, lifestyle, or constraints.

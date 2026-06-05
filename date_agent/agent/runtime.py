@@ -2079,7 +2079,10 @@ class AgentRuntime:
                             self._evidence_event_text(evidence)
                             for evidence in recent_evidence
                         ],
-                        current_input=vision_context,
+                        current_input=self._attachment_advice_current_input(
+                            vision_context=vision_context,
+                            feedback=feedback_output,
+                        ),
                         task="attachment_advice",
                     )
                 )
@@ -2193,6 +2196,29 @@ class AgentRuntime:
         if not caption_text:
             return vision_context
         return f"用户附注：{caption_text}\n\n{vision_context}"
+
+    def _attachment_advice_current_input(
+        self,
+        *,
+        vision_context: str,
+        feedback: FeedbackOutput | None,
+    ) -> str:
+        if feedback is None:
+            return vision_context
+
+        lines = [
+            "即时反馈学习（来自上一条建议结果）：",
+            f"- 结果：{feedback.outcome_summary}",
+            f"- 兴趣变化：{feedback.target_interest_delta}",
+        ]
+        if feedback.target_strategy_adjustment is not None:
+            lines.append(f"- 策略更新：{feedback.target_strategy_adjustment}")
+        if feedback.voice_notes:
+            lines.append("- 语气学习：" + self._format_collection(feedback.voice_notes))
+        if feedback.user_voice_sample is not None:
+            lines.append(f"- 用户真实语气样本：{feedback.user_voice_sample}")
+        lines.extend(["", "截图内容：", vision_context])
+        return "\n".join(lines)
 
     def _record_memory_writer_evidence_updates(
         self,

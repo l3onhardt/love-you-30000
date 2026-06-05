@@ -2166,7 +2166,11 @@ def test_runtime_attachment_after_pending_advice_records_feedback(conn, tmp_path
     runtime, llm = _runtime(
         conn,
         attachment_vision_overrides={},
-        feedback_overrides={},
+        feedback_overrides={
+            "target_strategy_adjustment": "Answer with one short dry line.",
+            "voice_notes": ["The user's best voice here is short and dry."],
+            "user_voice_sample": "哈哈行，那我收着点。",
+        },
         target_profile_overrides={},
         facts=[
             {
@@ -2206,6 +2210,9 @@ def test_runtime_attachment_after_pending_advice_records_feedback(conn, tmp_path
     assert len(llm.feedback_prompts) == 1
     assert "She replied with humor." in llm.feedback_prompts[0]
     assert len(llm.prompts) == 1
+    assert "Answer with one short dry line." in llm.prompts[0]
+    assert "The user's best voice here is short and dry." in llm.prompts[0]
+    assert "哈哈行，那我收着点。" in llm.prompts[0]
 
 
 def test_runtime_attachment_advice_response_shows_grounding_points(conn, tmp_path):
