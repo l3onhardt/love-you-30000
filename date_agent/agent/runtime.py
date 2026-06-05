@@ -372,6 +372,8 @@ class AgentRuntime:
             return self._handle_target_profile(telegram_user_id)
         if intent.name == "target_status_query":
             return self._handle_target_status(telegram_user_id)
+        if intent.name == "target_brief_status":
+            return self._handle_target_brief_status(telegram_user_id)
         if intent.name == "target_timeline":
             return self._handle_target_timeline(telegram_user_id)
         if intent.name == "user_profile_query":
@@ -993,6 +995,27 @@ class AgentRuntime:
         lines.extend(status_lines)
         return "\n".join(lines)
 
+    def _handle_target_brief_status(self, telegram_user_id: int) -> str:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return "还没有当前对象。你可以用 /new <代号> 建档，或用 /use <代号> 切换。"
+
+        profile = self.repo.get_target_profile(active_target.id)
+        evidence_items = self._recent_evidence(active_target.id)
+        signal_summary = self._investment_signal_summary(evidence_items)
+        lines = [
+            f"状态速览：{active_target.alias}",
+            "阶段：" + active_target.relationship_stage.value,
+            "建议状态："
+            + self._status_stage_suggestion(active_target, evidence_items),
+            "投入信号：" + self._brief_investment_signal_line(signal_summary),
+            "下一步：" + self._next_status_move(active_target, profile),
+        ]
+        if active_target.current_strategy:
+            lines.append("当前策略：" + active_target.current_strategy)
+        lines.append("完整状态：/status")
+        return "\n".join(lines)
+
     def _status_stage_suggestion(
         self,
         active_target: Target,
@@ -1002,6 +1025,30 @@ class AgentRuntime:
         if summary.suggested_stage is not None:
             return f"{summary.suggested_stage.value}（只读建议，不自动改档案）"
         return f"{active_target.relationship_stage.value}（保持当前档案阶段）"
+
+    def _brief_investment_signal_line(
+        self,
+        summary: InvestmentSignalSummary,
+    ) -> str:
+        if not summary.has_signals:
+            return "暂无直接投入信号"
+
+        parts: list[str] = []
+        if summary.rejection_count:
+            parts.append(f"明确拒绝/边界：{summary.rejection_count} 条")
+        if summary.resource_count:
+            parts.append(f"资源/帮忙请求：{summary.resource_count} 条")
+        if summary.no_reply_count:
+            parts.append(f"回复降温/未回：{summary.no_reply_count} 条")
+        if summary.no_alternative_count:
+            parts.append(f"无替代方案/未落具体安排：{summary.no_alternative_count} 条")
+        if summary.polite_low_info_count:
+            parts.append(f"礼貌/低信息回应：{summary.polite_low_info_count} 条")
+        if summary.initiative_count:
+            parts.append(f"主动延续：{summary.initiative_count} 条")
+        if summary.alternative_count:
+            parts.append(f"替代方案/具体时间：{summary.alternative_count} 条")
+        return "；".join(parts)
 
     def _handle_deep_context_report(self, active_target: Target) -> str:
         profile = self.repo.get_target_profile(active_target.id)
@@ -1314,6 +1361,7 @@ class AgentRuntime:
                 "/targets - 查看对象列表",
                 "/profile - 查看当前对象档案",
                 "/status - 查看关系状态、投入建议和下一步",
+                "/brief - 手机里快速看建议状态、投入信号和下一步",
                 "/timeline - 查看当前对象时间线",
                 "/feedback <发生了什么> - 反馈上一条建议的结果，让策略继续学习",
                 "约会前准备：直接说时间、地点、对方情况和你的目标；信息太少时我会先追问",

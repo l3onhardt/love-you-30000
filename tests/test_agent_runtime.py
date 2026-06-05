@@ -6251,6 +6251,41 @@ def test_runtime_status_shows_no_reply_as_cooling_investment_signal(conn):
     assert llm.prompts == []
 
 
+def test_runtime_brief_status_is_concise_and_read_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have a direct invite with no follow-up yet.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=[],
+            hesitation_signals=["no reply after invitation"],
+            current_strategy="Stop adding pressure and wait for a clearer signal.",
+        ),
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她已经两天没回复我的邀约，也没有给替代时间。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+
+    assert "状态速览：target-a" in response
+    assert "建议状态：cooling（只读建议，不自动改档案）" in response
+    assert "投入信号：回复降温/未回：1 条；无替代方案/未落具体安排：1 条" in response
+    assert "下一步：" in response
+    assert "证据锚点" not in response
+    assert "长期记忆摘要" not in response
+    assert llm.prompts == []
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "memory_transactions") == 0
+
+
 def test_runtime_status_shows_decline_without_alternative_signal(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -7972,6 +8007,7 @@ def test_runtime_help_lists_available_commands(conn):
         "/targets",
         "/profile",
         "/status",
+        "/brief",
         "/timeline",
         "/feedback",
         "/undo",

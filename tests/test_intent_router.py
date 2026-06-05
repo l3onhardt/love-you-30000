@@ -78,6 +78,14 @@ def test_routes_target_status_query_command():
     assert intent.name == "target_status_query"
 
 
+def test_routes_target_brief_status_command():
+    router = IntentRouter()
+
+    intent = router.route("/brief")
+
+    assert intent.name == "target_brief_status"
+
+
 @pytest.mark.parametrize(
     "text",
     [
@@ -300,6 +308,7 @@ def test_use_target_command_requires_alias(text):
         "/meow",
         "/profiled",
         "/status2",
+        "/briefing",
         "/feedbacked",
         "/targets2",
     ],

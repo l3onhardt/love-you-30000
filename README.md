@@ -35,7 +35,7 @@ python -m date_agent --config config.yaml
    `/start`，直接发一段自然自我介绍或用 `/me <自我介绍>`，`/new 小A`，
    然后补充这个对象的背景。
    后续可以发截图、她的回复、约会准备、约会复盘、冲突修复，或者用
-   `/status`、`/profile`、`/timeline` 查看状态。
+   `/brief`、`/status`、`/profile`、`/timeline` 查看状态。
 
 ## What Works in v0.1
 
@@ -72,7 +72,7 @@ python -m date_agent --config config.yaml
   opens the next turn for opener, strategy, or reply drafting. Later advice
   prompts use the completed target profile and target timeline.
 - `/use <alias>` to switch active targets.
-- `/targets`, `/profile`, `/status`, `/timeline`, `/undo`, and `/help` for
+- `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, `/undo`, and `/help` for
   target archive management.
 - `/me` for user onboarding: stores a natural self-introduction, extracts a
   structured user profile, keeps the raw intro as evidence, and uses the profile
@@ -215,6 +215,10 @@ python -m date_agent --config config.yaml
   for the status summary, the single next fact most worth adding plus broader
   next context facts when the target profile is still thin, and `/me` grounding
   reminders when the user profile is missing or very thin.
+- `/brief` gives a Telegram-friendly read-only state snapshot for the active
+  target: current stage, suggested stage, compact investment signals, next move,
+  current strategy when present, and a pointer back to `/status` for the full
+  report.
 - Natural questions such as "Should I keep investing?", "她这么冷，我还要继续追吗",
   "她对我有兴趣吗", "她喜欢我吗", "我是不是没戏了", "她为什么突然冷了",
   "她是不是只是礼貌", "她是不是只把我当朋友", or "她是不是在试探我" route to
@@ -551,7 +555,7 @@ The app currently uses the real OpenAI-compatible client:
 - The user-advantage layer is a prompt-level steering layer over the structured
   user profile. It does not yet score strengths, rank attraction capital, or run
   a full personality assessment.
-- `/new`, `/use`, `/targets`, `/profile`, `/status`, `/timeline`, `/undo`, `/help`, and
+- `/new`, `/use`, `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, `/undo`, `/help`, and
   `/start` have dedicated runtime behavior. `/me` has dedicated basic profile
   behavior. Text advice/evidence works after an active target is selected.
 - `/feedback` updates the latest advice outcome fields and lightweight voice

@@ -40,6 +40,7 @@ def build_application(config: Config) -> Application:
                 "me",
                 "profile",
                 "status",
+                "brief",
                 "timeline",
                 "feedback",
                 "undo",
