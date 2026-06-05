@@ -2886,6 +2886,45 @@ def test_runtime_attachment_after_pending_advice_records_feedback(conn, tmp_path
     assert "哈哈行，那我收着点。" in llm.prompts[0]
 
 
+def test_runtime_attachment_profile_prompt_classifies_current_social_profile(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "profile.jpg"
+    local_path.write_bytes(b"fake image bytes")
+    runtime, llm = _runtime(
+        conn,
+        attachment_vision_overrides={
+            "source_kind": "social_profile",
+            "summary": "A profile screenshot with coffee and travel clues.",
+            "visible_text": ["Coffee, travel, weekend markets"],
+            "extracted_facts": ["Her profile mentions coffee and travel."],
+            "observations": ["These are public profile clues, not direct replies."],
+            "uncertainties": ["No direct interaction with the user is visible."],
+        },
+        target_profile_overrides={},
+    )
+
+    runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="Douyin profile screenshot.",
+    )
+
+    prompt = llm.target_profile_prompts[0]
+    assert "Evidence Type Layer" in prompt
+    assert "公开资料线索：1 条" in prompt
+    assert "女方直接互动：0 条" in prompt
+    assert "公开资料/评论区/视频：1 条" in prompt
+    assert "公开资料只适合找话题和避雷，不能替代她对你的实际投入" in prompt
+    assert "No evidence type summary yet." not in prompt
+
+
 def test_runtime_social_profile_attachment_after_pending_advice_does_not_record_feedback(
     conn,
     tmp_path,

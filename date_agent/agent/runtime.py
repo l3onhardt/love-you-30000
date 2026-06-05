@@ -2868,6 +2868,14 @@ class AgentRuntime:
                 recent_evidence=recent_evidence,
                 current_input=vision_context,
                 task="attachment_ingest",
+                evidence_type_summary=self._evidence_type_summary_with_current_attachment(
+                    target_id=active_target.id,
+                    message_type=message_type,
+                    attachment_path=attachment_path,
+                    caption=caption,
+                    vision_output=vision_output,
+                    raw_content=vision_context,
+                ),
                 allowed_evidence_refs={
                     *evidence_ref_map,
                     "current_input",
@@ -4882,6 +4890,7 @@ class AgentRuntime:
         task: str,
         allowed_evidence_refs: set[str],
         pending_clarification: dict[str, object] | None = None,
+        evidence_type_summary: str | None = None,
     ) -> dict[str, object] | None:
         try:
             extracted = self.llm.complete_target_profile(
@@ -4891,6 +4900,7 @@ class AgentRuntime:
                     current_input=current_input,
                     task=task,
                     pending_clarification=pending_clarification,
+                    evidence_type_summary=evidence_type_summary,
                 ),
                 allowed_evidence_refs=allowed_evidence_refs,
             )
@@ -4995,6 +5005,7 @@ class AgentRuntime:
         current_input: str,
         task: str,
         pending_clarification: dict[str, object] | None = None,
+        evidence_type_summary: str | None = None,
     ) -> str:
         timeline = (
             "\n".join(
@@ -5045,7 +5056,7 @@ Existing target profile:
 
 Evidence Type Layer:
 <evidence_type_summary>
-{self._evidence_type_summary_with_current_chat_text(
+{evidence_type_summary or self._evidence_type_summary_with_current_chat_text(
     target_id=target.id,
     text=current_input,
 ) or "No evidence type summary yet."}
