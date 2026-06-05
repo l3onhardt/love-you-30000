@@ -4341,7 +4341,7 @@ class AgentRuntime:
         if source_kind == "chat_screenshot":
             return True
         if evidence.source_type == "chat_text":
-            return not self._is_no_reply_advice_request_text(
+            return not self._is_user_side_context_text(
                 evidence.raw_content or evidence.caption or ""
             )
         return evidence.source_type in {
@@ -4383,8 +4383,48 @@ class AgentRuntime:
     def _is_user_side_context_evidence(self, evidence: EvidenceItem) -> bool:
         if evidence.source_type != "chat_text":
             return False
-        return self._is_no_reply_advice_request_text(
+        return self._is_user_side_context_text(
             evidence.raw_content or evidence.caption or ""
+        )
+
+    def _is_user_side_context_text(self, text: str) -> bool:
+        return (
+            self._is_no_reply_advice_request_text(text)
+            or self._is_subjective_attribution_text(text)
+        )
+
+    def _is_subjective_attribution_text(self, text: str) -> bool:
+        if not text.strip():
+            return False
+        if self._looks_like_target_reply_update(text):
+            return False
+
+        normalized = text.lower()
+        subjective_markers = (
+            "她是不是",
+            "是不是只是礼貌",
+            "是不是只是客气",
+            "只是礼貌",
+            "只是客气",
+            "我是不是没戏",
+            "是不是没戏",
+            "讨厌我",
+            "不喜欢我",
+            "对我没兴趣",
+            "只把我当朋友",
+            "把我当朋友",
+            "在试探我",
+            "是不是在敷衍",
+            "是不是敷衍",
+            "does she hate me",
+            "is she just being polite",
+            "is she only being polite",
+            "is she not interested",
+            "am i cooked",
+            "friendzone",
+        )
+        return self._looks_like_high_risk_attribution_request(text) or any(
+            marker in normalized for marker in subjective_markers
         )
 
     def _is_direct_interaction_event(self, event: InteractionEvent) -> bool:

@@ -4946,6 +4946,46 @@ def test_runtime_status_does_not_treat_no_reply_advice_request_as_post_review_ch
     assert len(llm.target_profile_prompts) == target_profile_prompt_count
 
 
+def test_runtime_status_treats_subjective_attribution_as_user_side_context(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    review = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content="We had coffee and she kept the conversation warm.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Coffee stayed warm.",
+        evidence_ids=[review.id],
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她是不是只是礼貌，我是不是没戏了",
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她说她最近只是忙，我怎么回",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "证据类型分层" in response
+    assert "用户求助/主观判断：1 条" in response
+    assert "女方直接互动：2 条" in response
+    assert "不要把你的焦虑、猜测或求助当成她的投入" in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_status_warns_when_public_profile_evidence_lacks_direct_interaction(
     conn,
 ):
