@@ -1,6 +1,10 @@
 import sqlite3
 from typing import Any
 
+from date_agent.agent.attachment_vision_output import (
+    AttachmentVisionOutput,
+    validate_attachment_vision_output,
+)
 from date_agent.agent.context import ContextBuilder
 from date_agent.agent.feedback_output import FeedbackOutput, validate_feedback_output
 from date_agent.agent.intent import IntentRouter
@@ -18,6 +22,7 @@ from date_agent.llm.client import LlmClient
 ADVICE_INTENTS = {"chat_advice", "evidence_ingest", "date_review"}
 MAX_RECENT_EVENTS = 5
 FEEDBACK_EVIDENCE_REFS = {"current_feedback", "last_advice"}
+ATTACHMENT_VISION_EVIDENCE_REFS = {"attachment_image"}
 
 
 class AgentRuntime:
@@ -427,6 +432,26 @@ class AgentRuntime:
         if active_target is None:
             return "Attachment saved locally, but which target is it about? Use /new <alias> first, or /use <alias> to switch."
 
+        vision_output = self._extract_attachment_vision(
+            target=active_target,
+            message_type=message_type,
+            attachment_path=attachment_path,
+            caption=caption,
+        )
+        recent_evidence = self._recent_evidence(active_target.id)
+        target_profile_update = None
+        if vision_output is not None:
+            target_profile_update = self._extract_target_profile_update(
+                target=active_target,
+                recent_evidence=recent_evidence,
+                current_input=self._attachment_vision_context(vision_output),
+                task="attachment_ingest",
+                allowed_evidence_refs={
+                    *self._evidence_ref_map(recent_evidence),
+                    "current_input",
+                },
+            )
+
         with MemoryTransaction(
             self.conn,
             target_id=active_target.id,
@@ -440,11 +465,42 @@ class AgentRuntime:
                 commit=False,
             )
             transaction.record_created("evidence_items", evidence.id)
+            if vision_output is not None:
+                self.repo.update_evidence_analysis(
+                    evidence_id=evidence.id,
+                    target_id=active_target.id,
+                    raw_content=self._attachment_vision_context(vision_output),
+                    extracted_facts=self._attachment_vision_facts(vision_output),
+                    agent_observations=vision_output.observations,
+                    commit=False,
+                )
+            if target_profile_update is not None:
+                target_profile_snapshot = self.repo.get_target_profile_snapshot(
+                    active_target.id
+                )
+                target_snapshot = self.repo.get_target_snapshot(active_target.id)
+                self.repo.update_target_profile(
+                    active_target.id,
+                    structured_profile=target_profile_update,
+                    commit=False,
+                )
+                transaction.record_updated(
+                    "target_profile",
+                    active_target.id,
+                    target_profile_snapshot,
+                )
+                transaction.record_updated(
+                    "targets",
+                    active_target.id,
+                    target_snapshot,
+                )
 
-        return (
-            "Attachment saved. I will keep it in this target's timeline; "
-            "vision analysis is not wired yet."
-        )
+        if vision_output is None:
+            return (
+                "Attachment saved. I will keep it in this target's timeline; "
+                "vision extraction was skipped this turn."
+            )
+        return f"Attachment saved. Vision extracted: {vision_output.summary}"
 
     def _recent_evidence(self, target_id: str) -> list[EvidenceItem]:
         return self.repo.list_evidence_for_target(target_id)[-MAX_RECENT_EVENTS:]
@@ -575,6 +631,92 @@ Existing target profile:
 {current_input}
 </current_evidence>
 """.strip()
+
+    def _extract_attachment_vision(
+        self,
+        *,
+        target: Target,
+        message_type: str,
+        attachment_path: str,
+        caption: str | None,
+    ) -> AttachmentVisionOutput | None:
+        try:
+            extracted = self.llm.complete_attachment_vision(
+                self._attachment_vision_prompt(
+                    target=target,
+                    message_type=message_type,
+                    caption=caption,
+                ),
+                image_path=attachment_path,
+                allowed_evidence_refs=ATTACHMENT_VISION_EVIDENCE_REFS,
+            )
+            validate_attachment_vision_output(
+                extracted,
+                allowed_evidence_refs=ATTACHMENT_VISION_EVIDENCE_REFS,
+            )
+            return extracted
+        except Exception:
+            return None
+
+    def _attachment_vision_prompt(
+        self,
+        *,
+        target: Target,
+        message_type: str,
+        caption: str | None,
+    ) -> str:
+        return f"""
+Extract grounded dating-context evidence from the attached image.
+
+Rules:
+- Active target alias: {target.alias}
+- Message type: {message_type}
+- Caption: {caption or "None"}
+- Use only the attached image, referenced as attachment_image.
+- Transcribe visible text when possible, especially chat messages, social-profile text, comment replies, timestamps, and names/usernames visible in the image.
+- Do not identify real people, infer sensitive traits, diagnose emotions, judge attractiveness, or invent off-screen context.
+- Keep observations cautious and tied to visible text.
+- evidence_refs must be exactly ["attachment_image"].
+- Return only valid JSON with these fields:
+  source_kind: "chat_screenshot", "social_profile", "comment_thread", "document", or "unknown"
+  summary: string
+  visible_text: array of strings
+  extracted_facts: array of strings
+  observations: array of strings
+  uncertainties: array of strings
+  evidence_refs: array of strings
+""".strip()
+
+    def _attachment_vision_context(self, output: AttachmentVisionOutput) -> str:
+        lines = [
+            f"Attachment vision summary ({output.source_kind}): {output.summary}",
+        ]
+        if output.visible_text:
+            lines.append("Visible text: " + self._format_collection(output.visible_text))
+        if output.extracted_facts:
+            lines.append(
+                "Extracted facts: " + self._format_collection(output.extracted_facts)
+            )
+        if output.observations:
+            lines.append("Observations: " + self._format_collection(output.observations))
+        if output.uncertainties:
+            lines.append(
+                "Uncertainties: " + self._format_collection(output.uncertainties)
+            )
+        return "\n".join(lines)
+
+    def _attachment_vision_facts(
+        self,
+        output: AttachmentVisionOutput,
+    ) -> dict[str, object]:
+        return {
+            "source_kind": output.source_kind,
+            "summary": output.summary,
+            "visible_text": output.visible_text,
+            "extracted_facts": output.extracted_facts,
+            "uncertainties": output.uncertainties,
+            "evidence_refs": output.evidence_refs,
+        }
 
     def _feedback_analysis_prompt(
         self,

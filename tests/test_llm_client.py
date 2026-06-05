@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
+from date_agent.agent.attachment_vision_output import AttachmentVisionOutput
 from date_agent.agent.output import AgentOutput
 from date_agent.agent.feedback_output import FeedbackOutput
 from date_agent.agent.target_profile_output import TargetProfileOutput
@@ -12,6 +13,7 @@ from date_agent.config import LlmConfig
 from date_agent.llm.client import (
     OpenAiCompatibleClient,
     parse_agent_output_json,
+    parse_attachment_vision_output_json,
     parse_feedback_output_json,
     parse_target_profile_output_json,
     parse_user_profile_output_json,
@@ -87,6 +89,18 @@ def valid_feedback_payload():
     }
 
 
+def valid_attachment_vision_payload():
+    return {
+        "source_kind": "chat_screenshot",
+        "summary": "A chat screenshot where she replies warmly with humor.",
+        "visible_text": ["She: haha, you are kind of funny."],
+        "extracted_facts": ["She replied with humor."],
+        "observations": ["The visible tone is light and playful."],
+        "uncertainties": ["The screenshot does not show full context."],
+        "evidence_refs": ["attachment_image"],
+    }
+
+
 def test_parse_agent_output_json():
     output = parse_agent_output_json(json.dumps(valid_payload()))
 
@@ -119,6 +133,16 @@ def test_parse_feedback_output_json():
 
     assert isinstance(output, FeedbackOutput)
     assert output.user_selected_variant == "natural"
+
+
+def test_parse_attachment_vision_output_json():
+    output = parse_attachment_vision_output_json(
+        json.dumps(valid_attachment_vision_payload()),
+        allowed_evidence_refs={"attachment_image"},
+    )
+
+    assert isinstance(output, AttachmentVisionOutput)
+    assert output.source_kind == "chat_screenshot"
 
 
 def test_parse_agent_output_json_raises_for_invalid_json():
@@ -240,6 +264,33 @@ def test_openai_compatible_client_completes_feedback_analysis():
     assert isinstance(output, FeedbackOutput)
     assert output.target_interest_delta == "increased"
     assert sdk_client.completions.kwargs["model"] == "test-model"
+
+
+def test_openai_compatible_client_completes_attachment_vision(tmp_path):
+    image_path = tmp_path / "chat.jpg"
+    image_path.write_bytes(b"fake image bytes")
+    sdk_client = FakeOpenAiSdkClient(json.dumps(valid_attachment_vision_payload()))
+    config = LlmConfig(
+        model="text-model",
+        vision_model="vision-model",
+        base_url="https://example.test/v1",
+        api_key="test-key",
+    )
+    client = OpenAiCompatibleClient(config, client=sdk_client)
+
+    output = client.complete_attachment_vision(
+        "extract screenshot",
+        image_path=str(image_path),
+        allowed_evidence_refs={"attachment_image"},
+    )
+
+    assert isinstance(output, AttachmentVisionOutput)
+    assert output.summary.startswith("A chat screenshot")
+    assert sdk_client.completions.kwargs["model"] == "vision-model"
+    content = sdk_client.completions.kwargs["messages"][1]["content"]
+    assert content[0] == {"type": "text", "text": "extract screenshot"}
+    assert content[1]["type"] == "image_url"
+    assert content[1]["image_url"]["url"].startswith("data:image/jpeg;base64,")
 
 
 @pytest.mark.parametrize("content", [None, "", "   "])

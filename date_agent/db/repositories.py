@@ -257,6 +257,46 @@ class Repository:
             raise KeyError(evidence_id)
         return _evidence_from_row(row)
 
+    def update_evidence_analysis(
+        self,
+        *,
+        evidence_id: int,
+        target_id: str,
+        raw_content: str,
+        extracted_facts: dict[str, object],
+        agent_observations: list[str],
+        commit: bool = True,
+    ) -> EvidenceItem:
+        try:
+            cur = self.conn.execute(
+                """
+                UPDATE evidence_items
+                SET raw_content = ?,
+                    extracted_facts_json = ?,
+                    agent_observations_json = ?
+                WHERE id = ? AND target_id = ?
+                """,
+                (
+                    raw_content,
+                    json.dumps(extracted_facts),
+                    json.dumps(agent_observations),
+                    evidence_id,
+                    target_id,
+                ),
+            )
+            if cur.rowcount == 0:
+                raise ValueError(
+                    f"evidence {evidence_id} does not belong to target {target_id}"
+                )
+            if commit:
+                self.conn.commit()
+        except Exception:
+            if commit:
+                self.conn.rollback()
+            raise
+
+        return self.get_evidence(evidence_id)
+
     def list_evidence_for_target(self, target_id: str) -> list[EvidenceItem]:
         rows = self.conn.execute(
             """

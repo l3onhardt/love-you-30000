@@ -3,6 +3,7 @@ import sqlite3
 
 import pytest
 
+from date_agent.agent.attachment_vision_output import AttachmentVisionOutput
 from date_agent.agent.feedback_output import FeedbackOutput
 from date_agent.agent.output import AgentOutput
 from date_agent.agent.runtime import AgentRuntime
@@ -98,6 +99,20 @@ def feedback_payload(**overrides):
     return payload
 
 
+def attachment_vision_payload(**overrides):
+    payload = {
+        "source_kind": "chat_screenshot",
+        "summary": "A chat screenshot where she replies warmly with humor.",
+        "visible_text": ["She: haha, you are kind of funny."],
+        "extracted_facts": ["She replied with humor."],
+        "observations": ["The visible tone is light and playful."],
+        "uncertainties": ["The screenshot does not show full context."],
+        "evidence_refs": ["attachment_image"],
+    }
+    payload.update(overrides)
+    return payload
+
+
 @pytest.fixture
 def conn(tmp_path):
     db_conn = connect(tmp_path / "state.db")
@@ -114,6 +129,7 @@ def _runtime(
     user_profile_overrides: dict | None = None,
     target_profile_overrides: dict | None = None,
     feedback_overrides: dict | None = None,
+    attachment_vision_overrides: dict | None = None,
     **payload_overrides,
 ):
     output = AgentOutput.model_validate(output_payload(**payload_overrides))
@@ -132,11 +148,17 @@ def _runtime(
         feedback_output = FeedbackOutput.model_validate(
             feedback_payload(**feedback_overrides)
         )
+    attachment_vision_output = None
+    if attachment_vision_overrides is not None:
+        attachment_vision_output = AttachmentVisionOutput.model_validate(
+            attachment_vision_payload(**attachment_vision_overrides)
+        )
     llm = FakeLlmClient(
         output,
         user_profile_output=user_profile_output,
         target_profile_output=target_profile_output,
         feedback_output=feedback_output,
+        attachment_vision_output=attachment_vision_output,
     )
     return AgentRuntime(conn=conn, llm=llm), llm
 
@@ -461,6 +483,86 @@ def test_runtime_attachment_saves_target_scoped_evidence_and_undoes(conn, tmp_pa
 
     assert "Undone" in undo_response
     assert repo.list_evidence_for_target(target.id) == []
+
+
+def test_runtime_attachment_vision_updates_evidence_and_target_profile(conn, tmp_path):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "chat.jpg"
+    local_path.write_bytes(b"fake image bytes")
+    runtime, llm = _runtime(
+        conn,
+        attachment_vision_overrides={},
+        target_profile_overrides={
+            "summary": "She has visible playful chat energy.",
+            "interest_signals": ["visible playful reply"],
+            "current_strategy": "Use the screenshot tone as context.",
+        },
+    )
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="Chat screenshot.",
+    )
+
+    assert "Attachment saved" in response
+    assert "Vision extracted" in response
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 1
+    assert "She: haha, you are kind of funny." in evidence[0].raw_content
+    evidence_row = conn.execute(
+        """
+        SELECT extracted_facts_json, agent_observations_json
+        FROM evidence_items
+        WHERE id = ?
+        """,
+        (evidence[0].id,),
+    ).fetchone()
+    extracted = json.loads(evidence_row["extracted_facts_json"])
+    observations = json.loads(evidence_row["agent_observations_json"])
+    assert extracted["source_kind"] == "chat_screenshot"
+    assert extracted["visible_text"] == ["She: haha, you are kind of funny."]
+    assert observations == ["The visible tone is light and playful."]
+    profile = repo.get_target_profile(target.id)
+    assert profile.summary == "She has visible playful chat energy."
+    assert repo.get_target(target.id).current_strategy == (
+        "Use the screenshot tone as context."
+    )
+    assert len(llm.attachment_vision_prompts) == 1
+    assert "target-a" in llm.attachment_vision_prompts[0]
+    assert "Chat screenshot." in llm.attachment_vision_prompts[0]
+    assert len(llm.target_profile_prompts) == 1
+    assert "She replied with humor." in llm.target_profile_prompts[0]
+    assert llm.prompts == []
+
+
+def test_runtime_attachment_vision_failure_keeps_attachment_evidence(conn, tmp_path):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "chat.jpg"
+    local_path.write_bytes(b"fake image bytes")
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="Chat screenshot.",
+    )
+
+    assert "Attachment saved" in response
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 1
+    assert evidence[0].raw_content is None
+    assert evidence[0].attachment_path == str(local_path)
+    assert len(llm.attachment_vision_prompts) == 1
+    assert llm.target_profile_prompts == []
 
 
 def test_runtime_undo_reverts_latest_feedback_learning(conn):

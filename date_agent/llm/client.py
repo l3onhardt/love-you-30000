@@ -1,8 +1,15 @@
+import base64
 import json
+import mimetypes
+from pathlib import Path
 from typing import Protocol
 
 from openai import OpenAI
 
+from date_agent.agent.attachment_vision_output import (
+    AttachmentVisionOutput,
+    validate_attachment_vision_output,
+)
 from date_agent.agent.feedback_output import (
     FeedbackOutput,
     validate_feedback_output,
@@ -42,6 +49,15 @@ class LlmClient(Protocol):
     ) -> FeedbackOutput:
         ...
 
+    def complete_attachment_vision(
+        self,
+        prompt: str,
+        *,
+        image_path: str,
+        allowed_evidence_refs: set[str],
+    ) -> AttachmentVisionOutput:
+        ...
+
 
 def parse_agent_output_json(content: str) -> AgentOutput:
     return AgentOutput.model_validate(json.loads(content))
@@ -73,6 +89,19 @@ def parse_feedback_output_json(
 ) -> FeedbackOutput:
     output = FeedbackOutput.model_validate(json.loads(content))
     validate_feedback_output(
+        output,
+        allowed_evidence_refs=allowed_evidence_refs,
+    )
+    return output
+
+
+def parse_attachment_vision_output_json(
+    content: str,
+    *,
+    allowed_evidence_refs: set[str],
+) -> AttachmentVisionOutput:
+    output = AttachmentVisionOutput.model_validate(json.loads(content))
+    validate_attachment_vision_output(
         output,
         allowed_evidence_refs=allowed_evidence_refs,
     )
@@ -175,3 +204,47 @@ class OpenAiCompatibleClient:
             content,
             allowed_evidence_refs=allowed_evidence_refs,
         )
+
+    def complete_attachment_vision(
+        self,
+        prompt: str,
+        *,
+        image_path: str,
+        allowed_evidence_refs: set[str],
+    ) -> AttachmentVisionOutput:
+        response = self.client.chat.completions.create(
+            model=self.config.vision_model or self.config.model,
+            messages=[
+                {
+                    "role": "system",
+                    "content": "Return only valid JSON matching the requested attachment vision schema.",
+                },
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": prompt},
+                        {
+                            "type": "image_url",
+                            "image_url": {"url": _image_data_url(image_path)},
+                        },
+                    ],
+                },
+            ],
+            temperature=0.1,
+        )
+        content = response.choices[0].message.content
+        if content is None or not content.strip():
+            raise ValueError("LLM returned empty message content")
+        return parse_attachment_vision_output_json(
+            content,
+            allowed_evidence_refs=allowed_evidence_refs,
+        )
+
+
+def _image_data_url(image_path: str) -> str:
+    path = Path(image_path)
+    mime_type, _encoding = mimetypes.guess_type(path)
+    if mime_type is None:
+        mime_type = "application/octet-stream"
+    data = base64.b64encode(path.read_bytes()).decode("ascii")
+    return f"data:{mime_type};base64,{data}"

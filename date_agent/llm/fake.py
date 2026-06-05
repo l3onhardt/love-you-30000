@@ -1,3 +1,7 @@
+from date_agent.agent.attachment_vision_output import (
+    AttachmentVisionOutput,
+    validate_attachment_vision_output,
+)
 from date_agent.agent.feedback_output import (
     FeedbackOutput,
     validate_feedback_output,
@@ -15,15 +19,19 @@ class FakeLlmClient:
         user_profile_output: UserProfileOutput | None = None,
         target_profile_output: TargetProfileOutput | None = None,
         feedback_output: FeedbackOutput | None = None,
+        attachment_vision_output: AttachmentVisionOutput | None = None,
     ):
         self.output = output
         self.user_profile_output = user_profile_output
         self.target_profile_output = target_profile_output
         self.feedback_output = feedback_output
+        self.attachment_vision_output = attachment_vision_output
         self.prompts: list[str] = []
         self.user_profile_prompts: list[str] = []
         self.target_profile_prompts: list[str] = []
         self.feedback_prompts: list[str] = []
+        self.attachment_vision_prompts: list[str] = []
+        self.attachment_vision_image_paths: list[str] = []
 
     def complete(self, prompt: str) -> AgentOutput:
         self.prompts.append(prompt)
@@ -60,3 +68,20 @@ class FakeLlmClient:
             allowed_evidence_refs=allowed_evidence_refs,
         )
         return self.feedback_output
+
+    def complete_attachment_vision(
+        self,
+        prompt: str,
+        *,
+        image_path: str,
+        allowed_evidence_refs: set[str],
+    ) -> AttachmentVisionOutput:
+        self.attachment_vision_prompts.append(prompt)
+        self.attachment_vision_image_paths.append(image_path)
+        if self.attachment_vision_output is None:
+            raise RuntimeError("No fake attachment vision output configured")
+        validate_attachment_vision_output(
+            self.attachment_vision_output,
+            allowed_evidence_refs=allowed_evidence_refs,
+        )
+        return self.attachment_vision_output
