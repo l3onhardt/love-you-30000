@@ -28,6 +28,9 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
   storage, recorded as target-scoped evidence for the active target, and image
   attachments are passed through the configured vision model for grounded
   visible-text extraction.
+- When image vision succeeds, the extracted screenshot evidence can directly
+  trigger advice generation with facts, risks, strategy, and safe/natural/
+  progressive draft variants.
 - Target-scoped text evidence, recent target context, advice records, insights,
   and structured target profiles.
 - OpenAI-compatible chat client configured through `config.yaml`.
@@ -85,7 +88,8 @@ She replied: "haha, you are kind of funny." How should I answer?
 10. Send a Telegram photo or image document, such as a chat screenshot, while
     target A is active. `/timeline` should show the attachment evidence entry;
     when vision extraction succeeds, the timeline includes the visible text and
-    screenshot summary.
+    screenshot summary, and the bot replies with advice and draft variants for
+    the visible situation.
 11. After trying a suggested draft, send feedback such as:
 
 ```text
@@ -117,11 +121,14 @@ The app currently uses the real OpenAI-compatible client:
 - Screenshots, photos, and documents are accepted through Telegram polling and
   stored locally as target-scoped attachment evidence. Image attachments run a
   lightweight vision extraction pass for visible text, grounded facts,
-  observations, and uncertainties.
+  observations, and uncertainties, then try to generate advice from that
+  extracted evidence.
 - No vector database in v0.1.
 - Telegram attachment downloads are wired for photos and documents. Image
-  attachments run vision extraction and can refresh the active target profile.
-  Non-image documents are stored as attachments but are not deeply parsed yet.
+  attachments run vision extraction, can refresh the active target profile, and
+  can produce immediate advice when extraction and advice generation both
+  succeed. Non-image documents are stored as attachments but are not deeply
+  parsed yet.
 - Conversational onboarding works through `/me <self-introduction>` and runs
   structured user-profile extraction. It does not yet run a multi-turn guided
   follow-up flow for missing fields.
@@ -131,7 +138,10 @@ The app currently uses the real OpenAI-compatible client:
 - Active-target messages run structured target-profile extraction. This is still
   text-first and depends on evidence visible in the current prompt; image
   attachments can now contribute model-extracted visible text and observations,
-  while richer screenshot parsing is still basic.
+  and can trigger immediate advice, while richer screenshot parsing is still
+  basic.
+- If image vision or screenshot-based advice generation fails, the attachment
+  evidence is still kept in the target timeline so the context is not lost.
 - User voice samples are collected from `/me` input and `/feedback` learning.
   This is still lightweight list-based voice memory, not a full style-learning
   or voice-imitation algorithm.

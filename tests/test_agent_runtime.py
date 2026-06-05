@@ -184,6 +184,12 @@ class RaisingTargetProfileLlmClient(FakeLlmClient):
         raise RuntimeError("target profile extraction failed")
 
 
+class RaisingAdviceAfterVisionLlmClient(FakeLlmClient):
+    def complete(self, prompt: str) -> AgentOutput:
+        self.prompts.append(prompt)
+        raise RuntimeError("advice generation failed")
+
+
 def _table_count(conn: sqlite3.Connection, table: str) -> int:
     return conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
 
@@ -537,7 +543,76 @@ def test_runtime_attachment_vision_updates_evidence_and_target_profile(conn, tmp
     assert "Chat screenshot." in llm.attachment_vision_prompts[0]
     assert len(llm.target_profile_prompts) == 1
     assert "She replied with humor." in llm.target_profile_prompts[0]
-    assert llm.prompts == []
+    assert len(llm.prompts) == 1
+    assert "She: haha, you are kind of funny." in llm.prompts[0]
+
+
+def test_runtime_attachment_vision_generates_advice_from_screenshot(conn, tmp_path):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "chat.jpg"
+    local_path.write_bytes(b"fake image bytes")
+    runtime, llm = _runtime(
+        conn,
+        attachment_vision_overrides={},
+        target_profile_overrides={},
+        facts=[
+            {
+                "text": "The screenshot shows a playful reply.",
+                "evidence_ref": "current_input",
+            }
+        ],
+        inferences=[
+            {
+                "claim": "A light reply fits the visible tone.",
+                "confidence": 0.62,
+                "evidence_refs": ["current_input"],
+            }
+        ],
+        strategy="Use the visible playful tone without over-reading it.",
+        drafts={
+            "safe": "Haha, fair enough.",
+            "natural": "Haha, I will take that as a tiny compliment.",
+            "progressive": "Then I have to keep earning that review.",
+        },
+    )
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="Chat screenshot.",
+    )
+
+    assert "Attachment saved" in response
+    assert "Haha, I will take that as a tiny compliment." in response
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 1
+    advice_rows = conn.execute(
+        """
+        SELECT target_id, trigger_evidence_id, strategy, draft_natural
+        FROM advice_records
+        """
+    ).fetchall()
+    assert len(advice_rows) == 1
+    assert advice_rows[0]["target_id"] == target.id
+    assert advice_rows[0]["trigger_evidence_id"] == evidence[0].id
+    assert advice_rows[0]["strategy"] == (
+        "Use the visible playful tone without over-reading it."
+    )
+    assert advice_rows[0]["draft_natural"] == (
+        "Haha, I will take that as a tiny compliment."
+    )
+    insight_row = conn.execute(
+        "SELECT claim, evidence_ids_json FROM insights"
+    ).fetchone()
+    assert insight_row["claim"] == "A light reply fits the visible tone."
+    assert json.loads(insight_row["evidence_ids_json"]) == [evidence[0].id]
+    assert len(llm.prompts) == 1
+    assert '<current_evidence ref="current_input">' in llm.prompts[0]
+    assert "She replied with humor." in llm.prompts[0]
 
 
 def test_runtime_attachment_vision_failure_keeps_attachment_evidence(conn, tmp_path):
@@ -563,6 +638,42 @@ def test_runtime_attachment_vision_failure_keeps_attachment_evidence(conn, tmp_p
     assert evidence[0].attachment_path == str(local_path)
     assert len(llm.attachment_vision_prompts) == 1
     assert llm.target_profile_prompts == []
+
+
+def test_runtime_attachment_advice_failure_keeps_vision_evidence(conn, tmp_path):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "chat.jpg"
+    local_path.write_bytes(b"fake image bytes")
+    output = AgentOutput.model_validate(output_payload())
+    llm = RaisingAdviceAfterVisionLlmClient(
+        output,
+        attachment_vision_output=AttachmentVisionOutput.model_validate(
+            attachment_vision_payload()
+        ),
+        target_profile_output=TargetProfileOutput.model_validate(
+            target_profile_payload()
+        ),
+    )
+    runtime = AgentRuntime(conn, llm)
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="Chat screenshot.",
+    )
+
+    assert "Attachment saved" in response
+    assert "advice generation was skipped" in response
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 1
+    assert "She: haha, you are kind of funny." in evidence[0].raw_content
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "insights") == 0
+    assert len(llm.prompts) == 1
 
 
 def test_runtime_undo_reverts_latest_feedback_learning(conn):
@@ -958,8 +1069,17 @@ def test_runtime_help_lists_available_commands(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/help")
 
-    for command in ["/new", "/use", "/targets", "/profile", "/timeline", "/undo"]:
+    for command in [
+        "/new",
+        "/use",
+        "/targets",
+        "/profile",
+        "/timeline",
+        "/feedback",
+        "/undo",
+    ]:
         assert command in response
+    assert "photo" in response.lower() or "attachment" in response.lower()
     assert llm.prompts == []
 
 

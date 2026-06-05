@@ -261,6 +261,8 @@ class AgentRuntime:
                 "/targets - list targets",
                 "/profile - show active target profile",
                 "/timeline - show active target timeline",
+                "/feedback <what happened> - update the latest advice outcome",
+                "Send a photo or image document - save screenshot evidence and get advice when vision succeeds",
                 "/undo - revert latest memory write",
                 "/help - show this help",
             ]
@@ -439,15 +441,35 @@ class AgentRuntime:
             caption=caption,
         )
         recent_evidence = self._recent_evidence(active_target.id)
+        evidence_ref_map = self._evidence_ref_map(recent_evidence)
         target_profile_update = None
+        advice_output = None
+        advice_error: Exception | None = None
+        vision_context = None
         if vision_output is not None:
+            vision_context = self._attachment_vision_context(vision_output)
+            try:
+                advice_output = self.llm.complete(
+                    self.context_builder.build(
+                        user_summary=self._user_summary(),
+                        target_summary=self._target_summary(active_target),
+                        recent_events=[
+                            self._evidence_event_text(evidence)
+                            for evidence in recent_evidence
+                        ],
+                        current_input=vision_context,
+                        task="attachment_advice",
+                    )
+                )
+            except Exception as exc:
+                advice_error = exc
             target_profile_update = self._extract_target_profile_update(
                 target=active_target,
                 recent_evidence=recent_evidence,
-                current_input=self._attachment_vision_context(vision_output),
+                current_input=vision_context,
                 task="attachment_ingest",
                 allowed_evidence_refs={
-                    *self._evidence_ref_map(recent_evidence),
+                    *evidence_ref_map,
                     "current_input",
                 },
             )
@@ -469,10 +491,24 @@ class AgentRuntime:
                 self.repo.update_evidence_analysis(
                     evidence_id=evidence.id,
                     target_id=active_target.id,
-                    raw_content=self._attachment_vision_context(vision_output),
+                    raw_content=vision_context or self._attachment_vision_context(vision_output),
                     extracted_facts=self._attachment_vision_facts(vision_output),
                     agent_observations=vision_output.observations,
                     commit=False,
+                )
+            if advice_output is not None:
+                write_result = self.memory_writer.write_advice(
+                    target_id=active_target.id,
+                    trigger_evidence_id=evidence.id,
+                    output=advice_output,
+                    evidence_ref_map=evidence_ref_map,
+                    commit=False,
+                )
+                for insight_id in write_result.insight_ids:
+                    transaction.record_created("insights", insight_id)
+                transaction.record_created(
+                    "advice_records",
+                    write_result.advice_record_id,
                 )
             if target_profile_update is not None:
                 target_profile_snapshot = self.repo.get_target_profile_snapshot(
@@ -500,7 +536,19 @@ class AgentRuntime:
                 "Attachment saved. I will keep it in this target's timeline; "
                 "vision extraction was skipped this turn."
             )
-        return f"Attachment saved. Vision extracted: {vision_output.summary}"
+        if advice_output is None:
+            if advice_error is not None:
+                return (
+                    f"Attachment saved. Vision extracted: {vision_output.summary}\n"
+                    "advice generation was skipped this turn."
+                )
+            return f"Attachment saved. Vision extracted: {vision_output.summary}"
+        return "\n\n".join(
+            [
+                f"Attachment saved. Vision extracted: {vision_output.summary}",
+                self._format_response(advice_output),
+            ]
+        )
 
     def _recent_evidence(self, target_id: str) -> list[EvidenceItem]:
         return self.repo.list_evidence_for_target(target_id)[-MAX_RECENT_EVENTS:]
