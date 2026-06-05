@@ -261,7 +261,8 @@ She replied: "haha, you are kind of funny." How should I answer?
    target message, including relationship context, preferences, match
    assessment, risks, open questions, current strategy, recent feedback
    learning, and latest advice outcome. `/timeline` includes recent advice
-   records with selected variant, send status, and outcome when feedback exists.
+   records with selected variant, send status, outcome when feedback exists,
+   and a pending-feedback marker when the latest advice still needs feedback.
    `/status` summarizes whether to observe, invest lightly, repair, or pause
    using the active target's stored evidence and profile only, and includes
    recent evidence anchors plus judgment-basis lines so the recommendation can
@@ -464,9 +465,9 @@ The app currently uses the real OpenAI-compatible client:
 - Feedback interest deltas can append conservative interest or hesitation
   signals to the active target profile. These signals are undoable and should be
   treated as one piece of evidence, not a definitive change in relationship
-  status. The matching `/timeline` feedback event and advice outcome line are
-  audit trails for that single evidence point, not proof of intent or long-term
-  compatibility.
+  status. The matching `/timeline` feedback event, pending-feedback marker, and
+  advice outcome line are audit trails for that single evidence point, not proof
+  of intent or long-term compatibility.
 - Unsafe-strategy handling now has a basic deterministic policy layer before
   advice memory writes. It is still a keyword/rule-based guardrail, not a full
   safety classifier, and should be expanded before wider use.
