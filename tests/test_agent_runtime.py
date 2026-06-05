@@ -2215,6 +2215,89 @@ def test_runtime_attachment_after_pending_advice_records_feedback(conn, tmp_path
     assert "哈哈行，那我收着点。" in llm.prompts[0]
 
 
+def test_runtime_undo_reverts_combined_screenshot_feedback_and_advice(conn, tmp_path):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied haha.",
+    )
+    advice_id = _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Reply lightly.",
+        draft_natural="Haha, fair.",
+    )
+    local_path = tmp_path / "chat.jpg"
+    local_path.write_bytes(b"fake image bytes")
+    runtime, _llm = _runtime(
+        conn,
+        attachment_vision_overrides={},
+        feedback_overrides={
+            "target_strategy_adjustment": "Answer with one short dry line.",
+            "voice_notes": ["The user's best voice here is short and dry."],
+            "user_voice_sample": "哈哈行，那我收着点。",
+        },
+        target_profile_overrides={
+            "summary": "The screenshot reply was warm, but keep investment measured.",
+            "current_strategy": "Keep the next move short and low pressure.",
+        },
+        facts=[
+            {
+                "text": "The screenshot shows a playful reply.",
+                "evidence_ref": "current_input",
+            }
+        ],
+    )
+
+    runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="She replied after I sent the natural draft.",
+    )
+    assert _table_count(conn, "advice_records") == 2
+    assert repo.get_user_profile() is not None
+    assert repo.list_recent_interaction_events_for_target(target.id)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    assert "已撤销最近一次记忆写入" in response
+    assert _table_count(conn, "advice_records") == 1
+    advice_row = conn.execute(
+        """
+        SELECT user_selected_variant, user_sent, outcome_summary, outcome_evidence_id
+        FROM advice_records
+        WHERE id = ?
+        """,
+        (advice_id,),
+    ).fetchone()
+    assert dict(advice_row) == {
+        "user_selected_variant": None,
+        "user_sent": None,
+        "outcome_summary": None,
+        "outcome_evidence_id": None,
+    }
+    assert [
+        item.source_type for item in repo.list_evidence_for_target(target.id)
+    ] == ["chat_text"]
+    assert repo.get_user_profile() is None
+    reverted_profile = repo.get_target_profile(target.id)
+    assert reverted_profile.summary == ""
+    assert reverted_profile.interest_signals == []
+    assert repo.get_target(target.id).current_strategy is None
+    assert repo.list_recent_interaction_events_for_target(target.id) == []
+    assert repo.get_latest_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+    ) is None
+
+
 def test_runtime_attachment_advice_response_shows_grounding_points(conn, tmp_path):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
