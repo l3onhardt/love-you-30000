@@ -3079,6 +3079,50 @@ def test_runtime_profile_shows_active_target_summary_and_recent_insights(conn):
     assert llm.prompts == []
 
 
+def test_runtime_profile_shows_recent_feedback_learning_for_active_target_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    evidence_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="user_feedback",
+        raw_content="She laughed after the natural draft.",
+    )
+    evidence_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="user_feedback",
+        raw_content="B target feedback must not leak.",
+    )
+    repo.add_interaction_event(
+        target_id=target_a.id,
+        event_type="user_feedback",
+        summary=(
+            "She replied with a laugh and kept the thread open.; "
+            "interest_delta=increased; variant=natural; "
+            "strategy=Keep the next reply light."
+        ),
+        evidence_ids=[evidence_a.id],
+    )
+    repo.add_interaction_event(
+        target_id=target_b.id,
+        event_type="user_feedback",
+        summary="B target feedback must not leak.",
+        evidence_ids=[evidence_b.id],
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/profile")
+
+    assert "近期反馈学习" in response
+    assert "She replied with a laugh and kept the thread open." in response
+    assert "interest_delta=increased" in response
+    assert "strategy=Keep the next reply light." in response
+    assert "B target feedback must not leak." not in response
+    assert llm.prompts == []
+
+
 def test_runtime_profile_shows_structured_target_profile(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

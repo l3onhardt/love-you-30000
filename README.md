@@ -153,7 +153,8 @@ python -m date_agent --config config.yaml
 - `/profile` and later advice prompts include long-term target relationship
   state from the structured profile: relationship context, preferences, match
   assessment, risk summary, open questions, current strategy, profile maturity,
-  and context gaps for deeper judgment.
+  context gaps for deeper judgment, and recent target-scoped feedback learning
+  so strategy changes can be audited from the object file itself.
 - `/status` gives a read-only relationship-state view for the active target:
   stage, evidence base, investment guidance, interest trend, match assessment,
   compatibility radar, risk summary, target boundaries/taboo to respect, real

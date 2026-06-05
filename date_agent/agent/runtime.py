@@ -585,6 +585,11 @@ class AgentRuntime:
             lines,
             self._target_profile_display_context_gap_lines(active_target, profile),
         )
+        lines.extend(["", "近期反馈学习"])
+        self._append_list(
+            lines,
+            self._recent_feedback_learning_lines(active_target.id),
+        )
         lines.extend(
             [
                 "",
@@ -599,6 +604,15 @@ class AgentRuntime:
             ],
         )
         return "\n".join(lines)
+
+    def _recent_feedback_learning_lines(self, target_id: str) -> list[str]:
+        events = self.repo.list_recent_interaction_events_for_target(target_id)
+        feedback_lines = [
+            self._compact_text(event.summary)
+            for event in events
+            if event.event_type == "user_feedback"
+        ]
+        return feedback_lines[:3]
 
     def _handle_target_status(self, telegram_user_id: int) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
