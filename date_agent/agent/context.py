@@ -6,6 +6,7 @@ class ContextBuilder:
         self,
         *,
         user_summary: str,
+        user_advantage_summary: str | None = None,
         target_summary: str | None,
         recent_events: list[str],
         current_input: str,
@@ -29,6 +30,11 @@ class ContextBuilder:
             if memory_summary and memory_summary.strip()
             else "No rolling memory summary yet."
         )
+        user_advantage = (
+            user_advantage_summary.strip()
+            if user_advantage_summary and user_advantage_summary.strip()
+            else "No user advantage profile yet."
+        )
         return f"""
 Stable Layer:
 {STABLE_DATING_RULES}
@@ -37,6 +43,17 @@ User Layer:
 <user_profile>
 {user_summary}
 </user_profile>
+
+User Advantage Layer:
+<user_advantage_profile>
+{user_advantage}
+</user_advantage_profile>
+
+User Advantage Rules:
+- Drafts must use this user's real advantages and communication style first.
+- Do not invent charm, wealth, status, confidence, or experiences.
+- Compensate for listed user risks instead of amplifying them.
+- Keep wording close to the user's observed voice samples when available.
 
 Target Layer:
 <target_profile>

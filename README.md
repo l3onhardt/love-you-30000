@@ -35,6 +35,10 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
 - `/me` for user onboarding: stores a natural self-introduction, extracts a
   structured user profile, keeps the raw intro as evidence, and uses the profile
   in later advice prompts.
+- Advice prompts include a dedicated user-advantage layer that tells the model
+  to use the user's real strengths, communication style, constraints, boundaries,
+  and voice samples first, while avoiding invented charm, wealth, status,
+  confidence, or experiences.
 - If structured onboarding finds missing context such as city, income/lifestyle
   constraints, dating goals, or coaching preferences, the bot opens a
   `user_profile_clarification` pending action and asks for a natural follow-up.
@@ -284,6 +288,9 @@ The app currently uses the real OpenAI-compatible client:
 - User voice samples are collected from `/me` input and `/feedback` learning.
   This is still lightweight list-based voice memory, not a full style-learning
   or voice-imitation algorithm.
+- The user-advantage layer is a prompt-level steering layer over the structured
+  user profile. It does not yet score strengths, rank attraction capital, or run
+  a full personality assessment.
 - `/new`, `/use`, `/targets`, `/profile`, `/status`, `/timeline`, `/undo`, `/help`, and
   `/start` have dedicated runtime behavior. `/me` has dedicated basic profile
   behavior. Text advice/evidence works after an active target is selected.

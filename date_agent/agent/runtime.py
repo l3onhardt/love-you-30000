@@ -468,6 +468,7 @@ class AgentRuntime:
         allowed_evidence_refs.add("current_input")
         prompt = self.context_builder.build(
             user_summary=self._user_summary(),
+            user_advantage_summary=self._user_advantage_summary(),
             target_summary=self._target_summary(active_target),
             memory_summary=self._target_memory_summary(active_target.id),
             recent_events=[
@@ -694,6 +695,7 @@ class AgentRuntime:
         allowed_evidence_refs = {*evidence_ref_map, "current_input"}
         prompt = self.context_builder.build(
             user_summary=self._user_summary(),
+            user_advantage_summary=self._user_advantage_summary(),
             target_summary=self._target_summary(target),
             memory_summary=self._target_memory_summary(target.id),
             recent_events=[
@@ -1311,6 +1313,7 @@ class AgentRuntime:
                 advice_output = self.llm.complete(
                     self.context_builder.build(
                         user_summary=self._user_summary(),
+                        user_advantage_summary=self._user_advantage_summary(),
                         target_summary=self._target_summary(active_target),
                         memory_summary=self._target_memory_summary(active_target.id),
                         recent_events=[
@@ -1959,6 +1962,48 @@ Natural draft: {latest_advice.draft_natural or ""}
         if profile is None or not profile.summary.strip():
             return "User profile has not been completed yet."
         return self._format_user_profile_for_context(profile)
+
+    def _user_advantage_summary(self) -> str:
+        profile = self.repo.get_user_profile()
+        if profile is None or not profile.summary.strip():
+            return (
+                "No user profile yet. Keep advice generic, low-risk, and do not "
+                "invent strengths, status, lifestyle, or voice."
+            )
+
+        lines: list[str] = []
+        if profile.strengths:
+            lines.append("Use strengths: " + self._format_collection(profile.strengths))
+        else:
+            lines.append("Use strengths: not yet known; do not invent them.")
+        if profile.communication_style:
+            lines.append(
+                "Communication style: "
+                + self._format_collection(profile.communication_style)
+            )
+        if profile.weaknesses:
+            lines.append(
+                "Watch risks: " + self._format_collection(profile.weaknesses)
+            )
+        if profile.constraints:
+            lines.append(
+                "Respect constraints: " + self._format_collection(profile.constraints)
+            )
+        if profile.boundaries:
+            lines.append(
+                "Respect boundaries: " + self._format_collection(profile.boundaries)
+            )
+        if profile.voice_samples:
+            lines.append(
+                "Voice samples: " + self._format_collection(profile.voice_samples[-3:])
+            )
+        if profile.coaching_preference:
+            lines.append(f"Coaching preference: {profile.coaching_preference}")
+        lines.append(
+            "Generate drafts that sound like the user on a normal day, "
+            "not like a generic AI script."
+        )
+        return "\n".join(lines)
 
     def _format_user_profile_for_context(self, profile: UserProfile) -> str:
         lines = [profile.summary]

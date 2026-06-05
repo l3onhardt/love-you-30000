@@ -69,6 +69,11 @@ def test_context_includes_memory_summary_layer():
 
     prompt = builder.build(
         user_summary="User is cautious but warm.",
+        user_advantage_summary=(
+            "Use strengths: steady, sincere.\n"
+            "Watch risks: over-explains when anxious.\n"
+            "Voice: plain and lightly warm."
+        ),
         target_summary="target-a is in warming stage.",
         memory_summary="Rolling summary: warm chat, slow replies, low-pressure next step.",
         recent_events=["She laughed at a light joke."],
@@ -79,6 +84,30 @@ def test_context_includes_memory_summary_layer():
     assert "Memory Summary Layer" in prompt
     assert "<memory_summary>" in prompt
     assert "warm chat, slow replies" in prompt
+
+
+def test_context_includes_user_advantage_layer():
+    builder = ContextBuilder()
+
+    prompt = builder.build(
+        user_summary="User is a steady engineer.",
+        user_advantage_summary=(
+            "Use strengths: steady, sincere.\n"
+            "Watch risks: over-explains when anxious.\n"
+            "Voice: plain and lightly warm."
+        ),
+        target_summary="target-a likes coffee.",
+        recent_events=["She mentioned weekend hiking."],
+        current_input="Help me open naturally.",
+        task="chat_advice",
+    )
+
+    assert "User Advantage Layer" in prompt
+    assert "<user_advantage_profile>" in prompt
+    assert "Use strengths: steady, sincere." in prompt
+    assert "Watch risks: over-explains when anxious." in prompt
+    assert "Drafts must use this user's real advantages" in prompt
+    assert "Do not invent charm, wealth, status, confidence, or experiences" in prompt
 
 
 def test_output_contract_contains_safe_natural_progressive_drafts():

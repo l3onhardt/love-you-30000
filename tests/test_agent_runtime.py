@@ -2142,8 +2142,16 @@ def test_runtime_advice_prompt_includes_structured_user_profile(conn):
     runtime.handle_text(telegram_user_id=123, text="She replied haha.")
 
     assert "Basic facts: age: 29; city: Shenzhen; work: engineer" in llm.prompts[0]
+    assert "User Advantage Layer" in llm.prompts[0]
+    assert "Use strengths: steady" in llm.prompts[0]
     assert "Strengths: steady" in llm.prompts[0]
+    assert "Watch risks: over-explains" in llm.prompts[0]
     assert "Risks to watch: over-explains" in llm.prompts[0]
+    assert "Drafts must use this user's real advantages" in llm.prompts[0]
+    assert (
+        "Do not invent charm, wealth, status, confidence, or experiences"
+        in llm.prompts[0]
+    )
     assert "Boundaries: no fake wealth or status" in llm.prompts[0]
 
 
