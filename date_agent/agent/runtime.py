@@ -1691,9 +1691,9 @@ class AgentRuntime:
     def _handle_date_prepare(self, *, telegram_user_id: int, text: str) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
-            return (
-                "约会准备是关于哪个对象？可以先用 /new <代号> 建档，"
-                "或用 /use <代号> 切换。"
+            return self._message_with_user_profile_grounding(
+                "约会准备是关于哪个对象？可以先用 /new <代号> 建档，或用 /use <代号> 切换。",
+                include_onboarding_hint=True,
             )
 
         if self._date_prepare_needs_clarification(text):
@@ -1711,9 +1711,9 @@ class AgentRuntime:
     def _handle_date_review(self, *, telegram_user_id: int, text: str) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
-            return (
-                "约会复盘是关于哪个对象？可以先用 /new <代号> 建档，"
-                "或用 /use <代号> 切换。"
+            return self._message_with_user_profile_grounding(
+                "约会复盘是关于哪个对象？可以先用 /new <代号> 建档，或用 /use <代号> 切换。",
+                include_onboarding_hint=True,
             )
 
         if self._date_review_needs_clarification(text):
@@ -1731,9 +1731,9 @@ class AgentRuntime:
     def _handle_conflict_repair(self, *, telegram_user_id: int, text: str) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
-            return (
-                "冲突修复是关于哪个对象？可以先用 /new <代号> 建档，"
-                "或用 /use <代号> 切换。"
+            return self._message_with_user_profile_grounding(
+                "冲突修复是关于哪个对象？可以先用 /new <代号> 建档，或用 /use <代号> 切换。",
+                include_onboarding_hint=True,
             )
 
         return self._complete_target_event_advice(

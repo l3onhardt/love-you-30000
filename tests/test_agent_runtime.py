@@ -1431,7 +1431,11 @@ def test_runtime_date_review_requires_active_target(conn):
     assert "约会复盘是关于哪个对象" in response
     assert "/new" in response
     assert "/use" in response
+    assert "用户画像：未建立；用 /me 补一段自然自我介绍。" in response
+    assert "落地提醒：不能替你编身份、收入、状态或经历。" in response
+    assert "下一步可以先补你自己：/me" in response
     assert llm.prompts == []
+    assert llm.user_profile_prompts == []
     assert _table_count(conn, "evidence_items") == 0
     assert _table_count(conn, "interaction_events") == 0
 
@@ -1565,7 +1569,11 @@ def test_runtime_date_prepare_requires_active_target(conn):
     assert "约会准备是关于哪个对象" in response
     assert "/new" in response
     assert "/use" in response
+    assert "用户画像：未建立；用 /me 补一段自然自我介绍。" in response
+    assert "落地提醒：不能替你编身份、收入、状态或经历。" in response
+    assert "下一步可以先补你自己：/me" in response
     assert llm.prompts == []
+    assert llm.user_profile_prompts == []
     assert _table_count(conn, "evidence_items") == 0
     assert _table_count(conn, "interaction_events") == 0
     assert _table_count(conn, "advice_records") == 0
@@ -1797,7 +1805,11 @@ def test_runtime_conflict_repair_requires_active_target(conn):
     assert "冲突修复是关于哪个对象" in response
     assert "/new" in response
     assert "/use" in response
+    assert "用户画像：未建立；用 /me 补一段自然自我介绍。" in response
+    assert "落地提醒：不能替你编身份、收入、状态或经历。" in response
+    assert "下一步可以先补你自己：/me" in response
     assert llm.prompts == []
+    assert llm.user_profile_prompts == []
     assert _table_count(conn, "evidence_items") == 0
     assert _table_count(conn, "interaction_events") == 0
     assert _table_count(conn, "advice_records") == 0
