@@ -6208,6 +6208,37 @@ def test_runtime_status_shows_decline_without_alternative_signal(conn):
     assert llm.prompts == []
 
 
+def test_runtime_status_shows_explicit_rejection_boundary_signal(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She set a clear boundary against further pursuit.",
+            relationship_stage=RelationshipStage.OPENED.value,
+            interest_signals=[],
+            hesitation_signals=["clear rejection"],
+            current_strategy="Respect the boundary and stop pursuing.",
+        ),
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她说不要再约我了，我们就当普通朋友吧。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "投入信号层" in response
+    assert "明确拒绝/边界：1 条" in response
+    assert "尊重边界，不继续推进、不反复解释、不用压力换回应" in response
+    assert "礼貌/低信息回应：1 条" not in response
+    assert llm.prompts == []
+
+
 def test_runtime_status_shows_resource_request_as_one_sided_signal(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -7541,6 +7572,28 @@ def test_runtime_advice_prompt_includes_decline_without_alternative_signal(conn)
     assert "无替代方案/未落具体安排：1 条" in prompt
     assert "先把邀约压力降下来；下一步只做轻量延续或暂时停一停" in prompt
     assert "替代方案/具体时间：1 条" not in prompt
+
+
+def test_runtime_advice_prompt_includes_explicit_rejection_boundary_signal(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她说不要再约我了，我们就当普通朋友吧。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(telegram_user_id=123, text="我还能怎么挽回？")
+
+    prompt = llm.prompts[0]
+    assert "Relationship State Layer" in prompt
+    assert "投入信号层" in prompt
+    assert "明确拒绝/边界：1 条" in prompt
+    assert "尊重边界，不继续推进、不反复解释、不用压力换回应" in prompt
+    assert "礼貌/低信息回应：1 条" not in prompt
 
 
 def test_runtime_advice_prompt_includes_polite_low_information_reply_signal(conn):

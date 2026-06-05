@@ -4144,6 +4144,9 @@ class AgentRuntime:
             1
             for evidence in direct_evidence
             if self._has_initiative_signal(self._evidence_signal_text(evidence))
+            and not self._has_explicit_rejection_signal(
+                self._evidence_signal_text(evidence)
+            )
             and not self._has_resource_request_signal(
                 self._evidence_signal_text(evidence)
             )
@@ -4178,6 +4181,13 @@ class AgentRuntime:
             for evidence in direct_evidence
             if self._has_no_alternative_signal(self._evidence_signal_text(evidence))
         )
+        rejection_count = sum(
+            1
+            for evidence in direct_evidence
+            if self._has_explicit_rejection_signal(
+                self._evidence_signal_text(evidence)
+            )
+        )
         if (
             initiative_count == 0
             and alternative_count == 0
@@ -4185,6 +4195,7 @@ class AgentRuntime:
             and resource_count == 0
             and polite_low_info_count == 0
             and no_alternative_count == 0
+            and rejection_count == 0
         ):
             return []
 
@@ -4192,6 +4203,9 @@ class AgentRuntime:
             f"主动延续：{initiative_count} 条",
             f"替代方案/具体时间：{alternative_count} 条",
         ]
+        if rejection_count:
+            lines.append(f"明确拒绝/边界：{rejection_count} 条")
+            lines.append("尊重边界，不继续推进、不反复解释、不用压力换回应。")
         if no_alternative_count:
             lines.append(f"无替代方案/未落具体安排：{no_alternative_count} 条")
             lines.append(
@@ -4274,6 +4288,32 @@ class AgentRuntime:
             "no alternative",
             "no other time",
             "did not suggest another",
+        )
+        return any(marker in text for marker in markers)
+
+    def _has_explicit_rejection_signal(self, text: str) -> bool:
+        markers = (
+            "不要再约",
+            "别再约",
+            "不要联系",
+            "别联系",
+            "不要再联系",
+            "别再联系",
+            "不想继续",
+            "不想发展",
+            "没感觉",
+            "只当朋友",
+            "普通朋友",
+            "到此为止",
+            "不要追",
+            "别追",
+            "stop asking",
+            "do not contact",
+            "don't contact",
+            "not interested",
+            "just friends",
+            "only friends",
+            "leave me alone",
         )
         return any(marker in text for marker in markers)
 
