@@ -3916,6 +3916,129 @@ def test_runtime_status_shows_target_boundaries_to_respect(conn):
     assert llm.prompts == []
 
 
+def test_runtime_status_prompts_me_onboarding_when_user_profile_missing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have warm but still early rapport.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=["she replied warmly"],
+            hesitation_signals=["slow replies"],
+            match_assessment={"fit": "possible but early"},
+            current_strategy="Keep the next move grounded and calm.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "user_profile",
+            "user_profile_evidence",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "user_profile",
+            "user_profile_evidence",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "用户画像补充" in response
+    assert "/me" in response
+    assert "基础信息" in response
+    assert "真实优势" in response
+    assert "不能替你编身份、收入、状态或经历" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_status_prompts_user_profile_gaps_when_profile_is_thin(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am shy and I do not know what my strengths are.",
+        structured_profile=user_profile_payload(
+            summary="A shy user with little grounded baseline yet.",
+            basic_facts={},
+            dating_goals=[],
+            communication_style=[],
+            strengths=[],
+            constraints=[],
+            boundaries=[],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have warm but still early rapport.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=["she replied warmly"],
+            hesitation_signals=["slow replies"],
+            match_assessment={"fit": "possible but early"},
+            current_strategy="Keep the next move grounded and calm.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "user_profile",
+            "user_profile_evidence",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "user_profile",
+            "user_profile_evidence",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "用户画像补充" in response
+    assert "/me 里还可以补" in response
+    assert "基础信息" in response
+    assert "恋爱目标" in response
+    assert "真实优势" in response
+    assert "不能替你编优势、生活方式、限制或恋爱目标" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_status_shows_user_advantage_to_lean_on(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

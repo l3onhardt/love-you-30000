@@ -176,7 +176,8 @@ python -m date_agent --config config.yaml
   next move, uncertainty, recent feedback self-control watch, recent evidence
   anchors, open feedback-loop reminder when the latest advice has no outcome,
   target rolling memory summary, judgment-basis lines for the status summary,
-  and next context facts to add when the target profile is still thin.
+  next context facts to add when the target profile is still thin, and `/me`
+  grounding reminders when the user profile is missing or very thin.
 - Natural questions such as "Should I keep investing?" or "她这么冷，我还要继续追吗"
   route to the same read-only `/status` engine instead of creating a new advice
   record.
@@ -278,7 +279,7 @@ She replied: "haha, you are kind of funny." How should I answer?
    `/status` summarizes whether to observe, invest lightly, repair, or pause
    using the active target's stored evidence and profile only, and includes
    recent evidence anchors, judgment-basis lines, and next-context prompts for
-   thin profiles so the recommendation can be audited quickly.
+   thin target or user profiles so the recommendation can be audited quickly.
    You can also ask a natural investment question such as
    `她这么冷，我还要继续追吗`; it should return the same read-only status view
    without creating new advice memory.
@@ -407,10 +408,10 @@ The app currently uses the real OpenAI-compatible client:
   engine or psychological assessment.
 - `/status` is a deterministic read-only summary, not a model-generated
   compatibility score. Its recent evidence anchors, active-target rolling
-  memory summary, judgment-basis lines, and thin-profile next-context prompts
-  are a compact audit trail for the recommendation, not an exhaustive timeline,
-  psychological assessment, adaptive interview, or definitive relationship
-  verdict.
+  memory summary, judgment-basis lines, thin-target next-context prompts, and
+  thin-user `/me` grounding reminders are a compact audit trail for the
+  recommendation, not an exhaustive timeline, psychological assessment,
+  adaptive interview, or definitive relationship verdict.
 - `/status` can remind the user when the latest advice is still missing
   `/feedback`, but it does not infer whether that advice worked without an
   actual outcome from the user.

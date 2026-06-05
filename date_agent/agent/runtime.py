@@ -750,6 +750,7 @@ class AgentRuntime:
         status_lines.extend(self._status_target_boundary_lines(profile))
         status_lines.extend(self._status_user_advantage_lines(user_profile))
         status_lines.extend(self._status_user_voice_lines(user_profile))
+        status_lines.extend(self._status_user_profile_gap_lines(user_profile))
         status_lines.extend(
             self._status_self_control_watch_lines(interaction_events)
         )
@@ -3243,6 +3244,33 @@ class AgentRuntime:
             "语气提醒：后续草稿要贴近这个声音，避免通用 AI 味或戏剧化台词。"
         )
         return lines
+
+    def _status_user_profile_gap_lines(
+        self,
+        user_profile: UserProfile | None,
+    ) -> list[str]:
+        if user_profile is None or not user_profile.summary.strip():
+            return [
+                (
+                    "用户画像补充：建议先用 /me 发一段自然自我介绍，补基础信息、"
+                    "恋爱目标、沟通风格、真实优势、现实限制和边界。"
+                ),
+                (
+                    "落地提醒：这些不补，我会更保守；"
+                    "不能替你编身份、收入、状态或经历。"
+                ),
+            ]
+
+        missing_fields = self._user_profile_display_gap_lines(user_profile)
+        if len(missing_fields) < 4:
+            return []
+        return [
+            "用户画像补充：/me 里还可以补：" + "；".join(missing_fields[:4]) + "。",
+            (
+                "落地提醒：这些不补，我会更保守；"
+                "不能替你编优势、生活方式、限制或恋爱目标。"
+            ),
+        ]
 
     def _target_event_summary(self, output: AgentOutput, fallback: str) -> str:
         for fact in output.facts:
