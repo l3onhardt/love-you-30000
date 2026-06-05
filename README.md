@@ -70,7 +70,9 @@ python -m date_agent --config config.yaml
   in later advice prompts. `/me` also shows profile maturity, missing user
   context gaps, and known user baseline details such as real strengths,
   communication style, constraints, boundaries, and dating goals so advice does
-  not invent strengths, lifestyle, constraints, or dating goals.
+  not invent strengths, lifestyle, constraints, or dating goals. The empty
+  onboarding prompt includes a one-paragraph Chinese example so the user can
+  answer naturally instead of filling a rigid form.
 - Advice prompts include a dedicated user-advantage layer that tells the model
   to use the user's real strengths, communication style, constraints, boundaries,
   and voice samples first, while avoiding invented charm, wealth, status,
@@ -358,8 +360,8 @@ The app currently uses the real OpenAI-compatible client:
 - Conversational onboarding works through `/me <self-introduction>` or a first
   plain self-introduction when no user profile and no active target exist, then
   runs structured user-profile extraction. It now has a basic missing-field
-  follow-up loop, but not yet a full adaptive questionnaire or personality
-  assessment workflow.
+  follow-up loop and a natural one-paragraph example, but not yet a full
+  adaptive questionnaire or personality assessment workflow.
 - Advice facts are persisted into `extracted_facts_json` on the evidence item
   they reference, and `/undo` can restore facts added to existing timeline
   evidence. Later prompts can reuse those facts through the target timeline.

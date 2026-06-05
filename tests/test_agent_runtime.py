@@ -4274,6 +4274,9 @@ def test_runtime_me_without_profile_returns_onboarding_prompt(conn):
     assert "收入" in response
     assert "优势" in response
     assert "边界" in response
+    assert "可以像这样说" in response
+    assert "我29岁，在深圳做工程师" in response
+    assert "慢热" in response
     assert "如果这些先不说" in response
     assert llm.prompts == []
 
