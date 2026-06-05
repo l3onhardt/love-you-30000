@@ -3335,7 +3335,7 @@ def test_runtime_attachment_advice_response_shows_user_side_evidence_boundary(
     assert len(llm.prompts) == 1
 
 
-def test_runtime_advice_response_shows_explicit_rejection_boundary(conn):
+def test_runtime_advice_guard_stops_after_explicit_rejection_boundary(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
     target = repo.create_target(alias="target-a", source="telegram")
@@ -3363,8 +3363,12 @@ def test_runtime_advice_response_shows_explicit_rejection_boundary(conn):
     assert "投入信号层" in response
     assert "明确拒绝/边界：1 条" in response
     assert "尊重边界，不继续推进、不反复解释、不用压力换回应" in response
-    assert "明白，那我尊重你的想法，之后不再打扰。" in response
-    assert len(llm.prompts) == 1
+    assert "不建议再挽回、追问或继续推进" in response
+    assert "明白，那我尊重你的想法，之后不再打扰。" not in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+    assert _table_count(conn, "evidence_items") == 1
+    assert _table_count(conn, "advice_records") == 0
 
 
 def test_runtime_attachment_vision_failure_keeps_attachment_evidence(conn, tmp_path):
@@ -7606,7 +7610,7 @@ def test_runtime_advice_prompt_includes_decline_without_alternative_signal(conn)
     assert "替代方案/具体时间：1 条" not in prompt
 
 
-def test_runtime_advice_prompt_includes_explicit_rejection_boundary_signal(conn):
+def test_runtime_advice_prompt_skips_llm_after_explicit_rejection_boundary(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
     target = repo.create_target(alias="target-a", source="telegram")
@@ -7618,14 +7622,15 @@ def test_runtime_advice_prompt_includes_explicit_rejection_boundary_signal(conn)
     repo.set_active_target(123, target.id)
     runtime, llm = _runtime(conn)
 
-    runtime.handle_text(telegram_user_id=123, text="我还能怎么挽回？")
+    response = runtime.handle_text(telegram_user_id=123, text="我还能怎么挽回？")
 
-    prompt = llm.prompts[0]
-    assert "Relationship State Layer" in prompt
-    assert "投入信号层" in prompt
-    assert "明确拒绝/边界：1 条" in prompt
-    assert "尊重边界，不继续推进、不反复解释、不用压力换回应" in prompt
-    assert "礼貌/低信息回应：1 条" not in prompt
+    assert "本轮立足点" in response
+    assert "投入信号层" in response
+    assert "明确拒绝/边界：1 条" in response
+    assert "尊重边界，不继续推进、不反复解释、不用压力换回应" in response
+    assert "礼貌/低信息回应：1 条" not in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
 
 
 def test_runtime_advice_prompt_includes_polite_low_information_reply_signal(conn):

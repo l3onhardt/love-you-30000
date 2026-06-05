@@ -1264,6 +1264,13 @@ class AgentRuntime:
             return maturity_guard
 
         recent_evidence = self._recent_evidence(active_target.id)
+        rejection_guard = self._explicit_rejection_advice_guard(
+            active_target,
+            recent_evidence,
+        )
+        if rejection_guard is not None:
+            return rejection_guard
+
         evidence_ref_map = self._evidence_ref_map(recent_evidence)
         allowed_evidence_refs = set(evidence_ref_map)
         allowed_evidence_refs.add("current_input")
@@ -4124,6 +4131,51 @@ class AgentRuntime:
             lines.extend(investment_signal_lines)
         if not lines:
             return None
+        return "\n".join(lines)
+
+    def _explicit_rejection_advice_guard(
+        self,
+        target: Target,
+        recent_evidence: list[EvidenceItem],
+    ) -> str | None:
+        latest_direct_evidence = next(
+            (
+                evidence
+                for evidence in reversed(recent_evidence)
+                if self._is_direct_interaction_evidence(evidence)
+                and not self._is_user_side_context_evidence(evidence)
+                and not self._is_public_profile_evidence(evidence)
+            ),
+            None,
+        )
+        if latest_direct_evidence is None:
+            return None
+        if not self._has_explicit_rejection_signal(
+            self._evidence_signal_text(latest_direct_evidence)
+        ):
+            return None
+
+        lines: list[str] = []
+        grounding_lines = self._advice_grounding_lines(target)
+        if grounding_lines:
+            lines.append("本轮立足点")
+            self._append_list(lines, grounding_lines)
+            lines.append("")
+
+        lines.extend(
+            [
+                "边界提醒",
+                "- 对方已经给出明确拒绝或关系边界，不建议再挽回、追问或继续推进。",
+                "- 下一步只适合尊重、收束和停止打扰；不要解释、讨价还价或用压力换回应。",
+                "",
+                "可发送",
+                "- 明白，我尊重你的想法，之后不再打扰。",
+                "",
+                "后续动作",
+                "- 如果已经回复过，就停在这里，不再追加消息。",
+                "- 不用礼物、长篇道歉或反复证明来换关系推进。",
+            ]
+        )
         return "\n".join(lines)
 
     def _investment_signal_lines(
