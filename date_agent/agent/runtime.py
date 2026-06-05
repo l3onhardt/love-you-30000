@@ -408,6 +408,7 @@ class AgentRuntime:
             self_control_reminder = self._deep_report_self_control_reminder(
                 user_profile,
                 profile,
+                interaction_events,
             )
             if self_control_reminder:
                 lines.extend(["", *self_control_reminder])
@@ -1997,17 +1998,25 @@ class AgentRuntime:
         self,
         user_profile: UserProfile,
         target_profile: TargetProfile,
+        interaction_events: list[InteractionEvent],
     ) -> list[str]:
-        user_risks = self._coerce_list(user_profile.weaknesses)
-        if not user_risks:
-            user_risks = self._coerce_list(user_profile.personality_patterns)
+        recent_feedback_risk = self._recent_feedback_self_control_risk(
+            interaction_events
+        )
+        user_risks = []
+        if recent_feedback_risk is not None:
+            user_risks.append(recent_feedback_risk)
+        else:
+            user_risks = self._coerce_list(user_profile.weaknesses)
+            if not user_risks:
+                user_risks = self._coerce_list(user_profile.personality_patterns)
         target_boundaries = self._coerce_list(target_profile.boundaries_and_taboo)
         if not user_risks or not target_boundaries:
             return []
 
         user_risk = str(user_risks[0])
         target_boundary = str(target_boundaries[0])
-        return [
+        lines = [
             (
                 "自我克制提醒："
                 f"这段关系里你最该控制的是 {user_risk}；"
@@ -2021,6 +2030,45 @@ class AgentRuntime:
                 "evidence-based."
             ),
         ]
+        if recent_feedback_risk is not None:
+            lines.insert(
+                1,
+                (
+                    "近期反馈提示："
+                    "你刚在这个对象上出现过解释太多/过度解释的风险。"
+                ),
+            )
+            lines[-1] = (
+                "Self-control reminder: "
+                f"because your recent feedback risk is {user_risk} and her "
+                f"sensitive boundary is {target_boundary}, keep the next move "
+                "brief, low-pressure, and evidence-based."
+            )
+        return lines
+
+    def _recent_feedback_self_control_risk(
+        self,
+        interaction_events: list[InteractionEvent],
+    ) -> str | None:
+        for event in interaction_events:
+            if event.event_type != "user_feedback":
+                continue
+            normalized = event.summary.lower()
+            if any(
+                marker in normalized
+                for marker in (
+                    "解释太多",
+                    "解释过多",
+                    "过度解释",
+                    "话太多",
+                    "说太多",
+                    "over-explain",
+                    "overexplained",
+                    "explained too much",
+                )
+            ):
+                return "解释太多"
+        return None
 
     def _deep_report_next_observation(self, profile: TargetProfile) -> str:
         open_questions = [
