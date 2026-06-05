@@ -2720,10 +2720,9 @@ def test_runtime_status_shows_target_boundaries_to_respect(conn):
         ]
     }
 
-    assert "Target boundaries to respect: avoid workplace gossip; avoid pressure" in response
+    assert "要尊重的目标边界：avoid workplace gossip; avoid pressure" in response
     assert (
-        "Boundary guardrail: treat these as current evidence-backed caution points; "
-        "do not push through them."
+        "边界提醒：这些是当前有证据支撑的谨慎点，不要硬推过去。"
     ) in response
     assert "Other target boundary" not in response
     assert before_counts == after_counts
@@ -2789,10 +2788,9 @@ def test_runtime_status_shows_user_advantage_to_lean_on(conn):
         ]
     }
 
-    assert "User advantage to lean on: steady; sincere" in response
+    assert "可以用上的真实优势：steady; sincere" in response
     assert (
-        "Advantage guardrail: use these real strengths; do not invent charm, "
-        "wealth, status, or a different personality."
+        "优势提醒：用这些真实优势，不要编魅力、财富、身份或另一个人格。"
     ) in response
     assert "over-explains when anxious" not in response
     assert before_counts == after_counts
@@ -2864,11 +2862,10 @@ def test_runtime_status_shows_user_voice_to_preserve(conn):
         ]
     }
 
-    assert "User voice to preserve: 哈哈行，那我收着点。" in response
-    assert "Voice style notes: Short, lightly self-deprecating replies fit." in response
+    assert "要保留的说话感觉：哈哈行，那我收着点。" in response
+    assert "语气笔记：Short, lightly self-deprecating replies fit." in response
     assert (
-        "Voice guardrail: keep future drafts close to this voice; avoid generic "
-        "AI phrasing or theatrical lines."
+        "语气提醒：后续草稿要贴近这个声音，避免通用 AI 味或戏剧化台词。"
     ) in response
     assert before_counts == after_counts
     assert llm.prompts == []
@@ -2956,10 +2953,10 @@ def test_runtime_status_shows_recent_feedback_self_control_watch(conn):
 
     assert "关系状态：target-a" in response
     assert (
-        "Self-control watch: 近期反馈提示：你刚在这个对象上出现过推进太快/给压力的风险。"
+        "自控提醒：近期反馈提示：你刚在这个对象上出现过推进太快/给压力的风险。"
         in response
     )
-    assert "Recent self-control risk: 推进太快" in response
+    assert "近期自控风险：推进太快" in response
     assert "Other target" not in response
     assert before_counts == after_counts
     assert llm.prompts == []

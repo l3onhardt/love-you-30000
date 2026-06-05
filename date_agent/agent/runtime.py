@@ -2480,9 +2480,9 @@ class AgentRuntime:
         if recent_feedback_risk is None:
             return []
         return [
-            "Self-control watch: "
+            "自控提醒："
             + self._recent_feedback_risk_note(recent_feedback_risk),
-            f"Recent self-control risk: {recent_feedback_risk}",
+            f"近期自控风险：{recent_feedback_risk}",
         ]
 
     def _status_target_boundary_lines(
@@ -2493,11 +2493,8 @@ class AgentRuntime:
         if not boundaries:
             return []
         return [
-            "Target boundaries to respect: " + self._format_collection(boundaries),
-            (
-                "Boundary guardrail: treat these as current evidence-backed "
-                "caution points; do not push through them."
-            ),
+            "要尊重的目标边界：" + self._format_collection(boundaries),
+            "边界提醒：这些是当前有证据支撑的谨慎点，不要硬推过去。",
         ]
 
     def _status_user_advantage_lines(
@@ -2507,12 +2504,9 @@ class AgentRuntime:
         if user_profile is None or not user_profile.strengths:
             return []
         return [
-            "User advantage to lean on: "
+            "可以用上的真实优势："
             + self._format_collection(user_profile.strengths),
-            (
-                "Advantage guardrail: use these real strengths; do not invent "
-                "charm, wealth, status, or a different personality."
-            ),
+            "优势提醒：用这些真实优势，不要编魅力、财富、身份或另一个人格。",
         ]
 
     def _status_user_voice_lines(
@@ -2529,17 +2523,16 @@ class AgentRuntime:
         lines: list[str] = []
         if voice_samples:
             lines.append(
-                "User voice to preserve: "
+                "要保留的说话感觉："
                 + self._compact_text(str(voice_samples[-1]))
             )
         if communication_style:
             lines.append(
-                "Voice style notes: "
+                "语气笔记："
                 + self._format_collection(communication_style[-3:])
             )
         lines.append(
-            "Voice guardrail: keep future drafts close to this voice; avoid generic "
-            "AI phrasing or theatrical lines."
+            "语气提醒：后续草稿要贴近这个声音，避免通用 AI 味或戏剧化台词。"
         )
         return lines
 
