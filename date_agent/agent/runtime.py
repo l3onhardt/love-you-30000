@@ -33,6 +33,7 @@ ATTACHMENT_VISION_EVIDENCE_REFS = {"attachment_image"}
 DATE_REVIEW_CLARIFICATION_ACTION = "date_review_clarification"
 DATE_PREPARE_CLARIFICATION_ACTION = "date_prepare_clarification"
 TARGET_MEMORY_SUMMARY_TYPE = "target_rollup"
+USER_PROFILE_CLARIFICATION_ACTION = "user_profile_clarification"
 
 
 class AgentRuntime:
@@ -80,6 +81,13 @@ class AgentRuntime:
             return self._handle_start()
         if intent.name == "help":
             return self._handle_help()
+        pending_user_profile = self._open_user_profile_clarification()
+        if (
+            pending_user_profile is not None
+            and intent.name == "evidence_ingest"
+            and self.repo.get_active_target(telegram_user_id) is None
+        ):
+            return self._handle_user_profile_update(text)
         pending_date_review = self._active_target_pending_date_review(telegram_user_id)
         if pending_date_review is not None and intent.name in {
             "chat_advice",
@@ -312,16 +320,35 @@ class AgentRuntime:
     def _handle_user_profile_update(self, intro: str) -> str:
         structured_profile: dict[str, object] | None = None
         extraction_error: Exception | None = None
+        missing_fields: list[str] = []
         try:
             extracted = self.llm.complete_user_profile(
                 self._user_profile_extraction_prompt(intro)
             )
             validate_user_profile_output(extracted)
             structured_profile = extracted.model_dump()
+            missing_fields = list(extracted.missing_fields)
         except Exception as exc:
             extraction_error = exc
 
+        pending_clarification = self._open_user_profile_clarification()
+        pending_snapshot = (
+            self.repo.get_pending_action_snapshot(pending_clarification.id)
+            if pending_clarification is not None
+            else None
+        )
+
         with MemoryTransaction(self.conn, transaction_type="user_profile") as transaction:
+            if pending_clarification is not None and extraction_error is None:
+                self.repo.close_pending_action(
+                    pending_clarification.id,
+                    commit=False,
+                )
+                transaction.record_updated(
+                    "pending_actions",
+                    pending_clarification.id,
+                    pending_snapshot,
+                )
             result = self.repo.save_user_profile_intro(
                 intro,
                 structured_profile=structured_profile,
@@ -336,6 +363,16 @@ class AgentRuntime:
                     result.previous_profile_snapshot,
                 )
             transaction.record_created("user_profile_evidence", result.evidence_id)
+            if missing_fields:
+                pending = self.repo.create_pending_action(
+                    action_type=USER_PROFILE_CLARIFICATION_ACTION,
+                    payload={
+                        "missing_fields": missing_fields,
+                        "original_intro": intro.strip(),
+                    },
+                    commit=False,
+                )
+                transaction.record_created("pending_actions", pending.id)
 
         lines = [
             "Saved your profile.",
@@ -348,6 +385,8 @@ class AgentRuntime:
         lines.append(
             "You can add more with /me <more context>, or use /undo to revert the latest profile write."
         )
+        if missing_fields:
+            lines.extend(["", self._user_profile_clarification_prompt(missing_fields)])
         return "\n".join(lines)
 
     def _handle_undo(self) -> str:
@@ -724,6 +763,11 @@ class AgentRuntime:
         return self.repo.get_latest_open_pending_action(
             action_type=DATE_PREPARE_CLARIFICATION_ACTION,
             target_id=active_target.id,
+        )
+
+    def _open_user_profile_clarification(self) -> PendingAction | None:
+        return self.repo.get_latest_open_pending_action(
+            action_type=USER_PROFILE_CLARIFICATION_ACTION,
         )
 
     def _open_date_prepare_clarification(self, *, target: Target, text: str) -> str:
@@ -1630,6 +1674,16 @@ Rules:
                 "",
                 "Use: /me <your self-introduction>",
                 "If you skip key context, I can still help, but my advice will be less grounded in your real situation.",
+            ]
+        )
+
+    def _user_profile_clarification_prompt(self, missing_fields: list[str]) -> str:
+        fields = ", ".join(missing_fields)
+        return "\n".join(
+            [
+                f"A few profile details would help: {fields}.",
+                "You do not need to answer like a form; a natural sentence is enough.",
+                "These details help me keep advice grounded in your real life instead of inventing status, money, location, or dating constraints.",
             ]
         )
 

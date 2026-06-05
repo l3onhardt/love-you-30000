@@ -21,6 +21,11 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
 - `/me` for user onboarding: stores a natural self-introduction, extracts a
   structured user profile, keeps the raw intro as evidence, and uses the profile
   in later advice prompts.
+- If structured onboarding finds missing context such as city, income/lifestyle
+  constraints, dating goals, or coaching preferences, the bot opens a
+  `user_profile_clarification` pending action and asks for a natural follow-up.
+  A direct follow-up or another `/me <more context>` updates the profile and
+  closes the clarification when extraction succeeds.
 - `/feedback` for outcome learning after you try a suggested draft: updates the
   latest advice record, stores target-scoped feedback evidence, learns user
   voice notes, and can adjust the active target strategy.
@@ -204,8 +209,9 @@ The app currently uses the real OpenAI-compatible client:
   succeed. Non-image documents are stored as attachments but are not deeply
   parsed yet.
 - Conversational onboarding works through `/me <self-introduction>` and runs
-  structured user-profile extraction. It does not yet run a multi-turn guided
-  follow-up flow for missing fields.
+  structured user-profile extraction. It now has a basic missing-field
+  follow-up loop, but not yet a full adaptive questionnaire or personality
+  assessment workflow.
 - Model facts are displayed in the reply, but structured fact persistence through
   `extracted_facts_json` is not wired yet; raw evidence and target insights are
   persisted separately.

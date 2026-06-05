@@ -1657,6 +1657,137 @@ def test_runtime_me_saves_profile_intro_and_records_transaction(conn):
     assert '<self_intro ref="self_intro">' in llm.user_profile_prompts[0]
 
 
+def test_runtime_me_opens_clarification_for_missing_profile_fields(conn):
+    repo = Repository(conn)
+    runtime, _llm = _runtime(
+        conn,
+        user_profile_overrides={"missing_fields": ["city", "income range"]},
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/me I am 29 and I tend to over-explain when nervous.",
+    )
+
+    assert "A few profile details would help" in response
+    assert "city" in response
+    assert "income range" in response
+    action = repo.get_latest_open_pending_action(
+        action_type="user_profile_clarification"
+    )
+    assert action is not None
+    assert action.payload["missing_fields"] == ["city", "income range"]
+    assert action.payload["original_intro"] == (
+        "I am 29 and I tend to over-explain when nervous."
+    )
+
+
+def test_runtime_me_closes_profile_clarification_when_followup_completes(conn):
+    repo = Repository(conn)
+    first_runtime, _llm = _runtime(
+        conn,
+        user_profile_overrides={"missing_fields": ["city"]},
+    )
+    first_runtime.handle_text(
+        telegram_user_id=123,
+        text="/me I am 29 and I tend to over-explain when nervous.",
+    )
+    pending = repo.get_latest_open_pending_action(
+        action_type="user_profile_clarification"
+    )
+    assert pending is not None
+    second_runtime, _second_llm = _runtime(
+        conn,
+        user_profile_overrides={
+            "summary": "A 29-year-old Shenzhen engineer with cautious speech.",
+            "basic_facts": {"city": "Shenzhen"},
+            "missing_fields": [],
+        },
+    )
+
+    response = second_runtime.handle_text(
+        telegram_user_id=123,
+        text="/me I live in Shenzhen and work as an engineer.",
+    )
+
+    assert "Saved your profile" in response
+    assert "A few profile details would help" not in response
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="user_profile_clarification"
+        )
+        is None
+    )
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert profile.summary == "A 29-year-old Shenzhen engineer with cautious speech."
+    assert profile.voice_samples == [
+        "I am 29 and I tend to over-explain when nervous.",
+        "I live in Shenzhen and work as an engineer.",
+    ]
+
+
+def test_runtime_plain_text_completes_pending_profile_clarification(conn):
+    repo = Repository(conn)
+    first_runtime, _llm = _runtime(
+        conn,
+        user_profile_overrides={"missing_fields": ["city"]},
+    )
+    first_runtime.handle_text(
+        telegram_user_id=123,
+        text="/me I am 29 and I tend to over-explain when nervous.",
+    )
+    second_runtime, second_llm = _runtime(
+        conn,
+        user_profile_overrides={
+            "summary": "A 29-year-old Shenzhen user with clearer location context.",
+            "basic_facts": {"city": "Shenzhen"},
+            "missing_fields": [],
+        },
+    )
+
+    response = second_runtime.handle_text(
+        telegram_user_id=123,
+        text="I am in Shenzhen, and my daily rhythm is mostly office work.",
+    )
+
+    assert "Saved your profile" in response
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="user_profile_clarification"
+        )
+        is None
+    )
+    assert len(second_llm.user_profile_prompts) == 1
+    assert _table_count(conn, "evidence_items") == 0
+
+
+def test_runtime_keeps_profile_clarification_open_when_followup_extraction_fails(conn):
+    repo = Repository(conn)
+    first_runtime, _llm = _runtime(
+        conn,
+        user_profile_overrides={"missing_fields": ["city"]},
+    )
+    first_runtime.handle_text(
+        telegram_user_id=123,
+        text="/me I am 29 and I tend to over-explain when nervous.",
+    )
+    output = AgentOutput.model_validate(output_payload())
+    failing_runtime = AgentRuntime(conn, RaisingUserProfileLlmClient(output))
+
+    response = failing_runtime.handle_text(
+        telegram_user_id=123,
+        text="/me I live in Shenzhen and work as an engineer.",
+    )
+
+    assert "structured extraction was skipped" in response
+    action = repo.get_latest_open_pending_action(
+        action_type="user_profile_clarification"
+    )
+    assert action is not None
+    assert action.payload["missing_fields"] == ["city"]
+
+
 def test_runtime_me_falls_back_to_raw_profile_when_extraction_fails(conn):
     repo = Repository(conn)
     output = AgentOutput.model_validate(output_payload())
