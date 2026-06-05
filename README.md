@@ -83,7 +83,8 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
   assessment, risk summary, open questions, and current strategy.
 - `/status` gives a read-only relationship-state view for the active target:
   stage, evidence base, investment guidance, interest trend, match assessment,
-  risk summary, current strategy, next move, and uncertainty.
+  compatibility radar, risk summary, current strategy, next move, and
+  uncertainty.
 - Target memory writes refresh a target-scoped rolling summary in
   `memory_summaries`; later advice prompts include that summary as a compact
   long-term context layer, and `/undo` can revert created or updated summaries.
@@ -267,6 +268,9 @@ The app currently uses the real OpenAI-compatible client:
 - `/status` is a deterministic read-only summary, not a model-generated
   compatibility score. It should be treated as a practical checkpoint rather
   than a definitive relationship verdict.
+- The compatibility radar in `/status` is a conservative signal-balance helper.
+  It does not infer deep personality fit, values alignment, or long-term
+  relationship viability without stored evidence.
 - Relationship-stage updates are bounded to a small enum and happen through
   structured target-profile extraction. They are useful for state tracking, but
   remain evidence-limited and should not be treated as a definitive relationship

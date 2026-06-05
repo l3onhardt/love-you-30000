@@ -1800,6 +1800,8 @@ def test_runtime_status_summarizes_investment_and_next_move(conn):
     assert "measured investment" in response
     assert "Interest trend: interest signals outweigh hesitation signals (2 vs 1)" in response
     assert "fit: promising but early" in response
+    assert "Compatibility radar: promising but provisional" in response
+    assert "verify open questions before increasing investment" in response
     assert "Avoid making the pace feel heavy." in response
     assert "Keep rapport warm and invite lightly." in response
     assert "Next move" in response

@@ -275,6 +275,7 @@ class AgentRuntime:
                 if profile.match_assessment
                 else "not enough evidence"
             ),
+            "Compatibility radar: " + self._compatibility_radar(profile),
             f"Risk summary: {profile.risk_summary or 'not enough evidence'}",
             (
                 "Current strategy: "
@@ -1567,6 +1568,31 @@ class AgentRuntime:
         if interest_count == 0:
             return "not enough evidence yet (0 vs 0)"
         return f"mixed or balanced signals {counts}"
+
+    def _compatibility_radar(self, profile: TargetProfile) -> str:
+        interest_count = len(profile.interest_signals)
+        hesitation_count = len(profile.hesitation_signals)
+        if not profile.match_assessment and interest_count == 0 and hesitation_count == 0:
+            return "unknown: not enough evidence to judge fit yet."
+        if hesitation_count > interest_count:
+            return (
+                "caution: hesitation outweighs interest; keep investment light "
+                "and verify boundaries."
+            )
+        if interest_count > hesitation_count and profile.match_assessment:
+            return (
+                "promising but provisional: use the stored match assessment, "
+                "then verify open questions before increasing investment."
+            )
+        if profile.match_assessment:
+            return (
+                "mixed: there is some fit evidence, but signals are balanced; "
+                "do not over-interpret it yet."
+            )
+        return (
+            "thin but active: there are signals to observe, but not enough fit "
+            "evidence for a bigger investment."
+        )
 
     def _next_status_move(self, target: Target, profile: TargetProfile) -> str:
         stage = target.relationship_stage
