@@ -1,4 +1,5 @@
 import sqlite3
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -74,6 +75,66 @@ USER_PROFILE_DISPLAY_GAP_PROMPTS = {
     "constraints": "现实限制：时间、金钱、生活方式、距离或精力限制",
     "boundaries": "边界：不能越过、不能伪装的线",
 }
+
+
+@dataclass(frozen=True)
+class InvestmentSignalSummary:
+    initiative_count: int = 0
+    alternative_count: int = 0
+    no_reply_count: int = 0
+    resource_count: int = 0
+    polite_low_info_count: int = 0
+    no_alternative_count: int = 0
+    rejection_count: int = 0
+    suggested_stage: RelationshipStage | None = None
+
+    @property
+    def has_signals(self) -> bool:
+        return any(
+            (
+                self.initiative_count,
+                self.alternative_count,
+                self.no_reply_count,
+                self.resource_count,
+                self.polite_low_info_count,
+                self.no_alternative_count,
+                self.rejection_count,
+            )
+        )
+
+    @property
+    def lines(self) -> list[str]:
+        if not self.has_signals:
+            return []
+
+        lines = [
+            f"主动延续：{self.initiative_count} 条",
+            f"替代方案/具体时间：{self.alternative_count} 条",
+        ]
+        if self.rejection_count:
+            lines.append(f"明确拒绝/边界：{self.rejection_count} 条")
+            lines.append("尊重边界，不继续推进、不反复解释、不用压力换回应。")
+        if self.no_alternative_count:
+            lines.append(f"无替代方案/未落具体安排：{self.no_alternative_count} 条")
+            lines.append(
+                "先把邀约压力降下来；下一步只做轻量延续或暂时停一停。"
+            )
+        if self.polite_low_info_count:
+            lines.append(f"礼貌/低信息回应：{self.polite_low_info_count} 条")
+            lines.append("这说明她有回应，但还不能当成主动投入或升温。")
+        if self.resource_count:
+            lines.append(f"资源/帮忙请求：{self.resource_count} 条")
+            lines.append(
+                "这不是亲密或投入证据；先看她是否也投入时间、回应和具体安排。"
+            )
+            lines.append("不要用钱、礼物或帮忙去换关系推进。")
+        if self.no_reply_count:
+            lines.append(f"回复降温/未回：{self.no_reply_count} 条")
+            lines.append(
+                "先降压，不要连续追加消息；等她给出更清楚的回应或替代方案。"
+            )
+        lines.append("这些是真实互动信号，权重大于公开资料和主观猜测。")
+        return lines
 USER_PROFILE_CLARIFICATION_EXPLANATIONS = (
     (
         ("communication_style", "communication style", "voice", "tone", "语气", "沟通"),
@@ -937,38 +998,9 @@ class AgentRuntime:
         active_target: Target,
         evidence_items: list[EvidenceItem],
     ) -> str:
-        direct_evidence_texts = [
-            self._evidence_signal_text(evidence)
-            for evidence in evidence_items
-            if self._is_direct_interaction_evidence(evidence)
-            and not self._is_user_side_context_evidence(evidence)
-            and not self._is_public_profile_evidence(evidence)
-        ]
-        has_rejection_boundary = any(
-            self._has_explicit_rejection_signal(text)
-            for text in direct_evidence_texts
-        )
-        if has_rejection_boundary:
-            return f"{RelationshipStage.CLOSED.value}（只读建议，不自动改档案）"
-        has_cooling_signal = any(
-            self._has_no_reply_signal(text) or self._has_no_alternative_signal(text)
-            for text in direct_evidence_texts
-        )
-        if has_cooling_signal:
-            return f"{RelationshipStage.COOLING.value}（只读建议，不自动改档案）"
-        has_initiative_signal = any(
-            self._has_initiative_signal(text)
-            and not self._has_explicit_rejection_signal(text)
-            and not self._has_resource_request_signal(text)
-            for text in direct_evidence_texts
-        )
-        has_alternative_time_signal = any(
-            self._has_alternative_time_signal(text)
-            and not self._has_no_alternative_signal(text)
-            for text in direct_evidence_texts
-        )
-        if has_initiative_signal and has_alternative_time_signal:
-            return f"{RelationshipStage.INVITING.value}（只读建议，不自动改档案）"
+        summary = self._investment_signal_summary(evidence_items)
+        if summary.suggested_stage is not None:
+            return f"{summary.suggested_stage.value}（只读建议，不自动改档案）"
         return f"{active_target.relationship_stage.value}（保持当前档案阶段）"
 
     def _handle_deep_context_report(self, active_target: Target) -> str:
@@ -4300,103 +4332,98 @@ class AgentRuntime:
         self,
         evidence_items: list[EvidenceItem],
     ) -> list[str]:
-        direct_evidence = [
-            evidence
+        return self._investment_signal_summary(evidence_items).lines
+
+    def _investment_signal_summary(
+        self,
+        evidence_items: list[EvidenceItem],
+    ) -> InvestmentSignalSummary:
+        direct_evidence_texts = self._direct_investment_signal_texts(evidence_items)
+        if not direct_evidence_texts:
+            return InvestmentSignalSummary()
+
+        initiative_count = sum(
+            1
+            for text in direct_evidence_texts
+            if self._has_initiative_signal(text)
+            and not self._has_explicit_rejection_signal(text)
+            and not self._has_resource_request_signal(text)
+        )
+        alternative_count = sum(
+            1
+            for text in direct_evidence_texts
+            if self._has_alternative_time_signal(text)
+            and not self._has_no_alternative_signal(text)
+        )
+        no_reply_count = sum(
+            1 for text in direct_evidence_texts if self._has_no_reply_signal(text)
+        )
+        resource_count = sum(
+            1
+            for text in direct_evidence_texts
+            if self._has_resource_request_signal(text)
+        )
+        polite_low_info_count = sum(
+            1
+            for text in direct_evidence_texts
+            if self._has_polite_low_information_signal(text)
+        )
+        no_alternative_count = sum(
+            1
+            for text in direct_evidence_texts
+            if self._has_no_alternative_signal(text)
+        )
+        rejection_count = sum(
+            1
+            for text in direct_evidence_texts
+            if self._has_explicit_rejection_signal(text)
+        )
+        suggested_stage = self._investment_signal_suggested_stage(
+            initiative_count=initiative_count,
+            alternative_count=alternative_count,
+            no_reply_count=no_reply_count,
+            no_alternative_count=no_alternative_count,
+            rejection_count=rejection_count,
+        )
+        return InvestmentSignalSummary(
+            initiative_count=initiative_count,
+            alternative_count=alternative_count,
+            no_reply_count=no_reply_count,
+            resource_count=resource_count,
+            polite_low_info_count=polite_low_info_count,
+            no_alternative_count=no_alternative_count,
+            rejection_count=rejection_count,
+            suggested_stage=suggested_stage,
+        )
+
+    def _direct_investment_signal_texts(
+        self,
+        evidence_items: list[EvidenceItem],
+    ) -> list[str]:
+        return [
+            self._evidence_signal_text(evidence)
             for evidence in evidence_items
             if self._is_direct_interaction_evidence(evidence)
             and not self._is_user_side_context_evidence(evidence)
             and not self._is_public_profile_evidence(evidence)
         ]
-        if not direct_evidence:
-            return []
 
-        initiative_count = sum(
-            1
-            for evidence in direct_evidence
-            if self._has_initiative_signal(self._evidence_signal_text(evidence))
-            and not self._has_explicit_rejection_signal(
-                self._evidence_signal_text(evidence)
-            )
-            and not self._has_resource_request_signal(
-                self._evidence_signal_text(evidence)
-            )
-        )
-        alternative_count = sum(
-            1
-            for evidence in direct_evidence
-            if self._has_alternative_time_signal(self._evidence_signal_text(evidence))
-            and not self._has_no_alternative_signal(
-                self._evidence_signal_text(evidence)
-            )
-        )
-        no_reply_count = sum(
-            1
-            for evidence in direct_evidence
-            if self._has_no_reply_signal(self._evidence_signal_text(evidence))
-        )
-        resource_count = sum(
-            1
-            for evidence in direct_evidence
-            if self._has_resource_request_signal(self._evidence_signal_text(evidence))
-        )
-        polite_low_info_count = sum(
-            1
-            for evidence in direct_evidence
-            if self._has_polite_low_information_signal(
-                self._evidence_signal_text(evidence)
-            )
-        )
-        no_alternative_count = sum(
-            1
-            for evidence in direct_evidence
-            if self._has_no_alternative_signal(self._evidence_signal_text(evidence))
-        )
-        rejection_count = sum(
-            1
-            for evidence in direct_evidence
-            if self._has_explicit_rejection_signal(
-                self._evidence_signal_text(evidence)
-            )
-        )
-        if (
-            initiative_count == 0
-            and alternative_count == 0
-            and no_reply_count == 0
-            and resource_count == 0
-            and polite_low_info_count == 0
-            and no_alternative_count == 0
-            and rejection_count == 0
-        ):
-            return []
-
-        lines = [
-            f"主动延续：{initiative_count} 条",
-            f"替代方案/具体时间：{alternative_count} 条",
-        ]
+    def _investment_signal_suggested_stage(
+        self,
+        *,
+        initiative_count: int,
+        alternative_count: int,
+        no_reply_count: int,
+        no_alternative_count: int,
+        rejection_count: int,
+    ) -> RelationshipStage | None:
         if rejection_count:
-            lines.append(f"明确拒绝/边界：{rejection_count} 条")
-            lines.append("尊重边界，不继续推进、不反复解释、不用压力换回应。")
-        if no_alternative_count:
-            lines.append(f"无替代方案/未落具体安排：{no_alternative_count} 条")
-            lines.append(
-                "先把邀约压力降下来；下一步只做轻量延续或暂时停一停。"
-            )
-        if polite_low_info_count:
-            lines.append(f"礼貌/低信息回应：{polite_low_info_count} 条")
-            lines.append("这说明她有回应，但还不能当成主动投入或升温。")
-        if resource_count:
-            lines.append(f"资源/帮忙请求：{resource_count} 条")
-            lines.append(
-                "这不是亲密或投入证据；先看她是否也投入时间、回应和具体安排。"
-            )
-            lines.append("不要用钱、礼物或帮忙去换关系推进。")
-        if no_reply_count:
-            lines.append(f"回复降温/未回：{no_reply_count} 条")
-            lines.append(
-                "先降压，不要连续追加消息；等她给出更清楚的回应或替代方案。"
-            )
-        lines.append("这些是真实互动信号，权重大于公开资料和主观猜测。")
-        return lines
+            return RelationshipStage.CLOSED
+        if no_reply_count or no_alternative_count:
+            return RelationshipStage.COOLING
+        if initiative_count and alternative_count:
+            return RelationshipStage.INVITING
+        return None
 
     def _evidence_signal_text(self, evidence: EvidenceItem) -> str:
         return "\n".join(

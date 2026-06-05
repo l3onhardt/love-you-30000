@@ -6185,6 +6185,40 @@ def test_runtime_status_shows_investment_signal_layer_from_direct_chat(conn):
     assert llm.prompts == []
 
 
+def test_runtime_builds_structured_investment_signal_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content=(
+            "她说这周不行，但下周三晚上可以；"
+            "她还主动问我周末一般会做什么。"
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(conn)
+
+    summary = runtime._investment_signal_summary(
+        repo.list_evidence_for_target(target.id)
+    )
+
+    assert summary.has_signals is True
+    assert summary.initiative_count == 1
+    assert summary.alternative_count == 1
+    assert summary.no_reply_count == 0
+    assert summary.resource_count == 0
+    assert summary.polite_low_info_count == 0
+    assert summary.no_alternative_count == 0
+    assert summary.rejection_count == 0
+    assert summary.suggested_stage is RelationshipStage.INVITING
+    assert summary.lines[:2] == [
+        "主动延续：1 条",
+        "替代方案/具体时间：1 条",
+    ]
+
+
 def test_runtime_status_shows_no_reply_as_cooling_investment_signal(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
