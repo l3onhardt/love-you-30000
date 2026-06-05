@@ -405,6 +405,12 @@ class AgentRuntime:
             if user_risk_lines:
                 lines.extend(["", "User risk lens"])
                 self._append_list(lines, user_risk_lines)
+            self_control_reminder = self._deep_report_self_control_reminder(
+                user_profile,
+                profile,
+            )
+            if self_control_reminder:
+                lines.extend(["", self_control_reminder])
 
         lines.extend(["", "Evidence anchors"])
         self._append_list(
@@ -1986,6 +1992,27 @@ class AgentRuntime:
                 "watch risks: " + self._format_collection(profile.weaknesses)
             )
         return risk_lines
+
+    def _deep_report_self_control_reminder(
+        self,
+        user_profile: UserProfile,
+        target_profile: TargetProfile,
+    ) -> str | None:
+        user_risks = self._coerce_list(user_profile.weaknesses)
+        if not user_risks:
+            user_risks = self._coerce_list(user_profile.personality_patterns)
+        target_boundaries = self._coerce_list(target_profile.boundaries_and_taboo)
+        if not user_risks or not target_boundaries:
+            return None
+
+        user_risk = str(user_risks[0])
+        target_boundary = str(target_boundaries[0])
+        return (
+            "Self-control reminder: "
+            f"because your risk is {user_risk} and her sensitive boundary is "
+            f"{target_boundary}, keep the next move brief, low-pressure, and "
+            "evidence-based."
+        )
 
     def _deep_report_next_observation(self, profile: TargetProfile) -> str:
         open_questions = [

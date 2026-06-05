@@ -523,6 +523,10 @@ def test_runtime_deep_judgment_with_mature_profiles_is_read_only_report(conn):
     assert "User risk lens" in response
     assert "patterns: over-explains when anxious" in response
     assert "watch risks: over-explains" in response
+    assert (
+        "Self-control reminder: because your risk is over-explains and her "
+        "sensitive boundary is avoid workplace gossip and pressure"
+    ) in response
     assert "Evidence anchors" in response
     assert "event: date_review: Coffee break stayed warm and low pressure." in response
     assert (
