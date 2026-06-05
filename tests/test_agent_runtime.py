@@ -626,6 +626,82 @@ def test_runtime_deep_read_prioritizes_recent_feedback_self_control_risk(conn):
     assert llm.feedback_prompts == []
 
 
+def test_runtime_deep_read_prioritizes_recent_feedback_pressure_risk(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, live in Shenzhen, and want a serious relationship.",
+        structured_profile=user_profile_payload(
+            personality_patterns=["over-explains when anxious"],
+            weaknesses=["over-explains"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have warm but still early rapport.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            relationship_context={
+                "how_met": "offline colleague",
+                "current_status": "light warm chatting after two coffee breaks",
+            },
+            interest_signals=["she accepted a light coffee break"],
+            hesitation_signals=["she became quieter after a direct invite"],
+            boundaries_and_taboo=["avoid pressure"],
+            match_assessment={
+                "fit": "promising but early",
+                "desired_next_step": "slow down and observe",
+            },
+            current_strategy="Keep the next move light and respectful.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She accepted a coffee break.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Invite lightly.",
+        draft_natural="Want lunch sometime?",
+    )
+    feedback_runtime, _feedback_llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": (
+                "The user pushed too fast and she said it felt pressured."
+            ),
+            "target_interest_delta": "decreased",
+            "voice_notes": ["Recent feedback shows pressure risk."],
+            "user_voice_sample": "I pushed too fast and she felt pressured.",
+        },
+    )
+    feedback_runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I pushed too fast and she felt pressured.",
+    )
+    report_runtime, llm = _runtime(conn)
+
+    response = report_runtime.handle_text(
+        telegram_user_id=123,
+        text="匹配程度怎么样？",
+    )
+
+    assert "自我克制提醒：这段关系里你最该控制的是 推进太快" in response
+    assert (
+        "近期反馈提示：你刚在这个对象上出现过推进太快/给压力的风险"
+        in response
+    )
+    assert "because your recent feedback risk is 推进太快" in response
+    assert "自我克制提醒：这段关系里你最该控制的是 over-explains" not in response
+    assert llm.prompts == []
+    assert llm.feedback_prompts == []
+
+
 def test_runtime_updates_structured_target_profile_for_active_target(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

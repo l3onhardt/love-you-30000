@@ -2033,10 +2033,7 @@ class AgentRuntime:
         if recent_feedback_risk is not None:
             lines.insert(
                 1,
-                (
-                    "近期反馈提示："
-                    "你刚在这个对象上出现过解释太多/过度解释的风险。"
-                ),
+                self._recent_feedback_risk_note(recent_feedback_risk),
             )
             lines[-1] = (
                 "Self-control reminder: "
@@ -2068,7 +2065,29 @@ class AgentRuntime:
                 )
             ):
                 return "解释太多"
+            if any(
+                marker in normalized
+                for marker in (
+                    "推进太快",
+                    "推太快",
+                    "太急",
+                    "急着推进",
+                    "给压力",
+                    "有压力",
+                    "pushed too fast",
+                    "push too fast",
+                    "too fast",
+                    "felt pressured",
+                    "pressure risk",
+                )
+            ):
+                return "推进太快"
         return None
+
+    def _recent_feedback_risk_note(self, risk: str) -> str:
+        if risk == "推进太快":
+            return "近期反馈提示：你刚在这个对象上出现过推进太快/给压力的风险。"
+        return "近期反馈提示：你刚在这个对象上出现过解释太多/过度解释的风险。"
 
     def _deep_report_next_observation(self, profile: TargetProfile) -> str:
         open_questions = [
