@@ -397,6 +397,7 @@ def test_runtime_guards_deep_judgment_when_profiles_are_thin(conn):
     assert "你们怎么认识、是否同事/共同圈子/异地/时间压力" in response
     assert "你的基础情况、真实优势、沟通风格和不能伪装的边界" in response
     assert "Evidence that would raise confidence" in response
+    assert "证据趋势提醒：不要把冷淡自动解释成不喜欢" in response
     assert "安全下一步" in response
     assert "Safe next step: keep the read provisional" in response
     assert before_counts == after_counts
@@ -3832,6 +3833,7 @@ def test_runtime_status_summarizes_investment_and_next_move(conn):
     assert "下一步" in response
     assert "下一步：给一个具体、低压力的小步骤" in response
     assert "Offer one concrete" not in response
+    assert "证据趋势提醒：不要把冷淡自动解释成不喜欢" in response
     assert "不确定性：开放问题：Does she make time when invited concretely?" in response
     assert "Open question(s)" not in response
     assert "Does she make time when invited concretely?" in response

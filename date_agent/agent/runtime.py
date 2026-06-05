@@ -787,6 +787,7 @@ class AgentRuntime:
                     f"{active_target.current_strategy or '暂未设置'}"
                 ),
                 "下一步：" + self._next_status_move(active_target, profile),
+                self._evidence_trend_reminder(),
                 "不确定性：" + self._status_uncertainty(profile),
             ]
         )
@@ -2903,6 +2904,7 @@ class AgentRuntime:
                 "not enough grounded context for deep compatibility, hidden-taboo, "
                 "or long-term fit judgments yet."
             ),
+            self._evidence_trend_reminder(),
         ]
         if self._looks_like_high_risk_attribution_request(text):
             lines.extend(
@@ -2975,6 +2977,12 @@ class AgentRuntime:
                 "and boundaries you should not fake"
             ),
         ]
+
+    def _evidence_trend_reminder(self) -> str:
+        return (
+            "证据趋势提醒：不要把冷淡自动解释成不喜欢，也不要把热情自动解释成喜欢；"
+            "先看她是否持续投入、是否主动延续、是否尊重边界。"
+        )
 
     def _looks_like_deep_context_request(self, text: str) -> bool:
         normalized = text.lower()

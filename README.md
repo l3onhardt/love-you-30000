@@ -176,11 +176,12 @@ python -m date_agent --config config.yaml
   stage, evidence base, investment guidance, interest trend, match assessment,
   compatibility radar, risk summary, target boundaries/taboo to respect, real
   user advantages to lean on, current user voice to preserve, current strategy,
-  next move, uncertainty, recent feedback self-control watch, recent evidence
-  anchors, open feedback-loop reminder when the latest advice has no outcome,
-  target rolling memory summary, judgment-basis lines for the status summary,
-  next context facts to add when the target profile is still thin, and `/me`
-  grounding reminders when the user profile is missing or very thin.
+  next move, evidence-trend reminder, uncertainty, recent feedback self-control
+  watch, recent evidence anchors, open feedback-loop reminder when the latest
+  advice has no outcome, target rolling memory summary, judgment-basis lines
+  for the status summary, next context facts to add when the target profile is
+  still thin, and `/me` grounding reminders when the user profile is missing or
+  very thin.
 - Natural questions such as "Should I keep investing?", "她这么冷，我还要继续追吗",
   "她对我有兴趣吗", "她喜欢我吗", "我是不是没戏了", or "她为什么突然冷了"
   route to the same read-only `/status` engine instead of creating a new advice
