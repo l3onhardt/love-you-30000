@@ -1271,7 +1271,14 @@ class AgentRuntime:
                 transaction.record_updated("targets", target.id, target_snapshot)
             self._refresh_target_memory_summary(target.id, transaction)
 
-        return response_prefix + "\n\n" + self._format_response(output)
+        return (
+            response_prefix
+            + "\n\n"
+            + self._format_response(
+                output,
+                grounding_lines=self._advice_grounding_lines(target),
+            )
+        )
 
     def _active_target_pending_date_review(
         self,

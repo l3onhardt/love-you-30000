@@ -1128,6 +1128,39 @@ def test_runtime_date_prepare_creates_event_advice_and_target_profile_update(con
     assert "date_prepare" in llm.target_profile_prompts[0]
 
 
+def test_runtime_date_prepare_response_shows_grounding_points(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am steady and keep plans calm.",
+        structured_profile=user_profile_payload(
+            strengths=["steady planner"],
+            constraints=["busy weekdays"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            boundaries_and_taboo=["avoid late-night pressure"]
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="周六下午和她去书店喝咖啡，帮我准备约会。她说最近工作累，想轻松一点。",
+    )
+
+    assert "约会准备已保存" in response
+    assert "本轮立足点" in response
+    assert "可用优势：steady planner" in response
+    assert "现实限制：busy weekdays" in response
+    assert "要避开的边界/雷区：avoid late-night pressure" in response
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_date_prepare_requires_active_target(conn):
     runtime, llm = _runtime(conn)
 
