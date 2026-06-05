@@ -177,16 +177,18 @@ python -m date_agent --config config.yaml
   profile extraction succeeds, the reply includes a `本次修复提炼到的关系变化`
   block showing the current repair status, hesitation signals, boundaries, and
   next-step direction.
-- Telegram photo and document messages are downloaded to local attachment
+- Telegram photo, video, and document messages are downloaded to local attachment
   storage. If an active target exists, the attachment is recorded immediately as
   target-scoped evidence. If no target is active yet, the bot asks for an alias
-  and then processes that pending image as the new target's first evidence.
-  If a natural new-target message and an image are both pending before the
+  and then processes that pending attachment as the new target's first evidence.
+  If a natural new-target message and an attachment are both pending before the
   alias, the bot processes both as the new target's initial context.
   Image attachments are passed through the configured vision model for
   grounded visible-text extraction, and successful image recognition replies
   include a `本次识别到的图片线索` block with source type, visible text, extracted
-  facts, observations, and uncertainties.
+  facts, observations, and uncertainties. Video attachments are stored as local
+  target evidence first; v0.1 asks the user to add key visible text, comments,
+  or scene details instead of pretending to understand the video automatically.
 - When image vision succeeds, the extracted screenshot evidence can directly
   trigger advice generation with facts, risks, strategy, and safe/natural/
   progressive draft variants.
@@ -401,22 +403,23 @@ The app currently uses the real OpenAI-compatible client:
   field, but v0.1 is not a multi-user privacy boundary.
 - Private chat only.
 - No automatic message sending to romantic targets.
-- Screenshots, photos, and documents are accepted through Telegram polling and
+- Screenshots, photos, videos, and documents are accepted through Telegram polling and
   stored locally as target-scoped attachment evidence. Image attachments run a
   lightweight vision extraction pass for visible text, grounded facts,
   observations, and uncertainties, then try to generate advice from that
-  extracted evidence.
+  extracted evidence. Video attachments are saved without image-vision parsing.
 - No vector database in v0.1.
 - Rolling target memory summaries are deterministic text rollups of the current
   target profile and recent events. They are a first compression layer, not a
   full semantic retrieval system.
-- Telegram attachment downloads are wired for photos and documents. If no
+- Telegram attachment downloads are wired for photos, videos, and documents. If no
   target is active, the downloaded attachment is held in a target-creation
   clarification until the user replies with an alias. Image attachments run
   vision extraction, show a compact image-clue feedback block, can refresh the
   active target profile, and can produce immediate advice when extraction and
   advice generation both succeed.
-  Non-image documents are stored as attachments but are not deeply parsed yet.
+  Videos and non-image documents are stored as attachments but are not deeply
+  parsed yet.
 - Conversational onboarding works through `/me <self-introduction>` or a first
   plain self-introduction when no user profile and no active target exist, then
   runs structured user-profile extraction. It now has a basic missing-field
@@ -493,6 +496,9 @@ The app currently uses the real OpenAI-compatible client:
   label.
 - If image vision or screenshot-based advice generation fails, the attachment
   evidence is still kept in the target timeline so the context is not lost.
+- Video attachments are also kept in the target timeline, but v0.1 does not run
+  video understanding or frame extraction yet; add the visible text, comments,
+  or important scene details in a follow-up message.
 - Only image vision classified as `chat_screenshot` is allowed to close the
   prior-advice feedback loop automatically. Profile or comment screenshots can
   enrich the target file, but the user still needs a chat screenshot or

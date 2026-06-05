@@ -49,7 +49,10 @@ def build_application(config: Config) -> Application:
         )
     )
     app.add_handler(
-        MessageHandler(filters.PHOTO | filters.Document.ALL, handle_attachment)
+        MessageHandler(
+            filters.PHOTO | filters.VIDEO | filters.Document.ALL,
+            handle_attachment,
+        )
     )
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
     return app

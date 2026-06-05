@@ -125,6 +125,18 @@ def _attachment_from_message(message) -> dict[str, str] | None:
             "extension": ".jpg",
         }
 
+    video = getattr(message, "video", None)
+    if video is not None:
+        return {
+            "message_type": "telegram_video",
+            "file_id": video.file_id,
+            "file_unique_id": video.file_unique_id,
+            "extension": _video_extension(
+                file_name=getattr(video, "file_name", None),
+                mime_type=getattr(video, "mime_type", None),
+            ),
+        }
+
     document = getattr(message, "document", None)
     if document is not None:
         return {
@@ -142,3 +154,13 @@ def _document_extension(file_name: str | None) -> str:
         return ".bin"
     suffix = Path(file_name).suffix
     return suffix or ".bin"
+
+
+def _video_extension(*, file_name: str | None, mime_type: str | None) -> str:
+    if file_name:
+        suffix = Path(file_name).suffix
+        if suffix:
+            return suffix
+    if mime_type == "video/mp4":
+        return ".mp4"
+    return ".mp4"

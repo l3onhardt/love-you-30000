@@ -2305,6 +2305,34 @@ def test_runtime_attachment_saves_target_scoped_evidence_and_undoes(conn, tmp_pa
     assert repo.list_evidence_for_target(target.id) == []
 
 
+def test_runtime_video_attachment_saves_without_image_vision(conn, tmp_path):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    local_path = tmp_path / "douyin-clip.mp4"
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_video",
+        attachment_path=str(local_path),
+        caption="Her Douyin video.",
+    )
+
+    assert "视频已保存到当前对象时间线" in response
+    assert "视频暂不做视觉识别" in response
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 1
+    assert evidence[0].source_type == "telegram_video"
+    assert evidence[0].attachment_path == str(local_path)
+    assert evidence[0].caption == "Her Douyin video."
+    assert _table_count(conn, "advice_records") == 0
+    assert llm.attachment_vision_prompts == []
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_attachment_vision_updates_evidence_and_target_profile(conn, tmp_path):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

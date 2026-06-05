@@ -1,4 +1,5 @@
 import sqlite3
+from pathlib import Path
 from typing import Any
 
 from date_agent.agent.attachment_vision_output import (
@@ -2602,12 +2603,18 @@ class AgentRuntime:
             )
             return self._target_creation_attachment_clarification_prompt()
 
-        vision_output = self._extract_attachment_vision(
-            target=active_target,
+        supports_image_vision = self._attachment_supports_image_vision(
             message_type=message_type,
             attachment_path=attachment_path,
-            caption=caption,
         )
+        vision_output = None
+        if supports_image_vision:
+            vision_output = self._extract_attachment_vision(
+                target=active_target,
+                message_type=message_type,
+                attachment_path=attachment_path,
+                caption=caption,
+            )
         recent_evidence = self._recent_evidence(active_target.id)
         evidence_ref_map = self._evidence_ref_map(recent_evidence)
         target_profile_update = None
@@ -2746,7 +2753,10 @@ class AgentRuntime:
             self._refresh_target_memory_summary(active_target.id, transaction)
 
         if vision_output is None:
-            return "图片已保存到当前对象时间线；这一轮没有成功提取截图内容。"
+            return self._attachment_saved_without_vision_response(
+                message_type=message_type,
+                attachment_path=attachment_path,
+            )
         response_parts = [f"图片已保存。截图识别：{vision_output.summary}"]
         vision_clue_lines = self._attachment_vision_clue_lines(vision_output)
         if vision_clue_lines:
@@ -2768,6 +2778,50 @@ class AgentRuntime:
             )
         )
         return "\n\n".join(response_parts)
+
+    def _attachment_supports_image_vision(
+        self,
+        *,
+        message_type: str,
+        attachment_path: str,
+    ) -> bool:
+        if message_type == "telegram_photo":
+            return True
+        if message_type == "telegram_video":
+            return False
+        if message_type != "telegram_document":
+            return False
+        return Path(attachment_path).suffix.lower() in {
+            ".jpg",
+            ".jpeg",
+            ".png",
+            ".webp",
+            ".gif",
+            ".bmp",
+            ".heic",
+            ".heif",
+        }
+
+    def _attachment_saved_without_vision_response(
+        self,
+        *,
+        message_type: str,
+        attachment_path: str,
+    ) -> str:
+        if message_type == "telegram_video":
+            return (
+                "视频已保存到当前对象时间线；视频暂不做视觉识别。"
+                "你可以补一句视频里她说了什么、评论区重点，或你想用它判断什么。"
+            )
+        if self._attachment_supports_image_vision(
+            message_type=message_type,
+            attachment_path=attachment_path,
+        ):
+            return "图片已保存到当前对象时间线；这一轮没有成功提取截图内容。"
+        return (
+            "附件已保存到当前对象时间线；这一轮没有做图片视觉识别。"
+            "如果里面有关键文字，可以直接复制给我。"
+        )
 
     def _attachment_feedback_text(
         self,

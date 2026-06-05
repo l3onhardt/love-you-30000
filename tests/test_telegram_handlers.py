@@ -34,6 +34,21 @@ class FakeDocument:
         self.file_name = file_name
 
 
+class FakeVideo:
+    def __init__(
+        self,
+        *,
+        file_id: str,
+        file_unique_id: str,
+        file_name: str | None = None,
+        mime_type: str | None = None,
+    ):
+        self.file_id = file_id
+        self.file_unique_id = file_unique_id
+        self.file_name = file_name
+        self.mime_type = mime_type
+
+
 class FakeTelegramFile:
     def __init__(self):
         self.downloaded_to: Path | None = None
@@ -62,12 +77,14 @@ class FakeMessage:
         caption: str | None = None,
         photo: list[FakePhoto] | None = None,
         document: FakeDocument | None = None,
+        video: FakeVideo | None = None,
     ):
         self.text = text
         self.message_id = message_id
         self.caption = caption
         self.photo = photo or []
         self.document = document
+        self.video = video
         self.replies: list[str] = []
 
     async def reply_text(self, text: str) -> None:
@@ -85,6 +102,7 @@ class FakeUpdate:
         caption: str | None = None,
         photo: list[FakePhoto] | None = None,
         document: FakeDocument | None = None,
+        video: FakeVideo | None = None,
     ):
         self.update_id = update_id
         self.effective_user = FakeUser(telegram_user_id)
@@ -94,6 +112,7 @@ class FakeUpdate:
             caption=caption,
             photo=photo,
             document=document,
+            video=video,
         )
 
 
@@ -259,6 +278,46 @@ async def test_handle_attachment_downloads_document_with_safe_extension(tmp_path
     assert telegram_file.downloaded_to == expected_path
     assert runtime.calls[0]["message_type"] == "telegram_document"
     assert runtime.calls[0]["attachment_path"] == str(expected_path)
+    assert update.message.replies == ["saved"]
+
+
+@pytest.mark.asyncio
+async def test_handle_attachment_downloads_video_and_calls_runtime(tmp_path):
+    runtime = RecordingAttachmentRuntime("saved")
+    gateway = TelegramGateway(allowed_user_ids=[123])
+    telegram_file = FakeTelegramFile()
+    bot = FakeBot(telegram_file)
+    video = FakeVideo(
+        file_id="video-file",
+        file_unique_id="videoUnique",
+        file_name="douyin-clip.mp4",
+        mime_type="video/mp4",
+    )
+    update = FakeUpdate(
+        telegram_user_id=123,
+        text=None,
+        video=video,
+        caption="Her Douyin video.",
+    )
+    context = FakeContext(runtime, gateway, data_dir=tmp_path, bot=bot)
+
+    await handle_attachment(update, context)
+
+    expected_path = attachment_path(
+        tmp_path,
+        file_unique_id=video.file_unique_id,
+        extension=".mp4",
+    )
+    assert bot.file_ids == ["video-file"]
+    assert telegram_file.downloaded_to == expected_path
+    assert runtime.calls == [
+        {
+            "telegram_user_id": 123,
+            "message_type": "telegram_video",
+            "attachment_path": str(expected_path),
+            "caption": "Her Douyin video.",
+        }
+    ]
     assert update.message.replies == ["saved"]
 
 
