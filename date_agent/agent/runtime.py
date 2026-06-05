@@ -2980,11 +2980,11 @@ Rules:
     def _onboarding_prompt(self) -> str:
         return "\n".join(
             [
-                "Tell me about yourself in one natural paragraph.",
-                "Include what you are comfortable sharing: age range, city or region, education, work, income range or lifestyle constraints, daily rhythm, dating goal, past sticking points, communication style, strengths, insecurities, boundaries, and how direct you want my coaching to be.",
+                "用一段自然的话介绍你自己，不用像填表。",
+                "你愿意说多少就说多少：年龄段、地区、学历、工作、收入范围或生活约束、日常节奏、想要的关系、过去在聊天/约会里卡住的地方、你的说话习惯、真实优势、不安全感、边界，以及你希望我多直接地提醒你。",
                 "",
-                "Use: /me <your self-introduction>",
-                "If you skip key context, I can still help, but my advice will be less grounded in your real situation.",
+                "用法：/me <你的自我介绍>",
+                "如果这些先不说，我也能帮你，但建议会更保守，因为我不能替你编身份、收入、状态或经历。",
             ]
         )
 
@@ -2992,9 +2992,9 @@ Rules:
         fields = ", ".join(missing_fields)
         return "\n".join(
             [
-                f"A few profile details would help: {fields}.",
-                "You do not need to answer like a form; a natural sentence is enough.",
-                "These details help me keep advice grounded in your real life instead of inventing status, money, location, or dating constraints.",
+                f"还缺一点关键信息：{fields}。",
+                "不用像填表，用一两句自然补充就行。",
+                "如果这里先不回答，我就不能很好地把建议落到你的真实生活里，也不能替你编身份、收入、地区或约会条件。",
             ]
         )
 

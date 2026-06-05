@@ -3223,9 +3223,15 @@ def test_runtime_me_without_profile_returns_onboarding_prompt(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/me")
 
-    assert "Tell me about yourself" in response
-    assert "age" in response.lower()
-    assert "city" in response.lower()
+    assert "用一段自然的话介绍你自己" in response
+    assert "年龄" in response
+    assert "地区" in response
+    assert "学历" in response
+    assert "工作" in response
+    assert "收入" in response
+    assert "优势" in response
+    assert "边界" in response
+    assert "如果这些先不说" in response
     assert llm.prompts == []
 
 
@@ -3273,9 +3279,11 @@ def test_runtime_me_opens_clarification_for_missing_profile_fields(conn):
         text="/me I am 29 and I tend to over-explain when nervous.",
     )
 
-    assert "A few profile details would help" in response
+    assert "还缺一点关键信息" in response
     assert "city" in response
     assert "income range" in response
+    assert "不用像填表" in response
+    assert "我就不能很好地把建议落到你的真实生活里" in response
     action = repo.get_latest_open_pending_action(
         action_type="user_profile_clarification"
     )
