@@ -23,6 +23,9 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
   If structured extraction fails or key baseline context is still missing, the
   raw context stays in the target timeline and the clarification remains open
   with concrete follow-up questions.
+- Later clarification follow-ups are merged with the existing target profile,
+  the pending missing-field list, and previous target timeline evidence, so the
+  bot can complete the same isolated profile across multiple turns.
 - `/use <alias>` to switch active targets.
 - `/targets`, `/profile`, `/status`, `/timeline`, `/undo`, and `/help` for
   target archive management.
@@ -242,7 +245,9 @@ The app currently uses the real OpenAI-compatible client:
 - New-target clarification is a lightweight first-pass intake, not a full
   adaptive target questionnaire. When extraction is skipped, fails, or leaves
   key baseline fields empty, the raw context is preserved and the pending
-  clarification stays open for a richer follow-up.
+  clarification stays open for a richer follow-up. Later follow-ups include the
+  existing profile snapshot, pending missing fields, and prior target timeline
+  evidence in the profile-extraction prompt.
 - Long-term relationship context, preferences, and match assessment are surfaced
   in `/profile` and injected into later advice prompts. This is still a
   lightweight evidence-grounded summary, not a mature compatibility scoring

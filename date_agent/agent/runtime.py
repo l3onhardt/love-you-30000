@@ -848,12 +848,18 @@ class AgentRuntime:
             return "Target context is about which target? Use /new <alias> first, or /use <alias> to switch."
 
         pending_snapshot = self.repo.get_pending_action_snapshot(pending_action.id)
+        recent_evidence = self._recent_evidence(active_target.id)
+        allowed_evidence_refs = {
+            *self._evidence_ref_map(recent_evidence),
+            "current_input",
+        }
         target_profile_update = self._extract_target_profile_update(
             target=active_target,
-            recent_evidence=self._recent_evidence(active_target.id),
+            recent_evidence=recent_evidence,
             current_input=text,
             task=TARGET_PROFILE_CLARIFICATION_ACTION,
-            allowed_evidence_refs={"current_input"},
+            allowed_evidence_refs=allowed_evidence_refs,
+            pending_clarification=pending_action.payload,
         )
         missing_fields = self._target_profile_missing_baseline_fields(
             target_profile_update
@@ -1646,6 +1652,7 @@ class AgentRuntime:
         current_input: str,
         task: str,
         allowed_evidence_refs: set[str],
+        pending_clarification: dict[str, object] | None = None,
     ) -> dict[str, object] | None:
         try:
             extracted = self.llm.complete_target_profile(
@@ -1654,6 +1661,7 @@ class AgentRuntime:
                     recent_evidence=recent_evidence,
                     current_input=current_input,
                     task=task,
+                    pending_clarification=pending_clarification,
                 ),
                 allowed_evidence_refs=allowed_evidence_refs,
             )
@@ -1665,6 +1673,91 @@ class AgentRuntime:
         except Exception:
             return None
 
+    def _target_profile_prompt_snapshot(self, profile: TargetProfile) -> str:
+        if not any(
+            (
+                profile.summary,
+                profile.relationship_context,
+                profile.communication_style,
+                profile.interest_signals,
+                profile.hesitation_signals,
+                profile.preferences,
+                profile.boundaries_and_taboo,
+                profile.match_assessment,
+                profile.risk_summary,
+                profile.open_questions,
+            )
+        ):
+            return "No structured profile yet."
+
+        lines: list[str] = []
+        if profile.summary:
+            lines.append(f"Summary: {profile.summary}")
+        if profile.relationship_context:
+            lines.append(
+                "Relationship context: "
+                + self._format_collection(profile.relationship_context)
+            )
+        if profile.communication_style:
+            lines.append(
+                "Communication style: "
+                + self._format_collection(profile.communication_style)
+            )
+        if profile.interest_signals:
+            lines.append(
+                "Interest signals: "
+                + self._format_collection(profile.interest_signals)
+            )
+        if profile.hesitation_signals:
+            lines.append(
+                "Hesitation signals: "
+                + self._format_collection(profile.hesitation_signals)
+            )
+        if profile.preferences:
+            lines.append("Preferences: " + self._format_collection(profile.preferences))
+        if profile.boundaries_and_taboo:
+            lines.append(
+                "Boundaries and taboo: "
+                + self._format_collection(profile.boundaries_and_taboo)
+            )
+        if profile.match_assessment:
+            lines.append(
+                "Match assessment: " + self._format_collection(profile.match_assessment)
+            )
+        if profile.risk_summary:
+            lines.append(f"Risk summary: {profile.risk_summary}")
+        if profile.open_questions:
+            lines.append(
+                "Open questions: " + self._format_collection(profile.open_questions)
+            )
+        return "\n".join(lines)
+
+    def _pending_target_profile_clarification_context(
+        self,
+        pending_clarification: dict[str, object] | None,
+    ) -> str:
+        if not pending_clarification:
+            return "Pending target profile clarification: none"
+
+        missing_fields = [
+            str(field)
+            for field in self._coerce_list(pending_clarification.get("missing_fields"))
+        ]
+        lines = ["Pending target profile clarification:"]
+        if missing_fields:
+            lines.append("Missing baseline fields: " + ", ".join(missing_fields))
+            for field in missing_fields:
+                prompt = TARGET_PROFILE_BASELINE_FIELD_PROMPTS.get(field)
+                if prompt:
+                    lines.append(f"- {field}: {prompt.removeprefix('- ')}")
+        else:
+            lines.append("Missing baseline fields: none")
+
+        last_evidence_id = pending_clarification.get("last_evidence_id")
+        if last_evidence_id is not None:
+            lines.append(f"Last clarification evidence id: {last_evidence_id}")
+        return "\n".join(lines)
+
     def _target_profile_extraction_prompt(
         self,
         *,
@@ -1672,6 +1765,7 @@ class AgentRuntime:
         recent_evidence: list[EvidenceItem],
         current_input: str,
         task: str,
+        pending_clarification: dict[str, object] | None = None,
     ) -> str:
         timeline = (
             "\n".join(
@@ -1681,6 +1775,9 @@ class AgentRuntime:
             or "- None"
         )
         current_profile = self.repo.get_target_profile(target.id)
+        pending_context = self._pending_target_profile_clarification_context(
+            pending_clarification
+        )
         return f"""
 Update the active target profile using only the visible evidence.
 
@@ -1688,6 +1785,7 @@ Rules:
 - Active target alias: {target.alias}
 - Task: {task}
 - Use only <timeline> and <current_evidence ref="current_input">.
+- Pending clarification details are focus notes, not evidence.
 - Do not infer private facts, diagnosis, wealth, or intentions beyond evidence.
 - Keep uncertain claims cautious.
 - evidence_refs may only use current_input or timeline_event_N shown below.
@@ -1711,7 +1809,9 @@ Rules:
   evidence_refs: array of strings
 
 Existing target profile:
-{current_profile.summary or "No structured profile yet."}
+{self._target_profile_prompt_snapshot(current_profile)}
+
+{pending_context}
 
 <timeline>
 {timeline}

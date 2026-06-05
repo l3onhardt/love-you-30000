@@ -1406,6 +1406,96 @@ def test_runtime_target_profile_clarification_reasks_for_missing_baseline_contex
     assert second_llm.prompts == []
 
 
+def test_runtime_target_profile_clarification_second_followup_merges_pending_context(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    first_runtime, _first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text="/new target-a")
+    target = repo.find_target_by_alias("target-a")
+    assert target is not None
+    thin_runtime, _thin_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "User saw a public profile but knows very little so far.",
+            "identity": {"source": "public profile"},
+            "relationship_context": {"channel": "online"},
+            "interest_signals": [],
+            "hesitation_signals": [],
+            "preferences": {},
+            "boundaries_and_taboo": [],
+            "risk_summary": "Evidence is still thin.",
+            "open_questions": [
+                "What does she like?",
+                "What does the user want to do next?",
+            ],
+            "current_strategy": None,
+        },
+    )
+    thin_runtime.handle_text(
+        telegram_user_id=123,
+        text="I saw her profile online and only know she looks interesting.",
+    )
+    pending = repo.get_latest_open_pending_action(
+        action_type="target_profile_clarification",
+        target_id=target.id,
+    )
+    assert pending is not None
+    merge_runtime, merge_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": (
+                "User saw her public profile online; she likes coffee and hiking, "
+                "and the user wants a low-pressure opener."
+            ),
+            "identity": {"source": "public profile"},
+            "relationship_context": {
+                "how_met": "saw her public profile online",
+                "conversation_status": "no direct chat yet",
+                "sensitive_context": "none known",
+            },
+            "interest_signals": ["public profile mentions coffee and hiking"],
+            "hesitation_signals": ["no direct chat yet"],
+            "preferences": {"topics": ["coffee", "hiking"]},
+            "boundaries_and_taboo": ["no known sensitive context"],
+            "risk_summary": "Open gently because there is no direct rapport yet.",
+            "open_questions": [],
+            "current_strategy": "Send one low-pressure opener tied to coffee or hiking.",
+            "evidence_refs": ["timeline_event_1", "current_input"],
+        },
+    )
+
+    response = merge_runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "She likes coffee and hiking. No coworker or shared-circle issue. "
+            "I want to open with something natural and low pressure."
+        ),
+    )
+
+    assert "Target context saved" in response
+    assert "Now you can send screenshots" in response
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="target_profile_clarification",
+            target_id=target.id,
+        )
+        is None
+    )
+    profile = repo.get_target_profile(target.id)
+    assert profile.relationship_context["how_met"] == "saw her public profile online"
+    assert profile.preferences["topics"] == ["coffee", "hiking"]
+    assert _table_count(conn, "evidence_items") == 2
+    assert _table_count(conn, "advice_records") == 0
+    prompt = merge_llm.target_profile_prompts[0]
+    assert "Pending target profile clarification" in prompt
+    assert "known_interests" in prompt
+    assert "desired_next_step" in prompt
+    assert "User saw a public profile but knows very little so far." in prompt
+    assert "timeline_event_1" in prompt
+    assert "I saw her profile online" in prompt
+    assert merge_llm.prompts == []
+
+
 def test_runtime_keeps_target_profile_clarification_open_when_extraction_fails(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
