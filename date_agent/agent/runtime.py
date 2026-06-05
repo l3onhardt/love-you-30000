@@ -1918,7 +1918,32 @@ class AgentRuntime:
                     target_profile_snapshot,
                 )
 
-        return self._format_feedback_response(feedback)
+        feedback_response = self._format_feedback_response(feedback)
+        if self._feedback_requests_next_advice(text):
+            next_advice = self._handle_advice_intent(
+                telegram_user_id=telegram_user_id,
+                text=text,
+                task="chat_advice",
+            )
+            return f"{feedback_response}\n\n下一轮建议\n{next_advice}"
+
+        return feedback_response
+
+    def _feedback_requests_next_advice(self, text: str) -> bool:
+        next_reply_markers = [
+            "怎么回",
+            "怎么接",
+            "咋回",
+            "咋接",
+            "怎么说",
+            "下一句",
+            "下一步",
+            "接下来",
+            "what should i say",
+            "how should i reply",
+        ]
+        normalized = text.lower()
+        return any(marker in normalized for marker in next_reply_markers)
 
     def handle_attachment(
         self,

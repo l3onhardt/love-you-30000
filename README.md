@@ -105,7 +105,9 @@ python -m date_agent --config config.yaml
   target-scoped `user_feedback` event so `/timeline` can audit why later
   strategy or interest signals changed. Advice replies that are waiting for
   outcome learning show a `回传结果` reminder with the
-  `/feedback <发生了什么>` shape.
+  `/feedback <发生了什么>` shape. If the same feedback message also asks how to
+  reply next, the bot saves the outcome first and then generates the next
+  advice from the updated context.
 - Feedback voice learning is used in later advice prompts even when the user has
   not completed full `/me` onboarding, while still forbidding invented identity,
   strengths, status, lifestyle, or constraints.
