@@ -793,7 +793,9 @@ class AgentRuntime:
     def _handle_target_profile(self, telegram_user_id: int) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
-            return "还没有当前对象。你可以用 /new <代号> 建档，或用 /use <代号> 切换。"
+            return self._message_with_user_profile_grounding(
+                "还没有当前对象。你可以用 /new <代号> 建档，或用 /use <代号> 切换。"
+            )
 
         insights = self.repo.list_recent_insights_for_target(active_target.id)
         profile = self.repo.get_target_profile(active_target.id)
@@ -937,7 +939,9 @@ class AgentRuntime:
     def _handle_target_status(self, telegram_user_id: int) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
-            return "还没有当前对象。你可以用 /new <代号> 建档，或用 /use <代号> 切换。"
+            return self._message_with_user_profile_grounding(
+                "还没有当前对象。你可以用 /new <代号> 建档，或用 /use <代号> 切换。"
+            )
 
         profile = self.repo.get_target_profile(active_target.id)
         user_profile = self.repo.get_user_profile()
@@ -1061,11 +1065,9 @@ class AgentRuntime:
     def _handle_target_brief_status(self, telegram_user_id: int) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
-            lines = [
+            return self._message_with_user_profile_grounding(
                 "还没有当前对象。你可以用 /new <代号> 建档，或用 /use <代号> 切换。"
-            ]
-            lines.extend(self._brief_user_profile_lines(self.repo.get_user_profile()))
-            return "\n".join(lines)
+            )
 
         profile = self.repo.get_target_profile(active_target.id)
         user_profile = self.repo.get_user_profile()
@@ -1177,6 +1179,11 @@ class AgentRuntime:
             ]
         return []
 
+    def _message_with_user_profile_grounding(self, message: str) -> str:
+        lines = [message]
+        lines.extend(self._brief_user_profile_lines(self.repo.get_user_profile()))
+        return "\n".join(lines)
+
     def _handle_deep_context_report(self, active_target: Target) -> str:
         profile = self.repo.get_target_profile(active_target.id)
         user_profile = self.repo.get_user_profile()
@@ -1268,7 +1275,9 @@ class AgentRuntime:
     def _handle_target_timeline(self, telegram_user_id: int) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
-            return "还没有当前对象。你可以用 /new <代号> 建档，或用 /use <代号> 切换。"
+            return self._message_with_user_profile_grounding(
+                "还没有当前对象。你可以用 /new <代号> 建档，或用 /use <代号> 切换。"
+            )
 
         evidence_items = self._recent_evidence(active_target.id)
         interaction_events = self.repo.list_recent_interaction_events_for_target(
@@ -1519,11 +1528,9 @@ class AgentRuntime:
     ) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
-            lines = [
+            return self._message_with_user_profile_grounding(
                 "这条内容是关于哪个对象？你可以先用 /new 小A 建档，或 /use 小A 切换。"
-            ]
-            lines.extend(self._brief_user_profile_lines(self.repo.get_user_profile()))
-            return "\n".join(lines)
+            )
 
         maturity_guard = self._deep_context_maturity_guard(active_target, text)
         if maturity_guard is not None:
