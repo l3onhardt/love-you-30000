@@ -1271,7 +1271,10 @@ class AgentRuntime:
             relationship_state_summary=self._relationship_state_summary(
                 active_target.id
             ),
-            evidence_type_summary=self._evidence_type_summary(active_target.id),
+            evidence_type_summary=self._evidence_type_summary_with_current_chat_text(
+                target_id=active_target.id,
+                text=text,
+            ),
             recent_events=[
                 self._evidence_event_text(evidence) for evidence in recent_evidence
             ],
@@ -4296,9 +4299,39 @@ class AgentRuntime:
         return [f"{label}：{count} 条" for label, count in categories if count > 0]
 
     def _evidence_type_summary(self, target_id: str) -> str | None:
-        lines = self._status_evidence_type_lines(
+        return self._join_evidence_type_lines(
             self.repo.list_evidence_for_target(target_id)
         )
+
+    def _evidence_type_summary_with_current_chat_text(
+        self,
+        *,
+        target_id: str,
+        text: str,
+    ) -> str | None:
+        evidence_items = self.repo.list_evidence_for_target(target_id)
+        if not (
+            self._is_user_side_context_text(text)
+            or self._looks_like_target_reply_update(text)
+        ):
+            return self._join_evidence_type_lines(evidence_items)
+
+        current_input = EvidenceItem(
+            id=0,
+            target_id=target_id,
+            source_type="chat_text",
+            raw_content=text,
+            attachment_path=None,
+            caption=None,
+            extracted_facts={},
+        )
+        return self._join_evidence_type_lines([*evidence_items, current_input])
+
+    def _join_evidence_type_lines(
+        self,
+        evidence_items: list[EvidenceItem],
+    ) -> str | None:
+        lines = self._status_evidence_type_lines(evidence_items)
         if not lines:
             return None
         return "\n".join(lines)

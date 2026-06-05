@@ -7079,6 +7079,27 @@ def test_runtime_advice_prompt_includes_user_side_evidence_type_layer(conn):
     assert "不要把你的焦虑、猜测或求助当成她的投入" in prompt
 
 
+def test_runtime_advice_prompt_classifies_current_subjective_input(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她是不是只是礼貌，我怎么回",
+    )
+
+    prompt = llm.prompts[0]
+    assert "Evidence Type Layer" in prompt
+    assert "用户求助/主观判断：1 条" in prompt
+    assert "女方直接互动：0 条" in prompt
+    assert "用户主观求助/猜测：1 条" in prompt
+    assert "不要把你的焦虑、猜测或求助当成她的投入" in prompt
+    assert "No evidence type summary yet." not in prompt
+
+
 def test_runtime_advice_prompt_includes_public_profile_evidence_type_layer(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
