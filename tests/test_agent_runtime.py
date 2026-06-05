@@ -1923,6 +1923,31 @@ def test_runtime_feedback_refreshes_target_memory_summary(conn):
     assert len(llm.feedback_prompts) == 1
 
 
+def test_runtime_target_memory_summary_preserves_evidence_type_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她是不是只是礼貌，我怎么回",
+    )
+
+    summary = repo.get_latest_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+    )
+    assert summary is not None
+    assert "Evidence type layer:" in summary.content
+    assert "用户求助/主观判断：1 条" in summary.content
+    assert "女方直接互动：0 条" in summary.content
+    assert "不要把你的焦虑、猜测或求助当成她的投入" in summary.content
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_feedback_with_reply_question_generates_next_advice(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

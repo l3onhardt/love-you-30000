@@ -3369,6 +3369,10 @@ class AgentRuntime:
             )
         if profile.risk_summary:
             lines.append(f"Risk summary: {profile.risk_summary}")
+        evidence_type_summary = self._evidence_type_summary(target_id)
+        if evidence_type_summary:
+            lines.append("Evidence type layer:")
+            lines.append(evidence_type_summary)
         if events:
             lines.append(
                 "Recent events: "
