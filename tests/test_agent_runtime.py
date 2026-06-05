@@ -5337,6 +5337,28 @@ def test_runtime_me_clarification_explains_why_core_user_gaps_matter(conn):
     assert "现实限制：时间、金钱、生活方式和距离会决定推进节奏，先说清楚能避免建议脱离现实" in response
 
 
+def test_runtime_me_guides_strength_discovery_when_user_does_not_know_advantages(conn):
+    runtime, _llm = _runtime(
+        conn,
+        user_profile_overrides={
+            "strengths": [],
+            "missing_fields": ["strengths"],
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/me 我比较内向，也不知道自己的优势是什么，感觉没什么魅力。",
+    )
+
+    assert "优势挖掘提示" in response
+    assert "不用先总结自己有什么魅力" in response
+    assert "别人夸过你什么" in response
+    assert "你稳定做成过什么" in response
+    assert "你在朋友或同事关系里通常承担什么角色" in response
+    assert "我会从事实里提炼真实优势，不会替你编人设" in response
+
+
 def test_runtime_me_closes_profile_clarification_when_followup_completes(conn):
     repo = Repository(conn)
     first_runtime, _llm = _runtime(

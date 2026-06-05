@@ -110,6 +110,26 @@ USER_PROFILE_CLARIFICATION_EXPLANATIONS = (
         "边界：先说清楚不能越过、不能伪装的线，我就不会建议你硬装身份或过度迎合。",
     ),
 )
+STRENGTH_DISCOVERY_MARKERS = (
+    "不知道自己的优势",
+    "不知道我有什么优势",
+    "不知道优势",
+    "不知道自己的优点",
+    "不知道我有什么优点",
+    "不知道优点",
+    "没什么优势",
+    "没有优势",
+    "没什么优点",
+    "没有优点",
+    "没什么魅力",
+    "没有魅力",
+    "not know my strengths",
+    "don't know my strengths",
+    "do not know my strengths",
+    "not sure what my strengths are",
+    "don't know my good parts",
+    "do not know my good parts",
+)
 RECENT_FEEDBACK_SELF_CONTROL_RISKS = (
     (
         "解释太多",
@@ -1112,6 +1132,8 @@ class AgentRuntime:
         )
         if missing_fields:
             lines.extend(["", self._user_profile_clarification_prompt(missing_fields)])
+        if self._looks_like_strength_discovery_need(intro):
+            lines.extend(["", self._strength_discovery_prompt()])
         return "\n".join(lines)
 
     def _handle_undo(self) -> str:
@@ -3941,6 +3963,22 @@ Rules:
                 explanations.append(explanation)
                 seen.add(explanation)
         return explanations
+
+    def _looks_like_strength_discovery_need(self, text: str) -> bool:
+        normalized = text.lower()
+        return any(marker in normalized for marker in STRENGTH_DISCOVERY_MARKERS)
+
+    def _strength_discovery_prompt(self) -> str:
+        return "\n".join(
+            [
+                "优势挖掘提示",
+                "不用先总结自己有什么魅力，先补几个具体事实就行：",
+                "- 别人夸过你什么，哪怕只是靠谱、细心、讲信用、会照顾感受。",
+                "- 你稳定做成过什么，比如工作、学习、健身、攒钱、长期兴趣或照顾家人。",
+                "- 你在朋友或同事关系里通常承担什么角色，比如倾听者、组织者、解决问题的人。",
+                "我会从事实里提炼真实优势，不会替你编人设。",
+            ]
+        )
 
     def _advice_grounding_lines(self, target: Target) -> list[str]:
         lines: list[str] = []
