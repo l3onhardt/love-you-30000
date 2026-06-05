@@ -1103,6 +1103,7 @@ class AgentRuntime:
         next_context_lines = self._target_profile_next_context_lines(target, profile)
         if next_context_lines:
             lines.append(next_context_lines[0])
+            lines.append("直接回复这些事实，我会合并进当前对象档案。")
             lines.append("深度判断先保守：对象档案还不足以支撑长期匹配或真实雷区判断。")
         return lines
 

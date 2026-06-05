@@ -6521,6 +6521,7 @@ def test_runtime_brief_status_shows_thin_target_profile_maturity(conn):
     }
     assert "对象档案：信息很薄" in response
     assert "下一条最该补：到目前发生了什么" in response
+    assert "直接回复这些事实，我会合并进当前对象档案。" in response
     assert "深度判断先保守" in response
     assert before_counts == after_counts
     assert llm.prompts == []
