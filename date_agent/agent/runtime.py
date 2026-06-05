@@ -1215,6 +1215,16 @@ class AgentRuntime:
                     "我会用你的真实优势和限制来出建议，不替你编人设。",
                 ]
             )
+        elif (
+            include_onboarding_hint
+            and len(self._user_profile_display_gap_lines(user_profile)) >= 4
+        ):
+            lines.extend(
+                [
+                    "下一步可以继续补你自己：/me 用一段自然话补年龄段、城市、工作/生活节奏、真实优势、边界和想要的关系。",
+                    "我会用你的真实优势和限制来出建议，不替你编人设。",
+                ]
+            )
         return "\n".join(lines)
 
     def _handle_deep_context_report(self, active_target: Target) -> str:

@@ -3532,6 +3532,36 @@ def test_runtime_new_creates_target_and_sets_active(conn):
     assert _table_count(conn, "user_profile") == 0
 
 
+def test_runtime_new_guides_me_followup_when_user_profile_is_thin(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am shy and not sure what my strengths are.",
+        structured_profile=user_profile_payload(
+            summary="A shy user with little grounded baseline yet.",
+            basic_facts={},
+            dating_goals=[],
+            communication_style=[],
+            strengths=[],
+            constraints=[],
+            boundaries=[],
+        ),
+    )
+    runtime, llm = _runtime(conn)
+    before_user_profile_count = _table_count(conn, "user_profile")
+
+    response = runtime.handle_text(telegram_user_id=123, text="/new target-a")
+
+    assert "已创建并切换到对象：target-a" in response
+    assert "用户画像：偏薄；/me 还可以补：" in response
+    assert "下一步可以继续补你自己：/me" in response
+    assert "真实优势、边界和想要的关系" in response
+    assert "我会用你的真实优势和限制来出建议，不替你编人设。" in response
+    assert _table_count(conn, "user_profile") == before_user_profile_count
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+
+
 def test_runtime_new_opens_target_profile_clarification(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
