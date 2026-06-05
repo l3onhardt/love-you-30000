@@ -3988,7 +3988,11 @@ class AgentRuntime:
             interaction_events=interaction_events,
             evidence_items=evidence_items,
         ):
-            return []
+            return [
+                "约后延续：还没有看到复盘后的新直接互动证据。",
+                "下一条优先补：见面后她有没有继续回应、多久回、有没有主动延展，"
+                "或下一次是否能落到具体安排。",
+            ]
         return [
             "约后延续：复盘后已经有新的直接互动证据，判断要看见面后的延续质量。",
             "观察点：她是否继续回应你、是否主动延展、是否愿意把下一次安排落到具体时间地点。",
