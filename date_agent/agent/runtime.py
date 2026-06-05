@@ -3035,7 +3035,10 @@ class AgentRuntime:
                 feedback=feedback,
             )
 
-        feedback_response = self._format_feedback_response(feedback)
+        feedback_response = self._format_feedback_response(
+            feedback,
+            target_alias=active_target.alias,
+        )
         if self._feedback_requests_next_advice(text):
             next_advice = self._handle_advice_intent(
                 telegram_user_id=telegram_user_id,
@@ -3438,7 +3441,12 @@ class AgentRuntime:
         if skipped_feedback_note is not None:
             response_parts.append(skipped_feedback_note)
         if feedback_output is not None:
-            response_parts.append(self._format_feedback_response(feedback_output))
+            response_parts.append(
+                self._format_feedback_response(
+                    feedback_output,
+                    target_alias=active_target.alias,
+                )
+            )
         if advice_output is None:
             if advice_error is not None:
                 response_parts.append("建议生成这一轮跳过了。")
@@ -6525,12 +6533,23 @@ Rules:
 
         return "\n".join(lines)
 
-    def _format_feedback_response(self, feedback: FeedbackOutput) -> str:
+    def _format_feedback_response(
+        self,
+        feedback: FeedbackOutput,
+        *,
+        target_alias: str | None = None,
+    ) -> str:
         lines = [
             "反馈已保存。",
-            f"结果：{feedback.outcome_summary}",
-            f"兴趣变化：{feedback.target_interest_delta}",
         ]
+        if target_alias:
+            lines.append(f"对象：{target_alias}")
+        lines.extend(
+            [
+                f"结果：{feedback.outcome_summary}",
+                f"兴趣变化：{feedback.target_interest_delta}",
+            ]
+        )
         if feedback.target_strategy_adjustment is not None:
             lines.append(f"策略更新：{feedback.target_strategy_adjustment}")
         if feedback.voice_notes:

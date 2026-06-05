@@ -2085,6 +2085,69 @@ def test_runtime_feedback_updates_latest_advice_without_creating_new_advice(conn
     assert '<last_advice ref="last_advice">' in llm.feedback_prompts[0]
 
 
+def test_runtime_feedback_response_shows_active_target_alias(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    trigger_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She replied haha.",
+    )
+    trigger_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="Other target replied.",
+    )
+    advice_a = _insert_advice(
+        conn,
+        target_id=target_a.id,
+        trigger_evidence_id=trigger_a.id,
+        strategy="Reply lightly.",
+        draft_natural="Haha, fair.",
+    )
+    advice_b = _insert_advice(
+        conn,
+        target_id=target_b.id,
+        trigger_evidence_id=trigger_b.id,
+        strategy="Other target advice must not update.",
+        draft_natural="Other draft.",
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn, feedback_overrides={})
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She laughed.",
+    )
+
+    assert "反馈已保存。" in response
+    assert "对象：target-a" in response
+    assert "target-b" not in response
+    advice_row_a = conn.execute(
+        """
+        SELECT outcome_summary
+        FROM advice_records
+        WHERE id = ?
+        """,
+        (advice_a,),
+    ).fetchone()
+    advice_row_b = conn.execute(
+        """
+        SELECT outcome_summary
+        FROM advice_records
+        WHERE id = ?
+        """,
+        (advice_b,),
+    ).fetchone()
+    assert advice_row_a["outcome_summary"] == (
+        "She replied with a laugh and kept the thread open."
+    )
+    assert advice_row_b["outcome_summary"] is None
+    assert len(llm.feedback_prompts) == 1
+
+
 def test_runtime_feedback_prompt_includes_post_review_state(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
