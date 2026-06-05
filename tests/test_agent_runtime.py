@@ -4411,6 +4411,76 @@ def test_runtime_status_shows_latest_offline_review_summary(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_status_shows_cooling_observation_after_awkward_offline_review(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They just had an offline coffee meeting.",
+            relationship_context={
+                "how_met": "coworkers",
+                "channel": "offline",
+                "last_meeting": "coffee after work",
+                "solo_interaction": "yes",
+                "her_initiative": "low",
+            },
+            hesitation_signals=["left quickly after coffee"],
+            risk_summary="Do not push after a lower-energy meeting.",
+            current_strategy="Slow down and observe whether she reopens contact.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    review = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content=(
+            "The coffee felt awkward near the end. She was rushed and said "
+            "she had to leave for another thing."
+        ),
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Coffee ended awkwardly; she seemed rushed.",
+        evidence_ids=[review.id],
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "最近线下互动" in response
+    assert "观察点：复盘里有回避或降温线索" in response
+    assert "下一步先降低推进力度" in response
+    assert "看她是否自然回到互动里" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_status_warns_when_public_profile_evidence_lacks_direct_interaction(
     conn,
 ):
