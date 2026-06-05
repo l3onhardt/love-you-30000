@@ -1991,6 +1991,48 @@ def test_runtime_status_shows_recent_evidence_anchors_for_active_target_only(con
     assert llm.prompts == []
 
 
+def test_runtime_status_explains_judgment_basis_from_active_profile_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.update_target_profile(
+        target_a.id,
+        structured_profile=target_profile_payload(
+            summary="They have warm but still early rapport.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=["replies with humor", "accepted a light invitation"],
+            hesitation_signals=["slow replies"],
+            risk_summary="Avoid making the pace feel heavy.",
+            open_questions=["Does she make time when invited concretely?"],
+            current_strategy="Keep rapport warm and invite lightly.",
+        ),
+    )
+    repo.update_target_profile(
+        target_b.id,
+        structured_profile=target_profile_payload(
+            summary="Other target context must stay isolated.",
+            interest_signals=["Other target interest must not leak."],
+            hesitation_signals=["Other target hesitation must not leak."],
+            risk_summary="Other target risk must not leak.",
+            open_questions=["Other target question must not leak."],
+        ),
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "Judgment basis" in response
+    assert "investment: stage=warming; interest_signals=2; hesitation_signals=1" in response
+    assert "interest: replies with humor; accepted a light invitation" in response
+    assert "hesitation: slow replies" in response
+    assert "risk: Avoid making the pace feel heavy." in response
+    assert "open_questions: Does she make time when invited concretely?" in response
+    assert "Other target" not in response
+    assert llm.prompts == []
+
+
 def test_runtime_natural_investment_question_uses_read_only_status(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

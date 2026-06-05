@@ -279,6 +279,11 @@ class AgentRuntime:
                 advice_records=advice_records,
             ),
         )
+        lines.extend(["", "Judgment basis"])
+        self._append_list(
+            lines,
+            self._status_judgment_basis(active_target, profile),
+        )
         lines.extend(
             [
                 "",
@@ -1688,6 +1693,36 @@ class AgentRuntime:
             advice = advice_records[0]
             anchors.append(f"advice: {self._compact_text(advice.strategy)}")
         return anchors
+
+    def _status_judgment_basis(
+        self,
+        target: Target,
+        profile: TargetProfile,
+    ) -> list[str]:
+        interest_signals = list(profile.interest_signals)
+        hesitation_signals = list(profile.hesitation_signals)
+        basis = [
+            (
+                "investment: "
+                f"stage={target.relationship_stage.value}; "
+                f"interest_signals={len(interest_signals)}; "
+                f"hesitation_signals={len(hesitation_signals)}"
+            )
+        ]
+        if interest_signals:
+            basis.append("interest: " + self._format_collection(interest_signals))
+        if hesitation_signals:
+            basis.append(
+                "hesitation: " + self._format_collection(hesitation_signals)
+            )
+        if profile.risk_summary:
+            basis.append(f"risk: {self._compact_text(profile.risk_summary)}")
+        if profile.open_questions:
+            basis.append(
+                "open_questions: "
+                + self._format_collection(list(profile.open_questions))
+            )
+        return basis
 
     def _target_event_summary(self, output: AgentOutput, fallback: str) -> str:
         for fact in output.facts:
