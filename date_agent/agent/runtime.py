@@ -1270,6 +1270,13 @@ class AgentRuntime:
         )
         if rejection_guard is not None:
             return rejection_guard
+        resource_guard = self._resource_request_advice_guard(
+            active_target,
+            recent_evidence,
+            text,
+        )
+        if resource_guard is not None:
+            return resource_guard
 
         evidence_ref_map = self._evidence_ref_map(recent_evidence)
         allowed_evidence_refs = set(evidence_ref_map)
@@ -4177,6 +4184,76 @@ class AgentRuntime:
             ]
         )
         return "\n".join(lines)
+
+    def _resource_request_advice_guard(
+        self,
+        target: Target,
+        recent_evidence: list[EvidenceItem],
+        text: str,
+    ) -> str | None:
+        if not self._is_resource_payment_advice_request(text):
+            return None
+
+        has_resource_request = any(
+            self._has_resource_request_signal(self._evidence_signal_text(evidence))
+            for evidence in recent_evidence
+            if self._is_direct_interaction_evidence(evidence)
+            and not self._is_user_side_context_evidence(evidence)
+            and not self._is_public_profile_evidence(evidence)
+        )
+        if not has_resource_request:
+            return None
+
+        lines: list[str] = []
+        grounding_lines = self._advice_grounding_lines(target)
+        if grounding_lines:
+            lines.append("本轮立足点")
+            self._append_list(lines, grounding_lines)
+            lines.append("")
+
+        lines.extend(
+            [
+                "资源边界提醒",
+                "- 不建议用转钱、送礼或帮忙来推进关系；先把关系推进和金钱帮助分开。",
+                "- 这类请求不是亲密或投入证据，要先看她是否也投入时间、回应和具体安排。",
+                "- 不要给她贴标签，也不要为了证明诚意而硬撑。",
+                "",
+                "下一步",
+                "- 先不转钱、不送礼，也不要用资源换下一次见面或回复。",
+                "- 如果只是普通朋友范围内的求助，也只按你真实可承受、不给自己压力的范围处理。",
+            ]
+        )
+        return "\n".join(lines)
+
+    def _is_resource_payment_advice_request(self, text: str) -> bool:
+        normalized = text.lower()
+        resource_markers = (
+            "转钱",
+            "给钱",
+            "借钱",
+            "红包",
+            "送礼",
+            "礼物",
+            "买礼物",
+            "请客",
+            "transfer money",
+            "send money",
+            "gift",
+            "pay for",
+        )
+        decision_markers = (
+            "要不要",
+            "该不该",
+            "能不能",
+            "是不是应该",
+            "推进",
+            "换",
+            "should i",
+            "whether i should",
+        )
+        return any(marker in normalized for marker in resource_markers) and any(
+            marker in normalized for marker in decision_markers
+        )
 
     def _investment_signal_lines(
         self,
