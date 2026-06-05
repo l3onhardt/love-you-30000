@@ -650,14 +650,16 @@ class AgentRuntime:
 
         if not original_text:
             if followup_sections:
-                return message + "\n\n" + "\n\n".join(followup_sections)
+                return self._message_with_user_profile_grounding(
+                    message + "\n\n" + "\n\n".join(followup_sections)
+                )
             if created:
                 message = (
                     message
                     + "\n\n"
                     + self._open_target_profile_clarification(target)
                 )
-            return message
+            return self._message_with_user_profile_grounding(message)
 
         self._open_target_profile_clarification(target)
         pending_profile = self._active_target_pending_profile_clarification(
@@ -665,8 +667,10 @@ class AgentRuntime:
         )
         if pending_profile is None:
             if followup_sections:
-                return message + "\n\n" + "\n\n".join(followup_sections)
-            return message
+                return self._message_with_user_profile_grounding(
+                    message + "\n\n" + "\n\n".join(followup_sections)
+                )
+            return self._message_with_user_profile_grounding(message)
 
         profile_response = self._handle_target_profile_clarification_followup(
             telegram_user_id=telegram_user_id,
@@ -681,7 +685,9 @@ class AgentRuntime:
                 ]
             )
         )
-        return message + "\n\n" + "\n\n".join(followup_sections)
+        return self._message_with_user_profile_grounding(
+            message + "\n\n" + "\n\n".join(followup_sections)
+        )
 
     def _pending_attachment_from_payload(
         self,

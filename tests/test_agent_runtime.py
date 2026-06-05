@@ -3612,6 +3612,8 @@ def test_runtime_target_creation_alias_followup_creates_target_and_saves_origina
     response = second_runtime.handle_text(telegram_user_id=123, text="target-a")
 
     assert "已创建并切换到对象：target-a" in response
+    assert "用户画像：未建立；用 /me 补一段自然自我介绍。" in response
+    assert "落地提醒：不能替你编身份、收入、状态或经历。" in response
     assert "对象背景已保存" in response
     assert "基础档案够用了" in response
     assert (
@@ -3633,6 +3635,8 @@ def test_runtime_target_creation_alias_followup_creates_target_and_saves_origina
     assert len(second_llm.target_profile_prompts) == 1
     assert original_text in second_llm.target_profile_prompts[0]
     assert second_llm.prompts == []
+    assert second_llm.user_profile_prompts == []
+    assert _table_count(conn, "user_profile") == 0
 
 
 def test_runtime_target_profile_clarification_keeps_newly_met_context_on_active_target(conn):
