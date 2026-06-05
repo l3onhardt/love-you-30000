@@ -741,9 +741,17 @@ class AgentRuntime:
             source = target.source or "未知"
             profile = self.repo.get_target_profile(target.id)
             maturity = self._target_profile_maturity_label(target, profile)
+            parts = [
+                f"- {target.alias}{marker}",
+                f"来源：{source}",
+                f"阶段：{target.relationship_stage.value}",
+                f"档案：{maturity}",
+            ]
+            latest_advice = self.repo.get_latest_advice_for_target(target.id)
+            if latest_advice is not None and not latest_advice.outcome_summary:
+                parts.append("学习：待 /feedback")
             lines.append(
-                f"- {target.alias}{marker} | 来源：{source} | "
-                f"阶段：{target.relationship_stage.value} | 档案：{maturity}"
+                " | ".join(parts)
             )
         return "\n".join(lines)
 

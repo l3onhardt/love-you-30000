@@ -4393,6 +4393,83 @@ def test_runtime_targets_show_each_target_profile_maturity(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_targets_marks_targets_with_pending_feedback(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="offline")
+    trigger_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She asked whether next week works.",
+    )
+    trigger_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="She replied after the last draft.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target_a.id,
+        trigger_evidence_id=trigger_a.id,
+        strategy="Send one low-pressure option.",
+        draft_natural="Next week works for me too.",
+    )
+    advice_b = _insert_advice(
+        conn,
+        target_id=target_b.id,
+        trigger_evidence_id=trigger_b.id,
+        strategy="Keep the thread warm.",
+        draft_natural="That sounds fun.",
+    )
+    conn.execute(
+        """
+        UPDATE advice_records
+        SET outcome_summary = ?
+        WHERE id = ?
+        """,
+        ("She replied warmly.", advice_b),
+    )
+    conn.commit()
+    repo.set_active_target(123, target_b.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/targets")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert (
+        "- target-a | 来源：telegram | 阶段：unknown | "
+        "档案：信息很薄 | 学习：待 /feedback"
+    ) in response
+    assert "target-b（当前） | 来源：offline" in response
+    assert (
+        "target-b（当前） | 来源：offline | 阶段：unknown | "
+        "档案：信息很薄 | 学习：待 /feedback"
+    ) not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.feedback_prompts == []
+
+
 def test_runtime_targets_empty_state(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
