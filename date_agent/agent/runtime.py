@@ -380,6 +380,8 @@ class AgentRuntime:
             return self._handle_target_status(telegram_user_id)
         if intent.name == "target_brief_status":
             return self._handle_target_brief_status(telegram_user_id)
+        if intent.name == "context_panel":
+            return self._handle_context_panel(telegram_user_id)
         if intent.name == "target_timeline":
             return self._handle_target_timeline(telegram_user_id)
         if intent.name == "user_profile_query":
@@ -1164,6 +1166,77 @@ class AgentRuntime:
             lines.append("当前策略：" + active_target.current_strategy)
         lines.append("完整状态：/status")
         return "\n".join(lines)
+
+    def _handle_context_panel(self, telegram_user_id: int) -> str:
+        user_profile = self.repo.get_user_profile()
+        lines = [
+            "上下文面板",
+            "只读：这页不会写入新记忆。",
+        ]
+        lines.extend(self._context_user_profile_lines(user_profile))
+
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            lines.extend(
+                [
+                    "当前对象：未选择",
+                    "对象入口：用 /new <代号> 建档，或用 /use <代号> 切换。",
+                ]
+            )
+            return "\n".join(lines)
+
+        profile = self.repo.get_target_profile(active_target.id)
+        evidence_items = self._recent_evidence(active_target.id)
+        interaction_events = self.repo.list_recent_interaction_events_for_target(
+            active_target.id
+        )
+        advice_records = self.repo.list_recent_advice_for_target(active_target.id)
+        lines.extend(
+            [
+                f"当前对象：{active_target.alias}",
+                f"阶段：{active_target.relationship_stage.value}",
+                "对象档案：" + self._target_profile_maturity_label(
+                    active_target,
+                    profile,
+                ),
+            ]
+        )
+        evidence_type_marker = self._compact_evidence_type_marker(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        )
+        lines.append("证据层：" + (evidence_type_marker or "暂无"))
+        evidence_weight_marker = self._compact_evidence_weight_marker(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        )
+        if evidence_weight_marker is not None:
+            lines.append("证据权重：" + evidence_weight_marker)
+        lines.extend(self._status_feedback_loop_lines(advice_records))
+        memory_summary_lines = self._status_memory_summary_lines(active_target.id)
+        if memory_summary_lines:
+            lines.append("长期记忆摘要")
+            lines.extend(memory_summary_lines)
+        lines.extend(self._status_self_control_watch_lines(interaction_events))
+        lines.append("相关查看：/brief /status /timeline")
+        return "\n".join(lines)
+
+    def _context_user_profile_lines(
+        self,
+        user_profile: UserProfile | None,
+    ) -> list[str]:
+        brief_lines = self._brief_user_profile_lines(user_profile)
+        lines: list[str] = []
+        for line in brief_lines:
+            if line.startswith("可用优势："):
+                lines.append("用户画像：" + line)
+            else:
+                lines.append(line)
+        if user_profile is not None and user_profile.boundaries:
+            lines.append(
+                "你的边界：" + self._format_collection(user_profile.boundaries)
+            )
+        return lines
 
     def _status_stage_suggestion(
         self,

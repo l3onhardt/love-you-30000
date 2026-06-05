@@ -7989,6 +7989,89 @@ def test_runtime_brief_status_shows_active_target_memory_summary_only(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_context_panel_shows_active_memory_layers_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am steady and direct.",
+        structured_profile=user_profile_payload(
+            strengths=["steady"],
+            constraints=["busy weekdays"],
+            boundaries=["no fake wealth or status"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied haha and asked about coffee.",
+    )
+    repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="Other target context must not leak.",
+    )
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She asked whether next week works.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Invite lightly.",
+        draft_natural="Next week works for me too.",
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She likes warm playful banter.\n"
+            "Recent events: chat_text: She asked about coffee."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+            "user_profile",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "上下文面板" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "用户画像：可用优势：steady" in response
+    assert "你的边界：no fake wealth or status" in response
+    assert "当前对象：target-a" in response
+    assert "证据层：直聊" in response
+    assert "学习闭环：最近建议还没有回传结果。" in response
+    assert "长期记忆摘要" in response
+    assert "档案摘要：She likes warm playful banter." in response
+    assert "Other target context must not leak." not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_brief_status_shows_recent_feedback_self_control_watch(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

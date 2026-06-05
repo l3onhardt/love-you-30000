@@ -37,6 +37,8 @@ class IntentRouter:
             return Intent("target_status_query")
         if _matches_command(text, "/brief"):
             return Intent("target_brief_status")
+        if _matches_command(text, "/context"):
+            return Intent("context_panel")
         if _matches_command(text, "/timeline"):
             return Intent("target_timeline")
         if _matches_command(text, "/help"):

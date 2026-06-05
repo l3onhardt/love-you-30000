@@ -86,6 +86,14 @@ def test_routes_target_brief_status_command():
     assert intent.name == "target_brief_status"
 
 
+def test_routes_context_command():
+    router = IntentRouter()
+
+    intent = router.route("/context")
+
+    assert intent.name == "context_panel"
+
+
 @pytest.mark.parametrize(
     "text",
     [
