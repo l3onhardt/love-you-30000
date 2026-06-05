@@ -351,6 +351,7 @@ def test_runtime_guards_deep_judgment_when_profiles_are_thin(conn):
     }
 
     assert "Context maturity guard" in response
+    assert "我先不急着做长期匹配、真实雷区或深度画像判断" in response
     assert "not enough grounded context for deep compatibility" in response
     assert "Target context gaps" in response
     assert "how_met: how you met her, beyond just the app or channel" in response

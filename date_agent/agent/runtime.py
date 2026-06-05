@@ -1855,6 +1855,8 @@ class AgentRuntime:
 
         lines = [
             "Context maturity guard",
+            "我先不急着做长期匹配、真实雷区或深度画像判断。",
+            "现在证据还不够，硬判断很容易变成脑补。",
             (
                 "not enough grounded context for deep compatibility, hidden-taboo, "
                 "or long-term fit judgments yet."
