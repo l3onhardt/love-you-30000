@@ -829,7 +829,8 @@ class AgentRuntime:
             ),
         )
         offline_review_lines = self._status_recent_offline_review_lines(
-            interaction_events
+            interaction_events=interaction_events,
+            evidence_items=evidence_items,
         )
         if offline_review_lines:
             lines.extend(["", "最近线下互动"])
@@ -3937,7 +3938,9 @@ class AgentRuntime:
 
     def _status_recent_offline_review_lines(
         self,
+        *,
         interaction_events: list[InteractionEvent],
+        evidence_items: list[EvidenceItem],
     ) -> list[str]:
         event = next(
             (
@@ -3963,8 +3966,67 @@ class AgentRuntime:
                 evidence_text=evidence_text,
             )
         )
+        lines.extend(
+            self._status_post_offline_review_followup_lines(
+                event=event,
+                interaction_events=interaction_events,
+                evidence_items=evidence_items,
+            )
+        )
         lines.append("复盘提醒：这是真实线下互动证据，但仍不要把单次见面当成长期结论。")
         return lines
+
+    def _status_post_offline_review_followup_lines(
+        self,
+        *,
+        event: InteractionEvent,
+        interaction_events: list[InteractionEvent],
+        evidence_items: list[EvidenceItem],
+    ) -> list[str]:
+        if not self._has_post_offline_review_direct_interaction(
+            event=event,
+            interaction_events=interaction_events,
+            evidence_items=evidence_items,
+        ):
+            return []
+        return [
+            "约后延续：复盘后已经有新的直接互动证据，判断要看见面后的延续质量。",
+            "观察点：她是否继续回应你、是否主动延展、是否愿意把下一次安排落到具体时间地点。",
+        ]
+
+    def _has_post_offline_review_direct_interaction(
+        self,
+        *,
+        event: InteractionEvent,
+        interaction_events: list[InteractionEvent],
+        evidence_items: list[EvidenceItem],
+    ) -> bool:
+        if event.evidence_ids:
+            review_evidence_cutoff = max(event.evidence_ids)
+            if any(
+                evidence.id > review_evidence_cutoff
+                and evidence.id not in event.evidence_ids
+                and self._is_direct_interaction_evidence(evidence)
+                and evidence.source_type != "date_review"
+                for evidence in evidence_items
+            ):
+                return True
+
+        review_index = next(
+            (
+                index
+                for index, item in enumerate(interaction_events)
+                if item.id == event.id
+            ),
+            None,
+        )
+        if review_index is None:
+            return False
+        return any(
+            self._is_direct_interaction_event(item)
+            and item.event_type != "date_review"
+            for item in interaction_events[:review_index]
+        )
 
     def _status_offline_review_observation_lines(
         self,
