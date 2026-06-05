@@ -50,7 +50,9 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
 - `/feedback` for outcome learning after you try a suggested draft: updates the
   latest advice record, stores target-scoped feedback evidence, learns user
   voice notes, can adjust the active target strategy, and turns clear interest
-  increases/decreases into target-profile signals.
+  increases/decreases into target-profile signals. It also records a
+  target-scoped `user_feedback` event so `/timeline` can audit why later
+  strategy or interest signals changed.
 - Feedback voice learning is used in later advice prompts even when the user has
   not completed full `/me` onboarding, while still forbidding invented identity,
   strengths, status, lifestyle, or constraints.
@@ -216,7 +218,8 @@ She replied: "haha, you are kind of funny." How should I answer?
 /feedback I sent the natural version. She laughed and kept chatting.
 ```
 
-22. Send `/undo` to revert the latest attachment, advice, feedback,
+22. Verify `/timeline` shows a recent `user_feedback` event for target A only.
+23. Send `/undo` to revert the latest attachment, advice, feedback,
     date-preparation, date-review, conflict-repair, user-profile, or
     target-profile memory write if you want to remove it.
 
@@ -322,7 +325,8 @@ The app currently uses the real OpenAI-compatible client:
 - Feedback interest deltas can append conservative interest or hesitation
   signals to the active target profile. These signals are undoable and should be
   treated as one piece of evidence, not a definitive change in relationship
-  status.
+  status. The matching `/timeline` feedback event is an audit trail for that
+  single evidence point, not proof of intent or long-term compatibility.
 - Unsafe-strategy handling now has a basic deterministic policy layer before
   advice memory writes. It is still a keyword/rule-based guardrail, not a full
   safety classifier, and should be expanded before wider use.

@@ -940,6 +940,55 @@ def test_runtime_feedback_updates_latest_advice_without_creating_new_advice(conn
     assert '<last_advice ref="last_advice">' in llm.feedback_prompts[0]
 
 
+def test_runtime_feedback_records_timeline_event_for_active_target_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target_a.id)
+    trigger_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="A target reply.",
+    )
+    trigger_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="B target reply.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target_a.id,
+        trigger_evidence_id=trigger_a.id,
+        strategy="Reply lightly.",
+        draft_natural="Haha, fair.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target_b.id,
+        trigger_evidence_id=trigger_b.id,
+        strategy="B strategy must not leak.",
+        draft_natural="B draft.",
+    )
+    runtime, llm = _runtime(conn, feedback_overrides={})
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She laughed. That line felt like me.",
+    )
+    response = runtime.handle_text(telegram_user_id=123, text="/timeline")
+
+    assert "Recent events" in response
+    assert (
+        "user_feedback: She replied with a laugh and kept the thread open."
+        in response
+    )
+    assert "interest_delta=increased" in response
+    assert "variant=natural" in response
+    assert "B strategy must not leak." not in response
+    assert llm.prompts == []
+
+
 def test_runtime_feedback_voice_learning_guides_later_advice_without_full_profile(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -1273,6 +1322,10 @@ def test_runtime_undo_reverts_latest_feedback_learning(conn):
     assert repo.get_target_profile(target.id).interest_signals == [
         "Feedback outcome increased interest: She replied with a laugh and kept the thread open."
     ]
+    assert [
+        event.event_type
+        for event in repo.list_recent_interaction_events_for_target(target.id)
+    ] == ["user_feedback"]
 
     response = runtime.handle_text(telegram_user_id=123, text="/undo")
 
@@ -1299,6 +1352,7 @@ def test_runtime_undo_reverts_latest_feedback_learning(conn):
     assert [
         item.source_type for item in repo.list_evidence_for_target(target.id)
     ] == ["chat_text"]
+    assert repo.list_recent_interaction_events_for_target(target.id) == []
 
 
 def test_runtime_switches_target_by_alias(conn):

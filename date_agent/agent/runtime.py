@@ -1255,6 +1255,14 @@ class AgentRuntime:
                 commit=False,
             )
             transaction.record_created("evidence_items", feedback_evidence.id)
+            feedback_event = self.repo.add_interaction_event(
+                target_id=active_target.id,
+                event_type="user_feedback",
+                summary=self._feedback_event_summary(feedback),
+                evidence_ids=[feedback_evidence.id],
+                commit=False,
+            )
+            transaction.record_created("interaction_events", feedback_event.id)
             apply_result = self.repo.apply_feedback_to_latest_advice(
                 target_id=active_target.id,
                 feedback_evidence_id=feedback_evidence.id,
@@ -2193,6 +2201,17 @@ Rules:
         if feedback.voice_notes:
             lines.append("Voice learning: " + self._format_collection(feedback.voice_notes))
         return "\n".join(lines)
+
+    def _feedback_event_summary(self, feedback: FeedbackOutput) -> str:
+        parts = [
+            feedback.outcome_summary,
+            f"interest_delta={feedback.target_interest_delta}",
+        ]
+        if feedback.user_selected_variant is not None:
+            parts.append(f"variant={feedback.user_selected_variant}")
+        if feedback.target_strategy_adjustment is not None:
+            parts.append(f"strategy={feedback.target_strategy_adjustment}")
+        return "; ".join(parts)
 
     def _append_list(self, lines: list[str], items: list[str]) -> None:
         if not items:
