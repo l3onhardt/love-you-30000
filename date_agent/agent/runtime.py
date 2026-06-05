@@ -907,8 +907,8 @@ class AgentRuntime:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
             return (
-                "Date preparation is about which target? Use /new <alias> first, "
-                "or /use <alias> to switch."
+                "约会准备是关于哪个对象？可以先用 /new <代号> 建档，"
+                "或用 /use <代号> 切换。"
             )
 
         if self._date_prepare_needs_clarification(text):
@@ -920,15 +920,15 @@ class AgentRuntime:
         return self._complete_date_prepare(
             target=active_target,
             text=text,
-            response_prefix="Date preparation saved.",
+            response_prefix="约会准备已保存。",
         )
 
     def _handle_date_review(self, *, telegram_user_id: int, text: str) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
             return (
-                "Date review is about which target? Use /new <alias> first, "
-                "or /use <alias> to switch."
+                "约会复盘是关于哪个对象？可以先用 /new <代号> 建档，"
+                "或用 /use <代号> 切换。"
             )
 
         if self._date_review_needs_clarification(text):
@@ -940,15 +940,15 @@ class AgentRuntime:
         return self._complete_date_review(
             target=active_target,
             text=text,
-            response_prefix="Date review saved.",
+            response_prefix="约会复盘已保存。",
         )
 
     def _handle_conflict_repair(self, *, telegram_user_id: int, text: str) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
             return (
-                "Conflict repair is about which target? Use /new <alias> first, "
-                "or /use <alias> to switch."
+                "冲突修复是关于哪个对象？可以先用 /new <代号> 建档，"
+                "或用 /use <代号> 切换。"
             )
 
         return self._complete_target_event_advice(
@@ -957,7 +957,7 @@ class AgentRuntime:
             task="conflict_repair",
             source_type="conflict_repair",
             event_type="conflict_repair",
-            response_prefix="Conflict repair saved.",
+            response_prefix="冲突修复已保存。",
         )
 
     def _handle_date_prepare_followup(
@@ -970,8 +970,8 @@ class AgentRuntime:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
             return (
-                "Date preparation is about which target? Use /new <alias> first, "
-                "or /use <alias> to switch."
+                "约会准备是关于哪个对象？可以先用 /new <代号> 建档，"
+                "或用 /use <代号> 切换。"
             )
         if self._date_prepare_needs_clarification(text):
             return self._date_prepare_clarification_prompt(still_thin=True)
@@ -979,7 +979,7 @@ class AgentRuntime:
         return self._complete_date_prepare(
             target=active_target,
             text=self._combined_date_prepare_text(original_text, text),
-            response_prefix="Date preparation saved with your added details.",
+            response_prefix="约会准备已保存，已合并你补充的细节。",
             pending_action=pending_action,
         )
 
@@ -993,8 +993,8 @@ class AgentRuntime:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
             return (
-                "Date review is about which target? Use /new <alias> first, "
-                "or /use <alias> to switch."
+                "约会复盘是关于哪个对象？可以先用 /new <代号> 建档，"
+                "或用 /use <代号> 切换。"
             )
         if self._date_review_needs_clarification(text):
             return self._date_review_clarification_prompt(still_thin=True)
@@ -1002,7 +1002,7 @@ class AgentRuntime:
         return self._complete_date_review(
             target=active_target,
             text=self._combined_date_review_text(original_text, text),
-            response_prefix="Date review saved with your added details.",
+            response_prefix="约会复盘已保存，已合并你补充的细节。",
             pending_action=pending_action,
         )
 
@@ -1233,7 +1233,10 @@ class AgentRuntime:
     ) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
-            return "Target context is about which target? Use /new <alias> first, or /use <alias> to switch."
+            return (
+                "这是哪个对象的背景？可以先用 /new <代号> 建档，"
+                "或用 /use <代号> 切换。"
+            )
 
         pending_snapshot = self.repo.get_pending_action_snapshot(pending_action.id)
         recent_evidence = self._recent_evidence(active_target.id)
@@ -1674,11 +1677,17 @@ class AgentRuntime:
     def _handle_feedback(self, *, telegram_user_id: int, text: str) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
-            return "Feedback is about which target? Use /new <alias> first, or /use <alias> to switch."
+            return (
+                "反馈是关于哪个对象？可以先用 /new <代号> 建档，"
+                "或用 /use <代号> 切换。"
+            )
 
         latest_advice = self.repo.get_latest_advice_for_target(active_target.id)
         if latest_advice is None:
-            return "No prior advice for this target yet. Send the situation first, then use /feedback after you try a draft."
+            return (
+                "当前对象还没有上一条建议可以反馈。先把她的回复、截图或情况发给我，"
+                "我给出建议后，再用 /feedback 复盘效果。"
+            )
 
         feedback = self.llm.complete_feedback(
             self._feedback_analysis_prompt(
@@ -1778,7 +1787,10 @@ class AgentRuntime:
         self.repo.upsert_telegram_user(telegram_user_id, allowed=True)
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
-            return "Attachment saved locally, but which target is it about? Use /new <alias> first, or /use <alias> to switch."
+            return (
+                "图片已保存到本地，但还不知道属于哪个对象。"
+                "可以先用 /new <代号> 建档，或用 /use <代号> 切换。"
+            )
 
         vision_output = self._extract_attachment_vision(
             target=active_target,
@@ -1885,20 +1897,17 @@ class AgentRuntime:
             self._refresh_target_memory_summary(active_target.id, transaction)
 
         if vision_output is None:
-            return (
-                "Attachment saved. I will keep it in this target's timeline; "
-                "vision extraction was skipped this turn."
-            )
+            return "图片已保存到当前对象时间线；这一轮没有成功提取截图内容。"
         if advice_output is None:
             if advice_error is not None:
                 return (
-                    f"Attachment saved. Vision extracted: {vision_output.summary}\n"
-                    "advice generation was skipped this turn."
+                    f"图片已保存。截图识别：{vision_output.summary}\n"
+                    "建议生成这一轮跳过了。"
                 )
-            return f"Attachment saved. Vision extracted: {vision_output.summary}"
+            return f"图片已保存。截图识别：{vision_output.summary}"
         return "\n\n".join(
             [
-                f"Attachment saved. Vision extracted: {vision_output.summary}",
+                f"图片已保存。截图识别：{vision_output.summary}",
                 self._format_response(advice_output),
             ]
         )
@@ -3118,14 +3127,14 @@ Rules:
 
     def _format_feedback_response(self, feedback: FeedbackOutput) -> str:
         lines = [
-            "Feedback saved.",
-            f"Outcome: {feedback.outcome_summary}",
-            f"Interest delta: {feedback.target_interest_delta}",
+            "反馈已保存。",
+            f"结果：{feedback.outcome_summary}",
+            f"兴趣变化：{feedback.target_interest_delta}",
         ]
         if feedback.target_strategy_adjustment is not None:
-            lines.append(f"Updated strategy: {feedback.target_strategy_adjustment}")
+            lines.append(f"策略更新：{feedback.target_strategy_adjustment}")
         if feedback.voice_notes:
-            lines.append("Voice learning: " + self._format_collection(feedback.voice_notes))
+            lines.append("语气学习：" + self._format_collection(feedback.voice_notes))
         return "\n".join(lines)
 
     def _feedback_event_summary(self, feedback: FeedbackOutput) -> str:

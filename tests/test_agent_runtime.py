@@ -938,7 +938,7 @@ def test_runtime_date_review_creates_event_advice_and_target_profile_update(conn
 
     response = runtime.handle_text(telegram_user_id=123, text=review_text)
 
-    assert "Date review saved" in response
+    assert "约会复盘已保存" in response
     evidence_rows = conn.execute(
         "SELECT id, target_id, source_type, raw_content FROM evidence_items"
     ).fetchall()
@@ -989,7 +989,9 @@ def test_runtime_date_review_requires_active_target(conn):
         text="帮我复盘今天见面，她最后说下次再约。",
     )
 
-    assert "/new" in response or "/use" in response
+    assert "约会复盘是关于哪个对象" in response
+    assert "/new" in response
+    assert "/use" in response
     assert llm.prompts == []
     assert _table_count(conn, "evidence_items") == 0
     assert _table_count(conn, "interaction_events") == 0
@@ -1032,7 +1034,7 @@ def test_runtime_date_prepare_creates_event_advice_and_target_profile_update(con
 
     response = runtime.handle_text(telegram_user_id=123, text=prepare_text)
 
-    assert "Date preparation saved" in response
+    assert "约会准备已保存" in response
     evidence_rows = conn.execute(
         "SELECT id, target_id, source_type, raw_content FROM evidence_items"
     ).fetchall()
@@ -1083,7 +1085,9 @@ def test_runtime_date_prepare_requires_active_target(conn):
         text="明天要见她，帮我准备一下约会。",
     )
 
-    assert "/new" in response or "/use" in response
+    assert "约会准备是关于哪个对象" in response
+    assert "/new" in response
+    assert "/use" in response
     assert llm.prompts == []
     assert _table_count(conn, "evidence_items") == 0
     assert _table_count(conn, "interaction_events") == 0
@@ -1153,7 +1157,7 @@ def test_runtime_date_prepare_followup_completes_pending_prepare(conn):
         ),
     )
 
-    assert "Date preparation saved with your added details" in response
+    assert "约会准备已保存，已合并你补充的细节" in response
     evidence_rows = conn.execute(
         "SELECT id, source_type, raw_content FROM evidence_items"
     ).fetchall()
@@ -1250,7 +1254,7 @@ def test_runtime_conflict_repair_creates_event_advice_and_target_profile_update(
 
     response = runtime.handle_text(telegram_user_id=123, text=conflict_text)
 
-    assert "Conflict repair saved" in response
+    assert "冲突修复已保存" in response
     evidence_rows = conn.execute(
         "SELECT id, target_id, source_type, raw_content FROM evidence_items"
     ).fetchall()
@@ -1305,7 +1309,9 @@ def test_runtime_conflict_repair_requires_active_target(conn):
         text="她生气了现在不理我，帮我修复一下。",
     )
 
-    assert "/new" in response or "/use" in response
+    assert "冲突修复是关于哪个对象" in response
+    assert "/new" in response
+    assert "/use" in response
     assert llm.prompts == []
     assert _table_count(conn, "evidence_items") == 0
     assert _table_count(conn, "interaction_events") == 0
@@ -1373,7 +1379,7 @@ def test_runtime_date_review_followup_completes_pending_review(conn):
         text="我们聊了两个小时，她主动问我周末安排，结束时说下次可以再约。",
     )
 
-    assert "Date review saved" in response
+    assert "约会复盘已保存，已合并你补充的细节" in response
     assert _table_count(conn, "pending_actions") == 1
     pending_row = conn.execute(
         "SELECT status FROM pending_actions"
@@ -1447,7 +1453,11 @@ def test_runtime_feedback_updates_latest_advice_without_creating_new_advice(conn
         text="/feedback I sent natural. She laughed. That line felt like me.",
     )
 
-    assert "Feedback saved" in response
+    assert "反馈已保存" in response
+    assert "结果：She replied with a laugh and kept the thread open." in response
+    assert "兴趣变化：increased" in response
+    assert "策略更新：Keep the next reply light." in response
+    assert "语气学习：The natural draft fit the user's voice." in response
     assert _table_count(conn, "advice_records") == 1
     advice_row = conn.execute(
         """
@@ -1600,7 +1610,7 @@ def test_runtime_feedback_requires_prior_advice(conn):
         text="/feedback I sent natural and she laughed.",
     )
 
-    assert "No prior advice" in response
+    assert "还没有上一条建议可以反馈" in response
     assert llm.feedback_prompts == []
     assert _table_count(conn, "evidence_items") == 0
 
@@ -1615,7 +1625,9 @@ def test_runtime_attachment_requires_active_target(conn, tmp_path):
         caption="Chat screenshot.",
     )
 
-    assert "/new" in response or "which target" in response.lower()
+    assert "还不知道属于哪个对象" in response
+    assert "/new" in response
+    assert "/use" in response
     assert _table_count(conn, "evidence_items") == 0
     assert llm.prompts == []
 
@@ -1635,7 +1647,8 @@ def test_runtime_attachment_saves_target_scoped_evidence_and_undoes(conn, tmp_pa
         caption="Chat screenshot.",
     )
 
-    assert "Attachment saved" in response
+    assert "图片已保存" in response
+    assert "时间线" in response
     evidence = repo.list_evidence_for_target(target.id)
     assert len(evidence) == 1
     assert evidence[0].source_type == "telegram_photo"
@@ -1674,8 +1687,8 @@ def test_runtime_attachment_vision_updates_evidence_and_target_profile(conn, tmp
         caption="Chat screenshot.",
     )
 
-    assert "Attachment saved" in response
-    assert "Vision extracted" in response
+    assert "图片已保存" in response
+    assert "截图识别" in response
     evidence = repo.list_evidence_for_target(target.id)
     assert len(evidence) == 1
     assert "She: haha, you are kind of funny." in evidence[0].raw_content
@@ -1745,7 +1758,7 @@ def test_runtime_attachment_vision_generates_advice_from_screenshot(conn, tmp_pa
         caption="Chat screenshot.",
     )
 
-    assert "Attachment saved" in response
+    assert "图片已保存" in response
     assert "Haha, I will take that as a tiny compliment." in response
     evidence = repo.list_evidence_for_target(target.id)
     assert len(evidence) == 1
@@ -1790,7 +1803,8 @@ def test_runtime_attachment_vision_failure_keeps_attachment_evidence(conn, tmp_p
         caption="Chat screenshot.",
     )
 
-    assert "Attachment saved" in response
+    assert "图片已保存" in response
+    assert "没有成功提取截图内容" in response
     evidence = repo.list_evidence_for_target(target.id)
     assert len(evidence) == 1
     assert evidence[0].raw_content is None
@@ -1825,8 +1839,8 @@ def test_runtime_attachment_advice_failure_keeps_vision_evidence(conn, tmp_path)
         caption="Chat screenshot.",
     )
 
-    assert "Attachment saved" in response
-    assert "advice generation was skipped" in response
+    assert "图片已保存" in response
+    assert "建议生成这一轮跳过了" in response
     evidence = repo.list_evidence_for_target(target.id)
     assert len(evidence) == 1
     assert "She: haha, you are kind of funny." in evidence[0].raw_content
@@ -2350,6 +2364,29 @@ def test_runtime_keeps_target_profile_clarification_open_when_extraction_fails(c
     assert _table_count(conn, "evidence_items") == 1
     assert _table_count(conn, "advice_records") == 0
     assert len(second_llm.target_profile_prompts) == 1
+
+
+def test_runtime_target_profile_clarification_fallback_requires_active_target_in_chinese(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    pending = repo.create_pending_action(
+        action_type="target_profile_clarification",
+        payload={"target_id": "target-a", "alias": "target-a"},
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime._handle_target_profile_clarification_followup(
+        telegram_user_id=123,
+        text="补充一点背景。",
+        pending_action=pending,
+    )
+
+    assert "这是哪个对象的背景" in response
+    assert "/new" in response
+    assert "/use" in response
+    assert llm.target_profile_prompts == []
 
 
 def test_runtime_new_initializes_unknown_user_and_sets_active(conn):
