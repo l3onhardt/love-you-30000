@@ -514,7 +514,10 @@ class AgentRuntime:
                 + "\n\n"
                 + self._open_target_profile_clarification(target)
             )
-        return self._message_with_user_profile_grounding(message)
+        return self._message_with_user_profile_grounding(
+            message,
+            include_onboarding_hint=True,
+        )
 
     def _handle_target_creation_request(self, text: str) -> str:
         existing = self._pending_target_creation_clarification()
@@ -651,7 +654,8 @@ class AgentRuntime:
         if not original_text:
             if followup_sections:
                 return self._message_with_user_profile_grounding(
-                    message + "\n\n" + "\n\n".join(followup_sections)
+                    message + "\n\n" + "\n\n".join(followup_sections),
+                    include_onboarding_hint=True,
                 )
             if created:
                 message = (
@@ -659,7 +663,10 @@ class AgentRuntime:
                     + "\n\n"
                     + self._open_target_profile_clarification(target)
                 )
-            return self._message_with_user_profile_grounding(message)
+            return self._message_with_user_profile_grounding(
+                message,
+                include_onboarding_hint=True,
+            )
 
         self._open_target_profile_clarification(target)
         pending_profile = self._active_target_pending_profile_clarification(
@@ -668,9 +675,13 @@ class AgentRuntime:
         if pending_profile is None:
             if followup_sections:
                 return self._message_with_user_profile_grounding(
-                    message + "\n\n" + "\n\n".join(followup_sections)
+                    message + "\n\n" + "\n\n".join(followup_sections),
+                    include_onboarding_hint=True,
                 )
-            return self._message_with_user_profile_grounding(message)
+            return self._message_with_user_profile_grounding(
+                message,
+                include_onboarding_hint=True,
+            )
 
         profile_response = self._handle_target_profile_clarification_followup(
             telegram_user_id=telegram_user_id,
@@ -686,7 +697,8 @@ class AgentRuntime:
             )
         )
         return self._message_with_user_profile_grounding(
-            message + "\n\n" + "\n\n".join(followup_sections)
+            message + "\n\n" + "\n\n".join(followup_sections),
+            include_onboarding_hint=True,
         )
 
     def _pending_attachment_from_payload(
@@ -1185,9 +1197,24 @@ class AgentRuntime:
             ]
         return []
 
-    def _message_with_user_profile_grounding(self, message: str) -> str:
+    def _message_with_user_profile_grounding(
+        self,
+        message: str,
+        *,
+        include_onboarding_hint: bool = False,
+    ) -> str:
+        user_profile = self.repo.get_user_profile()
         lines = [message]
-        lines.extend(self._brief_user_profile_lines(self.repo.get_user_profile()))
+        lines.extend(self._brief_user_profile_lines(user_profile))
+        if include_onboarding_hint and (
+            user_profile is None or not user_profile.summary.strip()
+        ):
+            lines.extend(
+                [
+                    "下一步可以先补你自己：/me 用一段自然话说年龄段、城市、工作/生活节奏、真实优势、边界和想要的关系。",
+                    "我会用你的真实优势和限制来出建议，不替你编人设。",
+                ]
+            )
         return "\n".join(lines)
 
     def _handle_deep_context_report(self, active_target: Target) -> str:

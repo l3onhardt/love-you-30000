@@ -3519,6 +3519,9 @@ def test_runtime_new_creates_target_and_sets_active(conn):
     assert "已创建并切换到对象：target-a" in response
     assert "用户画像：未建立；用 /me 补一段自然自我介绍。" in response
     assert "落地提醒：不能替你编身份、收入、状态或经历。" in response
+    assert "下一步可以先补你自己：/me" in response
+    assert "真实优势、边界和想要的关系" in response
+    assert "我会用你的真实优势和限制来出建议，不替你编人设。" in response
     target = repo.find_target_by_alias("target-a")
     assert target is not None
     assert target.source == "telegram"
@@ -3614,6 +3617,9 @@ def test_runtime_target_creation_alias_followup_creates_target_and_saves_origina
     assert "已创建并切换到对象：target-a" in response
     assert "用户画像：未建立；用 /me 补一段自然自我介绍。" in response
     assert "落地提醒：不能替你编身份、收入、状态或经历。" in response
+    assert "下一步可以先补你自己：/me" in response
+    assert "真实优势、边界和想要的关系" in response
+    assert "我会用你的真实优势和限制来出建议，不替你编人设。" in response
     assert "对象背景已保存" in response
     assert "基础档案够用了" in response
     assert (
