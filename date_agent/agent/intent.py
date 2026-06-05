@@ -167,5 +167,13 @@ def _looks_like_status_question(text: str) -> bool:
         "是不是有好感",
         "她对我冷",
         "她是不是冷",
+        "不喜欢我",
+        "是不是不喜欢",
+        "没戏了",
+        "没机会",
+        "还有机会",
+        "是不是没机会",
+        "是不是没希望",
+        "没希望了",
     ]
     return any(marker in text for marker in chinese_markers)

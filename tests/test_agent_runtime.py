@@ -4603,6 +4603,58 @@ def test_runtime_natural_interest_question_uses_read_only_status(conn):
     assert llm.prompts == []
 
 
+def test_runtime_natural_discouragement_question_uses_read_only_status(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She has been distant and not offering alternatives.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=[],
+            hesitation_signals=["slow replies", "does not suggest alternatives"],
+            match_assessment={"fit": "uncertain"},
+            risk_summary="Do not chase harder while her energy is unclear.",
+        ),
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="我是不是没戏了？",
+    )
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "关系状态：target-a" in response
+    assert "低投入：先收集更清楚的信号" in response
+    assert "兴趣趋势：犹豫信号多于兴趣信号（0 vs 2）" in response
+    assert "匹配雷达：谨慎" in response
+    assert "Do not chase harder while her energy is unclear." in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
 def test_runtime_timeline_requires_active_target(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -109,6 +109,22 @@ def test_routes_natural_interest_status_questions(text):
     assert intent.name == "target_status_query"
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她是不是不喜欢我了",
+        "我是不是没戏了",
+        "我还有机会吗",
+    ],
+)
+def test_routes_natural_discouragement_status_questions(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "target_status_query"
+
+
 def test_routes_undo_command():
     router = IntentRouter()
 
