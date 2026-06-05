@@ -1357,6 +1357,18 @@ def test_runtime_profile_requires_active_target(conn):
     assert llm.prompts == []
 
 
+def test_runtime_status_requires_active_target(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "No active target" in response
+    assert "/use" in response
+    assert llm.prompts == []
+
+
 def test_runtime_profile_shows_active_target_summary_and_recent_insights(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -1407,6 +1419,97 @@ def test_runtime_profile_shows_structured_target_profile(conn):
     assert "avoid pressure" in response
     assert "fit: uncertain" in response
     assert "Evidence is thin" in response
+    assert llm.prompts == []
+
+
+def test_runtime_status_summarizes_investment_and_next_move(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have warm but still early rapport.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=["replies with humor", "accepted a light invitation"],
+            hesitation_signals=["slow replies"],
+            match_assessment={"fit": "promising but early"},
+            risk_summary="Avoid making the pace feel heavy.",
+            open_questions=["Does she make time when invited concretely?"],
+            current_strategy="Keep rapport warm and invite lightly.",
+        ),
+    )
+    repo.update_target_profile(
+        other_target.id,
+        structured_profile=target_profile_payload(
+            summary="Other target context must stay isolated.",
+            risk_summary="Other target risk should not appear.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She laughed and said next week could work.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_prepare",
+        summary="Planning a light coffee invitation.",
+        evidence_ids=[evidence.id],
+    )
+    _insert_insight(
+        conn,
+        target_id=target.id,
+        claim="She is open to a low-pressure invitation.",
+        confidence=0.68,
+        evidence_id=evidence.id,
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=evidence.id,
+        strategy="Invite without pressure.",
+        draft_natural="Coffee next week?",
+    )
+    runtime, llm = _runtime(conn)
+
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    assert "Status: target-a" in response
+    assert "Stage: warming" in response
+    assert "Evidence base: 1 evidence item(s), 1 event(s), 1 insight(s), 1 advice record(s)" in response
+    assert "Investment guidance" in response
+    assert "measured investment" in response
+    assert "Interest trend: interest signals outweigh hesitation signals (2 vs 1)" in response
+    assert "fit: promising but early" in response
+    assert "Avoid making the pace feel heavy." in response
+    assert "Keep rapport warm and invite lightly." in response
+    assert "Next move" in response
+    assert "Does she make time when invited concretely?" in response
+    assert "Other target" not in response
+    assert before_counts == after_counts
     assert llm.prompts == []
 
 
@@ -1672,6 +1775,7 @@ def test_runtime_help_lists_available_commands(conn):
         "/use",
         "/targets",
         "/profile",
+        "/status",
         "/timeline",
         "/feedback",
         "/undo",

@@ -14,8 +14,15 @@ from date_agent.agent.target_profile_output import validate_target_profile_outpu
 from date_agent.agent.user_profile_output import validate_user_profile_output
 from date_agent.db.repositories import DEFAULT_USER_PROFILE_ID, Repository
 from date_agent.db.transactions import MemoryTransaction
-from date_agent.domain.models import AdviceRecord, EvidenceItem, PendingAction, Target
+from date_agent.domain.models import (
+    AdviceRecord,
+    EvidenceItem,
+    PendingAction,
+    Target,
+    TargetProfile,
+)
 from date_agent.domain.models import UserProfile
+from date_agent.domain.stages import RelationshipStage
 from date_agent.llm.client import LlmClient
 
 
@@ -56,6 +63,8 @@ class AgentRuntime:
             return self._handle_target_list(telegram_user_id)
         if intent.name == "target_profile_query":
             return self._handle_target_profile(telegram_user_id)
+        if intent.name == "target_status_query":
+            return self._handle_target_status(telegram_user_id)
         if intent.name == "target_timeline":
             return self._handle_target_timeline(telegram_user_id)
         if intent.name == "user_profile_query":
@@ -193,6 +202,48 @@ class AgentRuntime:
         )
         return "\n".join(lines)
 
+    def _handle_target_status(self, telegram_user_id: int) -> str:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return "No active target. Use /new <alias> to create one, or /use <alias> to switch."
+
+        profile = self.repo.get_target_profile(active_target.id)
+        evidence_items = self._recent_evidence(active_target.id)
+        interaction_events = self.repo.list_recent_interaction_events_for_target(
+            active_target.id
+        )
+        insights = self.repo.list_recent_insights_for_target(active_target.id)
+        advice_records = self.repo.list_recent_advice_for_target(active_target.id)
+        lines = [
+            f"Status: {active_target.alias}",
+            f"Stage: {active_target.relationship_stage.value}",
+            (
+                "Evidence base: "
+                f"{len(evidence_items)} evidence item(s), "
+                f"{len(interaction_events)} event(s), "
+                f"{len(insights)} insight(s), "
+                f"{len(advice_records)} advice record(s)"
+            ),
+            "",
+            "Investment guidance: "
+            + self._investment_guidance(active_target, profile),
+            "Interest trend: " + self._interest_trend(profile),
+            "Match assessment: "
+            + (
+                self._format_collection(profile.match_assessment)
+                if profile.match_assessment
+                else "not enough evidence"
+            ),
+            f"Risk summary: {profile.risk_summary or 'not enough evidence'}",
+            (
+                "Current strategy: "
+                f"{active_target.current_strategy or 'not set'}"
+            ),
+            "Next move: " + self._next_status_move(active_target, profile),
+            "Uncertainty: " + self._status_uncertainty(profile),
+        ]
+        return "\n".join(lines)
+
     def _handle_target_timeline(self, telegram_user_id: int) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
@@ -317,6 +368,7 @@ class AgentRuntime:
                 "/use <alias> - switch active target",
                 "/targets - list targets",
                 "/profile - show active target profile",
+                "/status - show relationship state and investment guidance",
                 "/timeline - show active target timeline",
                 "/feedback <what happened> - update the latest advice outcome",
                 "Send a date preparation request - save an upcoming-date plan "
@@ -1053,6 +1105,85 @@ class AgentRuntime:
         if len(text) > 200:
             return f"{text[:197]}..."
         return text
+
+    def _investment_guidance(
+        self, target: Target, profile: TargetProfile
+    ) -> str:
+        interest_count = len(profile.interest_signals)
+        hesitation_count = len(profile.hesitation_signals)
+        stage = target.relationship_stage
+        if stage in {RelationshipStage.CLOSED, RelationshipStage.COOLING}:
+            return (
+                "low investment: stop pushing and wait for clearer mutual energy."
+            )
+        if stage in {RelationshipStage.CONFLICT, RelationshipStage.REPAIRING}:
+            return (
+                "repair first: reduce pressure, acknowledge impact, and do not "
+                "treat the conflict as a chance to escalate."
+            )
+        if interest_count < hesitation_count:
+            return (
+                "low investment: collect clearer signals before spending more "
+                "emotion, time, or money here."
+            )
+        if stage in {
+            RelationshipStage.WARMING,
+            RelationshipStage.FLIRTING,
+            RelationshipStage.INVITING,
+            RelationshipStage.DATED,
+        }:
+            return (
+                "measured investment: keep showing steady interest, but make "
+                "each next step low-pressure and evidence-based."
+            )
+        if stage == RelationshipStage.RELATIONSHIP:
+            return (
+                "relationship maintenance: focus on consistency, repair, and "
+                "shared expectations instead of chasing novelty."
+            )
+        return (
+            "observe first: the evidence is still thin, so keep the move small "
+            "and watch whether she invests back."
+        )
+
+    def _interest_trend(self, profile: TargetProfile) -> str:
+        interest_count = len(profile.interest_signals)
+        hesitation_count = len(profile.hesitation_signals)
+        counts = f"({interest_count} vs {hesitation_count})"
+        if interest_count > hesitation_count:
+            return f"interest signals outweigh hesitation signals {counts}"
+        if hesitation_count > interest_count:
+            return f"hesitation signals outweigh interest signals {counts}"
+        if interest_count == 0:
+            return "not enough evidence yet (0 vs 0)"
+        return f"mixed or balanced signals {counts}"
+
+    def _next_status_move(self, target: Target, profile: TargetProfile) -> str:
+        stage = target.relationship_stage
+        if stage in {RelationshipStage.CONFLICT, RelationshipStage.REPAIRING}:
+            return "Repair the tension before sending a playful or romantic move."
+        if stage in {RelationshipStage.CLOSED, RelationshipStage.COOLING}:
+            return "Pause and protect your attention unless she reopens contact."
+        if profile.hesitation_signals and not profile.interest_signals:
+            return "Ask one light, easy-to-answer question and avoid over-investing."
+        if stage in {
+            RelationshipStage.WARMING,
+            RelationshipStage.FLIRTING,
+            RelationshipStage.INVITING,
+            RelationshipStage.DATED,
+        }:
+            return (
+                "Offer one concrete, low-pressure step and watch whether she "
+                "invests back."
+            )
+        return "Add one concrete piece of context or try a small opening."
+
+    def _status_uncertainty(self, profile: TargetProfile) -> str:
+        if profile.open_questions:
+            return "Open question(s): " + self._format_collection(
+                profile.open_questions
+            )
+        return "Keep this provisional; update it when new evidence arrives."
 
     def _target_event_summary(self, output: AgentOutput, fallback: str) -> str:
         for fact in output.facts:

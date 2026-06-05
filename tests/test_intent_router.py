@@ -62,6 +62,14 @@ def test_routes_target_profile_query_command():
     assert intent.name == "target_profile_query"
 
 
+def test_routes_target_status_query_command():
+    router = IntentRouter()
+
+    intent = router.route("/status")
+
+    assert intent.name == "target_status_query"
+
+
 def test_routes_undo_command():
     router = IntentRouter()
 
@@ -168,6 +176,7 @@ def test_use_target_command_requires_alias(text):
         "/useful",
         "/meow",
         "/profiled",
+        "/status2",
         "/feedbacked",
         "/targets2",
     ],

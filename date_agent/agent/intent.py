@@ -33,6 +33,8 @@ class IntentRouter:
             return Intent("user_profile_query")
         if _matches_command(text, "/profile"):
             return Intent("target_profile_query")
+        if _matches_command(text, "/status"):
+            return Intent("target_status_query")
         if _matches_command(text, "/timeline"):
             return Intent("target_timeline")
         if _matches_command(text, "/help"):

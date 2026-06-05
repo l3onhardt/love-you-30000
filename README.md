@@ -16,8 +16,8 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
 - Local SQLite database and local evidence storage schema.
 - `/new <alias>` to create and activate a target.
 - `/use <alias>` to switch active targets.
-- `/targets`, `/profile`, `/timeline`, `/undo`, and `/help` for target archive
-  management.
+- `/targets`, `/profile`, `/status`, `/timeline`, `/undo`, and `/help` for
+  target archive management.
 - `/me` for user onboarding: stores a natural self-introduction, extracts a
   structured user profile, keeps the raw intro as evidence, and uses the profile
   in later advice prompts.
@@ -55,6 +55,9 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
 - `/profile` and later advice prompts include long-term target relationship
   state from the structured profile: relationship context, preferences, match
   assessment, risk summary, open questions, and current strategy.
+- `/status` gives a read-only relationship-state view for the active target:
+  stage, evidence base, investment guidance, interest trend, match assessment,
+  risk summary, current strategy, next move, and uncertainty.
 - Structured target-profile extraction can update the target's relationship
   stage with a bounded enum such as `warming`, `dated`, `conflict`, or
   `repairing`; `/targets` and `/profile` show that stage, and `/undo` can
@@ -109,10 +112,12 @@ She replied: "haha, you are kind of funny." How should I answer?
 7. Send `/new target-b`, add different context, then switch with `/use target-a`.
 8. Send another advice request for target A. The prompt and advice for target A
    should not include target B's history.
-9. Send `/targets`, `/profile`, and `/timeline` to inspect stored target context.
+9. Send `/targets`, `/profile`, `/status`, and `/timeline` to inspect stored target context.
    `/profile` includes the structured target profile after the first active
    target message, including relationship context, preferences, match
    assessment, risks, open questions, and current strategy when available.
+   `/status` summarizes whether to observe, invest lightly, repair, or pause
+   using the active target's stored evidence and profile only.
 10. Send a Telegram photo or image document, such as a chat screenshot, while
     target A is active. `/timeline` should show the attachment evidence entry;
     when vision extraction succeeds, the timeline includes the visible text and
@@ -204,6 +209,9 @@ The app currently uses the real OpenAI-compatible client:
   in `/profile` and injected into later advice prompts. This is still a
   lightweight evidence-grounded summary, not a mature compatibility scoring
   engine or psychological assessment.
+- `/status` is a deterministic read-only summary, not a model-generated
+  compatibility score. It should be treated as a practical checkpoint rather
+  than a definitive relationship verdict.
 - Relationship-stage updates are bounded to a small enum and happen through
   structured target-profile extraction. They are useful for state tracking, but
   remain evidence-limited and should not be treated as a definitive relationship
@@ -228,7 +236,7 @@ The app currently uses the real OpenAI-compatible client:
 - User voice samples are collected from `/me` input and `/feedback` learning.
   This is still lightweight list-based voice memory, not a full style-learning
   or voice-imitation algorithm.
-- `/new`, `/use`, `/targets`, `/profile`, `/timeline`, `/undo`, `/help`, and
+- `/new`, `/use`, `/targets`, `/profile`, `/status`, `/timeline`, `/undo`, `/help`, and
   `/start` have dedicated runtime behavior. `/me` has dedicated basic profile
   behavior. Text advice/evidence works after an active target is selected.
 - `/feedback` updates the latest advice outcome fields and lightweight voice

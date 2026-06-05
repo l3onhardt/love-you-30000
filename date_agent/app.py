@@ -39,6 +39,7 @@ def build_application(config: Config) -> Application:
                 "targets",
                 "me",
                 "profile",
+                "status",
                 "timeline",
                 "feedback",
                 "undo",
