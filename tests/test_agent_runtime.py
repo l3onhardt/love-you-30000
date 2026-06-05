@@ -4323,6 +4323,90 @@ def test_runtime_status_shows_offline_scene_context_for_real_life_target(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_status_shows_latest_offline_review_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They just had an offline coffee meeting.",
+            relationship_context={
+                "how_met": "coworkers",
+                "channel": "offline",
+                "last_meeting": "coffee after work",
+                "solo_interaction": "yes",
+                "her_initiative": "asked a few follow-up questions",
+            },
+            interest_signals=["asked follow-up questions during coffee"],
+            risk_summary="Still early; do not over-read one meeting.",
+            current_strategy="Send one calm follow-up.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    older = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content="Older review should not be the status headline.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Older coffee review.",
+        evidence_ids=[older.id],
+        event_time=1.0,
+    )
+    latest = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content=(
+            "今天下班后单独喝咖啡一小时，她主动问我周末安排，"
+            "分别时说下次可以再约。"
+        ),
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Coffee stayed warm; she asked about the weekend and mentioned next time.",
+        evidence_ids=[latest.id],
+        event_time=2.0,
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "最近线下互动" in response
+    assert (
+        "最近复盘：Coffee stayed warm; she asked about the weekend and mentioned next time."
+        in response
+    )
+    assert "原始记录：今天下班后单独喝咖啡一小时" in response
+    assert "Older review should not be the status headline." not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_status_warns_when_public_profile_evidence_lacks_direct_interaction(
     conn,
 ):

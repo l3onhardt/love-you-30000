@@ -828,6 +828,12 @@ class AgentRuntime:
                 advice_records=advice_records,
             ),
         )
+        offline_review_lines = self._status_recent_offline_review_lines(
+            interaction_events
+        )
+        if offline_review_lines:
+            lines.extend(["", "最近线下互动"])
+            self._append_list(lines, offline_review_lines)
         evidence_weight_lines = self._status_evidence_weight_lines(
             evidence_items=evidence_items,
             interaction_events=interaction_events,
@@ -3928,6 +3934,41 @@ class AgentRuntime:
             advice = advice_records[0]
             anchors.append(f"建议：{self._compact_text(advice.strategy)}")
         return anchors
+
+    def _status_recent_offline_review_lines(
+        self,
+        interaction_events: list[InteractionEvent],
+    ) -> list[str]:
+        event = next(
+            (
+                item
+                for item in interaction_events
+                if item.event_type == "date_review"
+            ),
+            None,
+        )
+        if event is None:
+            return []
+
+        lines = ["最近复盘：" + self._compact_text(event.summary)]
+        evidence = self._first_event_evidence(event)
+        if evidence is not None:
+            evidence_text = evidence.raw_content or evidence.caption or ""
+            if evidence_text.strip():
+                lines.append("原始记录：" + self._compact_text(evidence_text))
+        lines.append("复盘提醒：这是真实线下互动证据，但仍不要把单次见面当成长期结论。")
+        return lines
+
+    def _first_event_evidence(
+        self,
+        event: InteractionEvent,
+    ) -> EvidenceItem | None:
+        if not event.evidence_ids:
+            return None
+        try:
+            return self.repo.get_evidence(event.evidence_ids[0])
+        except KeyError:
+            return None
 
     def _status_evidence_weight_lines(
         self,
