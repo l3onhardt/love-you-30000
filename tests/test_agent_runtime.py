@@ -320,6 +320,36 @@ def test_runtime_generates_advice_for_active_target(conn):
     assert "target-a" in llm.prompts[0]
 
 
+def test_runtime_advice_response_shows_user_advantage_grounding(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29 and live in Shenzhen.",
+        structured_profile=user_profile_payload(
+            strengths=["steady", "good listener"],
+            boundaries=["no fake wealth or status"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            boundaries_and_taboo=["avoid pressure", "do not over-read slow replies"]
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="她回：哈哈")
+
+    assert "本轮立足点" in response
+    assert "可用优势：steady; good listener" in response
+    assert "你的边界：no fake wealth or status" in response
+    assert "要避开的边界/雷区：avoid pressure; do not over-read slow replies" in response
+    assert "推荐发法" in response
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_guards_deep_judgment_when_profiles_are_thin(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

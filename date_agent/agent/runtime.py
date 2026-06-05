@@ -1029,7 +1029,10 @@ class AgentRuntime:
         except Exception:
             raise
 
-        return self._format_response(output)
+        return self._format_response(
+            output,
+            grounding_lines=self._advice_grounding_lines(active_target),
+        )
 
     def _handle_date_prepare(self, *, telegram_user_id: int, text: str) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
@@ -3264,8 +3267,47 @@ Rules:
             ]
         )
 
-    def _format_response(self, output: AgentOutput) -> str:
+    def _advice_grounding_lines(self, target: Target) -> list[str]:
         lines: list[str] = []
+        user_profile = self.repo.get_user_profile()
+        if user_profile is not None:
+            if user_profile.strengths:
+                lines.append(
+                    "可用优势：" + self._format_collection(user_profile.strengths)
+                )
+            if user_profile.communication_style:
+                lines.append(
+                    "保留语气："
+                    + self._format_collection(user_profile.communication_style)
+                )
+            if user_profile.constraints:
+                lines.append(
+                    "现实限制：" + self._format_collection(user_profile.constraints)
+                )
+            if user_profile.boundaries:
+                lines.append(
+                    "你的边界：" + self._format_collection(user_profile.boundaries)
+                )
+
+        target_profile = self.repo.get_target_profile(target.id)
+        if target_profile.boundaries_and_taboo:
+            lines.append(
+                "要避开的边界/雷区："
+                + self._format_collection(target_profile.boundaries_and_taboo)
+            )
+        return lines
+
+    def _format_response(
+        self,
+        output: AgentOutput,
+        *,
+        grounding_lines: list[str] | None = None,
+    ) -> str:
+        lines: list[str] = []
+        if grounding_lines:
+            lines.append("本轮立足点")
+            self._append_list(lines, grounding_lines)
+            lines.append("")
         lines.append("事实")
         self._append_list(lines, [fact.text for fact in output.facts])
 
