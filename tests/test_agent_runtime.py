@@ -526,6 +526,10 @@ def test_runtime_deep_guard_catches_short_fit_question(conn):
         "她是不是捞女？",
         "她是不是很拜金？",
         "她是不是图我钱？",
+        "她是不是在利用我？",
+        "她是不是套路我？",
+        "她是不是在玩我？",
+        "她是不是骗我？",
     ],
 )
 def test_runtime_guards_high_risk_attribution_when_profiles_are_thin(conn, text):
@@ -562,7 +566,7 @@ def test_runtime_guards_high_risk_attribution_when_profiles_are_thin(conn, text)
     }
     assert "上下文成熟度提醒" in response
     assert "高风险归因提醒" in response
-    assert "先不要把冷淡、模糊回应或金钱相关话题直接解释成吊着、养鱼、备胎、拜金或骗钱" in response
+    assert "先不要把冷淡、模糊回应、金钱相关话题或节奏不一致直接解释成吊着、养鱼、备胎、拜金、骗钱、利用或套路" in response
     assert "对象信息缺口" in response
     assert "你的画像缺口" in response
     assert before_counts == after_counts
@@ -598,6 +602,23 @@ def test_runtime_money_attribution_with_reply_request_still_generates_advice(con
     response = runtime.handle_text(
         telegram_user_id=123,
         text="她问我收入，我有点担心她图钱，我怎么回",
+    )
+
+    assert "推荐发法" in response
+    assert "上下文成熟度提醒" not in response
+    assert len(llm.prompts) == 1
+
+
+def test_runtime_exploitation_attribution_with_reply_request_still_generates_advice(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近很忙，我有点担心她在套路我，我怎么回",
     )
 
     assert "推荐发法" in response
