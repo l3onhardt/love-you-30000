@@ -4202,8 +4202,6 @@ class AgentRuntime:
             for evidence in evidence_items
             if self._is_user_side_context_evidence(evidence)
         )
-        if user_side_count == 0:
-            return []
         direct_count = sum(
             1
             for evidence in evidence_items
@@ -4215,6 +4213,8 @@ class AgentRuntime:
             for evidence in evidence_items
             if self._is_public_profile_evidence(evidence)
         )
+        if user_side_count == 0 and public_count == 0:
+            return []
 
         lines = [
             f"用户求助/主观判断：{user_side_count} 条",
@@ -4225,6 +4225,10 @@ class AgentRuntime:
         lines.append(
             "提醒：不要把你的焦虑、猜测或求助当成她的投入；它们只说明你需要策略或补证据。"
         )
+        if public_count:
+            lines.append(
+                "公开资料只适合找话题和避雷，不能替代她对你的实际投入。"
+            )
         return lines
 
     def _evidence_type_summary(self, target_id: str) -> str | None:
