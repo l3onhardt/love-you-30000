@@ -439,49 +439,49 @@ class AgentRuntime:
     def _handle_target_profile(self, telegram_user_id: int) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
-            return "No active target. Use /new <alias> to create one, or /use <alias> to switch."
+            return "还没有当前对象。你可以用 /new <代号> 建档，或用 /use <代号> 切换。"
 
         insights = self.repo.list_recent_insights_for_target(active_target.id)
         profile = self.repo.get_target_profile(active_target.id)
         lines = [
-            f"Profile: {active_target.alias}",
-            f"Source: {active_target.source or 'unknown'}",
-            f"Stage: {active_target.relationship_stage.value}",
-            f"Current strategy: {active_target.current_strategy or 'not set'}",
+            f"对象档案：{active_target.alias}",
+            f"来源：{active_target.source or '未知'}",
+            f"阶段：{active_target.relationship_stage.value}",
+            f"当前策略：{active_target.current_strategy or '暂未设置'}",
             "",
-            "Structured profile",
-            profile.summary or "not set",
-            f"Relationship context: {self._format_collection(profile.relationship_context) if profile.relationship_context else 'not set'}",
-            f"Communication style: {self._format_collection(profile.communication_style) if profile.communication_style else 'not set'}",
-            f"Interest signals: {self._format_collection(profile.interest_signals) if profile.interest_signals else 'not set'}",
-            f"Hesitation signals: {self._format_collection(profile.hesitation_signals) if profile.hesitation_signals else 'not set'}",
-            f"Preferences: {self._format_collection(profile.preferences) if profile.preferences else 'not set'}",
-            f"Boundaries and taboo: {self._format_collection(profile.boundaries_and_taboo) if profile.boundaries_and_taboo else 'not set'}",
-            f"Match assessment: {self._format_collection(profile.match_assessment) if profile.match_assessment else 'not set'}",
-            f"Risk summary: {profile.risk_summary or 'not set'}",
-            f"Open questions: {self._format_collection(profile.open_questions) if profile.open_questions else 'not set'}",
+            "结构化画像",
+            profile.summary or "暂未设置",
+            f"关系背景：{self._format_collection(profile.relationship_context) if profile.relationship_context else '暂未设置'}",
+            f"沟通风格：{self._format_collection(profile.communication_style) if profile.communication_style else '暂未设置'}",
+            f"兴趣信号：{self._format_collection(profile.interest_signals) if profile.interest_signals else '暂未设置'}",
+            f"犹豫信号：{self._format_collection(profile.hesitation_signals) if profile.hesitation_signals else '暂未设置'}",
+            f"偏好：{self._format_collection(profile.preferences) if profile.preferences else '暂未设置'}",
+            f"边界与雷区：{self._format_collection(profile.boundaries_and_taboo) if profile.boundaries_and_taboo else '暂未设置'}",
+            f"匹配评估：{self._format_collection(profile.match_assessment) if profile.match_assessment else '暂未设置'}",
+            f"风险摘要：{profile.risk_summary or '暂未设置'}",
+            f"待确认问题：{self._format_collection(profile.open_questions) if profile.open_questions else '暂未设置'}",
             "",
-            "Profile maturity",
+            "档案成熟度",
         ]
         self._append_list(
             lines,
             self._target_profile_maturity_lines(active_target, profile),
         )
-        lines.extend(["", "Context gaps"])
+        lines.extend(["", "还缺的背景"])
         self._append_list(
             lines,
-            self._target_profile_context_gap_lines(active_target, profile),
+            self._target_profile_display_context_gap_lines(active_target, profile),
         )
         lines.extend(
             [
                 "",
-                "Recent insights",
+                "近期判断",
             ]
         )
         self._append_list(
             lines,
             [
-                f"{insight.claim} (confidence {insight.confidence:.2f})"
+                f"{insight.claim}（信心 {insight.confidence:.2f}）"
                 for insight in insights
             ],
         )
@@ -1393,16 +1393,19 @@ class AgentRuntime:
         else:
             level = "ready for strategy"
 
-        lines = [f"level: {level}"]
+        display_level = {
+            "thin": "信息很薄",
+            "partial": "部分可用",
+            "ready for strategy": "可用于策略",
+        }[level]
+        lines = [f"成熟度：{display_level}"]
         if missing_fields:
             lines.append(
-                "depth_guardrail: not ready for deep compatibility, "
-                "hidden-taboo, or long-term fit judgments yet"
+                "深度判断提醒：现在还不适合做长期匹配、隐藏雷区或深度画像判断"
             )
         else:
             lines.append(
-                "depth_guardrail: baseline is usable, but keep deeper judgments "
-                "evidence-grounded and update after new events"
+                "深度判断提醒：基础背景可用，但长期判断仍要跟着新证据更新"
             )
         return lines
 
@@ -1421,6 +1424,20 @@ class AgentRuntime:
             )
             for field in missing_fields
             if field in TARGET_PROFILE_BASELINE_FIELD_PROMPTS
+        ]
+
+    def _target_profile_display_context_gap_lines(
+        self,
+        target: Target,
+        profile: TargetProfile,
+    ) -> list[str]:
+        missing_fields = self._target_profile_missing_baseline_fields(
+            self._target_profile_dict(target, profile)
+        )
+        return [
+            TARGET_PROFILE_BASELINE_FIELD_DISPLAY_PROMPTS[field].removeprefix("- ")
+            for field in missing_fields
+            if field in TARGET_PROFILE_BASELINE_FIELD_DISPLAY_PROMPTS
         ]
 
     def _has_current_status(self, relationship_context: dict[str, object]) -> bool:

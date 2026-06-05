@@ -2428,7 +2428,7 @@ def test_runtime_profile_requires_active_target(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/profile")
 
-    assert "No active target" in response
+    assert "还没有当前对象" in response
     assert "/new" in response
     assert llm.prompts == []
 
@@ -2466,11 +2466,16 @@ def test_runtime_profile_shows_active_target_summary_and_recent_insights(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/profile")
 
+    assert "对象档案：target-a" in response
+    assert "来源：telegram" in response
+    assert "阶段：unknown" in response
+    assert "当前策略：暂未设置" in response
+    assert "近期判断" in response
     assert "target-a" in response
     assert "telegram" in response
     assert "unknown" in response
     assert "She left the scheduling window open." in response
-    assert "0.72" in response
+    assert "信心 0.72" in response
     assert llm.prompts == []
 
 
@@ -2487,6 +2492,16 @@ def test_runtime_profile_shows_structured_target_profile(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/profile")
 
+    assert "结构化画像" in response
+    assert "关系背景：" in response
+    assert "沟通风格：" in response
+    assert "兴趣信号：" in response
+    assert "犹豫信号：" in response
+    assert "偏好：" in response
+    assert "边界与雷区：" in response
+    assert "匹配评估：" in response
+    assert "风险摘要：" in response
+    assert "待确认问题：" in response
     assert "She replies warmly but slowly." in response
     assert "how_met: social media" in response
     assert "replied with humor" in response
@@ -2532,27 +2547,15 @@ def test_runtime_profile_shows_maturity_and_context_gaps_for_thin_target(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/profile")
 
-    assert "Profile maturity" in response
-    assert "level: thin" in response
-    assert (
-        "depth_guardrail: not ready for deep compatibility, hidden-taboo, "
-        "or long-term fit judgments yet" in response
-    )
-    assert "Context gaps" in response
-    assert "how_met: how you met her, beyond just the app or channel" in response
-    assert (
-        "what_happened_so_far: what has happened so far, even if that means "
-        "no direct chat yet" in response
-    )
-    assert (
-        "known_interests: what you know about her interests or visible profile clues"
-        in response
-    )
-    assert (
-        "boundaries_or_sensitive_context: any boundaries, taboo topics, or "
-        "sensitive context; or say there is none" in response
-    )
-    assert "desired_next_step: what you want the next step to be" in response
+    assert "档案成熟度" in response
+    assert "成熟度：信息很薄" in response
+    assert "深度判断提醒：现在还不适合做长期匹配、隐藏雷区或深度画像判断" in response
+    assert "还缺的背景" in response
+    assert "你们怎么认识的" in response
+    assert "到目前发生了什么" in response
+    assert "兴趣或主页线索" in response
+    assert "边界、雷区或敏感背景" in response
+    assert "你希望下一步做什么" in response
     assert "Other target" not in response
     assert llm.prompts == []
 
