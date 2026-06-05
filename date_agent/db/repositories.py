@@ -775,12 +775,14 @@ class Repository:
         strategy_adjustment = self._clean_optional_str(
             feedback.get("target_strategy_adjustment")
         )
+        interest_delta = self._clean_optional_str(feedback.get("target_interest_delta"))
         voice_notes = self._clean_str_list(feedback.get("voice_notes"))
         voice_sample = self._clean_optional_str(feedback.get("user_voice_sample"))
 
         profile_created = False
         profile_updated = False
         profile_evidence_id: int | None = None
+        target_profile_updated = False
         target_updated = False
 
         try:
@@ -829,6 +831,14 @@ class Repository:
                 )
                 profile_updated = True
 
+            if self._apply_feedback_target_signal(
+                target_id=target_id,
+                interest_delta=interest_delta,
+                outcome_summary=outcome_summary,
+                now=now,
+            ):
+                target_profile_updated = True
+
             if commit:
                 self.conn.commit()
         except Exception:
@@ -841,6 +851,7 @@ class Repository:
             user_profile_created=profile_created,
             user_profile_updated=profile_updated,
             user_profile_evidence_id=profile_evidence_id,
+            target_profile_updated=target_profile_updated,
             target_updated=target_updated,
         )
 
@@ -1318,6 +1329,50 @@ class Repository:
     def _append_unique(self, items: list[str], value: str) -> None:
         if value not in items:
             items.append(value)
+
+    def _apply_feedback_target_signal(
+        self,
+        *,
+        target_id: str,
+        interest_delta: str | None,
+        outcome_summary: str | None,
+        now: float,
+    ) -> bool:
+        if interest_delta not in {"increased", "decreased"}:
+            return False
+        if outcome_summary is None:
+            return False
+
+        profile = self.get_target_profile(target_id)
+        interest_signals = self._coerce_str_list(profile.interest_signals)
+        hesitation_signals = self._coerce_str_list(profile.hesitation_signals)
+        if interest_delta == "increased":
+            self._append_unique(
+                interest_signals,
+                f"Feedback outcome increased interest: {outcome_summary}",
+            )
+        else:
+            self._append_unique(
+                hesitation_signals,
+                f"Feedback outcome decreased interest: {outcome_summary}",
+            )
+
+        self.conn.execute(
+            """
+            UPDATE target_profile
+            SET interest_signals_json = ?,
+                hesitation_signals_json = ?,
+                updated_at = ?
+            WHERE target_id = ?
+            """,
+            (
+                json.dumps(interest_signals),
+                json.dumps(hesitation_signals),
+                now,
+                target_id,
+            ),
+        )
+        return True
 
     def _feedback_learning_raw_content(
         self,

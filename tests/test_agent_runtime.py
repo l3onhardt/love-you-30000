@@ -1270,6 +1270,9 @@ def test_runtime_undo_reverts_latest_feedback_learning(conn):
         telegram_user_id=123,
         text="/feedback I sent natural. She laughed. That line felt like me.",
     )
+    assert repo.get_target_profile(target.id).interest_signals == [
+        "Feedback outcome increased interest: She replied with a laugh and kept the thread open."
+    ]
 
     response = runtime.handle_text(telegram_user_id=123, text="/undo")
 
@@ -1289,6 +1292,9 @@ def test_runtime_undo_reverts_latest_feedback_learning(conn):
         "outcome_evidence_id": None,
     }
     assert repo.get_user_profile() is None
+    reverted_profile = repo.get_target_profile(target.id)
+    assert reverted_profile.interest_signals == []
+    assert reverted_profile.hesitation_signals == []
     assert repo.get_target(target.id).current_strategy is None
     assert [
         item.source_type for item in repo.list_evidence_for_target(target.id)

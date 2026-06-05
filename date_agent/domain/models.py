@@ -111,6 +111,7 @@ class FeedbackApplyResult:
     user_profile_created: bool
     user_profile_updated: bool
     user_profile_evidence_id: int | None
+    target_profile_updated: bool
     target_updated: bool
 
 

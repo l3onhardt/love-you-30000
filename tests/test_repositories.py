@@ -336,6 +336,11 @@ def test_apply_feedback_updates_latest_advice_and_user_voice(conn):
         "outcome_evidence_id": feedback.id,
     }
     assert repo.get_target(target.id).current_strategy == "Keep the next reply light."
+    target_profile = repo.get_target_profile(target.id)
+    assert target_profile.interest_signals == [
+        "Feedback outcome increased interest: She replied with a laugh."
+    ]
+    assert target_profile.hesitation_signals == []
     profile = repo.get_user_profile()
     assert profile is not None
     assert profile.voice_samples == ["That line felt like me."]

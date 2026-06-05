@@ -1242,6 +1242,11 @@ class AgentRuntime:
                 if feedback.target_strategy_adjustment is not None
                 else None
             )
+            target_profile_snapshot = (
+                self.repo.get_target_profile_snapshot(active_target.id)
+                if feedback.target_interest_delta in {"increased", "decreased"}
+                else None
+            )
             user_profile_snapshot = self.repo.get_user_profile_snapshot()
             feedback_evidence = self.repo.add_evidence(
                 target_id=active_target.id,
@@ -1279,6 +1284,15 @@ class AgentRuntime:
                     "targets",
                     active_target.id,
                     target_snapshot,
+                )
+            if (
+                apply_result.target_profile_updated
+                and target_profile_snapshot is not None
+            ):
+                transaction.record_updated(
+                    "target_profile",
+                    active_target.id,
+                    target_profile_snapshot,
                 )
 
         return self._format_feedback_response(feedback)

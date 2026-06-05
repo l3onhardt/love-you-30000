@@ -49,7 +49,8 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
   closes the clarification when extraction succeeds.
 - `/feedback` for outcome learning after you try a suggested draft: updates the
   latest advice record, stores target-scoped feedback evidence, learns user
-  voice notes, and can adjust the active target strategy.
+  voice notes, can adjust the active target strategy, and turns clear interest
+  increases/decreases into target-profile signals.
 - Feedback voice learning is used in later advice prompts even when the user has
   not completed full `/me` onboarding, while still forbidding invented identity,
   strengths, status, lifestyle, or constraints.
@@ -318,6 +319,10 @@ The app currently uses the real OpenAI-compatible client:
   not infer long-term compatibility from a single feedback item. If full `/me`
   onboarding is missing, feedback voice learning can steer draft style, but it
   cannot replace a grounded user profile.
+- Feedback interest deltas can append conservative interest or hesitation
+  signals to the active target profile. These signals are undoable and should be
+  treated as one piece of evidence, not a definitive change in relationship
+  status.
 - Unsafe-strategy handling now has a basic deterministic policy layer before
   advice memory writes. It is still a keyword/rule-based guardrail, not a full
   safety classifier, and should be expanded before wider use.
