@@ -5038,6 +5038,8 @@ class AgentRuntime:
             return None
         if evidence_weight_lines[0] == "公开资料线索较多，但直接互动证据还少。":
             return "公开多/直聊少"
+        if evidence_weight_lines[0].startswith("已经有她对你本人的直接回应"):
+            return "直聊优先"
         return None
 
     def _status_evidence_type_lines(
