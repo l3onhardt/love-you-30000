@@ -527,6 +527,11 @@ def test_runtime_deep_judgment_with_mature_profiles_is_read_only_report(conn):
         "Self-control reminder: because your risk is over-explains and her "
         "sensitive boundary is avoid workplace gossip and pressure"
     ) in response
+    assert "自我克制提醒：这段关系里你最该控制的是 over-explains" in response
+    assert (
+        "因为她的敏感边界是 avoid workplace gossip and pressure"
+        in response
+    )
     assert "Evidence anchors" in response
     assert "event: date_review: Coffee break stayed warm and low pressure." in response
     assert (

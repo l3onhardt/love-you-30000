@@ -410,7 +410,7 @@ class AgentRuntime:
                 profile,
             )
             if self_control_reminder:
-                lines.extend(["", self_control_reminder])
+                lines.extend(["", *self_control_reminder])
 
         lines.extend(["", "Evidence anchors"])
         self._append_list(
@@ -1997,22 +1997,30 @@ class AgentRuntime:
         self,
         user_profile: UserProfile,
         target_profile: TargetProfile,
-    ) -> str | None:
+    ) -> list[str]:
         user_risks = self._coerce_list(user_profile.weaknesses)
         if not user_risks:
             user_risks = self._coerce_list(user_profile.personality_patterns)
         target_boundaries = self._coerce_list(target_profile.boundaries_and_taboo)
         if not user_risks or not target_boundaries:
-            return None
+            return []
 
         user_risk = str(user_risks[0])
         target_boundary = str(target_boundaries[0])
-        return (
-            "Self-control reminder: "
-            f"because your risk is {user_risk} and her sensitive boundary is "
-            f"{target_boundary}, keep the next move brief, low-pressure, and "
-            "evidence-based."
-        )
+        return [
+            (
+                "自我克制提醒："
+                f"这段关系里你最该控制的是 {user_risk}；"
+                f"因为她的敏感边界是 {target_boundary}，"
+                "下一步保持简短、低压力、基于证据。"
+            ),
+            (
+                "Self-control reminder: "
+                f"because your risk is {user_risk} and her sensitive boundary is "
+                f"{target_boundary}, keep the next move brief, low-pressure, and "
+                "evidence-based."
+            ),
+        ]
 
     def _deep_report_next_observation(self, profile: TargetProfile) -> str:
         open_questions = [
