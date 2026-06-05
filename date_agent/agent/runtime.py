@@ -802,6 +802,10 @@ class AgentRuntime:
             )
             if evidence_marker is not None:
                 parts.append(f"证据：{evidence_marker}")
+            evidence_type_marker = self._target_list_evidence_type_marker(
+                target.id,
+                interaction_events,
+            )
             if self._target_memory_summary(target.id):
                 parts.append("记忆：有摘要")
             latest_advice = self.repo.get_latest_advice_for_target(target.id)
@@ -812,6 +816,8 @@ class AgentRuntime:
             )
             if recent_feedback_risk is not None:
                 parts.append(f"自控：{recent_feedback_risk}")
+            if evidence_type_marker is not None:
+                parts.append(f"层：{evidence_type_marker}")
             lines.append(
                 " | ".join(parts)
             )
@@ -5041,6 +5047,39 @@ class AgentRuntime:
         if evidence_weight_lines[0].startswith("已经有她对你本人的直接回应"):
             return "直聊优先"
         return None
+
+    def _target_list_evidence_type_marker(
+        self,
+        target_id: str,
+        interaction_events: list[InteractionEvent],
+    ) -> str | None:
+        evidence_items = self._recent_evidence(target_id)
+        has_direct = any(
+            self._is_direct_interaction_evidence(evidence)
+            and not self._is_user_side_context_evidence(evidence)
+            for evidence in evidence_items
+        ) or any(
+            self._is_direct_interaction_event(event)
+            for event in interaction_events
+        )
+        has_public = any(
+            self._is_public_profile_evidence(evidence)
+            for evidence in evidence_items
+        )
+        has_user_side = any(
+            self._is_user_side_context_evidence(evidence)
+            for evidence in evidence_items
+        )
+        labels: list[str] = []
+        if has_direct:
+            labels.append("直聊")
+        if has_public:
+            labels.append("公开")
+        if has_user_side:
+            labels.append("主观")
+        if not labels:
+            return None
+        return "/".join(labels)
 
     def _status_evidence_type_lines(
         self,
