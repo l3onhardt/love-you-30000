@@ -5287,6 +5287,26 @@ def test_runtime_me_saves_profile_intro_and_records_transaction(conn):
     assert '<self_intro ref="self_intro">' in llm.user_profile_prompts[0]
 
 
+def test_runtime_user_profile_prompt_extracts_strengths_from_concrete_facts(conn):
+    runtime, llm = _runtime(conn, user_profile_overrides={})
+    intro = (
+        "别人经常夸我靠谱，我健身坚持了两年，"
+        "朋友聚会时我一般负责协调时间和照顾大家情绪。"
+    )
+
+    runtime.handle_text(telegram_user_id=123, text=f"/me {intro}")
+
+    assert len(llm.user_profile_prompts) == 1
+    prompt = llm.user_profile_prompts[0]
+    assert "If the user provides concrete strength evidence" in prompt
+    assert "compliments" in prompt
+    assert "stable achievements" in prompt
+    assert "usual role with friends or coworkers" in prompt
+    assert "extract cautious strengths" in prompt
+    assert "Do not invent identity, wealth, job, education, relationship experience, or personality traits" in prompt
+    assert intro in prompt
+
+
 def test_runtime_me_opens_clarification_for_missing_profile_fields(conn):
     repo = Repository(conn)
     runtime, _llm = _runtime(

@@ -3898,6 +3898,8 @@ Rules:
 - Use only the text inside <self_intro ref="self_intro">.
 - Do not invent identity, wealth, job, education, relationship experience, or personality traits.
 - Separate explicit facts from cautious low-risk summaries.
+- If the user provides concrete strength evidence, such as compliments, stable achievements, or their usual role with friends or coworkers, extract cautious strengths from those facts.
+- Keep inferred strengths modest and evidence-shaped, e.g. "reliable from repeated compliments" or "consistent from sustained fitness habit"; do not turn one fact into a broad personality claim.
 - Keep missing important fields in missing_fields.
 - evidence_refs must be exactly ["self_intro"].
 - Return only valid JSON with these fields:

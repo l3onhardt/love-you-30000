@@ -116,8 +116,9 @@ python -m date_agent --config config.yaml
 - If the user says they do not know their strengths or feels they have no charm,
   `/me` adds a strength-discovery prompt that asks for concrete facts such as
   past compliments, stable achievements, and the user's usual role with friends
-  or coworkers, so the agent can extract real advantages instead of inventing a
-  persona.
+  or coworkers. The user-profile extraction prompt can then turn those facts
+  into modest, evidence-shaped strengths, while still forbidding invented
+  identity, status, lifestyle, or broad personality claims.
 - `/feedback` for outcome learning after you try a suggested draft: updates the
   latest advice record, stores target-scoped feedback evidence, learns user
   voice notes, can adjust the active target strategy, and turns clear interest
@@ -392,8 +393,10 @@ The app currently uses the real OpenAI-compatible client:
   runs structured user-profile extraction. It now has a basic missing-field
   follow-up loop with field-specific "why this matters" reminders and a natural
   one-paragraph example. It can also guide users who do not know their strengths
-  by asking for concrete facts first, but it is not yet a full adaptive
-  questionnaire or personality assessment workflow.
+  by asking for concrete facts first, then instructing extraction to turn
+  compliments, stable achievements, or social-role facts into cautious strengths.
+  It is not yet a full adaptive questionnaire or personality assessment
+  workflow.
 - Advice facts are persisted into `extracted_facts_json` on the evidence item
   they reference, and `/undo` can restore facts added to existing timeline
   evidence. Later prompts can reuse those facts through the target timeline.
