@@ -3292,6 +3292,7 @@ class AgentRuntime:
         vision_context = None
         caption_context = None
         caption_profile_task = None
+        memory_receipt_lines = None
         if vision_output is not None:
             vision_context = self._attachment_vision_context(vision_output)
             if vision_output.source_kind == "chat_screenshot":
@@ -3466,6 +3467,13 @@ class AgentRuntime:
                     transaction,
                     write_result,
                 )
+                memory_receipt_lines = self._advice_memory_receipt_lines(
+                    target=active_target,
+                    evidence_count=1,
+                    advice_count=1,
+                    insight_count=len(write_result.insight_ids),
+                    pending_feedback=advice_output.memory_patch.pending_feedback,
+                )
             if target_profile_update is not None:
                 target_profile_snapshot = self.repo.get_target_profile_snapshot(
                     active_target.id
@@ -3529,6 +3537,7 @@ class AgentRuntime:
             self._format_response(
                 advice_output,
                 grounding_lines=self._advice_grounding_lines(active_target),
+                memory_receipt_lines=memory_receipt_lines,
             )
         )
         return "\n\n".join(response_parts)

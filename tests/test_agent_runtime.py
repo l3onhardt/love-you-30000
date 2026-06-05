@@ -3137,6 +3137,7 @@ def test_runtime_attachment_vision_generates_advice_from_screenshot(conn, tmp_pa
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
     target = repo.create_target(alias="target-a", source="telegram")
+    repo.create_target(alias="target-b", source="telegram")
     repo.set_active_target(123, target.id)
     local_path = tmp_path / "chat.jpg"
     local_path.write_bytes(b"fake image bytes")
@@ -3174,6 +3175,8 @@ def test_runtime_attachment_vision_generates_advice_from_screenshot(conn, tmp_pa
 
     assert "图片已保存" in response
     assert "Haha, I will take that as a tiny compliment." in response
+    assert "记忆写入：对象 target-a｜证据 1、建议 1、洞察 1、待反馈 1" in response
+    assert "target-b" not in response
     evidence = repo.list_evidence_for_target(target.id)
     assert len(evidence) == 1
     advice_rows = conn.execute(
