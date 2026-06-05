@@ -1931,6 +1931,7 @@ class AgentRuntime:
         profile: dict[str, object] | None,
     ) -> str | None:
         title_by_task = {
+            "date_prepare": "本次准备提炼到的约会要点",
             "date_review": "本次复盘提炼到的对象变化",
             "conflict_repair": "本次修复提炼到的关系变化",
         }
@@ -1956,6 +1957,7 @@ class AgentRuntime:
         )
         interest_signals = self._coerce_list(profile.get("interest_signals"))
         hesitation_signals = self._coerce_list(profile.get("hesitation_signals"))
+        preferences = self._coerce_mapping(profile.get("preferences"))
         boundaries = self._coerce_list(profile.get("boundaries_and_taboo"))
         match_assessment = self._coerce_mapping(profile.get("match_assessment"))
 
@@ -1973,6 +1975,7 @@ class AgentRuntime:
                 self._append_target_profile_clue(lines, "已发生", value)
                 break
 
+        self._append_target_profile_clue(lines, "兴趣线索", preferences)
         self._append_target_profile_clue(lines, "兴趣信号", interest_signals)
         self._append_target_profile_clue(lines, "犹豫信号", hesitation_signals)
         self._append_target_profile_clue(lines, "边界/敏感背景", boundaries)

@@ -1309,6 +1309,7 @@ def test_runtime_date_prepare_creates_event_advice_and_target_profile_update(con
         strategy="Prepare a calm plan with light topics and a graceful exit.",
         target_profile_overrides={
             "summary": "They are preparing for an upcoming offline dinner.",
+            "relationship_context": {"current_status": "upcoming offline dinner"},
             "preferences": {"topics": ["coffee", "work rhythm"]},
             "current_strategy": "Use coffee and work rhythm as light topics.",
         },
@@ -1317,6 +1318,10 @@ def test_runtime_date_prepare_creates_event_advice_and_target_profile_update(con
     response = runtime.handle_text(telegram_user_id=123, text=prepare_text)
 
     assert "约会准备已保存" in response
+    assert "本次准备提炼到的约会要点" in response
+    assert "已发生：upcoming offline dinner" in response
+    assert "兴趣线索：topics: coffee; work rhythm" in response
+    assert "下一步方向：Use coffee and work rhythm as light topics." in response
     evidence_rows = conn.execute(
         "SELECT id, target_id, source_type, raw_content FROM evidence_items"
     ).fetchall()

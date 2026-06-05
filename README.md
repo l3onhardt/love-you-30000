@@ -151,6 +151,9 @@ python -m date_agent --config config.yaml
   about preparing for a date are stored as target-scoped `date_prepare`
   evidence, recorded as interaction events, and turned into a grounded prep
   strategy using the user profile, active target profile, and recent timeline.
+  When profile extraction succeeds, the reply includes a
+  `本次准备提炼到的约会要点` block showing confirmed plans, known interests,
+  boundaries, and next-step direction.
 - Thin date-preparation requests are held as pending actions and the bot asks
   for key logistics, relationship stage, known preferences, risk areas, and the
   user's goal before generating advice. The follow-up is merged into the
@@ -331,8 +334,10 @@ She replied: "haha, you are kind of funny." How should I answer?
 明天要和她吃饭，帮我准备一下约会。她喜欢咖啡，也说最近工作累。
 ```
 
-15. Verify the bot replies with a preparation strategy and `/timeline` shows a
-    recent `date_prepare` event for target A only.
+15. Verify the bot replies with `约会准备已保存`, a
+    `本次准备提炼到的约会要点` block when target-profile extraction succeeds, and a
+    preparation strategy. `/timeline` should show a recent `date_prepare` event
+    for target A only.
 16. For a thin preparation request such as `明天约会帮我准备`, verify the bot
     asks for concrete follow-up details before calling the model. Reply with
     logistics, relationship stage, known preferences, and your goal, then verify
@@ -483,10 +488,11 @@ The app currently uses the real OpenAI-compatible client:
   enrich the target file, but the user still needs a chat screenshot or
   `/feedback` text to record what happened after a draft was sent.
 - Offline/date preparation support is a basic free-text loop. It creates a
-  target-scoped preparation event and advice record. Very thin preparation
-  requests trigger a simple follow-up prompt and pending-action state, but it
-  does not yet have a full adaptive questionnaire, calendar, location planner,
-  or structured checklist output.
+  target-scoped preparation event and advice record, and can show the extracted
+  preparation-point block in the reply. Very thin preparation requests trigger a
+  simple follow-up prompt and pending-action state, but it does not yet have a
+  full adaptive questionnaire, calendar, location planner, or structured
+  checklist output.
 - Offline/date review support is a basic free-text loop. It stores a
   target-scoped event, creates advice from the current review, can refresh the
   active target profile, and can show the extracted object-change block in the
