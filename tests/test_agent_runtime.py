@@ -7150,6 +7150,52 @@ def test_runtime_brief_status_shows_thin_target_profile_maturity(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_brief_status_shows_compact_public_evidence_weight(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    social_profile = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (social_profile): coffee and travel.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=social_profile.id,
+        target_id=target.id,
+        raw_content=social_profile.raw_content or "",
+        extracted_facts={
+            "source_kind": "social_profile",
+            "extracted_facts": ["Her profile mentions coffee and travel."],
+        },
+        agent_observations=[],
+    )
+    comment_thread = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (comment_thread): relaxed chat.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=comment_thread.id,
+        target_id=target.id,
+        raw_content=comment_thread.raw_content or "",
+        extracted_facts={
+            "source_kind": "comment_thread",
+            "extracted_facts": ["She told someone else she likes relaxed chat."],
+        },
+        agent_observations=[],
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+
+    assert "状态速览：target-a" in response
+    assert "投入信号：暂无直接投入信号" in response
+    assert "证据权重：公开资料线索较多，但直接互动证据还少。" in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_brief_status_prompts_feedback_when_latest_advice_has_no_outcome(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

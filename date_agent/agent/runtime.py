@@ -1106,6 +1106,12 @@ class AgentRuntime:
             "投入信号：" + self._brief_investment_signal_line(signal_summary),
             "下一步：" + self._next_status_move(active_target, profile),
         ]
+        evidence_weight_lines = self._status_evidence_weight_lines(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        )
+        if evidence_weight_lines:
+            lines.append("证据权重：" + evidence_weight_lines[0])
         lines.extend(self._brief_target_profile_lines(active_target, profile))
         lines.extend(self._brief_user_profile_lines(user_profile))
         memory_summary_lines = self._status_memory_summary_lines(active_target.id)
