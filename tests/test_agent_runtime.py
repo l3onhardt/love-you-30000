@@ -9207,6 +9207,7 @@ def test_runtime_initial_plain_self_intro_saves_user_profile(conn):
     response = runtime.handle_text(telegram_user_id=123, text=intro)
 
     assert "已保存你的画像" in response
+    assert "记忆写入：你的画像｜用户画像 1、画像证据 1" in response
     profile = repo.get_user_profile()
     assert profile is not None
     assert profile.summary == (
@@ -9247,6 +9248,7 @@ def test_runtime_me_saves_profile_intro_and_records_transaction(conn):
     )
 
     assert "已保存你的画像" in response
+    assert "记忆写入：你的画像｜用户画像 1、画像证据 1" in response
     profile = repo.get_user_profile()
     assert profile is not None
     assert profile.summary == (

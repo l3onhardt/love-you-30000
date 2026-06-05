@@ -1561,6 +1561,7 @@ class AgentRuntime:
         lines = [
             "已保存你的画像。",
             "我会把它作为你的现实基线和语气样本。",
+            "记忆写入：你的画像｜用户画像 1、画像证据 1",
         ]
         if result.profile.strengths:
             lines.extend(
