@@ -300,6 +300,15 @@ class AgentRuntime:
                 text=text,
             )
         if intent.name in ADVICE_INTENTS:
+            if self._should_treat_advice_text_as_feedback(
+                telegram_user_id=telegram_user_id,
+                intent_name=intent.name,
+                text=text,
+            ):
+                return self._handle_feedback(
+                    telegram_user_id=telegram_user_id,
+                    text=text,
+                )
             return self._handle_advice_intent(
                 telegram_user_id=telegram_user_id,
                 text=text,
@@ -1944,6 +1953,49 @@ class AgentRuntime:
         ]
         normalized = text.lower()
         return any(marker in normalized for marker in next_reply_markers)
+
+    def _should_treat_advice_text_as_feedback(
+        self,
+        *,
+        telegram_user_id: int,
+        intent_name: str,
+        text: str,
+    ) -> bool:
+        if intent_name != "chat_advice":
+            return False
+        if not self._feedback_requests_next_advice(text):
+            return False
+        if not self._looks_like_target_reply_update(text):
+            return False
+
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return False
+        latest_advice = self.repo.get_latest_advice_for_target(active_target.id)
+        if latest_advice is None:
+            return False
+
+        latest_snapshot = self.repo.get_advice_snapshot(latest_advice.id)
+        return latest_snapshot["outcome_evidence_id"] is None
+
+    def _looks_like_target_reply_update(self, text: str) -> bool:
+        target_reply_markers = [
+            "她回",
+            "她回复",
+            "她说",
+            "她发",
+            "她问",
+            "她答",
+            "对方回",
+            "对方说",
+            "女生回",
+            "女生说",
+            "girl replied",
+            "she replied",
+            "she said",
+        ]
+        normalized = text.lower()
+        return any(marker in normalized for marker in target_reply_markers)
 
     def handle_attachment(
         self,

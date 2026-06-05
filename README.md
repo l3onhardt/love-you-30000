@@ -107,7 +107,9 @@ python -m date_agent --config config.yaml
   outcome learning show a `回传结果` reminder with the
   `/feedback <发生了什么>` shape. If the same feedback message also asks how to
   reply next, the bot saves the outcome first and then generates the next
-  advice from the updated context.
+  advice from the updated context. When the latest advice has not received
+  outcome feedback yet, a natural target-reply message such as
+  `她回哈哈哈，我怎么回` is treated the same way.
 - Feedback voice learning is used in later advice prompts even when the user has
   not completed full `/me` onboarding, while still forbidding invented identity,
   strengths, status, lifestyle, or constraints.
