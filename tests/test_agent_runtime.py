@@ -4303,6 +4303,59 @@ def test_runtime_use_shows_recent_feedback_self_control_watch(conn):
     assert llm.feedback_prompts == []
 
 
+def test_runtime_use_reminds_pending_feedback_for_selected_target(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    old_target = repo.create_target(alias="old-target", source="telegram")
+    target = repo.create_target(alias="target-a", source="offline")
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She asked whether next week works.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Send one low-pressure option.",
+        draft_natural="Next week works for me too.",
+    )
+    repo.set_active_target(123, old_target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/use target-a")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "已切换到对象：target-a" in response
+    assert "学习闭环：最近建议还没有回传结果。" in response
+    assert "/feedback" in response
+    assert repo.get_active_target(123) == target
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.feedback_prompts == []
+
+
 def test_runtime_use_missing_returns_message_without_changing_active(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -719,6 +719,10 @@ class AgentRuntime:
         next_context_lines = self._target_profile_next_context_lines(target, profile)
         if next_context_lines:
             lines.append(next_context_lines[0])
+        advice_records = self.repo.list_recent_advice_for_target(target.id)
+        lines.extend(
+            self._status_feedback_loop_lines(advice_records)
+        )
         interaction_events = self.repo.list_recent_interaction_events_for_target(
             target.id
         )
