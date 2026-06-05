@@ -1859,6 +1859,57 @@ def test_runtime_status_summarizes_investment_and_next_move(conn):
     assert llm.prompts == []
 
 
+def test_runtime_natural_investment_question_uses_read_only_status(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She has been distant lately.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=[],
+            hesitation_signals=["slow replies", "does not suggest alternatives"],
+            match_assessment={"fit": "uncertain"},
+            risk_summary="Avoid over-investing while her energy is unclear.",
+        ),
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="\u5979\u8fd9\u4e48\u51b7\uff0c\u6211\u8fd8\u8981\u7ee7\u7eed\u8ffd\u5417",
+    )
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    assert "Status: target-a" in response
+    assert "Investment guidance" in response
+    assert "low investment" in response
+    assert "Compatibility radar: caution" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
 def test_runtime_timeline_requires_active_target(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

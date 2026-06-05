@@ -70,6 +70,21 @@ def test_routes_target_status_query_command():
     assert intent.name == "target_status_query"
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Should I keep investing in her or pause?",
+        "\u5979\u8fd9\u4e48\u51b7\uff0c\u6211\u8fd8\u8981\u7ee7\u7eed\u8ffd\u5417",
+    ],
+)
+def test_routes_natural_investment_status_questions(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "target_status_query"
+
+
 def test_routes_undo_command():
     router = IntentRouter()
 

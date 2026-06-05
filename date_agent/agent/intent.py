@@ -45,6 +45,8 @@ class IntentRouter:
             return Intent("undo")
         if _matches_command(text, "/start"):
             return Intent("onboarding")
+        if _looks_like_status_question(text):
+            return Intent("target_status_query")
         if _looks_like_conflict_repair(text):
             return Intent("conflict_repair")
         if "怎么接" in text or "怎么回" in text:
@@ -95,3 +97,34 @@ def _looks_like_conflict_repair(text: str) -> bool:
     return any(keyword in text for keyword in conflict_keywords) and any(
         cue in text for cue in user_involvement_cues
     )
+
+
+def _looks_like_status_question(text: str) -> bool:
+    normalized = text.lower()
+    english_markers = [
+        "should i keep investing",
+        "keep investing",
+        "continue pursuing",
+        "still pursue",
+        "should i continue",
+        "worth pursuing",
+        "worth investing",
+        "should i pause",
+    ]
+    if any(marker in normalized for marker in english_markers):
+        return True
+
+    chinese_markers = [
+        "继续追",
+        "继续投入",
+        "还要追",
+        "还要继续",
+        "还要投入",
+        "该不该继续",
+        "要不要继续",
+        "值不值得追",
+        "值不值得投入",
+        "要不要放弃",
+        "要不要暂停",
+    ]
+    return any(marker in text for marker in chinese_markers)

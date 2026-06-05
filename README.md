@@ -88,6 +88,9 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
   stage, evidence base, investment guidance, interest trend, match assessment,
   compatibility radar, risk summary, current strategy, next move, and
   uncertainty.
+- Natural questions such as "Should I keep investing?" or "她这么冷，我还要继续追吗"
+  route to the same read-only `/status` engine instead of creating a new advice
+  record.
 - Target memory writes refresh a target-scoped rolling summary in
   `memory_summaries`; later advice prompts include that summary as a compact
   long-term context layer, and `/undo` can revert created or updated summaries.
@@ -167,6 +170,9 @@ She replied: "haha, you are kind of funny." How should I answer?
    assessment, risks, open questions, and current strategy when available.
    `/status` summarizes whether to observe, invest lightly, repair, or pause
    using the active target's stored evidence and profile only.
+   You can also ask a natural investment question such as
+   `她这么冷，我还要继续追吗`; it should return the same read-only status view
+   without creating new advice memory.
 12. Send a Telegram photo or image document, such as a chat screenshot, while
     target A is active. `/timeline` should show the attachment evidence entry;
     when vision extraction succeeds, the timeline includes the visible text and
