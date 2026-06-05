@@ -2709,6 +2709,29 @@ def test_runtime_attachment_saves_target_scoped_evidence_and_undoes(conn, tmp_pa
     assert repo.list_evidence_for_target(target.id) == []
 
 
+def test_runtime_undo_attachment_response_uses_human_readable_memory_type(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(conn)
+    local_path = tmp_path / "chat.jpg"
+    runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="Chat screenshot.",
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    assert "已撤销最近一次记忆写入（附件证据记忆）。" in response
+    assert "attachment_ingest" not in response
+
+
 def test_runtime_attachment_save_response_names_active_target_when_multiple_exist(
     conn,
     tmp_path,
@@ -3747,6 +3770,35 @@ def test_runtime_undo_reverts_latest_feedback_learning(conn):
         item.source_type for item in repo.list_evidence_for_target(target.id)
     ] == ["chat_text"]
     assert repo.list_recent_interaction_events_for_target(target.id) == []
+
+
+def test_runtime_undo_feedback_response_uses_human_readable_memory_type(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied haha.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Reply lightly.",
+        draft_natural="Haha, fair.",
+    )
+    runtime, _llm = _runtime(conn, feedback_overrides={})
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She laughed.",
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    assert "已撤销最近一次记忆写入（建议反馈学习）。" in response
+    assert "feedback" not in response
 
 
 def test_runtime_switches_target_by_alias(conn):
@@ -10013,6 +10065,16 @@ def test_runtime_undo_reverts_latest_user_profile_write(conn):
     assert conn.execute("SELECT COUNT(*) FROM user_profile_evidence").fetchone()[0] == 0
 
 
+def test_runtime_undo_user_profile_response_uses_human_readable_memory_type(conn):
+    runtime, _llm = _runtime(conn)
+    runtime.handle_text(telegram_user_id=123, text="/me I am a quiet engineer.")
+
+    response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    assert "已撤销最近一次记忆写入（用户画像记忆）。" in response
+    assert "user_profile" not in response
+
+
 def test_runtime_help_lists_available_commands(conn):
     runtime, llm = _runtime(conn)
 
@@ -10077,6 +10139,20 @@ def test_runtime_undo_response_names_target_and_reverted_memory_kinds(conn):
     assert _table_count(conn, "evidence_items") == 0
     assert _table_count(conn, "advice_records") == 0
     assert _table_count(conn, "insights") == 0
+
+
+def test_runtime_undo_response_uses_human_readable_memory_type(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(conn)
+    runtime.handle_text(telegram_user_id=123, text="She replied haha.")
+
+    response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    assert "已撤销最近一次记忆写入（文字证据与建议记忆）。" in response
+    assert "evidence_ingest" not in response
 
 
 def test_runtime_undo_restores_facts_added_to_existing_timeline_evidence(conn):

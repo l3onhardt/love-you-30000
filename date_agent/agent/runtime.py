@@ -41,6 +41,12 @@ USER_PROFILE_CLARIFICATION_ACTION = "user_profile_clarification"
 TARGET_PROFILE_CLARIFICATION_ACTION = "target_profile_clarification"
 TARGET_CREATION_CLARIFICATION_ACTION = "target_creation_clarification"
 VIDEO_CAPTION_FOLLOWUP_ACTION = "video_caption_followup"
+UNDO_TRANSACTION_TYPE_LABELS = {
+    "attachment_ingest": "附件证据记忆",
+    "evidence_ingest": "文字证据与建议记忆",
+    "feedback": "建议反馈学习",
+    "user_profile": "用户画像记忆",
+}
 TARGET_PROFILE_BASELINE_FIELD_PROMPTS = {
     "how_met": "- how you met her, beyond just the app or channel",
     "what_happened_so_far": (
@@ -1581,7 +1587,10 @@ class AgentRuntime:
         if not result.reverted:
             return "没有可撤销的记录。"
 
-        lines = [f"已撤销最近一次记忆写入（{result.transaction_type}）。"]
+        lines = [
+            f"已撤销最近一次记忆写入"
+            f"（{self._undo_transaction_type_label(result.transaction_type)}）。"
+        ]
         target_alias = self._undo_target_alias(result.target_id)
         if target_alias is not None:
             lines.append(f"对象：{target_alias}")
@@ -1600,6 +1609,11 @@ class AgentRuntime:
             return self.repo.get_target(target_id).alias
         except KeyError:
             return f"已删除对象 {target_id}"
+
+    def _undo_transaction_type_label(self, transaction_type: str | None) -> str:
+        if transaction_type is None:
+            return "未知记忆"
+        return UNDO_TRANSACTION_TYPE_LABELS.get(transaction_type, transaction_type)
 
     def _undo_reverted_summary(
         self,
