@@ -6502,6 +6502,64 @@ def test_runtime_brief_status_prompts_feedback_when_latest_advice_has_no_outcome
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_brief_status_shows_recent_feedback_trend_after_completed_feedback(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied haha.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Use a short natural reply.",
+        draft_natural="哈哈行，那我收着点。",
+    )
+    repo.set_active_target(123, target.id)
+    feedback_runtime, _feedback_llm = _runtime(conn, feedback_overrides={})
+    feedback_runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She laughed. That line felt like me.",
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "近期反馈趋势" in response
+    assert "最近结果：She replied with a laugh and kept the thread open." in response
+    assert "采用记录：版本=natural；已发送=是" in response
+    assert "兴趣变化记录：升温 1 次" in response
+    assert "策略学习：Keep the next reply light." in response
+    assert "反馈提醒：这些是真实互动结果" in response
+    assert "最近建议还没有回传结果" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_brief_status_prompts_me_when_user_profile_missing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
