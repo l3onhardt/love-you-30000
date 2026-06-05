@@ -24,6 +24,8 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
 - `/feedback` for outcome learning after you try a suggested draft: updates the
   latest advice record, stores target-scoped feedback evidence, learns user
   voice notes, and can adjust the active target strategy.
+- Telegram photo and document messages are downloaded to local attachment
+  storage and recorded as target-scoped evidence for the active target.
 - Target-scoped text evidence, recent target context, advice records, insights,
   and structured target profiles.
 - OpenAI-compatible chat client configured through `config.yaml`.
@@ -78,13 +80,15 @@ She replied: "haha, you are kind of funny." How should I answer?
 9. Send `/targets`, `/profile`, and `/timeline` to inspect stored target context.
    `/profile` includes the structured target profile after the first active
    target message.
-10. After trying a suggested draft, send feedback such as:
+10. Send a Telegram photo or document, such as a chat screenshot, while target A
+    is active. `/timeline` should show the attachment evidence entry.
+11. After trying a suggested draft, send feedback such as:
 
 ```text
 /feedback I sent the natural version. She laughed and kept chatting.
 ```
 
-11. Send `/undo` to revert the latest advice, feedback, user-profile, or
+12. Send `/undo` to revert the latest attachment, advice, feedback, user-profile, or
     target-profile memory write if you want to remove it.
 
 ## Configuration
@@ -106,12 +110,14 @@ The app currently uses the real OpenAI-compatible client:
   field, but v0.1 is not a multi-user privacy boundary.
 - Private chat only.
 - No automatic message sending to romantic targets.
-- Screenshots, photos, and documents are not accepted or stored through Telegram
-  polling yet. Once that path is wired, interpretation will depend on the
-  configured model.
+- Screenshots, photos, and documents are accepted through Telegram polling and
+  stored locally as target-scoped attachment evidence. Vision interpretation is
+  not wired yet, so attachments are timeline context rather than analyzed image
+  content for now.
 - No vector database in v0.1.
-- Telegram attachment-path and database foundations exist, but download handling
-  is not wired into the polling handler yet.
+- Telegram attachment downloads are wired for photos and documents. The current
+  handler stores files locally and records evidence, but does not yet run OCR,
+  screenshot parsing, or social-profile image understanding.
 - Conversational onboarding works through `/me <self-introduction>` and runs
   structured user-profile extraction. It does not yet run a multi-turn guided
   follow-up flow for missing fields.
@@ -119,8 +125,8 @@ The app currently uses the real OpenAI-compatible client:
   `extracted_facts_json` is not wired yet; raw evidence and target insights are
   persisted separately.
 - Active-target messages run structured target-profile extraction. This is still
-  text-only and depends on evidence visible in the current prompt; screenshot and
-  social-profile image understanding is not wired yet.
+  text-only and depends on evidence visible in the current prompt; stored
+  screenshot and social-profile attachments are not interpreted by the model yet.
 - User voice samples are collected from `/me` input and `/feedback` learning.
   This is still lightweight list-based voice memory, not a full style-learning
   or voice-imitation algorithm.

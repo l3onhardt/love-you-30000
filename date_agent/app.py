@@ -7,7 +7,7 @@ from date_agent.db.migrations import migrate
 from date_agent.llm.client import OpenAiCompatibleClient
 from date_agent.paths import database_path
 from date_agent.telegram.gateway import TelegramGateway
-from date_agent.telegram.handlers import handle_text
+from date_agent.telegram.handlers import handle_attachment, handle_text
 
 
 async def close_runtime_connection(app: Application) -> None:
@@ -29,6 +29,7 @@ def build_application(config: Config) -> Application:
     )
     app.bot_data["runtime"] = runtime
     app.bot_data["gateway"] = gateway
+    app.bot_data["data_dir"] = config.storage.data_dir
     app.add_handler(
         CommandHandler(
             [
@@ -45,6 +46,9 @@ def build_application(config: Config) -> Application:
             ],
             handle_text,
         )
+    )
+    app.add_handler(
+        MessageHandler(filters.PHOTO | filters.Document.ALL, handle_attachment)
     )
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
     return app

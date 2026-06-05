@@ -1,9 +1,11 @@
 import logging
+from pathlib import Path
 
 from telegram import Update
 from telegram.ext import ContextTypes
 
 from date_agent.agent.runtime import AgentRuntime
+from date_agent.telegram.attachments import attachment_path
 from date_agent.telegram.gateway import TelegramGateway
 from date_agent.telegram.models import NormalizedUpdate
 
@@ -52,3 +54,91 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         return
 
     await update.message.reply_text(response[:4000])
+
+
+async def handle_attachment(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE,
+) -> None:
+    runtime: AgentRuntime = context.application.bot_data["runtime"]
+    gateway: TelegramGateway = context.application.bot_data["gateway"]
+    if (
+        update.effective_user is None
+        or update.effective_chat is None
+        or update.message is None
+    ):
+        return
+
+    if update.effective_chat.type != "private":
+        return
+
+    attachment = _attachment_from_message(update.message)
+    if attachment is None:
+        return
+
+    normalized_update = NormalizedUpdate(
+        update_id=update.update_id,
+        telegram_user_id=update.effective_user.id,
+        chat_id=update.effective_chat.id,
+        message_id=update.message.message_id,
+        message_type=attachment["message_type"],
+        caption=update.message.caption,
+        file_id=attachment["file_id"],
+        file_unique_id=attachment["file_unique_id"],
+    )
+    try:
+        gateway.authorize(normalized_update)
+    except PermissionError:
+        return
+
+    try:
+        data_dir = context.application.bot_data["data_dir"]
+        local_path = attachment_path(
+            data_dir,
+            file_unique_id=attachment["file_unique_id"],
+            extension=attachment["extension"],
+        )
+        telegram_file = await context.bot.get_file(attachment["file_id"])
+        await telegram_file.download_to_drive(custom_path=local_path)
+        response = runtime.handle_attachment(
+            telegram_user_id=update.effective_user.id,
+            message_type=attachment["message_type"],
+            attachment_path=str(local_path),
+            caption=update.message.caption,
+        )
+    except Exception:
+        logger.exception("Failed to handle Telegram attachment update")
+        await update.message.reply_text(PROCESSING_FAILED_MESSAGE)
+        return
+
+    await update.message.reply_text(response[:4000])
+
+
+def _attachment_from_message(message) -> dict[str, str] | None:
+    photos = getattr(message, "photo", None) or []
+    if photos:
+        photo = photos[-1]
+        return {
+            "message_type": "telegram_photo",
+            "file_id": photo.file_id,
+            "file_unique_id": photo.file_unique_id,
+            "extension": ".jpg",
+        }
+
+    document = getattr(message, "document", None)
+    if document is not None:
+        return {
+            "message_type": "telegram_document",
+            "file_id": document.file_id,
+            "file_unique_id": document.file_unique_id,
+            "extension": _document_extension(getattr(document, "file_name", None)),
+        }
+
+    return None
+
+
+def _document_extension(file_name: str | None) -> str:
+    if not file_name:
+        return ".bin"
+    suffix = Path(file_name).suffix
+    return suffix or ".bin"

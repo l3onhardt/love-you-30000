@@ -414,6 +414,38 @@ class AgentRuntime:
 
         return self._format_feedback_response(feedback)
 
+    def handle_attachment(
+        self,
+        *,
+        telegram_user_id: int,
+        message_type: str,
+        attachment_path: str,
+        caption: str | None = None,
+    ) -> str:
+        self.repo.upsert_telegram_user(telegram_user_id, allowed=True)
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return "Attachment saved locally, but which target is it about? Use /new <alias> first, or /use <alias> to switch."
+
+        with MemoryTransaction(
+            self.conn,
+            target_id=active_target.id,
+            transaction_type="attachment_ingest",
+        ) as transaction:
+            evidence = self.repo.add_evidence(
+                target_id=active_target.id,
+                source_type=message_type,
+                attachment_path=attachment_path,
+                caption=caption,
+                commit=False,
+            )
+            transaction.record_created("evidence_items", evidence.id)
+
+        return (
+            "Attachment saved. I will keep it in this target's timeline; "
+            "vision analysis is not wired yet."
+        )
+
     def _recent_evidence(self, target_id: str) -> list[EvidenceItem]:
         return self.repo.list_evidence_for_target(target_id)[-MAX_RECENT_EVENTS:]
 

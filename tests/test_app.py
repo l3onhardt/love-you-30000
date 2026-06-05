@@ -2,7 +2,7 @@ from date_agent.agent.runtime import AgentRuntime
 import date_agent.app as app_module
 from date_agent.config import Config, LlmConfig, StorageConfig, TelegramConfig
 from date_agent.telegram.gateway import TelegramGateway
-from telegram.ext import CommandHandler
+from telegram.ext import CommandHandler, MessageHandler
 
 
 def test_build_application_wires_runtime_and_handlers(tmp_path, monkeypatch):
@@ -66,6 +66,33 @@ def test_build_application_registers_profile_command_handlers(tmp_path, monkeypa
         "undo",
         "help",
     }.issubset(registered_commands)
+
+
+def test_build_application_registers_attachment_message_handler(tmp_path, monkeypatch):
+    class FakeOpenAiCompatibleClient:
+        def __init__(self, llm_config):
+            self.config = llm_config
+
+    monkeypatch.setattr(app_module, "OpenAiCompatibleClient", FakeOpenAiCompatibleClient)
+    config = Config(
+        telegram=TelegramConfig(
+            bot_token="123:ABC",
+            allowed_user_ids=[123],
+        ),
+        llm=LlmConfig(model="test-model"),
+        storage=StorageConfig(data_dir=str(tmp_path)),
+    )
+
+    app = app_module.build_application(config)
+    message_handlers = [
+        handler
+        for handlers in app.handlers.values()
+        for handler in handlers
+        if isinstance(handler, MessageHandler)
+    ]
+
+    assert len(message_handlers) >= 2
+    assert app.bot_data["data_dir"] == str(tmp_path)
 
 
 async def test_close_runtime_connection_closes_sqlite_connection(tmp_path, monkeypatch):

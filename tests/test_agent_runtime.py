@@ -418,6 +418,51 @@ def test_runtime_feedback_requires_prior_advice(conn):
     assert _table_count(conn, "evidence_items") == 0
 
 
+def test_runtime_attachment_requires_active_target(conn, tmp_path):
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(tmp_path / "chat.jpg"),
+        caption="Chat screenshot.",
+    )
+
+    assert "/new" in response or "which target" in response.lower()
+    assert _table_count(conn, "evidence_items") == 0
+    assert llm.prompts == []
+
+
+def test_runtime_attachment_saves_target_scoped_evidence_and_undoes(conn, tmp_path):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    local_path = tmp_path / "chat.jpg"
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="Chat screenshot.",
+    )
+
+    assert "Attachment saved" in response
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 1
+    assert evidence[0].source_type == "telegram_photo"
+    assert evidence[0].attachment_path == str(local_path)
+    assert evidence[0].caption == "Chat screenshot."
+    assert _table_count(conn, "advice_records") == 0
+    assert llm.prompts == []
+
+    undo_response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    assert "Undone" in undo_response
+    assert repo.list_evidence_for_target(target.id) == []
+
+
 def test_runtime_undo_reverts_latest_feedback_learning(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -1,7 +1,10 @@
+from pathlib import Path
+
 import pytest
 
+from date_agent.telegram.attachments import attachment_path
 from date_agent.telegram.gateway import TelegramGateway
-from date_agent.telegram.handlers import handle_text
+from date_agent.telegram.handlers import handle_attachment, handle_text
 
 
 PROCESSING_FAILED_MESSAGE = "这条处理失败了，请稍后重试。"
@@ -18,10 +21,53 @@ class FakeChat:
         self.type = chat_type
 
 
+class FakePhoto:
+    def __init__(self, *, file_id: str, file_unique_id: str):
+        self.file_id = file_id
+        self.file_unique_id = file_unique_id
+
+
+class FakeDocument:
+    def __init__(self, *, file_id: str, file_unique_id: str, file_name: str):
+        self.file_id = file_id
+        self.file_unique_id = file_unique_id
+        self.file_name = file_name
+
+
+class FakeTelegramFile:
+    def __init__(self):
+        self.downloaded_to: Path | None = None
+
+    async def download_to_drive(self, custom_path) -> None:
+        self.downloaded_to = Path(custom_path)
+        self.downloaded_to.write_bytes(b"fake telegram bytes")
+
+
+class FakeBot:
+    def __init__(self, telegram_file: FakeTelegramFile):
+        self.telegram_file = telegram_file
+        self.file_ids: list[str] = []
+
+    async def get_file(self, file_id: str):
+        self.file_ids.append(file_id)
+        return self.telegram_file
+
+
 class FakeMessage:
-    def __init__(self, text: str, message_id: int = 789):
+    def __init__(
+        self,
+        text: str | None = None,
+        message_id: int = 789,
+        *,
+        caption: str | None = None,
+        photo: list[FakePhoto] | None = None,
+        document: FakeDocument | None = None,
+    ):
         self.text = text
         self.message_id = message_id
+        self.caption = caption
+        self.photo = photo or []
+        self.document = document
         self.replies: list[str] = []
 
     async def reply_text(self, text: str) -> None:
@@ -33,24 +79,35 @@ class FakeUpdate:
         self,
         *,
         telegram_user_id: int = 123,
-        text: str = "/start",
+        text: str | None = "/start",
         update_id: int = 1,
         chat_type: str = "private",
+        caption: str | None = None,
+        photo: list[FakePhoto] | None = None,
+        document: FakeDocument | None = None,
     ):
         self.update_id = update_id
         self.effective_user = FakeUser(telegram_user_id)
         self.effective_chat = FakeChat(chat_type=chat_type)
-        self.message = FakeMessage(text)
+        self.message = FakeMessage(
+            text,
+            caption=caption,
+            photo=photo,
+            document=document,
+        )
 
 
 class FakeApplication:
-    def __init__(self, runtime, gateway):
+    def __init__(self, runtime, gateway, *, data_dir=None):
         self.bot_data = {"runtime": runtime, "gateway": gateway}
+        if data_dir is not None:
+            self.bot_data["data_dir"] = str(data_dir)
 
 
 class FakeContext:
-    def __init__(self, runtime, gateway):
-        self.application = FakeApplication(runtime, gateway)
+    def __init__(self, runtime, gateway, *, data_dir=None, bot=None):
+        self.application = FakeApplication(runtime, gateway, data_dir=data_dir)
+        self.bot = bot
 
 
 class RecordingRuntime:
@@ -60,6 +117,16 @@ class RecordingRuntime:
 
     def handle_text(self, *, telegram_user_id: int, text: str) -> str:
         self.calls.append((telegram_user_id, text))
+        return self.response
+
+
+class RecordingAttachmentRuntime:
+    def __init__(self, response: str = "attachment response"):
+        self.response = response
+        self.calls: list[dict[str, object]] = []
+
+    def handle_attachment(self, **kwargs) -> str:
+        self.calls.append(kwargs)
         return self.response
 
 
@@ -122,3 +189,94 @@ async def test_handle_text_runtime_failure_replies_with_fixed_message():
 
     assert runtime.calls == [(123, "hi")]
     assert update.message.replies == [PROCESSING_FAILED_MESSAGE]
+
+
+@pytest.mark.asyncio
+async def test_handle_attachment_downloads_photo_and_calls_runtime(tmp_path):
+    runtime = RecordingAttachmentRuntime("saved")
+    gateway = TelegramGateway(allowed_user_ids=[123])
+    telegram_file = FakeTelegramFile()
+    bot = FakeBot(telegram_file)
+    largest_photo = FakePhoto(file_id="big-file", file_unique_id="bigUnique")
+    update = FakeUpdate(
+        telegram_user_id=123,
+        text=None,
+        photo=[
+            FakePhoto(file_id="small-file", file_unique_id="smallUnique"),
+            largest_photo,
+        ],
+        caption="Chat screenshot.",
+    )
+    context = FakeContext(runtime, gateway, data_dir=tmp_path, bot=bot)
+
+    await handle_attachment(update, context)
+
+    expected_path = attachment_path(
+        tmp_path,
+        file_unique_id=largest_photo.file_unique_id,
+        extension=".jpg",
+    )
+    assert bot.file_ids == ["big-file"]
+    assert telegram_file.downloaded_to == expected_path
+    assert expected_path.read_bytes() == b"fake telegram bytes"
+    assert runtime.calls == [
+        {
+            "telegram_user_id": 123,
+            "message_type": "telegram_photo",
+            "attachment_path": str(expected_path),
+            "caption": "Chat screenshot.",
+        }
+    ]
+    assert update.message.replies == ["saved"]
+
+
+@pytest.mark.asyncio
+async def test_handle_attachment_downloads_document_with_safe_extension(tmp_path):
+    runtime = RecordingAttachmentRuntime("saved")
+    gateway = TelegramGateway(allowed_user_ids=[123])
+    telegram_file = FakeTelegramFile()
+    bot = FakeBot(telegram_file)
+    document = FakeDocument(
+        file_id="doc-file",
+        file_unique_id="docUnique",
+        file_name="profile.png",
+    )
+    update = FakeUpdate(
+        telegram_user_id=123,
+        text=None,
+        document=document,
+        caption="Profile screenshot.",
+    )
+    context = FakeContext(runtime, gateway, data_dir=tmp_path, bot=bot)
+
+    await handle_attachment(update, context)
+
+    expected_path = attachment_path(
+        tmp_path,
+        file_unique_id=document.file_unique_id,
+        extension=".png",
+    )
+    assert telegram_file.downloaded_to == expected_path
+    assert runtime.calls[0]["message_type"] == "telegram_document"
+    assert runtime.calls[0]["attachment_path"] == str(expected_path)
+    assert update.message.replies == ["saved"]
+
+
+@pytest.mark.asyncio
+async def test_handle_attachment_rejects_unauthorized_user_without_download(tmp_path):
+    runtime = RecordingAttachmentRuntime()
+    gateway = TelegramGateway(allowed_user_ids=[123])
+    telegram_file = FakeTelegramFile()
+    bot = FakeBot(telegram_file)
+    update = FakeUpdate(
+        telegram_user_id=999,
+        text=None,
+        photo=[FakePhoto(file_id="big-file", file_unique_id="bigUnique")],
+    )
+    context = FakeContext(runtime, gateway, data_dir=tmp_path, bot=bot)
+
+    await handle_attachment(update, context)
+
+    assert bot.file_ids == []
+    assert runtime.calls == []
+    assert update.message.replies == []
