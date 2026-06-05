@@ -9133,6 +9133,8 @@ def test_runtime_help_lists_available_commands(conn):
     response = runtime.handle_text(telegram_user_id=123, text="/help")
 
     assert "可用命令" in response
+    assert "用户画像：未建立；用 /me 补一段自然自我介绍。" in response
+    assert "落地提醒：不能替你编身份、收入、状态或经历。" in response
     assert "Date Agent commands" not in response
     for command in [
         "/new",
@@ -9149,6 +9151,8 @@ def test_runtime_help_lists_available_commands(conn):
     assert "帮我建档" in response
     assert "照片" in response or "截图" in response
     assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert _table_count(conn, "user_profile") == 0
 
 
 def test_runtime_undo_reverts_latest_advice_memory(conn):

@@ -1486,9 +1486,10 @@ class AgentRuntime:
         )
 
     def _handle_help(self) -> str:
-        return "\n".join(
+        lines = ["可用命令"]
+        lines.extend(self._brief_user_profile_lines(self.repo.get_user_profile()))
+        lines.extend(
             [
-                "可用命令",
                 "/me - 查看或补充你的个人画像；首次也可以直接发一段自我介绍",
                 "/new <代号> - 新建并切换到一个对象档案",
                 "直接发“新认识的女生，帮我建档” - 我会先问对象代号，并把这段背景存进档案",
@@ -1507,6 +1508,7 @@ class AgentRuntime:
                 "/help - 查看这份帮助",
             ]
         )
+        return "\n".join(lines)
 
     def _handle_advice_intent(
         self, *, telegram_user_id: int, text: str, task: str
