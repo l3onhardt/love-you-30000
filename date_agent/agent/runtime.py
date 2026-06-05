@@ -1032,6 +1032,10 @@ class AgentRuntime:
         ]
         lines.extend(self._brief_target_profile_lines(active_target, profile))
         lines.extend(self._brief_user_profile_lines(user_profile))
+        memory_summary_lines = self._status_memory_summary_lines(active_target.id)
+        if memory_summary_lines:
+            lines.append("长期记忆摘要")
+            lines.extend(memory_summary_lines)
         lines.extend(self._status_feedback_loop_lines(advice_records))
         feedback_trend_lines = self._status_recent_feedback_trend_lines(
             advice_records=advice_records,
