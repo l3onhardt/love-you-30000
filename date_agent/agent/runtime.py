@@ -696,10 +696,10 @@ class AgentRuntime:
             + (
                 self._format_collection(profile.match_assessment)
                 if profile.match_assessment
-                else "not enough evidence"
+                else "证据还不够"
             ),
             "匹配雷达：" + self._status_compatibility_radar(profile),
-            f"风险摘要：{profile.risk_summary or 'not enough evidence'}",
+            f"风险摘要：{profile.risk_summary or '证据还不够'}",
         ]
         status_lines.extend(self._status_target_boundary_lines(profile))
         status_lines.extend(self._status_user_advantage_lines(user_profile))

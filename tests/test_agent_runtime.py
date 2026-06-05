@@ -3409,6 +3409,21 @@ def test_runtime_status_shows_active_target_memory_summary_only(conn):
     assert llm.prompts == []
 
 
+def test_runtime_status_uses_chinese_empty_evidence_placeholders(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "匹配评估：证据还不够" in response
+    assert "风险摘要：证据还不够" in response
+    assert "not enough evidence" not in response
+    assert llm.prompts == []
+
+
 def test_runtime_status_shows_target_boundaries_to_respect(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
