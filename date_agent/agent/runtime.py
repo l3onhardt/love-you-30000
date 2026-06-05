@@ -839,6 +839,10 @@ class AgentRuntime:
                 advice_records=advice_records,
             ),
         )
+        evidence_type_lines = self._status_evidence_type_lines(evidence_items)
+        if evidence_type_lines:
+            lines.extend(["", "证据类型分层"])
+            self._append_list(lines, evidence_type_lines)
         offline_review_lines = self._status_recent_offline_review_lines(
             interaction_events=interaction_events,
             evidence_items=evidence_items,
@@ -4167,6 +4171,40 @@ class AgentRuntime:
             "下一步优先补一条她对你本人怎么回应、多久回、有没有主动延续。",
         ]
 
+    def _status_evidence_type_lines(
+        self,
+        evidence_items: list[EvidenceItem],
+    ) -> list[str]:
+        user_side_count = sum(
+            1
+            for evidence in evidence_items
+            if self._is_user_side_context_evidence(evidence)
+        )
+        if user_side_count == 0:
+            return []
+        direct_count = sum(
+            1
+            for evidence in evidence_items
+            if self._is_direct_interaction_evidence(evidence)
+            and not self._is_user_side_context_evidence(evidence)
+        )
+        public_count = sum(
+            1
+            for evidence in evidence_items
+            if self._is_public_profile_evidence(evidence)
+        )
+
+        lines = [
+            f"用户求助/主观判断：{user_side_count} 条",
+            f"女方直接互动：{direct_count} 条",
+        ]
+        if public_count:
+            lines.append(f"公开资料线索：{public_count} 条")
+        lines.append(
+            "提醒：不要把你的焦虑、猜测或求助当成她的投入；它们只说明你需要策略或补证据。"
+        )
+        return lines
+
     def _status_offline_scene_context_lines(
         self,
         profile: TargetProfile,
@@ -4315,6 +4353,13 @@ class AgentRuntime:
             "have not heard from",
         )
         return any(marker in normalized for marker in no_reply_markers)
+
+    def _is_user_side_context_evidence(self, evidence: EvidenceItem) -> bool:
+        if evidence.source_type != "chat_text":
+            return False
+        return self._is_no_reply_advice_request_text(
+            evidence.raw_content or evidence.caption or ""
+        )
 
     def _is_direct_interaction_event(self, event: InteractionEvent) -> bool:
         return event.event_type in {

@@ -4827,6 +4827,10 @@ def test_runtime_status_does_not_treat_no_reply_advice_request_as_post_review_ch
 
     response = runtime.handle_text(telegram_user_id=123, text="/status")
 
+    assert "证据类型分层" in response
+    assert "用户求助/主观判断：1 条" in response
+    assert "女方直接互动：1 条" in response
+    assert "不要把你的焦虑、猜测或求助当成她的投入" in response
     assert "约后延续：还没有看到复盘后的新直接互动证据" in response
     assert "下一条优先补：见面后她有没有继续回应" in response
     assert "复盘后已经有新的直接互动证据" not in response
