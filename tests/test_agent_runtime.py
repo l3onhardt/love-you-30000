@@ -1861,6 +1861,11 @@ def test_runtime_feedback_prompt_includes_post_review_state(conn):
 
     prompt = llm.feedback_prompts[0]
     assert "Relationship State Layer" in prompt
+    assert "Use <relationship_state> as context for pacing and uncertainty." in prompt
+    assert (
+        'Use only <last_advice ref="last_advice"> and '
+        '<feedback ref="current_feedback">.'
+    ) not in prompt
     assert "最近复盘：Coffee stayed warm; she asked whether next week works." in prompt
     assert "约后延续：还没有看到复盘后的新直接互动证据。" in prompt
 

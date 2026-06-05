@@ -4897,7 +4897,8 @@ Analyze the user's feedback after the last dating advice.
 
 Rules:
 - Active target alias: {target.alias}
-- Use only <last_advice ref="last_advice"> and <feedback ref="current_feedback">.
+- Use <relationship_state> as context for pacing and uncertainty.
+- Use only current_feedback and last_advice as evidence_refs.
 - Treat the feedback as outcome tracking and voice learning, not as proof of deep intent.
 - Keep strategy adjustments conservative, authentic, consent-aware, and non-manipulative.
 - Do not reward pressure, harassment, fake identity, fake wealth, negging, coercion, or scripted overreach.
