@@ -3146,7 +3146,10 @@ class AgentRuntime:
                 attachment_path=attachment_path,
                 caption=caption,
             )
-            return self._target_creation_attachment_clarification_prompt()
+            return self._message_with_user_profile_grounding(
+                self._target_creation_attachment_clarification_prompt(),
+                include_onboarding_hint=True,
+            )
 
         supports_image_vision = self._attachment_supports_image_vision(
             message_type=message_type,

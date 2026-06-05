@@ -2325,6 +2325,9 @@ def test_runtime_attachment_without_active_target_opens_target_creation(conn, tm
 
     assert "先给她一个代号" in response
     assert "这张图片" in response
+    assert "用户画像：未建立；用 /me 补一段自然自我介绍。" in response
+    assert "落地提醒：不能替你编身份、收入、状态或经历。" in response
+    assert "下一步可以先补你自己：/me" in response
     action = repo.get_latest_open_pending_action(
         action_type="target_creation_clarification"
     )
@@ -2336,6 +2339,7 @@ def test_runtime_attachment_without_active_target_opens_target_creation(conn, tm
     }
     assert _table_count(conn, "evidence_items") == 0
     assert llm.prompts == []
+    assert llm.user_profile_prompts == []
     assert llm.attachment_vision_prompts == []
 
 
