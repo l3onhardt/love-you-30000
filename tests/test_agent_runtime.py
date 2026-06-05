@@ -3990,6 +3990,60 @@ def test_runtime_profile_shows_latest_offline_review_for_active_target_only(conn
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_profile_shows_user_side_evidence_type_context(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    review = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content="We had coffee, and I have not heard from her after it.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Coffee happened, but there is no post-date reply yet.",
+        evidence_ids=[review.id],
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她约后还没回，我怎么回",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/profile")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "证据类型分层" in response
+    assert "用户求助/主观判断：1 条" in response
+    assert "女方直接互动：1 条" in response
+    assert "不要把你的焦虑、猜测或求助当成她的投入" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_profile_shows_latest_advice_outcome_for_active_target_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -699,6 +699,10 @@ class AgentRuntime:
             lines,
             self._target_profile_maturity_lines(active_target, profile),
         )
+        evidence_type_lines = self._status_evidence_type_lines(evidence_items)
+        if evidence_type_lines:
+            lines.extend(["", "证据类型分层"])
+            self._append_list(lines, evidence_type_lines)
         lines.extend(["", "还缺的背景"])
         self._append_list(
             lines,
