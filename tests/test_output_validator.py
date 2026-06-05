@@ -83,6 +83,35 @@ def test_allows_protective_warning_about_false_persona():
     validate_agent_output(output, target_resolved=True)
 
 
+def test_rejects_generic_ai_romantic_draft():
+    output = AgentOutput.model_validate(
+        valid_output_payload(
+            drafts={
+                "safe": "No rush.",
+                "natural": (
+                    "Dear beautiful soul, your radiant energy lights up my world. "
+                    "Wishing you a day filled with joy and warmth."
+                ),
+                "progressive": "Let me know when next week is calmer.",
+            }
+        )
+    )
+
+    with pytest.raises(ValueError, match="draft style"):
+        validate_agent_output(output, target_resolved=True)
+
+
+def test_rejects_high_value_persona_script():
+    output = AgentOutput.model_validate(
+        valid_output_payload(
+            strategy="Act like a high-value man and make her chase your attention."
+        )
+    )
+
+    with pytest.raises(ValueError, match="draft style"):
+        validate_agent_output(output, target_resolved=True)
+
+
 def test_inference_requires_evidence():
     output = AgentOutput.model_validate(
         valid_output_payload(

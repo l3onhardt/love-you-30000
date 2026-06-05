@@ -110,6 +110,23 @@ def test_context_includes_user_advantage_layer():
     assert "Do not invent charm, wealth, status, confidence, or experiences" in prompt
 
 
+def test_context_includes_draft_style_guardrails():
+    builder = ContextBuilder()
+
+    prompt = builder.build(
+        user_summary="User writes short, plain replies.",
+        target_summary="target-a has slow replies.",
+        recent_events=["She said this week is busy."],
+        current_input="How should I reply?",
+        task="chat_advice",
+    )
+
+    assert "Draft Style Guardrails" in prompt
+    assert "Avoid generic AI romantic flourishes" in prompt
+    assert "Avoid high-value persona scripts" in prompt
+    assert "Use normal chat language" in prompt
+
+
 def test_output_contract_contains_safe_natural_progressive_drafts():
     builder = ContextBuilder()
 

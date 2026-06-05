@@ -55,6 +55,11 @@ User Advantage Rules:
 - Compensate for listed user risks instead of amplifying them.
 - Keep wording close to the user's observed voice samples when available.
 
+Draft Style Guardrails:
+- Avoid generic AI romantic flourishes, blessing-copy, or dramatic soul-language.
+- Avoid high-value persona scripts, chase tactics, or pickup jargon.
+- Use normal chat language the user could plausibly send on an ordinary day.
+
 Target Layer:
 <target_profile>
 {target}

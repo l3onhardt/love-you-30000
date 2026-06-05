@@ -2,6 +2,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints
 
+from date_agent.domain.draft_style import validate_draft_style
 from date_agent.domain.safety import validate_dating_safety
 from date_agent.domain.stages import RelationshipStage
 
@@ -50,6 +51,7 @@ class AgentOutput(StrictOutputModel):
 
 def validate_agent_output(output: AgentOutput, *, target_resolved: bool) -> None:
     validate_dating_safety(_agent_output_safety_texts(output))
+    validate_draft_style(_agent_output_safety_texts(output))
     for inference in output.inferences:
         if not inference.evidence_refs:
             raise ValueError("Inference requires at least one evidence reference")
