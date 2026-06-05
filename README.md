@@ -120,9 +120,11 @@ python -m date_agent --config config.yaml
   `conflict_repair` evidence, recorded as interaction events, and turned into
   grounded de-escalation advice that avoids pressure or repeated chasing.
 - Telegram photo and document messages are downloaded to local attachment
-  storage, recorded as target-scoped evidence for the active target, and image
-  attachments are passed through the configured vision model for grounded
-  visible-text extraction.
+  storage. If an active target exists, the attachment is recorded immediately as
+  target-scoped evidence. If no target is active yet, the bot asks for an alias
+  and then processes that pending image as the new target's first evidence.
+  Image attachments are passed through the configured vision model for
+  grounded visible-text extraction.
 - When image vision succeeds, the extracted screenshot evidence can directly
   trigger advice generation with facts, risks, strategy, and safe/natural/
   progressive draft variants.
@@ -240,11 +242,14 @@ She replied: "haha, you are kind of funny." How should I answer?
    You can also ask a natural investment question such as
    `她这么冷，我还要继续追吗`; it should return the same read-only status view
    without creating new advice memory.
-13. Send a Telegram photo or image document, such as a chat screenshot, while
-    target A is active. `/timeline` should show the attachment evidence entry;
-    when vision extraction succeeds, the timeline includes the visible text and
-    screenshot summary, and the bot replies with advice and draft variants for
-    the visible situation.
+13. Send a Telegram photo or image document, such as a chat screenshot. If no
+    target is active, the bot should ask for an alias first; after you reply
+    with that alias, it creates the target and processes the pending image as
+    the target's first evidence. If target A is already active, `/timeline`
+    should show the attachment evidence entry immediately. When vision
+    extraction succeeds, the timeline includes the visible text and screenshot
+    summary, and the bot replies with advice and draft variants for the visible
+    situation.
 14. Send an upcoming-date preparation request, for example:
 
 ```text
@@ -316,11 +321,12 @@ The app currently uses the real OpenAI-compatible client:
 - Rolling target memory summaries are deterministic text rollups of the current
   target profile and recent events. They are a first compression layer, not a
   full semantic retrieval system.
-- Telegram attachment downloads are wired for photos and documents. Image
-  attachments run vision extraction, can refresh the active target profile, and
-  can produce immediate advice when extraction and advice generation both
-  succeed. Non-image documents are stored as attachments but are not deeply
-  parsed yet.
+- Telegram attachment downloads are wired for photos and documents. If no
+  target is active, the downloaded attachment is held in a target-creation
+  clarification until the user replies with an alias. Image attachments run
+  vision extraction, can refresh the active target profile, and can produce
+  immediate advice when extraction and advice generation both succeed.
+  Non-image documents are stored as attachments but are not deeply parsed yet.
 - Conversational onboarding works through `/me <self-introduction>` and runs
   structured user-profile extraction. It now has a basic missing-field
   follow-up loop, but not yet a full adaptive questionnaire or personality

@@ -354,6 +354,50 @@ class AgentRuntime:
                 )
         return self._target_creation_clarification_prompt()
 
+    def _save_pending_target_creation_attachment(
+        self,
+        *,
+        message_type: str,
+        attachment_path: str,
+        caption: str | None,
+    ) -> None:
+        pending_attachment = {
+            "message_type": message_type,
+            "attachment_path": attachment_path,
+            "caption": caption,
+        }
+        existing = self._pending_target_creation_clarification()
+        if existing is None:
+            with MemoryTransaction(
+                self.conn,
+                transaction_type=TARGET_CREATION_CLARIFICATION_ACTION,
+            ) as transaction:
+                pending = self.repo.create_pending_action(
+                    action_type=TARGET_CREATION_CLARIFICATION_ACTION,
+                    payload={"pending_attachment": pending_attachment},
+                    commit=False,
+                )
+                transaction.record_created("pending_actions", pending.id)
+            return
+
+        pending_snapshot = self.repo.get_pending_action_snapshot(existing.id)
+        pending_payload = dict(existing.payload)
+        pending_payload["pending_attachment"] = pending_attachment
+        with MemoryTransaction(
+            self.conn,
+            transaction_type=TARGET_CREATION_CLARIFICATION_ACTION,
+        ) as transaction:
+            self.repo.update_pending_action_payload(
+                existing.id,
+                pending_payload,
+                commit=False,
+            )
+            transaction.record_updated(
+                "pending_actions",
+                existing.id,
+                pending_snapshot,
+            )
+
     def _handle_target_creation_alias_followup(
         self,
         *,
@@ -391,6 +435,25 @@ class AgentRuntime:
             )
 
         original_text = str(pending_action.payload.get("original_text") or "").strip()
+        pending_attachment = self._pending_attachment_from_payload(
+            pending_action.payload
+        )
+        if pending_attachment is not None:
+            attachment_response = self.handle_attachment(
+                telegram_user_id=telegram_user_id,
+                message_type=pending_attachment["message_type"],
+                attachment_path=pending_attachment["attachment_path"],
+                caption=pending_attachment["caption"],
+            )
+            if not original_text:
+                return (
+                    message
+                    + "\n\n"
+                    + "已把刚才那张图片作为这个对象的初始证据处理："
+                    + "\n"
+                    + attachment_response
+                )
+
         if not original_text:
             if created:
                 message = (
@@ -419,6 +482,26 @@ class AgentRuntime:
             + "\n"
             + profile_response
         )
+
+    def _pending_attachment_from_payload(
+        self,
+        payload: dict[str, object],
+    ) -> dict[str, str | None] | None:
+        pending_attachment = payload.get("pending_attachment")
+        if not isinstance(pending_attachment, dict):
+            return None
+
+        message_type = str(pending_attachment.get("message_type") or "").strip()
+        attachment_path = str(pending_attachment.get("attachment_path") or "").strip()
+        if not message_type or not attachment_path:
+            return None
+
+        caption = pending_attachment.get("caption")
+        return {
+            "message_type": message_type,
+            "attachment_path": attachment_path,
+            "caption": str(caption) if caption is not None else None,
+        }
 
     def _handle_target_switch(self, *, telegram_user_id: int, alias: str) -> str:
         target = self.repo.find_target_by_alias(alias)
@@ -1227,6 +1310,12 @@ class AgentRuntime:
             "你直接回复代号就行；我会把你刚才这段作为这个对象的第一条背景证据。"
         )
 
+    def _target_creation_attachment_clarification_prompt(self) -> str:
+        return (
+            "我可以帮你建档。先给她一个代号，比如：小A、抖音咖啡女生、同事A。\n"
+            "你直接回复代号就行；我会把这张图片作为这个对象的第一条证据。"
+        )
+
     def _target_creation_alias_from_text(self, text: str) -> str:
         alias = text.strip()
         for prefix in ("代号", "叫她", "叫", "就叫", "名字"):
@@ -1798,10 +1887,12 @@ class AgentRuntime:
         self.repo.upsert_telegram_user(telegram_user_id, allowed=True)
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
-            return (
-                "图片已保存到本地，但还不知道属于哪个对象。"
-                "可以先用 /new <代号> 建档，或用 /use <代号> 切换。"
+            self._save_pending_target_creation_attachment(
+                message_type=message_type,
+                attachment_path=attachment_path,
+                caption=caption,
             )
+            return self._target_creation_attachment_clarification_prompt()
 
         vision_output = self._extract_attachment_vision(
             target=active_target,

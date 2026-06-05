@@ -1636,21 +1636,117 @@ def test_runtime_feedback_requires_prior_advice(conn):
     assert _table_count(conn, "evidence_items") == 0
 
 
-def test_runtime_attachment_requires_active_target(conn, tmp_path):
+def test_runtime_attachment_without_active_target_opens_target_creation(conn, tmp_path):
+    repo = Repository(conn)
     runtime, llm = _runtime(conn)
+    local_path = tmp_path / "chat.jpg"
 
     response = runtime.handle_attachment(
         telegram_user_id=123,
         message_type="telegram_photo",
-        attachment_path=str(tmp_path / "chat.jpg"),
+        attachment_path=str(local_path),
         caption="Chat screenshot.",
     )
 
-    assert "还不知道属于哪个对象" in response
-    assert "/new" in response
-    assert "/use" in response
+    assert "先给她一个代号" in response
+    assert "这张图片" in response
+    action = repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    )
+    assert action is not None
+    assert action.payload["pending_attachment"] == {
+        "message_type": "telegram_photo",
+        "attachment_path": str(local_path),
+        "caption": "Chat screenshot.",
+    }
     assert _table_count(conn, "evidence_items") == 0
     assert llm.prompts == []
+    assert llm.attachment_vision_prompts == []
+
+
+def test_runtime_target_creation_alias_followup_processes_pending_attachment(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    local_path = tmp_path / "douyin-profile.jpg"
+    first_runtime, first_llm = _runtime(conn)
+    first_runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="Douyin profile screenshot.",
+    )
+    second_runtime, second_llm = _runtime(
+        conn,
+        attachment_vision_overrides={
+            "source_kind": "social_profile",
+            "summary": "A Douyin profile screenshot with coffee and hiking clues.",
+            "visible_text": ["Bio: coffee, weekend hiking"],
+            "extracted_facts": [
+                "Her public profile mentions coffee and weekend hiking."
+            ],
+            "observations": ["The profile evidence is public and thin."],
+            "uncertainties": ["No direct chat is visible yet."],
+        },
+        target_profile_overrides={
+            "summary": "User saw her public Douyin profile with coffee and hiking clues.",
+            "identity": {"source": "Douyin profile screenshot"},
+            "relationship_context": {
+                "how_met": "saw her public Douyin profile",
+                "channel": "online",
+                "conversation_status": "no direct chat yet",
+                "sensitive_context": "none known",
+            },
+            "interest_signals": [],
+            "hesitation_signals": ["no direct chat yet"],
+            "preferences": {"topics": ["coffee", "weekend hiking"]},
+            "boundaries_and_taboo": ["do not assume rapport from a public profile"],
+            "match_assessment": {"desired_next_step": "use a low-pressure opener"},
+            "risk_summary": "Evidence is public-profile only; avoid over-reading it.",
+            "open_questions": ["What opening would feel natural to the user?"],
+            "relationship_stage": RelationshipStage.DISCOVERED.value,
+            "current_strategy": "Open lightly from a public interest cue.",
+        },
+    )
+
+    response = second_runtime.handle_text(
+        telegram_user_id=123,
+        text="抖音咖啡女生",
+    )
+
+    assert "已创建并切换到对象：抖音咖啡女生" in response
+    assert "已把刚才那张图片作为这个对象的初始证据处理" in response
+    assert "截图识别" in response
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="target_creation_clarification"
+        )
+        is None
+    )
+    target = repo.find_target_by_alias("抖音咖啡女生")
+    assert target is not None
+    assert repo.get_active_target(123) == target
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 1
+    assert evidence[0].source_type == "telegram_photo"
+    assert evidence[0].attachment_path == str(local_path)
+    assert evidence[0].caption == "Douyin profile screenshot."
+    assert "Bio: coffee, weekend hiking" in evidence[0].raw_content
+    profile = repo.get_target_profile(target.id)
+    assert profile.summary == (
+        "User saw her public Douyin profile with coffee and hiking clues."
+    )
+    assert profile.relationship_context["how_met"] == (
+        "saw her public Douyin profile"
+    )
+    assert profile.preferences["topics"] == ["coffee", "weekend hiking"]
+    assert _table_count(conn, "advice_records") == 1
+    assert first_llm.attachment_vision_prompts == []
+    assert len(second_llm.attachment_vision_prompts) == 1
+    assert len(second_llm.target_profile_prompts) == 1
+    assert len(second_llm.prompts) == 1
 
 
 def test_runtime_attachment_saves_target_scoped_evidence_and_undoes(conn, tmp_path):
