@@ -1510,14 +1510,20 @@ class AgentRuntime:
                 transaction.record_updated("targets", target.id, target_snapshot)
             self._refresh_target_memory_summary(target.id, transaction)
 
-        return (
-            response_prefix
-            + "\n\n"
-            + self._format_response(
+        response_parts = [response_prefix]
+        profile_feedback = self._target_event_profile_feedback_block(
+            task,
+            target_profile_update,
+        )
+        if profile_feedback is not None:
+            response_parts.append(profile_feedback)
+        response_parts.append(
+            self._format_response(
                 output,
                 grounding_lines=self._advice_grounding_lines(target),
             )
         )
+        return "\n\n".join(response_parts)
 
     def _active_target_pending_date_review(
         self,
@@ -1903,6 +1909,68 @@ class AgentRuntime:
             "边界/敏感背景",
             self._unique_target_profile_clue_values(boundary_values),
         )
+
+        desired_next_step = match_assessment.get("desired_next_step")
+        if self._has_meaningful_value(desired_next_step):
+            self._append_target_profile_clue(
+                lines,
+                "下一步方向",
+                desired_next_step,
+            )
+        else:
+            self._append_target_profile_clue(
+                lines,
+                "下一步方向",
+                profile.get("current_strategy"),
+            )
+        return lines
+
+    def _target_event_profile_feedback_block(
+        self,
+        task: str,
+        profile: dict[str, object] | None,
+    ) -> str | None:
+        if task != "date_review":
+            return None
+        lines = self._target_event_profile_change_lines(profile)
+        if not lines:
+            return None
+        formatted = ["本次复盘提炼到的对象变化"]
+        self._append_list(formatted, lines)
+        return "\n".join(formatted)
+
+    def _target_event_profile_change_lines(
+        self,
+        profile: dict[str, object] | None,
+    ) -> list[str]:
+        if profile is None:
+            return []
+
+        relationship_context = self._coerce_mapping(
+            profile.get("relationship_context")
+        )
+        interest_signals = self._coerce_list(profile.get("interest_signals"))
+        hesitation_signals = self._coerce_list(profile.get("hesitation_signals"))
+        boundaries = self._coerce_list(profile.get("boundaries_and_taboo"))
+        match_assessment = self._coerce_mapping(profile.get("match_assessment"))
+
+        lines: list[str] = []
+        for field in (
+            "last_meeting",
+            "what_happened_so_far",
+            "conversation_status",
+            "current_status",
+            "history",
+            "interaction_history",
+        ):
+            value = relationship_context.get(field)
+            if self._has_meaningful_value(value):
+                self._append_target_profile_clue(lines, "已发生", value)
+                break
+
+        self._append_target_profile_clue(lines, "兴趣信号", interest_signals)
+        self._append_target_profile_clue(lines, "犹豫信号", hesitation_signals)
+        self._append_target_profile_clue(lines, "边界/敏感背景", boundaries)
 
         desired_next_step = match_assessment.get("desired_next_step")
         if self._has_meaningful_value(desired_next_step):

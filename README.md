@@ -158,7 +158,9 @@ python -m date_agent --config config.yaml
 - Natural-language date reviews for offline meetings: messages that ask to
   review a meeting/date are stored as target-scoped `date_review` evidence,
   recorded as interaction events, shown in `/timeline`, and can update the
-  active target profile.
+  active target profile. When profile extraction succeeds, the reply includes a
+  `本次复盘提炼到的对象变化` block showing what the review added about the meeting,
+  interest/hesitation signals, boundaries, and next-step direction.
 - Thin date-review requests are held as pending actions and the bot asks for
   a few concrete follow-up details before generating advice. The follow-up is
   merged into the original review, and `/undo` can reopen that pending review.
@@ -338,18 +340,20 @@ She replied: "haha, you are kind of funny." How should I answer?
 帮我复盘今天见面，她迟到了但一直笑，最后说下次再约。
 ```
 
-18. For a thin review such as `帮我复盘今天见面`, verify the bot asks for
+18. Verify the bot replies with `约会复盘已保存` and, when target-profile
+    extraction succeeds, a `本次复盘提炼到的对象变化` block before the advice.
+19. For a thin review such as `帮我复盘今天见面`, verify the bot asks for
     concrete follow-up details before calling the model. Reply with the missing
     details, then verify the combined review is saved.
-19. Send a conflict repair request, for example:
+20. Send a conflict repair request, for example:
 
 ```text
 她因为我昨晚没回消息生气了，现在不理我，帮我修复一下误会。
 ```
 
-20. Verify the bot replies with a repair strategy and `/timeline` shows a
+21. Verify the bot replies with a repair strategy and `/timeline` shows a
     recent `conflict_repair` event for target A only.
-21. Verify `/timeline` shows a recent `date_review` event for target A, and the
+22. Verify `/timeline` shows a recent `date_review` event for target A, and the
     advice/profile update remains scoped to target A only.
 22. After trying a suggested draft, send feedback such as:
 
@@ -479,10 +483,10 @@ The app currently uses the real OpenAI-compatible client:
   does not yet have a full adaptive questionnaire, calendar, location planner,
   or structured checklist output.
 - Offline/date review support is a basic free-text loop. It stores a
-  target-scoped event, creates advice from the current review, and can refresh
-  the active target profile. Very thin review requests trigger a simple
-  follow-up prompt and pending-action state, but it does not yet have a full
-  adaptive questionnaire,
+  target-scoped event, creates advice from the current review, can refresh the
+  active target profile, and can show the extracted object-change block in the
+  reply. Very thin review requests trigger a simple follow-up prompt and
+  pending-action state, but it does not yet have a full adaptive questionnaire,
   calendar/location context, or date-preparation workflow.
 - Conflict repair support is a basic free-text loop. It stores a target-scoped
   event and creates de-escalation advice, but it does not yet have a dedicated

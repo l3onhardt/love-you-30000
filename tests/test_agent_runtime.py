@@ -1217,6 +1217,10 @@ def test_runtime_date_review_creates_event_advice_and_target_profile_update(conn
     response = runtime.handle_text(telegram_user_id=123, text=review_text)
 
     assert "约会复盘已保存" in response
+    assert "本次复盘提炼到的对象变化" in response
+    assert "已发生：offline date review" in response
+    assert "兴趣信号：mentioned meeting again" in response
+    assert "下一步方向：Follow up calmly without rushing the next invite." in response
     evidence_rows = conn.execute(
         "SELECT id, target_id, source_type, raw_content FROM evidence_items"
     ).fetchall()
