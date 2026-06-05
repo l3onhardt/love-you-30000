@@ -1276,6 +1276,105 @@ def test_runtime_new_creates_target_and_sets_active(conn):
     assert active == target
 
 
+def test_runtime_new_opens_target_profile_clarification(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    runtime, _llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/new target-a")
+
+    target = repo.find_target_by_alias("target-a")
+    assert target is not None
+    assert "Before I help with strategy" in response
+    assert "how you met" in response
+    assert "online or offline" in response
+    action = repo.get_latest_open_pending_action(
+        action_type="target_profile_clarification",
+        target_id=target.id,
+    )
+    assert action is not None
+    assert action.payload["target_id"] == target.id
+    assert action.payload["alias"] == "target-a"
+
+
+def test_runtime_target_profile_clarification_updates_profile_without_advice(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    first_runtime, _first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text="/new target-a")
+    target = repo.find_target_by_alias("target-a")
+    assert target is not None
+    second_runtime, second_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "They met on Douyin and have not opened a direct chat yet.",
+            "identity": {"source": "Douyin"},
+            "relationship_context": {
+                "how_met": "saw her public profile on Douyin",
+                "channel": "online",
+            },
+            "interest_signals": [],
+            "hesitation_signals": ["no direct reply yet"],
+            "risk_summary": "Avoid assuming intimacy from public profile evidence.",
+            "open_questions": ["What opening would feel natural to the user?"],
+            "relationship_stage": RelationshipStage.DISCOVERED.value,
+            "current_strategy": "Use a low-pressure opener grounded in visible public interests.",
+        },
+    )
+
+    response = second_runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "I saw her on Douyin. We have not chatted yet. Her profile mentions "
+            "coffee and weekend hiking, and I want a natural opening."
+        ),
+    )
+
+    assert "Target context saved" in response
+    assert "advice" not in response.lower()
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="target_profile_clarification",
+            target_id=target.id,
+        )
+        is None
+    )
+    profile = repo.get_target_profile(target.id)
+    assert profile.summary == "They met on Douyin and have not opened a direct chat yet."
+    assert profile.relationship_context["how_met"] == "saw her public profile on Douyin"
+    assert repo.get_target(target.id).relationship_stage is RelationshipStage.DISCOVERED
+    assert _table_count(conn, "evidence_items") == 1
+    assert _table_count(conn, "advice_records") == 0
+    assert len(second_llm.target_profile_prompts) == 1
+    assert second_llm.prompts == []
+
+
+def test_runtime_keeps_target_profile_clarification_open_when_extraction_fails(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    first_runtime, _first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text="/new target-a")
+    target = repo.find_target_by_alias("target-a")
+    assert target is not None
+    second_runtime, second_llm = _runtime(conn)
+
+    response = second_runtime.handle_text(
+        telegram_user_id=123,
+        text="We met online, but I only know she likes coffee.",
+    )
+
+    assert "Target context saved" in response
+    assert "Structured target-profile extraction was skipped" in response
+    action = repo.get_latest_open_pending_action(
+        action_type="target_profile_clarification",
+        target_id=target.id,
+    )
+    assert action is not None
+    assert _table_count(conn, "evidence_items") == 1
+    assert _table_count(conn, "advice_records") == 0
+    assert len(second_llm.target_profile_prompts) == 1
+
+
 def test_runtime_new_initializes_unknown_user_and_sets_active(conn):
     repo = Repository(conn)
     runtime, _llm = _runtime(conn)

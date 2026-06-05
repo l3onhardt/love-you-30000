@@ -34,6 +34,7 @@ DATE_REVIEW_CLARIFICATION_ACTION = "date_review_clarification"
 DATE_PREPARE_CLARIFICATION_ACTION = "date_prepare_clarification"
 TARGET_MEMORY_SUMMARY_TYPE = "target_rollup"
 USER_PROFILE_CLARIFICATION_ACTION = "user_profile_clarification"
+TARGET_PROFILE_CLARIFICATION_ACTION = "target_profile_clarification"
 
 
 class AgentRuntime:
@@ -88,6 +89,18 @@ class AgentRuntime:
             and self.repo.get_active_target(telegram_user_id) is None
         ):
             return self._handle_user_profile_update(text)
+        pending_target_profile = self._active_target_pending_profile_clarification(
+            telegram_user_id
+        )
+        if pending_target_profile is not None and intent.name in {
+            "chat_advice",
+            "evidence_ingest",
+        }:
+            return self._handle_target_profile_clarification_followup(
+                telegram_user_id=telegram_user_id,
+                text=text,
+                pending_action=pending_target_profile,
+            )
         pending_date_review = self._active_target_pending_date_review(telegram_user_id)
         if pending_date_review is not None and intent.name in {
             "chat_advice",
@@ -139,9 +152,11 @@ class AgentRuntime:
         return "这个命令暂时还没接入。你可以先用 /new 小A 建档，或 /use 小A 切换对象。"
 
     def _handle_target_create(self, *, telegram_user_id: int, alias: str) -> str:
+        created = False
         try:
             target = self.repo.create_target(alias=alias, source="telegram")
             message = f"已创建并切换到对象：{target.alias}"
+            created = True
         except sqlite3.IntegrityError:
             target = self.repo.find_target_by_alias(alias)
             if target is None:
@@ -149,6 +164,12 @@ class AgentRuntime:
             message = f"对象已存在，已切换到对象：{target.alias}"
 
         self.repo.set_active_target(telegram_user_id, target.id)
+        if created:
+            message = (
+                message
+                + "\n\n"
+                + self._open_target_profile_clarification(target)
+            )
         return message
 
     def _handle_target_switch(self, *, telegram_user_id: int, alias: str) -> str:
@@ -770,6 +791,113 @@ class AgentRuntime:
             action_type=USER_PROFILE_CLARIFICATION_ACTION,
         )
 
+    def _active_target_pending_profile_clarification(
+        self,
+        telegram_user_id: int,
+    ) -> PendingAction | None:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return None
+        return self.repo.get_latest_open_pending_action(
+            action_type=TARGET_PROFILE_CLARIFICATION_ACTION,
+            target_id=active_target.id,
+        )
+
+    def _open_target_profile_clarification(self, target: Target) -> str:
+        existing = self.repo.get_latest_open_pending_action(
+            action_type=TARGET_PROFILE_CLARIFICATION_ACTION,
+            target_id=target.id,
+        )
+        if existing is None:
+            with MemoryTransaction(
+                self.conn,
+                target_id=target.id,
+                transaction_type=TARGET_PROFILE_CLARIFICATION_ACTION,
+            ) as transaction:
+                pending = self.repo.create_pending_action(
+                    action_type=TARGET_PROFILE_CLARIFICATION_ACTION,
+                    payload={
+                        "target_id": target.id,
+                        "alias": target.alias,
+                    },
+                    commit=False,
+                )
+                transaction.record_created("pending_actions", pending.id)
+        return self._target_profile_clarification_prompt(target.alias)
+
+    def _handle_target_profile_clarification_followup(
+        self,
+        *,
+        telegram_user_id: int,
+        text: str,
+        pending_action: PendingAction,
+    ) -> str:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return "Target context is about which target? Use /new <alias> first, or /use <alias> to switch."
+
+        pending_snapshot = self.repo.get_pending_action_snapshot(pending_action.id)
+        target_profile_update = self._extract_target_profile_update(
+            target=active_target,
+            recent_evidence=self._recent_evidence(active_target.id),
+            current_input=text,
+            task=TARGET_PROFILE_CLARIFICATION_ACTION,
+            allowed_evidence_refs={"current_input"},
+        )
+
+        with MemoryTransaction(
+            self.conn,
+            target_id=active_target.id,
+            transaction_type=TARGET_PROFILE_CLARIFICATION_ACTION,
+        ) as transaction:
+            evidence = self.repo.add_evidence(
+                target_id=active_target.id,
+                source_type=TARGET_PROFILE_CLARIFICATION_ACTION,
+                raw_content=text,
+                commit=False,
+            )
+            transaction.record_created("evidence_items", evidence.id)
+            if target_profile_update is not None:
+                self.repo.close_pending_action(pending_action.id, commit=False)
+                transaction.record_updated(
+                    "pending_actions",
+                    pending_action.id,
+                    pending_snapshot,
+                )
+                target_profile_snapshot = self.repo.get_target_profile_snapshot(
+                    active_target.id
+                )
+                target_snapshot = self.repo.get_target_snapshot(active_target.id)
+                self.repo.update_target_profile(
+                    active_target.id,
+                    structured_profile=target_profile_update,
+                    commit=False,
+                )
+                transaction.record_updated(
+                    "target_profile",
+                    active_target.id,
+                    target_profile_snapshot,
+                )
+                transaction.record_updated(
+                    "targets",
+                    active_target.id,
+                    target_snapshot,
+                )
+                self._refresh_target_memory_summary(active_target.id, transaction)
+
+        lines = [
+            "Target context saved.",
+            "I will use this as the baseline for this target's isolated profile.",
+        ]
+        if target_profile_update is None:
+            lines.append(
+                "Structured target-profile extraction was skipped this turn, but the raw context is in this target's timeline."
+            )
+        lines.append(
+            "Now you can send screenshots, replies, or ask what to say next."
+        )
+        return "\n".join(lines)
+
     def _open_date_prepare_clarification(self, *, target: Target, text: str) -> str:
         with MemoryTransaction(
             self.conn,
@@ -803,6 +931,18 @@ class AgentRuntime:
                 "- 她已知喜欢什么、最近状态怎样？有没有明确雷区或不能聊的事？",
                 "- 你这次的目标是什么？自然熟悉、推进一点、确认态度，还是只想别踩雷？",
                 "你直接回复这些细节，我会合并到这次约会准备里。",
+            ]
+        )
+
+    def _target_profile_clarification_prompt(self, alias: str) -> str:
+        return "\n".join(
+            [
+                f"Before I help with strategy for {alias}, tell me a little context in your own words.",
+                "- how you met, and whether this is online or offline",
+                "- what has happened so far, including screenshots or public-profile clues if any",
+                "- what you know about her interests, pace, boundaries, or possible taboo topics",
+                "- whether there is sensitive context, like coworker, shared circle, distance, or power imbalance",
+                "- what you want the next step to be",
             ]
         )
 
