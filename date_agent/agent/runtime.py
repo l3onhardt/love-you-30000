@@ -1896,7 +1896,45 @@ class AgentRuntime:
     def _evidence_event_text(self, evidence: EvidenceItem) -> str:
         text = evidence.raw_content or evidence.caption or evidence.attachment_path
         text = (text or f"{evidence.source_type} evidence {evidence.id}").strip()
-        return self._compact_text(text)
+        event_text = self._compact_text(text)
+        fact_text = self._evidence_fact_text(evidence.extracted_facts)
+        if fact_text:
+            return f"{event_text} | facts: {fact_text}"
+        return event_text
+
+    def _evidence_fact_text(self, extracted_facts: object) -> str:
+        fact_texts: list[str] = []
+        if isinstance(extracted_facts, list):
+            fact_texts.extend(
+                self._fact_item_text(item)
+                for item in extracted_facts
+                if self._fact_item_text(item)
+            )
+        elif isinstance(extracted_facts, dict):
+            for key in ("agent_output_facts", "extracted_facts"):
+                value = extracted_facts.get(key)
+                if isinstance(value, list):
+                    fact_texts.extend(
+                        self._fact_item_text(item)
+                        for item in value
+                        if self._fact_item_text(item)
+                    )
+        compacted: list[str] = []
+        for text in fact_texts:
+            compact = self._compact_text(text)
+            if compact not in compacted:
+                compacted.append(compact)
+        return "; ".join(compacted[:3])
+
+    def _fact_item_text(self, item: object) -> str:
+        if isinstance(item, dict):
+            text = item.get("text")
+            if text is None:
+                return ""
+            return str(text).strip()
+        if isinstance(item, str):
+            return item.strip()
+        return ""
 
     def _compact_text(self, text: str) -> str:
         text = " ".join(text.split())

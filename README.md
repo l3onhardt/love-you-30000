@@ -126,7 +126,9 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
   writes.
 - Advice facts are persisted on their referenced `evidence_items` through
   `extracted_facts_json`, while uncertain interpretations are stored separately
-  as evidence-backed target insights.
+  as evidence-backed target insights. Later advice prompts include those
+  extracted facts in the target timeline layer so grounded details can survive
+  beyond the original message text.
 - A deterministic safety policy rejects obvious unsafe advice before memory
   writes, including false persona, fake wealth/status, pressure after refusal,
   harassment, negging, coercion, and jealousy-game tactics.
@@ -296,8 +298,9 @@ The app currently uses the real OpenAI-compatible client:
   assessment workflow.
 - Advice facts are persisted into `extracted_facts_json` on the evidence item
   they reference, and `/undo` can restore facts added to existing timeline
-  evidence. This is still a compact structured-fact layer, not semantic search
-  or a full knowledge graph.
+  evidence. Later prompts can reuse those facts through the target timeline.
+  This is still a compact structured-fact layer, not semantic search or a full
+  knowledge graph.
 - Active-target messages run structured target-profile extraction. This is still
   text-first and depends on evidence visible in the current prompt; image
   attachments can now contribute model-extracted visible text and observations,

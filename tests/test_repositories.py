@@ -650,7 +650,48 @@ def test_add_and_get_evidence(conn):
         raw_content="hello",
         attachment_path="/tmp/example.txt",
         caption="Example",
+        extracted_facts=[],
     )
+
+
+def test_get_evidence_returns_extracted_facts(conn):
+    repo = Repository(conn)
+    target = repo.create_target(alias="target-a")
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She said next week is easier.",
+    )
+    conn.execute(
+        """
+        UPDATE evidence_items
+        SET extracted_facts_json = ?
+        WHERE id = ?
+        """,
+        (
+            json.dumps(
+                [
+                    {
+                        "text": "She said next week is easier.",
+                        "source": "agent_output.fact",
+                        "evidence_ref": "current_input",
+                    }
+                ]
+            ),
+            evidence.id,
+        ),
+    )
+    conn.commit()
+
+    loaded = repo.get_evidence(evidence.id)
+
+    assert loaded.extracted_facts == [
+        {
+            "text": "She said next week is easier.",
+            "source": "agent_output.fact",
+            "evidence_ref": "current_input",
+        }
+    ]
 
 
 def test_get_evidence_raises_key_error_for_missing_evidence(conn):

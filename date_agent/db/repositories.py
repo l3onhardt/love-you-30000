@@ -263,7 +263,14 @@ class Repository:
     def get_evidence(self, evidence_id: int) -> EvidenceItem:
         row = self.conn.execute(
             """
-            SELECT id, target_id, source_type, raw_content, attachment_path, caption
+            SELECT
+              id,
+              target_id,
+              source_type,
+              raw_content,
+              attachment_path,
+              caption,
+              extracted_facts_json
             FROM evidence_items
             WHERE id = ?
             """,
@@ -316,7 +323,14 @@ class Repository:
     def list_evidence_for_target(self, target_id: str) -> list[EvidenceItem]:
         rows = self.conn.execute(
             """
-            SELECT id, target_id, source_type, raw_content, attachment_path, caption
+            SELECT
+              id,
+              target_id,
+              source_type,
+              raw_content,
+              attachment_path,
+              caption,
+              extracted_facts_json
             FROM evidence_items
             WHERE target_id = ?
             ORDER BY created_at, id
@@ -1484,7 +1498,15 @@ def _evidence_from_row(row: sqlite3.Row) -> EvidenceItem:
         raw_content=row["raw_content"],
         attachment_path=row["attachment_path"],
         caption=row["caption"],
+        extracted_facts=_load_json(row["extracted_facts_json"], []),
     )
+
+
+def _load_json(raw: str | None, fallback: object) -> object:
+    try:
+        return json.loads(raw or "")
+    except (TypeError, json.JSONDecodeError):
+        return fallback
 
 
 def _interaction_event_from_row(row: sqlite3.Row) -> InteractionEvent:

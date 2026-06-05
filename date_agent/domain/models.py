@@ -38,6 +38,7 @@ class EvidenceItem:
     raw_content: str | None
     attachment_path: str | None
     caption: str | None
+    extracted_facts: Any
 
 
 @dataclass(frozen=True)

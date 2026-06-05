@@ -4014,6 +4014,36 @@ def test_runtime_uses_active_target_history_and_maps_timeline_refs(conn):
     assert json.loads(insight_row["evidence_ids_json"]) == [history_a.id]
 
 
+def test_runtime_includes_extracted_evidence_facts_in_later_prompts(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        facts=[
+            {
+                "text": "She said next week is easier.",
+                "evidence_ref": "current_input",
+            }
+        ],
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She answered with a scheduling window.",
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="What should I say now?",
+    )
+
+    assert len(llm.prompts) == 2
+    second_prompt = llm.prompts[1]
+    assert "She answered with a scheduling window." in second_prompt
+    assert "facts: She said next week is easier." in second_prompt
+
+
 def test_runtime_format_response_marks_empty_sections(conn):
     output = AgentOutput.model_validate(
         output_payload(
