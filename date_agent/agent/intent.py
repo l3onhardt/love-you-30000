@@ -45,6 +45,8 @@ class IntentRouter:
             return Intent("undo")
         if _matches_command(text, "/start"):
             return Intent("onboarding")
+        if "准备" in text or "约会" in text:
+            return Intent("date_prepare")
         if "复盘" in text or "见面" in text:
             return Intent("date_review")
         return Intent("evidence_ingest")

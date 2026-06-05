@@ -80,6 +80,11 @@ class AgentRuntime:
                 text=text,
                 pending_action=pending_date_review,
             )
+        if intent.name == "date_prepare":
+            return self._handle_date_prepare(
+                telegram_user_id=telegram_user_id,
+                text=text,
+            )
         if intent.name == "date_review":
             return self._handle_date_review(
                 telegram_user_id=telegram_user_id,
@@ -290,6 +295,8 @@ class AgentRuntime:
                 "/profile - show active target profile",
                 "/timeline - show active target timeline",
                 "/feedback <what happened> - update the latest advice outcome",
+                "Send a date preparation request - save an upcoming-date plan "
+                "and get a grounded prep strategy",
                 "Send a date review - if details are thin, I will ask follow-up questions first",
                 "Send a photo or image document - save screenshot evidence and get advice when vision succeeds",
                 "/undo - revert latest memory write",
@@ -376,6 +383,23 @@ class AgentRuntime:
 
         return self._format_response(output)
 
+    def _handle_date_prepare(self, *, telegram_user_id: int, text: str) -> str:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return (
+                "Date preparation is about which target? Use /new <alias> first, "
+                "or /use <alias> to switch."
+            )
+
+        return self._complete_target_event_advice(
+            target=active_target,
+            text=text,
+            task="date_prepare",
+            source_type="date_prepare",
+            event_type="date_prepare",
+            response_prefix="Date preparation saved.",
+        )
+
     def _handle_date_review(self, *, telegram_user_id: int, text: str) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
@@ -427,6 +451,27 @@ class AgentRuntime:
         response_prefix: str,
         pending_action: PendingAction | None = None,
     ) -> str:
+        return self._complete_target_event_advice(
+            target=target,
+            text=text,
+            task="date_review",
+            source_type="date_review",
+            event_type="date_review",
+            response_prefix=response_prefix,
+            pending_action=pending_action,
+        )
+
+    def _complete_target_event_advice(
+        self,
+        *,
+        target: Target,
+        text: str,
+        task: str,
+        source_type: str,
+        event_type: str,
+        response_prefix: str,
+        pending_action: PendingAction | None = None,
+    ) -> str:
         recent_evidence = self._recent_evidence(target.id)
         evidence_ref_map = self._evidence_ref_map(recent_evidence)
         allowed_evidence_refs = {*evidence_ref_map, "current_input"}
@@ -437,14 +482,14 @@ class AgentRuntime:
                 self._evidence_event_text(evidence) for evidence in recent_evidence
             ],
             current_input=text,
-            task="date_review",
+            task=task,
         )
         output = self.llm.complete(prompt)
         target_profile_update = self._extract_target_profile_update(
             target=target,
             recent_evidence=recent_evidence,
             current_input=text,
-            task="date_review",
+            task=task,
             allowed_evidence_refs=allowed_evidence_refs,
         )
         pending_snapshot = (
@@ -456,7 +501,7 @@ class AgentRuntime:
         with MemoryTransaction(
             self.conn,
             target_id=target.id,
-            transaction_type="date_review",
+            transaction_type=task,
         ) as transaction:
             if pending_action is not None:
                 self.repo.close_pending_action(pending_action.id, commit=False)
@@ -467,15 +512,15 @@ class AgentRuntime:
                 )
             evidence = self.repo.add_evidence(
                 target_id=target.id,
-                source_type="date_review",
+                source_type=source_type,
                 raw_content=text,
                 commit=False,
             )
             transaction.record_created("evidence_items", evidence.id)
             event = self.repo.add_interaction_event(
                 target_id=target.id,
-                event_type="date_review",
-                summary=self._date_review_event_summary(output, text),
+                event_type=event_type,
+                summary=self._target_event_summary(output, text),
                 evidence_ids=[evidence.id],
                 commit=False,
             )
@@ -804,7 +849,7 @@ class AgentRuntime:
             return f"{text[:197]}..."
         return text
 
-    def _date_review_event_summary(self, output: AgentOutput, fallback: str) -> str:
+    def _target_event_summary(self, output: AgentOutput, fallback: str) -> str:
         for fact in output.facts:
             if fact.text.strip():
                 return self._compact_text(fact.text)

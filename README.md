@@ -24,6 +24,10 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
 - `/feedback` for outcome learning after you try a suggested draft: updates the
   latest advice record, stores target-scoped feedback evidence, learns user
   voice notes, and can adjust the active target strategy.
+- Natural-language date preparation for upcoming offline meetings: messages
+  about preparing for a date are stored as target-scoped `date_prepare`
+  evidence, recorded as interaction events, and turned into a grounded prep
+  strategy using the user profile, active target profile, and recent timeline.
 - Natural-language date reviews for offline meetings: messages that ask to
   review a meeting/date are stored as target-scoped `date_review` evidence,
   recorded as interaction events, shown in `/timeline`, and can update the
@@ -97,25 +101,34 @@ She replied: "haha, you are kind of funny." How should I answer?
     when vision extraction succeeds, the timeline includes the visible text and
     screenshot summary, and the bot replies with advice and draft variants for
     the visible situation.
-11. Send an offline date review, for example:
+11. Send an upcoming-date preparation request, for example:
+
+```text
+明天要和她吃饭，帮我准备一下约会。她喜欢咖啡，也说最近工作累。
+```
+
+12. Verify the bot replies with a preparation strategy and `/timeline` shows a
+    recent `date_prepare` event for target A only.
+13. Send an offline date review, for example:
 
 ```text
 帮我复盘今天见面，她迟到了但一直笑，最后说下次再约。
 ```
 
-12. For a thin review such as `帮我复盘今天见面`, verify the bot asks for
+14. For a thin review such as `帮我复盘今天见面`, verify the bot asks for
     concrete follow-up details before calling the model. Reply with the missing
     details, then verify the combined review is saved.
-13. Verify `/timeline` shows a recent `date_review` event for target A, and the
+15. Verify `/timeline` shows a recent `date_review` event for target A, and the
     advice/profile update remains scoped to target A only.
-14. After trying a suggested draft, send feedback such as:
+16. After trying a suggested draft, send feedback such as:
 
 ```text
 /feedback I sent the natural version. She laughed and kept chatting.
 ```
 
-15. Send `/undo` to revert the latest attachment, advice, feedback, date-review,
-    user-profile, or target-profile memory write if you want to remove it.
+17. Send `/undo` to revert the latest attachment, advice, feedback,
+    date-preparation, date-review, user-profile, or target-profile memory write
+    if you want to remove it.
 
 ## Configuration
 
@@ -160,6 +173,10 @@ The app currently uses the real OpenAI-compatible client:
   basic.
 - If image vision or screenshot-based advice generation fails, the attachment
   evidence is still kept in the target timeline so the context is not lost.
+- Offline/date preparation support is a basic free-text loop. It creates a
+  target-scoped preparation event and advice record, but it does not yet have a
+  calendar, location planner, structured checklist output, or adaptive
+  preparation questionnaire.
 - Offline/date review support is a basic free-text loop. It stores a
   target-scoped event, creates advice from the current review, and can refresh
   the active target profile. Very thin review requests trigger a simple

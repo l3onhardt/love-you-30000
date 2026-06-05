@@ -449,6 +449,101 @@ def test_runtime_date_review_requires_active_target(conn):
     assert _table_count(conn, "interaction_events") == 0
 
 
+def test_runtime_date_prepare_creates_event_advice_and_target_profile_update(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="Other target history must not leak.",
+    )
+    repo.set_active_target(123, target.id)
+    prepare_text = "明天要和她吃饭，帮我准备一下约会。她喜欢咖啡，也说最近工作累。"
+    runtime, llm = _runtime(
+        conn,
+        facts=[
+            {
+                "text": "The user has a dinner plan and knows she likes coffee.",
+                "evidence_ref": "current_input",
+            }
+        ],
+        inferences=[
+            {
+                "claim": "Preparation should stay low pressure and practical.",
+                "confidence": 0.58,
+                "evidence_refs": ["current_input"],
+            }
+        ],
+        strategy="Prepare a calm plan with light topics and a graceful exit.",
+        target_profile_overrides={
+            "summary": "They are preparing for an upcoming offline dinner.",
+            "preferences": {"topics": ["coffee", "work rhythm"]},
+            "current_strategy": "Use coffee and work rhythm as light topics.",
+        },
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text=prepare_text)
+
+    assert "Date preparation saved" in response
+    evidence_rows = conn.execute(
+        "SELECT id, target_id, source_type, raw_content FROM evidence_items"
+    ).fetchall()
+    event_rows = conn.execute(
+        "SELECT target_id, event_type, summary, evidence_ids_json FROM interaction_events"
+    ).fetchall()
+    advice_rows = conn.execute(
+        "SELECT target_id, trigger_evidence_id FROM advice_records"
+    ).fetchall()
+    insight_rows = conn.execute("SELECT evidence_ids_json FROM insights").fetchall()
+    assert len(evidence_rows) == 2
+    prepare_evidence = [
+        row for row in evidence_rows if row["target_id"] == target.id
+    ][0]
+    assert prepare_evidence["source_type"] == "date_prepare"
+    assert prepare_evidence["raw_content"] == prepare_text
+    assert len(event_rows) == 1
+    assert event_rows[0]["target_id"] == target.id
+    assert event_rows[0]["event_type"] == "date_prepare"
+    assert event_rows[0]["summary"] == (
+        "The user has a dinner plan and knows she likes coffee."
+    )
+    assert json.loads(event_rows[0]["evidence_ids_json"]) == [prepare_evidence["id"]]
+    assert len(advice_rows) == 1
+    assert advice_rows[0]["target_id"] == target.id
+    assert advice_rows[0]["trigger_evidence_id"] == prepare_evidence["id"]
+    assert len(insight_rows) == 1
+    assert json.loads(insight_rows[0]["evidence_ids_json"]) == [prepare_evidence["id"]]
+    profile = repo.get_target_profile(target.id)
+    assert profile.summary == "They are preparing for an upcoming offline dinner."
+    assert repo.get_target(target.id).current_strategy == (
+        "Use coffee and work rhythm as light topics."
+    )
+    assert len(llm.prompts) == 1
+    assert "date_prepare" in llm.prompts[0]
+    assert prepare_text in llm.prompts[0]
+    assert "target-a" in llm.prompts[0]
+    assert "Other target history must not leak." not in llm.prompts[0]
+    assert len(llm.target_profile_prompts) == 1
+    assert "date_prepare" in llm.target_profile_prompts[0]
+
+
+def test_runtime_date_prepare_requires_active_target(conn):
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="明天要见她，帮我准备一下约会。",
+    )
+
+    assert "/new" in response or "/use" in response
+    assert llm.prompts == []
+    assert _table_count(conn, "evidence_items") == 0
+    assert _table_count(conn, "interaction_events") == 0
+    assert _table_count(conn, "advice_records") == 0
+
+
 def test_runtime_thin_date_review_asks_for_clarification_without_llm(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -1356,6 +1451,39 @@ def test_runtime_undo_reverts_latest_date_review_memory(conn):
     runtime.handle_text(
         telegram_user_id=123,
         text="帮我复盘今天见面，她最后说下次再约。",
+    )
+    assert _table_count(conn, "evidence_items") == 1
+    assert _table_count(conn, "interaction_events") == 1
+    assert _table_count(conn, "advice_records") == 1
+    assert _table_count(conn, "insights") == 1
+
+    response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    assert "Undone" in response
+    assert _table_count(conn, "evidence_items") == 0
+    assert _table_count(conn, "interaction_events") == 0
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "insights") == 0
+    profile = repo.get_target_profile(target.id)
+    assert profile.summary == ""
+    assert repo.get_target(target.id).current_strategy is None
+
+
+def test_runtime_undo_reverts_latest_date_prepare_memory(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "They are preparing for an upcoming offline dinner.",
+            "current_strategy": "Use coffee as a light topic.",
+        },
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="明天要和她吃饭，帮我准备一下约会。她喜欢咖啡。",
     )
     assert _table_count(conn, "evidence_items") == 1
     assert _table_count(conn, "interaction_events") == 1

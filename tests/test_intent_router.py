@@ -94,6 +94,14 @@ def test_routes_date_review_natural_language():
     assert intent.name == "date_review"
 
 
+def test_routes_date_prepare_natural_language():
+    router = IntentRouter()
+
+    intent = router.route("明天要和她见面，帮我准备约会")
+
+    assert intent.name == "date_prepare"
+
+
 def test_routes_chat_advice_natural_language():
     router = IntentRouter()
 
