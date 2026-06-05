@@ -408,6 +408,7 @@ class AgentRuntime:
             f"Risk summary: {profile.risk_summary or 'not enough evidence'}",
         ]
         status_lines.extend(self._status_user_advantage_lines(user_profile))
+        status_lines.extend(self._status_user_voice_lines(user_profile))
         status_lines.extend(
             self._status_self_control_watch_lines(interaction_events)
         )
@@ -2239,6 +2240,34 @@ class AgentRuntime:
                 "charm, wealth, status, or a different personality."
             ),
         ]
+
+    def _status_user_voice_lines(
+        self,
+        user_profile: UserProfile | None,
+    ) -> list[str]:
+        if user_profile is None:
+            return []
+        voice_samples = self._coerce_list(user_profile.voice_samples)
+        communication_style = self._coerce_list(user_profile.communication_style)
+        if not voice_samples and not communication_style:
+            return []
+
+        lines: list[str] = []
+        if voice_samples:
+            lines.append(
+                "User voice to preserve: "
+                + self._compact_text(str(voice_samples[-1]))
+            )
+        if communication_style:
+            lines.append(
+                "Voice style notes: "
+                + self._format_collection(communication_style[-3:])
+            )
+        lines.append(
+            "Voice guardrail: keep future drafts close to this voice; avoid generic "
+            "AI phrasing or theatrical lines."
+        )
+        return lines
 
     def _target_event_summary(self, output: AgentOutput, fallback: str) -> str:
         for fact in output.facts:

@@ -2585,6 +2585,82 @@ def test_runtime_status_shows_user_advantage_to_lean_on(conn):
     assert llm.prompts == []
 
 
+def test_runtime_status_shows_user_voice_to_preserve(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have warm but still early rapport.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=["she replied warmly"],
+            hesitation_signals=["slow replies"],
+            match_assessment={"fit": "possible but early"},
+            current_strategy="Keep the reply short and natural.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied haha.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Use a short natural reply.",
+        draft_natural="哈哈行，那我收着点。",
+    )
+    feedback_runtime, _feedback_llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": "The natural version sounded like the user.",
+            "target_interest_delta": "unchanged",
+            "voice_notes": ["Short, lightly self-deprecating replies fit."],
+            "user_voice_sample": "哈哈行，那我收着点。",
+        },
+    )
+    feedback_runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent the natural one. It sounded like me.",
+    )
+    status_runtime, llm = _runtime(conn)
+
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    response = status_runtime.handle_text(telegram_user_id=123, text="/status")
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    assert "User voice to preserve: 哈哈行，那我收着点。" in response
+    assert "Voice style notes: Short, lightly self-deprecating replies fit." in response
+    assert (
+        "Voice guardrail: keep future drafts close to this voice; avoid generic "
+        "AI phrasing or theatrical lines."
+    ) in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.feedback_prompts == []
+
+
 def test_runtime_status_shows_recent_feedback_self_control_watch(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -103,8 +103,8 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
 - `/status` gives a read-only relationship-state view for the active target:
   stage, evidence base, investment guidance, interest trend, match assessment,
   compatibility radar, risk summary, real user advantages to lean on, current
-  strategy, next move, uncertainty, recent feedback self-control watch,
-  recent evidence anchors, and
+  user voice to preserve, current strategy, next move, uncertainty, recent
+  feedback self-control watch, recent evidence anchors, and
   judgment-basis lines for the status summary.
 - Natural questions such as "Should I keep investing?" or "她这么冷，我还要继续追吗"
   route to the same read-only `/status` engine instead of creating a new advice
@@ -306,6 +306,9 @@ The app currently uses the real OpenAI-compatible client:
 - `/status` can also show stored user strengths as advantages to lean on, but
   it does not score attraction capital or turn those strengths into a fake
   persona.
+- `/status` can show the latest stored user voice sample and style notes so
+  future drafts avoid generic AI phrasing, but it should preserve the user's
+  real voice rather than imitate a different persona.
 - The compatibility radar in `/status` is a conservative signal-balance helper.
   It does not infer deep personality fit, values alignment, or long-term
   relationship viability without stored evidence.
