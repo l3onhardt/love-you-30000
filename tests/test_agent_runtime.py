@@ -4579,12 +4579,12 @@ def test_runtime_targets_marks_targets_with_pending_feedback(conn):
     }
     assert (
         "- target-a | 来源：telegram | 阶段：unknown | "
-        "档案：信息很薄 | 学习：待 /feedback"
+        "档案：信息很薄 | 补：你们怎么认识的，不只是在哪个平台看到她 | 学习：待 /feedback"
     ) in response
     assert "target-b（当前） | 来源：offline" in response
     assert (
         "target-b（当前） | 来源：offline | 阶段：unknown | "
-        "档案：信息很薄 | 学习：待 /feedback"
+        "档案：信息很薄 | 补：你们怎么认识的，不只是在哪个平台看到她 | 学习：待 /feedback"
     ) not in response
     assert before_counts == after_counts
     assert llm.prompts == []
@@ -4637,12 +4637,12 @@ def test_runtime_targets_marks_recent_feedback_self_control_risk(conn):
     }
     assert (
         "- target-a | 来源：telegram | 阶段：unknown | "
-        "档案：信息很薄 | 自控：推进太快"
+        "档案：信息很薄 | 补：你们怎么认识的，不只是在哪个平台看到她 | 自控：推进太快"
     ) in response
     assert "target-b（当前） | 来源：offline" in response
     assert (
         "target-b（当前） | 来源：offline | 阶段：unknown | "
-        "档案：信息很薄 | 自控：推进太快"
+        "档案：信息很薄 | 补：你们怎么认识的，不只是在哪个平台看到她 | 自控：推进太快"
     ) not in response
     assert "Other target feedback" not in response
     assert before_counts == after_counts
@@ -4703,14 +4703,86 @@ def test_runtime_targets_marks_targets_with_memory_summary(conn):
     }
     assert (
         "- target-a | 来源：telegram | 阶段：unknown | "
-        "档案：信息很薄 | 记忆：有摘要"
+        "档案：信息很薄 | 补：你们怎么认识的，不只是在哪个平台看到她 | 记忆：有摘要"
     ) in response
     assert (
         "- target-b（当前） | 来源：offline | 阶段：unknown | "
-        "档案：信息很薄 | 记忆：有摘要"
+        "档案：信息很薄 | 补：你们怎么认识的，不只是在哪个平台看到她 | 记忆：有摘要"
     ) in response
     assert "She likes warm playful banter" not in response
     assert "Other target rolling summary" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_targets_shows_next_missing_context_for_thin_targets(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="offline")
+    repo.update_target_profile(
+        target_a.id,
+        structured_profile=target_profile_payload(
+            summary="They have one public-profile clue.",
+            relationship_context={"how_met": "saw her public Douyin profile"},
+            communication_style=[],
+            interest_signals=[],
+            hesitation_signals=[],
+            preferences={},
+            boundaries_and_taboo=[],
+            match_assessment={},
+            current_strategy=None,
+        ),
+    )
+    repo.update_target_profile(
+        target_b.id,
+        structured_profile=target_profile_payload(
+            relationship_stage=RelationshipStage.WARMING.value,
+            relationship_context={
+                "how_met": "offline through a shared circle",
+                "what_happened_so_far": "met twice and exchanged messages",
+            },
+            interest_signals=["she suggested another coffee"],
+            preferences={"topics": ["coffee", "weekend walks"]},
+            boundaries_and_taboo=["avoid shared-circle pressure"],
+            match_assessment={"desired_next_step": "send one low-pressure invite"},
+            current_strategy="Keep the next invite low-pressure.",
+        ),
+    )
+    repo.set_active_target(123, target_b.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/targets")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert (
+        "- target-a | 来源：telegram | 阶段：unknown | "
+        "档案：信息很薄 | 补：到目前发生了什么"
+    ) in response
+    assert "- target-b（当前） | 来源：offline | 阶段：warming | 档案：可用于策略" in response
+    assert "target-b（当前） | 来源：offline | 阶段：warming | 档案：可用于策略 | 补：" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.target_profile_prompts == []

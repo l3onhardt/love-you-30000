@@ -755,6 +755,15 @@ class AgentRuntime:
                 f"阶段：{target.relationship_stage.value}",
                 f"档案：{maturity}",
             ]
+            next_context_lines = self._target_profile_next_context_lines(
+                target,
+                profile,
+            )
+            if next_context_lines:
+                next_context = next_context_lines[0].removeprefix(
+                    "下一条最该补："
+                ).rstrip("。")
+                parts.append("补：" + self._compact_text(next_context))
             if self._target_memory_summary(target.id):
                 parts.append("记忆：有摘要")
             latest_advice = self.repo.get_latest_advice_for_target(target.id)
