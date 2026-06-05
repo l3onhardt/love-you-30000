@@ -1125,6 +1125,15 @@ class AgentRuntime:
             "已保存你的画像。",
             "我会把它作为你的现实基线和语气样本。",
         ]
+        if result.profile.strengths:
+            lines.extend(
+                [
+                    "",
+                    "本次提炼到的真实优势",
+                    self._format_collection(result.profile.strengths),
+                    "后续建议会优先用这些优势，但不会替你编魅力、财富、身份或另一个人格。",
+                ]
+            )
         if extraction_error is not None:
             lines.append("这一轮结构化提取没有成功，但原始内容已经保存。")
         lines.append(

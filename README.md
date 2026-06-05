@@ -118,7 +118,9 @@ python -m date_agent --config config.yaml
   past compliments, stable achievements, and the user's usual role with friends
   or coworkers. The user-profile extraction prompt can then turn those facts
   into modest, evidence-shaped strengths, while still forbidding invented
-  identity, status, lifestyle, or broad personality claims.
+  identity, status, lifestyle, or broad personality claims. When strengths are
+  extracted, the `/me` response shows the real advantages found in that turn and
+  reminds the user that future advice will use them without inventing a persona.
 - `/feedback` for outcome learning after you try a suggested draft: updates the
   latest advice record, stores target-scoped feedback evidence, learns user
   voice notes, can adjust the active target strategy, and turns clear interest
@@ -395,8 +397,8 @@ The app currently uses the real OpenAI-compatible client:
   one-paragraph example. It can also guide users who do not know their strengths
   by asking for concrete facts first, then instructing extraction to turn
   compliments, stable achievements, or social-role facts into cautious strengths.
-  It is not yet a full adaptive questionnaire or personality assessment
-  workflow.
+  The save response can show those extracted strengths immediately. It is not
+  yet a full adaptive questionnaire or personality assessment workflow.
 - Advice facts are persisted into `extracted_facts_json` on the evidence item
   they reference, and `/undo` can restore facts added to existing timeline
   evidence. Later prompts can reuse those facts through the target timeline.

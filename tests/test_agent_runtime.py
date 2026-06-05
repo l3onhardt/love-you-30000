@@ -5307,6 +5307,29 @@ def test_runtime_user_profile_prompt_extracts_strengths_from_concrete_facts(conn
     assert intro in prompt
 
 
+def test_runtime_me_response_shows_extracted_real_strengths(conn):
+    runtime, _llm = _runtime(
+        conn,
+        user_profile_overrides={
+            "strengths": [
+                "reliable from repeated compliments",
+                "consistent from sustained fitness habit",
+            ],
+            "missing_fields": [],
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/me 别人经常夸我靠谱，我健身坚持了两年。",
+    )
+
+    assert "本次提炼到的真实优势" in response
+    assert "reliable from repeated compliments" in response
+    assert "consistent from sustained fitness habit" in response
+    assert "后续建议会优先用这些优势，但不会替你编魅力、财富、身份或另一个人格" in response
+
+
 def test_runtime_me_opens_clarification_for_missing_profile_fields(conn):
     repo = Repository(conn)
     runtime, _llm = _runtime(
