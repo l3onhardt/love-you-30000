@@ -6,7 +6,13 @@ import pytest
 from date_agent.db.connection import connect
 from date_agent.db.migrations import migrate
 from date_agent.db.repositories import Repository
-from date_agent.domain.models import EvidenceItem, Target, TargetProfile, UserProfile
+from date_agent.domain.models import (
+    EvidenceItem,
+    InteractionEvent,
+    Target,
+    TargetProfile,
+    UserProfile,
+)
 from date_agent.domain.stages import RelationshipStage
 
 
@@ -302,6 +308,84 @@ def test_add_evidence_is_target_scoped(conn):
     assert [item.raw_content for item in list_a] == ["hello from a"]
     assert [item.id for item in list_b] == [evidence_b.id]
     assert [item.raw_content for item in list_b] == ["hello from b"]
+
+
+def test_add_interaction_event_is_target_scoped(conn):
+    repo = Repository(conn)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    evidence_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="date_review",
+        raw_content="We met for coffee and she suggested next time.",
+    )
+    evidence_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="date_review",
+        raw_content="Different target event.",
+    )
+
+    event_a = repo.add_interaction_event(
+        target_id=target_a.id,
+        event_type="date_review",
+        summary="Coffee meetup; she left the door open for another date.",
+        evidence_ids=[evidence_a.id],
+    )
+    repo.add_interaction_event(
+        target_id=target_b.id,
+        event_type="date_review",
+        summary="Other target event.",
+        evidence_ids=[evidence_b.id],
+    )
+
+    events_a = repo.list_recent_interaction_events_for_target(target_a.id)
+
+    assert events_a == [
+        InteractionEvent(
+            id=event_a.id,
+            target_id=target_a.id,
+            event_type="date_review",
+            summary="Coffee meetup; she left the door open for another date.",
+            evidence_ids=[evidence_a.id],
+        )
+    ]
+
+
+def test_list_recent_interaction_events_for_target_orders_newest_first(
+    conn, monkeypatch
+):
+    import date_agent.db.repositories as repositories
+
+    timestamps = iter([100.0, 1.0, 2.0, 3.0])
+    monkeypatch.setattr(repositories.time, "time", lambda: next(timestamps))
+    repo = Repository(conn)
+    target = repo.create_target(alias="target-a", source="telegram")
+
+    first = repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="First date review.",
+        evidence_ids=[],
+    )
+    second = repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Second date review.",
+        evidence_ids=[],
+    )
+    third = repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Third date review.",
+        evidence_ids=[],
+    )
+
+    events = repo.list_recent_interaction_events_for_target(target.id, limit=2)
+
+    assert [event.id for event in events] == [third.id, second.id]
+    assert events[0].summary == "Third date review."
+    assert events[1].summary == "Second date review."
+    assert first.id not in [event.id for event in events]
 
 
 def test_find_target_by_alias(conn):

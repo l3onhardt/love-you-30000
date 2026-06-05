@@ -8,6 +8,7 @@ from date_agent.domain.models import (
     EvidenceItem,
     FeedbackApplyResult,
     Insight,
+    InteractionEvent,
     Target,
     TargetProfile,
     UserProfile,
@@ -308,6 +309,84 @@ class Repository:
             (target_id,),
         ).fetchall()
         return [_evidence_from_row(row) for row in rows]
+
+    def add_interaction_event(
+        self,
+        *,
+        target_id: str,
+        event_type: str,
+        summary: str,
+        evidence_ids: list[int],
+        event_time: float | None = None,
+        commit: bool = True,
+    ) -> InteractionEvent:
+        now = time.time()
+        event_at = now if event_time is None else event_time
+        for evidence_id in evidence_ids:
+            self._require_evidence_for_target(
+                target_id=target_id,
+                evidence_id=evidence_id,
+                label="interaction event evidence",
+            )
+
+        try:
+            cur = self.conn.execute(
+                """
+                INSERT INTO interaction_events(
+                  target_id,
+                  event_type,
+                  event_time,
+                  summary,
+                  evidence_ids_json,
+                  created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    target_id,
+                    event_type,
+                    event_at,
+                    summary.strip(),
+                    json.dumps(evidence_ids),
+                    now,
+                ),
+            )
+            if commit:
+                self.conn.commit()
+        except Exception:
+            if commit:
+                self.conn.rollback()
+            raise
+
+        return self.get_interaction_event(cur.lastrowid)
+
+    def get_interaction_event(self, event_id: int) -> InteractionEvent:
+        row = self.conn.execute(
+            """
+            SELECT id, target_id, event_type, summary, evidence_ids_json
+            FROM interaction_events
+            WHERE id = ?
+            """,
+            (event_id,),
+        ).fetchone()
+        if row is None:
+            raise KeyError(event_id)
+        return _interaction_event_from_row(row)
+
+    def list_recent_interaction_events_for_target(
+        self, target_id: str, *, limit: int = 5
+    ) -> list[InteractionEvent]:
+        rows = self.conn.execute(
+            """
+            SELECT id, target_id, event_type, summary, evidence_ids_json
+            FROM interaction_events
+            WHERE target_id = ?
+            ORDER BY event_time DESC, id DESC
+            LIMIT ?
+            """,
+            (target_id, limit),
+        ).fetchall()
+        return [_interaction_event_from_row(row) for row in rows]
 
     def list_recent_insights_for_target(
         self, target_id: str, *, limit: int = 5
@@ -1027,6 +1106,16 @@ def _evidence_from_row(row: sqlite3.Row) -> EvidenceItem:
         raw_content=row["raw_content"],
         attachment_path=row["attachment_path"],
         caption=row["caption"],
+    )
+
+
+def _interaction_event_from_row(row: sqlite3.Row) -> InteractionEvent:
+    return InteractionEvent(
+        id=row["id"],
+        target_id=row["target_id"],
+        event_type=row["event_type"],
+        summary=row["summary"],
+        evidence_ids=json.loads(row["evidence_ids_json"]),
     )
 
 

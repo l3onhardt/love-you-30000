@@ -19,7 +19,7 @@ from date_agent.domain.models import UserProfile
 from date_agent.llm.client import LlmClient
 
 
-ADVICE_INTENTS = {"chat_advice", "evidence_ingest", "date_review"}
+ADVICE_INTENTS = {"chat_advice", "evidence_ingest"}
 MAX_RECENT_EVENTS = 5
 FEEDBACK_EVIDENCE_REFS = {"current_feedback", "last_advice"}
 ATTACHMENT_VISION_EVIDENCE_REFS = {"attachment_image"}
@@ -68,6 +68,11 @@ class AgentRuntime:
             return self._handle_start()
         if intent.name == "help":
             return self._handle_help()
+        if intent.name == "date_review":
+            return self._handle_date_review(
+                telegram_user_id=telegram_user_id,
+                text=text,
+            )
         if intent.name in ADVICE_INTENTS:
             return self._handle_advice_intent(
                 telegram_user_id=telegram_user_id,
@@ -153,11 +158,22 @@ class AgentRuntime:
             return "No active target. Use /new <alias> to create one, or /use <alias> to switch."
 
         evidence_items = self._recent_evidence(active_target.id)
+        interaction_events = self.repo.list_recent_interaction_events_for_target(
+            active_target.id
+        )
         insights = self.repo.list_recent_insights_for_target(active_target.id)
         advice_records = self.repo.list_recent_advice_for_target(active_target.id)
         lines = [f"Timeline: {active_target.alias}", "", "Recent evidence"]
         self._append_list(
             lines, [self._evidence_event_text(item) for item in evidence_items]
+        )
+        lines.extend(["", "Recent events"])
+        self._append_list(
+            lines,
+            [
+                f"{event.event_type}: {self._compact_text(event.summary)}"
+                for event in interaction_events
+            ],
         )
         lines.extend(["", "Recent insights"])
         self._append_list(
@@ -346,6 +362,84 @@ class AgentRuntime:
             raise
 
         return self._format_response(output)
+
+    def _handle_date_review(self, *, telegram_user_id: int, text: str) -> str:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return (
+                "Date review is about which target? Use /new <alias> first, "
+                "or /use <alias> to switch."
+            )
+
+        recent_evidence = self._recent_evidence(active_target.id)
+        evidence_ref_map = self._evidence_ref_map(recent_evidence)
+        allowed_evidence_refs = {*evidence_ref_map, "current_input"}
+        prompt = self.context_builder.build(
+            user_summary=self._user_summary(),
+            target_summary=self._target_summary(active_target),
+            recent_events=[
+                self._evidence_event_text(evidence) for evidence in recent_evidence
+            ],
+            current_input=text,
+            task="date_review",
+        )
+        output = self.llm.complete(prompt)
+        target_profile_update = self._extract_target_profile_update(
+            target=active_target,
+            recent_evidence=recent_evidence,
+            current_input=text,
+            task="date_review",
+            allowed_evidence_refs=allowed_evidence_refs,
+        )
+
+        with MemoryTransaction(
+            self.conn,
+            target_id=active_target.id,
+            transaction_type="date_review",
+        ) as transaction:
+            evidence = self.repo.add_evidence(
+                target_id=active_target.id,
+                source_type="date_review",
+                raw_content=text,
+                commit=False,
+            )
+            transaction.record_created("evidence_items", evidence.id)
+            event = self.repo.add_interaction_event(
+                target_id=active_target.id,
+                event_type="date_review",
+                summary=self._date_review_event_summary(output, text),
+                evidence_ids=[evidence.id],
+                commit=False,
+            )
+            transaction.record_created("interaction_events", event.id)
+            write_result = self.memory_writer.write_advice(
+                target_id=active_target.id,
+                trigger_evidence_id=evidence.id,
+                output=output,
+                evidence_ref_map=evidence_ref_map,
+                commit=False,
+            )
+            for insight_id in write_result.insight_ids:
+                transaction.record_created("insights", insight_id)
+            transaction.record_created("advice_records", write_result.advice_record_id)
+            if target_profile_update is not None:
+                target_profile_snapshot = self.repo.get_target_profile_snapshot(
+                    active_target.id
+                )
+                target_snapshot = self.repo.get_target_snapshot(active_target.id)
+                self.repo.update_target_profile(
+                    active_target.id,
+                    structured_profile=target_profile_update,
+                    commit=False,
+                )
+                transaction.record_updated(
+                    "target_profile",
+                    active_target.id,
+                    target_profile_snapshot,
+                )
+                transaction.record_updated("targets", active_target.id, target_snapshot)
+
+        return "Date review saved.\n\n" + self._format_response(output)
 
     def _handle_feedback(self, *, telegram_user_id: int, text: str) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
@@ -562,10 +656,19 @@ class AgentRuntime:
     def _evidence_event_text(self, evidence: EvidenceItem) -> str:
         text = evidence.raw_content or evidence.caption or evidence.attachment_path
         text = (text or f"{evidence.source_type} evidence {evidence.id}").strip()
+        return self._compact_text(text)
+
+    def _compact_text(self, text: str) -> str:
         text = " ".join(text.split())
         if len(text) > 200:
             return f"{text[:197]}..."
         return text
+
+    def _date_review_event_summary(self, output: AgentOutput, fallback: str) -> str:
+        for fact in output.facts:
+            if fact.text.strip():
+                return self._compact_text(fact.text)
+        return self._compact_text(fallback)
 
     def _target_summary(self, target: Target) -> str:
         profile = self.repo.get_target_profile(target.id)

@@ -41,6 +41,15 @@ class EvidenceItem:
 
 
 @dataclass(frozen=True)
+class InteractionEvent:
+    id: int
+    target_id: str
+    event_type: str
+    summary: str
+    evidence_ids: list[int]
+
+
+@dataclass(frozen=True)
 class Insight:
     id: int
     claim: str

@@ -361,6 +361,94 @@ def test_runtime_target_profile_extraction_failure_keeps_advice_memory(conn):
     assert profile.summary == ""
 
 
+def test_runtime_date_review_creates_event_advice_and_target_profile_update(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    review_text = "帮我复盘今天见面，她迟到了但一直笑，最后说下次再约。"
+    runtime, llm = _runtime(
+        conn,
+        facts=[
+            {
+                "text": "She was late, stayed warm, and mentioned meeting again.",
+                "evidence_ref": "current_input",
+            }
+        ],
+        inferences=[
+            {
+                "claim": "The offline meeting stayed positive, but the evidence is still thin.",
+                "confidence": 0.55,
+                "evidence_refs": ["current_input"],
+            }
+        ],
+        strategy="Keep the follow-up calm and leave space.",
+        target_profile_overrides={
+            "summary": "They have met offline once and the tone stayed warm.",
+            "relationship_context": {"last_meeting": "offline date review"},
+            "interest_signals": ["mentioned meeting again"],
+            "current_strategy": "Follow up calmly without rushing the next invite.",
+        },
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text=review_text)
+
+    assert "Date review saved" in response
+    evidence_rows = conn.execute(
+        "SELECT id, target_id, source_type, raw_content FROM evidence_items"
+    ).fetchall()
+    event_rows = conn.execute(
+        "SELECT target_id, event_type, summary, evidence_ids_json FROM interaction_events"
+    ).fetchall()
+    advice_rows = conn.execute(
+        "SELECT target_id, trigger_evidence_id FROM advice_records"
+    ).fetchall()
+    insight_rows = conn.execute(
+        "SELECT claim, evidence_ids_json FROM insights"
+    ).fetchall()
+    assert len(evidence_rows) == 1
+    assert evidence_rows[0]["target_id"] == target.id
+    assert evidence_rows[0]["source_type"] == "date_review"
+    assert evidence_rows[0]["raw_content"] == review_text
+    assert len(event_rows) == 1
+    assert event_rows[0]["target_id"] == target.id
+    assert event_rows[0]["event_type"] == "date_review"
+    assert event_rows[0]["summary"] == (
+        "She was late, stayed warm, and mentioned meeting again."
+    )
+    assert json.loads(event_rows[0]["evidence_ids_json"]) == [evidence_rows[0]["id"]]
+    assert len(advice_rows) == 1
+    assert advice_rows[0]["target_id"] == target.id
+    assert advice_rows[0]["trigger_evidence_id"] == evidence_rows[0]["id"]
+    assert len(insight_rows) == 1
+    assert json.loads(insight_rows[0]["evidence_ids_json"]) == [evidence_rows[0]["id"]]
+    profile = repo.get_target_profile(target.id)
+    assert profile.summary == "They have met offline once and the tone stayed warm."
+    assert repo.get_target(target.id).current_strategy == (
+        "Follow up calmly without rushing the next invite."
+    )
+    assert len(llm.prompts) == 1
+    assert "date_review" in llm.prompts[0]
+    assert review_text in llm.prompts[0]
+    assert "target-a" in llm.prompts[0]
+    assert len(llm.target_profile_prompts) == 1
+    assert "date_review" in llm.target_profile_prompts[0]
+
+
+def test_runtime_date_review_requires_active_target(conn):
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="帮我复盘今天见面，她最后说下次再约。",
+    )
+
+    assert "/new" in response or "/use" in response
+    assert llm.prompts == []
+    assert _table_count(conn, "evidence_items") == 0
+    assert _table_count(conn, "interaction_events") == 0
+
+
 def test_runtime_feedback_updates_latest_advice_without_creating_new_advice(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -946,6 +1034,44 @@ def test_runtime_timeline_shows_recent_active_target_history_only(conn):
     assert llm.prompts == []
 
 
+def test_runtime_timeline_shows_recent_interaction_events_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    evidence_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="date_review",
+        raw_content="A review.",
+    )
+    evidence_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="date_review",
+        raw_content="B review.",
+    )
+    repo.add_interaction_event(
+        target_id=target_a.id,
+        event_type="date_review",
+        summary="A coffee date stayed warm.",
+        evidence_ids=[evidence_a.id],
+    )
+    repo.add_interaction_event(
+        target_id=target_b.id,
+        event_type="date_review",
+        summary="B dinner date must not leak.",
+        evidence_ids=[evidence_b.id],
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/timeline")
+
+    assert "Recent events" in response
+    assert "date_review: A coffee date stayed warm." in response
+    assert "B dinner date must not leak." not in response
+    assert llm.prompts == []
+
+
 def test_runtime_me_without_profile_returns_onboarding_prompt(conn):
     runtime, llm = _runtime(conn)
 
@@ -1102,6 +1228,39 @@ def test_runtime_undo_reverts_latest_advice_memory(conn):
     assert _table_count(conn, "insights") == 0
     tx_row = conn.execute("SELECT status FROM memory_transactions").fetchone()
     assert tx_row["status"] == "reverted"
+
+
+def test_runtime_undo_reverts_latest_date_review_memory(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "They have met offline once and the tone stayed warm.",
+            "current_strategy": "Follow up calmly.",
+        },
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="帮我复盘今天见面，她最后说下次再约。",
+    )
+    assert _table_count(conn, "evidence_items") == 1
+    assert _table_count(conn, "interaction_events") == 1
+    assert _table_count(conn, "advice_records") == 1
+    assert _table_count(conn, "insights") == 1
+
+    response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    assert "Undone" in response
+    assert _table_count(conn, "evidence_items") == 0
+    assert _table_count(conn, "interaction_events") == 0
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "insights") == 0
+    profile = repo.get_target_profile(target.id)
+    assert profile.summary == ""
+    assert repo.get_target(target.id).current_strategy is None
 
 
 def test_runtime_undo_empty_state(conn):

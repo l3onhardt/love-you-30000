@@ -10,6 +10,7 @@ UNDO_TABLE_PRIMARY_KEYS = {
     "advice_records": "id",
     "evidence_items": "id",
     "insights": "id",
+    "interaction_events": "id",
     "target_profile": "target_id",
     "targets": "id",
     "user_profile": "id",
