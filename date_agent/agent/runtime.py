@@ -35,6 +35,17 @@ DATE_PREPARE_CLARIFICATION_ACTION = "date_prepare_clarification"
 TARGET_MEMORY_SUMMARY_TYPE = "target_rollup"
 USER_PROFILE_CLARIFICATION_ACTION = "user_profile_clarification"
 TARGET_PROFILE_CLARIFICATION_ACTION = "target_profile_clarification"
+TARGET_PROFILE_BASELINE_FIELD_PROMPTS = {
+    "how_met": "- how you met her, beyond just the app or channel",
+    "what_happened_so_far": (
+        "- what has happened so far, even if that means no direct chat yet"
+    ),
+    "known_interests": "- what you know about her interests or visible profile clues",
+    "boundaries_or_sensitive_context": (
+        "- any boundaries, taboo topics, or sensitive context; or say there is none"
+    ),
+    "desired_next_step": "- what you want the next step to be",
+}
 
 
 class AgentRuntime:
@@ -844,6 +855,9 @@ class AgentRuntime:
             task=TARGET_PROFILE_CLARIFICATION_ACTION,
             allowed_evidence_refs={"current_input"},
         )
+        missing_fields = self._target_profile_missing_baseline_fields(
+            target_profile_update
+        )
 
         with MemoryTransaction(
             self.conn,
@@ -858,12 +872,6 @@ class AgentRuntime:
             )
             transaction.record_created("evidence_items", evidence.id)
             if target_profile_update is not None:
-                self.repo.close_pending_action(pending_action.id, commit=False)
-                transaction.record_updated(
-                    "pending_actions",
-                    pending_action.id,
-                    pending_snapshot,
-                )
                 target_profile_snapshot = self.repo.get_target_profile_snapshot(
                     active_target.id
                 )
@@ -883,6 +891,22 @@ class AgentRuntime:
                     active_target.id,
                     target_snapshot,
                 )
+                if missing_fields:
+                    pending_payload = dict(pending_action.payload)
+                    pending_payload["missing_fields"] = missing_fields
+                    pending_payload["last_evidence_id"] = evidence.id
+                    self.repo.update_pending_action_payload(
+                        pending_action.id,
+                        pending_payload,
+                        commit=False,
+                    )
+                else:
+                    self.repo.close_pending_action(pending_action.id, commit=False)
+                transaction.record_updated(
+                    "pending_actions",
+                    pending_action.id,
+                    pending_snapshot,
+                )
                 self._refresh_target_memory_summary(active_target.id, transaction)
 
         lines = [
@@ -893,10 +917,108 @@ class AgentRuntime:
             lines.append(
                 "Structured target-profile extraction was skipped this turn, but the raw context is in this target's timeline."
             )
-        lines.append(
-            "Now you can send screenshots, replies, or ask what to say next."
+        elif missing_fields:
+            lines.extend(
+                ["", self._target_profile_missing_context_prompt(missing_fields)]
+            )
+        else:
+            lines.append(
+                "Now you can send screenshots, replies, or ask what to say next."
         )
         return "\n".join(lines)
+
+    def _target_profile_missing_baseline_fields(
+        self,
+        profile: dict[str, object] | None,
+    ) -> list[str]:
+        if profile is None:
+            return []
+
+        relationship_context = self._coerce_mapping(
+            profile.get("relationship_context")
+        )
+        interest_signals = self._coerce_list(profile.get("interest_signals"))
+        hesitation_signals = self._coerce_list(profile.get("hesitation_signals"))
+        preferences = self._coerce_mapping(profile.get("preferences"))
+        match_assessment = self._coerce_mapping(profile.get("match_assessment"))
+        boundaries = self._coerce_list(profile.get("boundaries_and_taboo"))
+
+        missing: list[str] = []
+        if not self._has_meaningful_value(relationship_context.get("how_met")):
+            missing.append("how_met")
+        if not self._has_current_status(relationship_context) and not (
+            interest_signals or hesitation_signals
+        ):
+            missing.append("what_happened_so_far")
+        if not interest_signals and not self._has_meaningful_value(preferences):
+            missing.append("known_interests")
+        if not boundaries and not any(
+            self._has_meaningful_value(relationship_context.get(key))
+            for key in (
+                "boundaries",
+                "taboo",
+                "sensitive_context",
+                "power_imbalance",
+                "shared_circle",
+            )
+        ):
+            missing.append("boundaries_or_sensitive_context")
+        if not self._has_meaningful_value(
+            profile.get("current_strategy")
+        ) and not self._has_meaningful_value(match_assessment.get("desired_next_step")):
+            missing.append("desired_next_step")
+        return missing
+
+    def _has_current_status(self, relationship_context: dict[str, object]) -> bool:
+        return any(
+            self._has_meaningful_value(relationship_context.get(key))
+            for key in (
+                "current_status",
+                "conversation_status",
+                "history",
+                "what_happened_so_far",
+                "interaction_history",
+            )
+        )
+
+    def _target_profile_missing_context_prompt(
+        self,
+        missing_fields: list[str],
+    ) -> str:
+        lines = [
+            "I still need a few details before strategy feels reliable:",
+        ]
+        lines.extend(
+            TARGET_PROFILE_BASELINE_FIELD_PROMPTS[field]
+            for field in missing_fields
+            if field in TARGET_PROFILE_BASELINE_FIELD_PROMPTS
+        )
+        lines.append(
+            "You can answer these naturally in one message; "
+            "I will merge it into this target's profile."
+        )
+        return "\n".join(lines)
+
+    def _coerce_mapping(self, value: object) -> dict[str, object]:
+        if isinstance(value, dict):
+            return value
+        return {}
+
+    def _coerce_list(self, value: object) -> list[object]:
+        if isinstance(value, list):
+            return [item for item in value if self._has_meaningful_value(item)]
+        return []
+
+    def _has_meaningful_value(self, value: object) -> bool:
+        if value is None:
+            return False
+        if isinstance(value, str):
+            return bool(value.strip())
+        if isinstance(value, list):
+            return any(self._has_meaningful_value(item) for item in value)
+        if isinstance(value, dict):
+            return any(self._has_meaningful_value(item) for item in value.values())
+        return True
 
     def _open_date_prepare_clarification(self, *, target: Target, text: str) -> str:
         with MemoryTransaction(

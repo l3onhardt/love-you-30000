@@ -20,8 +20,9 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
   far, interests, boundaries, sensitive context, and the desired next step.
 - Target-profile clarification follow-ups are stored as target-scoped evidence
   and update the structured target profile without creating an advice record.
-  If structured extraction fails, the raw context stays in the target timeline
-  and the clarification remains open.
+  If structured extraction fails or key baseline context is still missing, the
+  raw context stays in the target timeline and the clarification remains open
+  with concrete follow-up questions.
 - `/use <alias>` to switch active targets.
 - `/targets`, `/profile`, `/status`, `/timeline`, `/undo`, and `/help` for
   target archive management.
@@ -126,7 +127,10 @@ I saw her on Douyin. We have not chatted yet. Her profile mentions coffee and we
 ```
 
 6. Verify the bot replies with `Target context saved`, and that `/profile`
-   now shows the structured target profile when extraction succeeds.
+   now shows the structured target profile when extraction succeeds. If the
+   baseline is still too thin, the bot should ask for specific missing details
+   such as how you met, what has happened so far, interests, boundaries or
+   sensitive context, and the desired next step.
 7. Send a short dating-context message, for example:
 
 ```text
@@ -236,9 +240,9 @@ The app currently uses the real OpenAI-compatible client:
   and can trigger immediate advice, while richer screenshot parsing is still
   basic.
 - New-target clarification is a lightweight first-pass intake, not a full
-  adaptive target questionnaire. When extraction is skipped or fails, the raw
-  context is preserved and the pending clarification stays open for a richer
-  follow-up.
+  adaptive target questionnaire. When extraction is skipped, fails, or leaves
+  key baseline fields empty, the raw context is preserved and the pending
+  clarification stays open for a richer follow-up.
 - Long-term relationship context, preferences, and match assessment are surfaced
   in `/profile` and injected into later advice prompts. This is still a
   lightweight evidence-grounded summary, not a mature compatibility scoring

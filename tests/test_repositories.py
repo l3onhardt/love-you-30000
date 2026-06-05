@@ -528,6 +528,40 @@ def test_close_pending_action_hides_it_from_open_lookup(conn):
     )
 
 
+def test_update_pending_action_payload_preserves_open_status(conn):
+    repo = Repository(conn)
+    target = repo.create_target(alias="target-a", source="telegram")
+    action = repo.create_pending_action(
+        action_type="target_profile_clarification",
+        payload={"target_id": target.id, "alias": "target-a"},
+    )
+
+    updated = repo.update_pending_action_payload(
+        action.id,
+        {
+            "target_id": target.id,
+            "alias": "target-a",
+            "missing_fields": ["known_interests", "desired_next_step"],
+        },
+    )
+
+    assert updated == PendingAction(
+        id=action.id,
+        action_type="target_profile_clarification",
+        payload={
+            "target_id": target.id,
+            "alias": "target-a",
+            "missing_fields": ["known_interests", "desired_next_step"],
+        },
+        status="open",
+    )
+    latest = repo.get_latest_open_pending_action(
+        action_type="target_profile_clarification",
+        target_id=target.id,
+    )
+    assert latest == updated
+
+
 def test_find_target_by_alias(conn):
     repo = Repository(conn)
     created = repo.create_target(alias="target-a", source="telegram")

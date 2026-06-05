@@ -483,6 +483,35 @@ class Repository:
                 return action
         return None
 
+    def update_pending_action_payload(
+        self,
+        action_id: int,
+        payload: dict[str, object],
+        *,
+        commit: bool = True,
+    ) -> PendingAction:
+        now = time.time()
+        try:
+            cur = self.conn.execute(
+                """
+                UPDATE pending_actions
+                SET payload_json = ?,
+                    updated_at = ?
+                WHERE id = ?
+                """,
+                (json.dumps(payload), now, action_id),
+            )
+            if cur.rowcount == 0:
+                raise KeyError(action_id)
+            if commit:
+                self.conn.commit()
+        except Exception:
+            if commit:
+                self.conn.rollback()
+            raise
+
+        return self.get_pending_action(action_id)
+
     def close_pending_action(
         self,
         action_id: int,

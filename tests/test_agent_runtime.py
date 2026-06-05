@@ -1349,6 +1349,63 @@ def test_runtime_target_profile_clarification_updates_profile_without_advice(con
     assert second_llm.prompts == []
 
 
+def test_runtime_target_profile_clarification_reasks_for_missing_baseline_context(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    first_runtime, _first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text="/new target-a")
+    target = repo.find_target_by_alias("target-a")
+    assert target is not None
+    second_runtime, second_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "User saw a public profile but knows very little so far.",
+            "identity": {"source": "public profile"},
+            "relationship_context": {"channel": "online"},
+            "interest_signals": [],
+            "hesitation_signals": [],
+            "preferences": {},
+            "boundaries_and_taboo": [],
+            "risk_summary": "Evidence is still thin.",
+            "open_questions": [
+                "What does she like?",
+                "What does the user want to do next?",
+            ],
+            "current_strategy": None,
+        },
+    )
+
+    response = second_runtime.handle_text(
+        telegram_user_id=123,
+        text="I saw her profile online and only know she looks interesting.",
+    )
+
+    assert "Target context saved" in response
+    assert "I still need a few details" in response
+    assert "how you met" in response
+    assert "interests" in response
+    assert "boundaries" in response
+    assert "next step" in response
+    action = repo.get_latest_open_pending_action(
+        action_type="target_profile_clarification",
+        target_id=target.id,
+    )
+    assert action is not None
+    assert action.payload["missing_fields"] == [
+        "how_met",
+        "what_happened_so_far",
+        "known_interests",
+        "boundaries_or_sensitive_context",
+        "desired_next_step",
+    ]
+    profile = repo.get_target_profile(target.id)
+    assert profile.summary == "User saw a public profile but knows very little so far."
+    assert _table_count(conn, "evidence_items") == 1
+    assert _table_count(conn, "advice_records") == 0
+    assert len(second_llm.target_profile_prompts) == 1
+    assert second_llm.prompts == []
+
+
 def test_runtime_keeps_target_profile_clarification_open_when_extraction_fails(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
