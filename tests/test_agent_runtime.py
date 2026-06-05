@@ -6113,6 +6113,70 @@ def test_runtime_status_explains_judgment_basis_from_active_profile_only(conn):
     assert llm.prompts == []
 
 
+def test_runtime_status_shows_investment_signal_layer_from_direct_chat(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have a direct chat with scheduling movement.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=[],
+            hesitation_signals=[],
+            current_strategy="Keep the invite low pressure.",
+        ),
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content=(
+            "她说这周不行，但下周三晚上可以；"
+            "她还主动问我周末一般会做什么。"
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "投入信号层" in response
+    assert "主动延续：1 条" in response
+    assert "替代方案/具体时间：1 条" in response
+    assert "这些是真实互动信号，权重大于公开资料和主观猜测" in response
+    assert llm.prompts == []
+
+
+def test_runtime_status_shows_no_reply_as_cooling_investment_signal(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have a direct invite with no follow-up yet.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=[],
+            hesitation_signals=["no reply after invitation"],
+            current_strategy="Stop adding pressure and wait for a clearer signal.",
+        ),
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她已经两天没回复我的邀约，也没有给替代时间。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "投入信号层" in response
+    assert "回复降温/未回：1 条" in response
+    assert "先降压，不要连续追加消息；等她给出更清楚的回应或替代方案" in response
+    assert llm.prompts == []
+
+
 def test_runtime_natural_investment_question_uses_read_only_status(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -7314,6 +7378,31 @@ def test_runtime_advice_prompt_includes_missing_post_review_followup_state(conn)
     assert "最近复盘：Coffee stayed warm; she asked whether next week works." in prompt
     assert "约后延续：还没有看到复盘后的新直接互动证据。" in prompt
     assert "下一条优先补：见面后她有没有继续回应" in prompt
+
+
+def test_runtime_advice_prompt_includes_direct_chat_investment_signal_layer(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content=(
+            "她说这周不行，但下周三晚上可以；"
+            "她还主动问我周末一般会做什么。"
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(telegram_user_id=123, text="我该怎么回她？")
+
+    prompt = llm.prompts[0]
+    assert "Relationship State Layer" in prompt
+    assert "投入信号层" in prompt
+    assert "主动延续：1 条" in prompt
+    assert "替代方案/具体时间：1 条" in prompt
+    assert "这些是真实互动信号，权重大于公开资料和主观猜测" in prompt
 
 
 def test_runtime_advice_prompt_includes_user_side_evidence_type_layer(conn):

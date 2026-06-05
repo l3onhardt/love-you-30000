@@ -861,6 +861,10 @@ class AgentRuntime:
         if evidence_weight_lines:
             lines.extend(["", "证据权重提醒"])
             self._append_list(lines, evidence_weight_lines)
+        investment_signal_lines = self._investment_signal_lines(evidence_items)
+        if investment_signal_lines:
+            lines.extend(["", "投入信号层"])
+            self._append_list(lines, investment_signal_lines)
         offline_scene_lines = self._status_offline_scene_context_lines(profile)
         if offline_scene_lines:
             lines.extend(["", "线下场景提醒"])
@@ -4112,9 +4116,116 @@ class AgentRuntime:
             interaction_events=interaction_events,
             evidence_items=evidence_items,
         )
+        investment_signal_lines = self._investment_signal_lines(evidence_items)
+        if investment_signal_lines:
+            if lines:
+                lines.append("")
+            lines.append("投入信号层")
+            lines.extend(investment_signal_lines)
         if not lines:
             return None
         return "\n".join(lines)
+
+    def _investment_signal_lines(
+        self,
+        evidence_items: list[EvidenceItem],
+    ) -> list[str]:
+        direct_evidence = [
+            evidence
+            for evidence in evidence_items
+            if self._is_direct_interaction_evidence(evidence)
+            and not self._is_user_side_context_evidence(evidence)
+            and not self._is_public_profile_evidence(evidence)
+        ]
+        if not direct_evidence:
+            return []
+
+        initiative_count = sum(
+            1
+            for evidence in direct_evidence
+            if self._has_initiative_signal(self._evidence_signal_text(evidence))
+        )
+        alternative_count = sum(
+            1
+            for evidence in direct_evidence
+            if self._has_alternative_time_signal(self._evidence_signal_text(evidence))
+        )
+        no_reply_count = sum(
+            1
+            for evidence in direct_evidence
+            if self._has_no_reply_signal(self._evidence_signal_text(evidence))
+        )
+        if initiative_count == 0 and alternative_count == 0 and no_reply_count == 0:
+            return []
+
+        lines = [
+            f"主动延续：{initiative_count} 条",
+            f"替代方案/具体时间：{alternative_count} 条",
+        ]
+        if no_reply_count:
+            lines.append(f"回复降温/未回：{no_reply_count} 条")
+            lines.append(
+                "先降压，不要连续追加消息；等她给出更清楚的回应或替代方案。"
+            )
+        lines.append("这些是真实互动信号，权重大于公开资料和主观猜测。")
+        return lines
+
+    def _evidence_signal_text(self, evidence: EvidenceItem) -> str:
+        return "\n".join(
+            text
+            for text in (evidence.raw_content, evidence.caption)
+            if text
+        ).lower()
+
+    def _has_initiative_signal(self, text: str) -> bool:
+        markers = (
+            "主动",
+            "问我",
+            "反问",
+            "延续",
+            "补话题",
+            "asked me",
+            "asked whether",
+            "asked if",
+            "follow-up",
+            "follow up",
+            "continued",
+            "kept the thread",
+        )
+        return any(marker in text for marker in markers)
+
+    def _has_alternative_time_signal(self, text: str) -> bool:
+        markers = (
+            "下周",
+            "下次",
+            "改天",
+            "再约",
+            "另约",
+            "具体时间",
+            "next week",
+            "next time",
+            "another time",
+            "alternative",
+            "suggested another",
+            "proposed another",
+        )
+        return any(marker in text for marker in markers)
+
+    def _has_no_reply_signal(self, text: str) -> bool:
+        markers = (
+            "没回",
+            "没回复",
+            "还没回",
+            "没有回复",
+            "不回",
+            "no reply",
+            "no response",
+            "hasn't replied",
+            "has not replied",
+            "slow reply",
+            "slow replies",
+        )
+        return any(marker in text for marker in markers)
 
     def _status_post_offline_review_followup_lines(
         self,
