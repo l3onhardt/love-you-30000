@@ -162,8 +162,9 @@ python -m date_agent --config config.yaml
   compatibility radar, risk summary, target boundaries/taboo to respect, real
   user advantages to lean on, current user voice to preserve, current strategy,
   next move, uncertainty, recent feedback self-control watch, recent evidence
-  anchors, target rolling memory summary, and judgment-basis lines for the
-  status summary.
+  anchors, open feedback-loop reminder when the latest advice has no outcome,
+  target rolling memory summary, and judgment-basis lines for the status
+  summary.
 - Natural questions such as "Should I keep investing?" or "她这么冷，我还要继续追吗"
   route to the same read-only `/status` engine instead of creating a new advice
   record.
@@ -389,6 +390,9 @@ The app currently uses the real OpenAI-compatible client:
   memory summary, and judgment-basis lines are a compact audit trail for the
   recommendation, not an exhaustive timeline, psychological assessment, or
   definitive relationship verdict.
+- `/status` can remind the user when the latest advice is still missing
+  `/feedback`, but it does not infer whether that advice worked without an
+  actual outcome from the user.
 - `/status` can surface a recent target-scoped self-control risk learned from
   `/feedback`, but that is a behavioral reminder from recent outcomes, not a
   diagnosis of the user or the target.

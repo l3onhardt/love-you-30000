@@ -3520,6 +3520,55 @@ def test_runtime_status_uses_chinese_empty_evidence_placeholders(conn):
     assert llm.prompts == []
 
 
+def test_runtime_status_prompts_feedback_when_latest_advice_has_no_outcome(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She asked if coffee next week works.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Invite lightly.",
+        draft_natural="Coffee next week?",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "学习闭环" in response
+    assert "最近建议还没有回传结果" in response
+    assert "/feedback" in response
+    assert "她怎么回、多久回、你实际发了哪版" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
 def test_runtime_status_shows_target_boundaries_to_respect(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

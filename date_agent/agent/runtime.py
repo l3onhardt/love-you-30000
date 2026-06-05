@@ -740,6 +740,9 @@ class AgentRuntime:
             self._status_self_control_watch_lines(interaction_events)
         )
         status_lines.extend(
+            self._status_feedback_loop_lines(advice_records)
+        )
+        status_lines.extend(
             [
                 (
                     "当前策略："
@@ -3021,6 +3024,22 @@ class AgentRuntime:
             "自控提醒："
             + self._recent_feedback_risk_note(recent_feedback_risk),
             f"近期自控风险：{recent_feedback_risk}",
+        ]
+
+    def _status_feedback_loop_lines(
+        self,
+        advice_records: list[AdviceRecord],
+    ) -> list[str]:
+        if not advice_records:
+            return []
+        latest = advice_records[0]
+        if latest.outcome_summary:
+            return []
+        return [
+            (
+                "学习闭环：最近建议还没有回传结果。"
+                "用 /feedback 告诉我她怎么回、多久回、你实际发了哪版。"
+            )
         ]
 
     def _status_target_boundary_lines(
