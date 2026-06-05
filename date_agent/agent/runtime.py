@@ -234,8 +234,23 @@ class AgentRuntime:
             f"Risk summary: {profile.risk_summary or 'not set'}",
             f"Open questions: {self._format_collection(profile.open_questions) if profile.open_questions else 'not set'}",
             "",
-            "Recent insights",
+            "Profile maturity",
         ]
+        self._append_list(
+            lines,
+            self._target_profile_maturity_lines(active_target, profile),
+        )
+        lines.extend(["", "Context gaps"])
+        self._append_list(
+            lines,
+            self._target_profile_context_gap_lines(active_target, profile),
+        )
+        lines.extend(
+            [
+                "",
+                "Recent insights",
+            ]
+        )
         self._append_list(
             lines,
             [
@@ -1002,6 +1017,66 @@ class AgentRuntime:
         ) and not self._has_meaningful_value(match_assessment.get("desired_next_step")):
             missing.append("desired_next_step")
         return missing
+
+    def _target_profile_dict(
+        self,
+        target: Target,
+        profile: TargetProfile,
+    ) -> dict[str, object]:
+        return {
+            "relationship_context": profile.relationship_context,
+            "interest_signals": profile.interest_signals,
+            "hesitation_signals": profile.hesitation_signals,
+            "preferences": profile.preferences,
+            "match_assessment": profile.match_assessment,
+            "boundaries_and_taboo": profile.boundaries_and_taboo,
+            "current_strategy": target.current_strategy,
+        }
+
+    def _target_profile_maturity_lines(
+        self,
+        target: Target,
+        profile: TargetProfile,
+    ) -> list[str]:
+        missing_fields = self._target_profile_missing_baseline_fields(
+            self._target_profile_dict(target, profile)
+        )
+        if len(missing_fields) >= 3:
+            level = "thin"
+        elif missing_fields:
+            level = "partial"
+        else:
+            level = "ready for strategy"
+
+        lines = [f"level: {level}"]
+        if missing_fields:
+            lines.append(
+                "depth_guardrail: not ready for deep compatibility, "
+                "hidden-taboo, or long-term fit judgments yet"
+            )
+        else:
+            lines.append(
+                "depth_guardrail: baseline is usable, but keep deeper judgments "
+                "evidence-grounded and update after new events"
+            )
+        return lines
+
+    def _target_profile_context_gap_lines(
+        self,
+        target: Target,
+        profile: TargetProfile,
+    ) -> list[str]:
+        missing_fields = self._target_profile_missing_baseline_fields(
+            self._target_profile_dict(target, profile)
+        )
+        return [
+            (
+                f"{field}: "
+                f"{TARGET_PROFILE_BASELINE_FIELD_PROMPTS[field].removeprefix('- ')}"
+            )
+            for field in missing_fields
+            if field in TARGET_PROFILE_BASELINE_FIELD_PROMPTS
+        ]
 
     def _has_current_status(self, relationship_context: dict[str, object]) -> bool:
         return any(

@@ -1826,6 +1826,65 @@ def test_runtime_profile_shows_structured_target_profile(conn):
     assert llm.prompts == []
 
 
+def test_runtime_profile_shows_maturity_and_context_gaps_for_thin_target(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.update_target_profile(
+        target_a.id,
+        structured_profile=target_profile_payload(
+            summary="She has a public profile, but direct context is thin.",
+            relationship_context={"channel": "online"},
+            interest_signals=[],
+            hesitation_signals=[],
+            preferences={},
+            boundaries_and_taboo=[],
+            match_assessment={},
+            risk_summary="Evidence is too thin for deep judgment.",
+            open_questions=[],
+            current_strategy=None,
+        ),
+    )
+    repo.update_target_profile(
+        target_b.id,
+        structured_profile=target_profile_payload(
+            summary="Other target context must stay isolated.",
+            relationship_context={"how_met": "other target"},
+            interest_signals=["Other target signal must not leak."],
+            risk_summary="Other target risk must not leak.",
+        ),
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/profile")
+
+    assert "Profile maturity" in response
+    assert "level: thin" in response
+    assert (
+        "depth_guardrail: not ready for deep compatibility, hidden-taboo, "
+        "or long-term fit judgments yet" in response
+    )
+    assert "Context gaps" in response
+    assert "how_met: how you met her, beyond just the app or channel" in response
+    assert (
+        "what_happened_so_far: what has happened so far, even if that means "
+        "no direct chat yet" in response
+    )
+    assert (
+        "known_interests: what you know about her interests or visible profile clues"
+        in response
+    )
+    assert (
+        "boundaries_or_sensitive_context: any boundaries, taboo topics, or "
+        "sensitive context; or say there is none" in response
+    )
+    assert "desired_next_step: what you want the next step to be" in response
+    assert "Other target" not in response
+    assert llm.prompts == []
+
+
 def test_runtime_status_summarizes_investment_and_next_move(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
