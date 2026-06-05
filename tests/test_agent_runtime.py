@@ -4552,6 +4552,57 @@ def test_runtime_natural_investment_question_uses_read_only_status(conn):
     assert llm.prompts == []
 
 
+def test_runtime_natural_interest_question_uses_read_only_status(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She replies with warmth but still slowly.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=["asks follow-up questions", "laughs at light jokes"],
+            hesitation_signals=["slow replies"],
+            match_assessment={"fit": "possible but early"},
+            risk_summary="Do not over-read interest from a few warm replies.",
+        ),
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她对我有兴趣吗？",
+    )
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "关系状态：target-a" in response
+    assert "兴趣趋势：兴趣信号多于犹豫信号（2 vs 1）" in response
+    assert "匹配雷达：有希望但仍需验证" in response
+    assert "Do not over-read interest from a few warm replies." in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
 def test_runtime_timeline_requires_active_target(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

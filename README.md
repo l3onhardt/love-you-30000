@@ -181,9 +181,9 @@ python -m date_agent --config config.yaml
   target rolling memory summary, judgment-basis lines for the status summary,
   next context facts to add when the target profile is still thin, and `/me`
   grounding reminders when the user profile is missing or very thin.
-- Natural questions such as "Should I keep investing?" or "她这么冷，我还要继续追吗"
-  route to the same read-only `/status` engine instead of creating a new advice
-  record.
+- Natural questions such as "Should I keep investing?", "她这么冷，我还要继续追吗",
+  "她对我有兴趣吗", or "她喜欢我吗" route to the same read-only `/status`
+  engine instead of creating a new advice record.
 - Target memory writes refresh a target-scoped rolling summary in
   `memory_summaries`; later advice prompts include that summary as a compact
   long-term context layer, ordinary feedback refreshes that summary too, and
@@ -283,9 +283,9 @@ She replied: "haha, you are kind of funny." How should I answer?
    using the active target's stored evidence and profile only, and includes
    recent evidence anchors, judgment-basis lines, and next-context prompts for
    thin target or user profiles so the recommendation can be audited quickly.
-   You can also ask a natural investment question such as
-   `她这么冷，我还要继续追吗`; it should return the same read-only status view
-   without creating new advice memory.
+   You can also ask a natural state question such as
+   `她这么冷，我还要继续追吗` or `她对我有兴趣吗`; it should return the same
+   read-only status view without creating new advice memory.
 13. Send a Telegram photo or image document, such as a chat screenshot. If no
     target is active, the bot should ask for an alias first; after you reply
     with that alias, it creates the target and processes the pending image as
