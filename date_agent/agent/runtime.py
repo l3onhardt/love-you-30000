@@ -133,6 +133,8 @@ class AgentRuntime:
             )
             if maturity_guard is not None:
                 return maturity_guard
+            if self._looks_like_deep_context_request(text):
+                return self._handle_deep_context_report(active_target_for_deep_guard)
         pending_user_profile = self._open_user_profile_clarification()
         if (
             pending_user_profile is not None
@@ -358,6 +360,67 @@ class AgentRuntime:
                 "Next move: " + self._next_status_move(active_target, profile),
                 "Uncertainty: " + self._status_uncertainty(profile),
             ]
+        )
+        return "\n".join(lines)
+
+    def _handle_deep_context_report(self, active_target: Target) -> str:
+        profile = self.repo.get_target_profile(active_target.id)
+        user_profile = self.repo.get_user_profile()
+        evidence_items = self._recent_evidence(active_target.id)
+        interaction_events = self.repo.list_recent_interaction_events_for_target(
+            active_target.id
+        )
+        insights = self.repo.list_recent_insights_for_target(active_target.id)
+        advice_records = self.repo.list_recent_advice_for_target(active_target.id)
+        lines = [
+            f"Deep relationship read: {active_target.alias}",
+            "Read type: read-only, evidence-grounded, provisional",
+            f"Stage: {active_target.relationship_stage.value}",
+            "Fit: "
+            + (
+                self._format_collection(profile.match_assessment)
+                if profile.match_assessment
+                else "not enough evidence"
+            ),
+            "Compatibility radar: " + self._compatibility_radar(profile),
+            "Interest trend: " + self._interest_trend(profile),
+            "Investment guidance: "
+            + self._investment_guidance(active_target, profile),
+            "Boundaries / taboo: "
+            + (
+                self._format_collection(profile.boundaries_and_taboo)
+                if profile.boundaries_and_taboo
+                else "not enough evidence"
+            ),
+            f"Risk: {profile.risk_summary or 'not enough evidence'}",
+            (
+                "Current strategy: "
+                f"{active_target.current_strategy or 'not set'}"
+            ),
+        ]
+        if user_profile is not None:
+            lines.extend(["", "User grounding"])
+            self._append_list(lines, self._deep_report_user_grounding(user_profile))
+
+        lines.extend(["", "Evidence anchors"])
+        self._append_list(
+            lines,
+            self._status_evidence_anchors(
+                evidence_items=evidence_items,
+                interaction_events=interaction_events,
+                insights=insights,
+                advice_records=advice_records,
+            ),
+        )
+        lines.extend(["", "Open questions"])
+        open_question_lines = [
+            str(question)
+            for question in self._coerce_list(profile.open_questions)
+        ]
+        self._append_list(lines, open_question_lines)
+        lines.append("Next observation: " + self._deep_report_next_observation(profile))
+        lines.append(
+            "Boundary: treat this as a working read, not a diagnosis or final verdict."
         )
         return "\n".join(lines)
 
@@ -1887,6 +1950,35 @@ class AgentRuntime:
             f"{field}: {prompt}"
             for field, prompt in USER_PROFILE_GAP_PROMPTS.items()
         ]
+
+    def _deep_report_user_grounding(self, profile: UserProfile) -> list[str]:
+        grounding = []
+        if profile.dating_goals:
+            grounding.append(
+                "goals: " + self._format_collection(profile.dating_goals)
+            )
+        if profile.strengths:
+            grounding.append(
+                "strengths to use: " + self._format_collection(profile.strengths)
+            )
+        if profile.constraints:
+            grounding.append(
+                "constraints: " + self._format_collection(profile.constraints)
+            )
+        if profile.boundaries:
+            grounding.append(
+                "boundaries: " + self._format_collection(profile.boundaries)
+            )
+        return grounding
+
+    def _deep_report_next_observation(self, profile: TargetProfile) -> str:
+        open_questions = [
+            str(question)
+            for question in self._coerce_list(profile.open_questions)
+        ]
+        if open_questions:
+            return open_questions[0]
+        return "Watch whether her next action invests back without pressure."
 
     def _status_evidence_anchors(
         self,

@@ -45,6 +45,10 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
   a target's real red flags are guarded by profile maturity checks. If the user
   or target profile is too thin, the bot returns missing-context prompts instead
   of calling the model or writing advice memory.
+- Once both user and target profiles have enough baseline context, those same
+  deep-context questions return a read-only relationship report with stage,
+  fit, evidence anchors, risk, boundaries, open questions, and the next
+  observation, instead of writing a new advice record.
 - Advice generation has lightweight draft-style guardrails that reject obvious
   generic AI romantic copy, dramatic soul-language, high-value persona scripts,
   and chase-style pickup jargon before memory is written.
@@ -325,6 +329,9 @@ The app currently uses the real OpenAI-compatible client:
 - Deep-context maturity guarding is deterministic and conservative. It prevents
   premature long-term fit, hidden-taboo, or red-flag claims when key user or
   target context is missing; it does not replace deeper evidence gathering.
+- Deep-context read-only reports reuse stored profile, timeline, insight, and
+  advice evidence. They are working reads for reflection and next observations,
+  not diagnoses, final verdicts, or psychological assessments.
 - Draft-style validation is a small deterministic guardrail for obvious
   AI-template or pickup-script phrasing. It is not a nuanced style scorer and
   may need more user-specific feedback data before it can judge subtle voice fit.
