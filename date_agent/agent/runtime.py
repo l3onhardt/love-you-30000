@@ -3353,6 +3353,14 @@ Rules:
         lines.append("发送后观察")
         self._append_list(lines, output.observe_after_send)
 
+        if output.memory_patch.pending_feedback:
+            lines.append("")
+            lines.append("回传结果")
+            lines.append("- 发出去后，把她怎么回、多久回、你实际发了哪版告诉我。")
+            lines.append(
+                "- 可以用 /feedback <发生了什么>，我会把结果写进这个对象档案和你的语气学习里。"
+            )
+
         return "\n".join(lines)
 
     def _format_feedback_response(self, feedback: FeedbackOutput) -> str:

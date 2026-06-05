@@ -4497,3 +4497,34 @@ def test_runtime_format_response_marks_empty_sections(conn):
     response = runtime._format_response(output)
 
     assert response.count("- 暂无") >= 4
+
+
+def test_runtime_format_response_prompts_for_feedback_when_pending(conn):
+    output = AgentOutput.model_validate(output_payload())
+    runtime, _llm = _runtime(conn)
+
+    response = runtime._format_response(output)
+
+    assert "回传结果" in response
+    assert "/feedback <发生了什么>" in response
+    assert "对象档案" in response
+    assert "语气学习" in response
+
+
+def test_runtime_format_response_omits_feedback_prompt_when_not_pending(conn):
+    output = AgentOutput.model_validate(
+        output_payload(
+            memory_patch={
+                "new_events": [],
+                "new_insights": [],
+                "updated_stage": None,
+                "pending_feedback": False,
+            }
+        )
+    )
+    runtime, _llm = _runtime(conn)
+
+    response = runtime._format_response(output)
+
+    assert "回传结果" not in response
+    assert "/feedback <发生了什么>" not in response

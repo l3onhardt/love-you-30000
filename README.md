@@ -103,7 +103,9 @@ python -m date_agent --config config.yaml
   voice notes, can adjust the active target strategy, and turns clear interest
   increases/decreases into target-profile signals. It also records a
   target-scoped `user_feedback` event so `/timeline` can audit why later
-  strategy or interest signals changed.
+  strategy or interest signals changed. Advice replies that are waiting for
+  outcome learning show a `回传结果` reminder with the
+  `/feedback <发生了什么>` shape.
 - Feedback voice learning is used in later advice prompts even when the user has
   not completed full `/me` onboarding, while still forbidding invented identity,
   strengths, status, lifestyle, or constraints.
