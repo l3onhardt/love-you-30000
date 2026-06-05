@@ -1572,6 +1572,41 @@ def test_runtime_feedback_updates_latest_advice_without_creating_new_advice(conn
     assert '<last_advice ref="last_advice">' in llm.feedback_prompts[0]
 
 
+def test_runtime_feedback_refreshes_target_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied haha.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Reply lightly.",
+        draft_natural="Haha, fair.",
+    )
+    runtime, llm = _runtime(conn, feedback_overrides={})
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She laughed. That line felt like me.",
+    )
+
+    summary = repo.get_latest_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+    )
+    assert summary is not None
+    assert "Recent events: user_feedback" in summary.content
+    assert "She replied with a laugh and kept the thread open." in summary.content
+    assert len(llm.feedback_prompts) == 1
+
+
 def test_runtime_feedback_with_reply_question_generates_next_advice(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -1961,6 +1961,7 @@ class AgentRuntime:
                 target.id,
                 target_profile_snapshot,
             )
+        self._refresh_target_memory_summary(target.id, transaction)
 
     def _feedback_requests_next_advice(self, text: str) -> bool:
         next_reply_markers = [
