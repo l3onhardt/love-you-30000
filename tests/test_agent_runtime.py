@@ -2449,6 +2449,57 @@ def test_runtime_me_shows_existing_profile(conn):
     assert llm.prompts == []
 
 
+def test_runtime_me_shows_maturity_and_profile_gaps_for_thin_user_profile(conn):
+    runtime, llm = _runtime(
+        conn,
+        user_profile_overrides={
+            "summary": "A cautious user who wants grounded dating help.",
+            "basic_facts": {},
+            "dating_goals": [],
+            "communication_style": [],
+            "personality_patterns": [],
+            "strengths": [],
+            "weaknesses": [],
+            "constraints": [],
+            "boundaries": [],
+            "coaching_preference": None,
+            "missing_fields": [
+                "city",
+                "dating goals",
+                "strengths",
+                "boundaries",
+            ],
+        },
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="/me I am shy and I do not know what my strengths are.",
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="/me")
+
+    assert "User profile maturity" in response
+    assert "level: thin" in response
+    assert (
+        "advice_guardrail: advice can use your raw voice, but should not invent "
+        "strengths, lifestyle, constraints, or dating goals yet" in response
+    )
+    assert "Profile gaps" in response
+    assert "basic_facts: age/city/work or lifestyle baseline" in response
+    assert (
+        "dating_goals: what kind of relationship or dating outcome you want"
+        in response
+    )
+    assert "communication_style: how you naturally speak and text" in response
+    assert "strengths: real advantages to amplify" in response
+    assert (
+        "constraints: time, money, lifestyle, distance, or energy limits"
+        in response
+    )
+    assert "boundaries: lines we should not cross or fake" in response
+    assert llm.prompts == []
+
+
 def test_runtime_advice_prompt_uses_saved_user_profile(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

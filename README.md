@@ -34,7 +34,9 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
   target archive management.
 - `/me` for user onboarding: stores a natural self-introduction, extracts a
   structured user profile, keeps the raw intro as evidence, and uses the profile
-  in later advice prompts.
+  in later advice prompts. `/me` also shows profile maturity and missing user
+  context gaps so advice does not invent strengths, lifestyle, constraints, or
+  dating goals.
 - Advice prompts include a dedicated user-advantage layer that tells the model
   to use the user's real strengths, communication style, constraints, boundaries,
   and voice samples first, while avoiding invented charm, wealth, status,
@@ -313,6 +315,9 @@ The app currently uses the real OpenAI-compatible client:
 - User voice samples are collected from `/me` input and `/feedback` learning.
   This is still lightweight list-based voice memory, not a full style-learning
   or voice-imitation algorithm.
+- `/me` profile maturity and gaps are deterministic field checks. They help keep
+  coaching grounded in the user's real life, but they are not a psychological
+  assessment or a complete personality model.
 - Draft-style validation is a small deterministic guardrail for obvious
   AI-template or pickup-script phrasing. It is not a nuanced style scorer and
   may need more user-specific feedback data before it can judge subtle voice fit.

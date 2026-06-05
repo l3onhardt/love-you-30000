@@ -48,6 +48,14 @@ TARGET_PROFILE_BASELINE_FIELD_PROMPTS = {
     ),
     "desired_next_step": "- what you want the next step to be",
 }
+USER_PROFILE_GAP_PROMPTS = {
+    "basic_facts": "age/city/work or lifestyle baseline",
+    "dating_goals": "what kind of relationship or dating outcome you want",
+    "communication_style": "how you naturally speak and text",
+    "strengths": "real advantages to amplify",
+    "constraints": "time, money, lifestyle, distance, or energy limits",
+    "boundaries": "lines we should not cross or fake",
+}
 
 
 class AgentRuntime:
@@ -383,6 +391,10 @@ class AgentRuntime:
             "Voice samples",
         ]
         self._append_list(lines, profile.voice_samples[-3:])
+        lines.extend(["", "User profile maturity"])
+        self._append_list(lines, self._user_profile_maturity_lines(profile))
+        lines.extend(["", "Profile gaps"])
+        self._append_list(lines, self._user_profile_gap_lines(profile))
         if profile.coaching_preference:
             lines.extend(["", f"Coaching preference: {profile.coaching_preference}"])
         return "\n".join(lines)
@@ -1739,6 +1751,51 @@ class AgentRuntime:
                 profile.open_questions
             )
         return "Keep this provisional; update it when new evidence arrives."
+
+    def _user_profile_missing_fields(self, profile: UserProfile) -> list[str]:
+        missing = []
+        if not profile.basic_facts:
+            missing.append("basic_facts")
+        if not profile.dating_goals:
+            missing.append("dating_goals")
+        if not profile.communication_style:
+            missing.append("communication_style")
+        if not profile.strengths:
+            missing.append("strengths")
+        if not profile.constraints:
+            missing.append("constraints")
+        if not profile.boundaries:
+            missing.append("boundaries")
+        return missing
+
+    def _user_profile_maturity_lines(self, profile: UserProfile) -> list[str]:
+        missing_fields = self._user_profile_missing_fields(profile)
+        if len(missing_fields) >= 4:
+            level = "thin"
+        elif missing_fields:
+            level = "partial"
+        else:
+            level = "ready for grounded coaching"
+
+        lines = [f"level: {level}"]
+        if missing_fields:
+            lines.append(
+                "advice_guardrail: advice can use your raw voice, but should "
+                "not invent strengths, lifestyle, constraints, or dating goals yet"
+            )
+        else:
+            lines.append(
+                "advice_guardrail: user baseline is usable; keep updating it "
+                "with real outcomes and voice samples"
+            )
+        return lines
+
+    def _user_profile_gap_lines(self, profile: UserProfile) -> list[str]:
+        return [
+            f"{field}: {USER_PROFILE_GAP_PROMPTS[field]}"
+            for field in self._user_profile_missing_fields(profile)
+            if field in USER_PROFILE_GAP_PROMPTS
+        ]
 
     def _status_evidence_anchors(
         self,
