@@ -4152,6 +4152,9 @@ class AgentRuntime:
             1
             for evidence in direct_evidence
             if self._has_alternative_time_signal(self._evidence_signal_text(evidence))
+            and not self._has_no_alternative_signal(
+                self._evidence_signal_text(evidence)
+            )
         )
         no_reply_count = sum(
             1
@@ -4170,12 +4173,18 @@ class AgentRuntime:
                 self._evidence_signal_text(evidence)
             )
         )
+        no_alternative_count = sum(
+            1
+            for evidence in direct_evidence
+            if self._has_no_alternative_signal(self._evidence_signal_text(evidence))
+        )
         if (
             initiative_count == 0
             and alternative_count == 0
             and no_reply_count == 0
             and resource_count == 0
             and polite_low_info_count == 0
+            and no_alternative_count == 0
         ):
             return []
 
@@ -4183,6 +4192,11 @@ class AgentRuntime:
             f"主动延续：{initiative_count} 条",
             f"替代方案/具体时间：{alternative_count} 条",
         ]
+        if no_alternative_count:
+            lines.append(f"无替代方案/未落具体安排：{no_alternative_count} 条")
+            lines.append(
+                "先把邀约压力降下来；下一步只做轻量延续或暂时停一停。"
+            )
         if polite_low_info_count:
             lines.append(f"礼貌/低信息回应：{polite_low_info_count} 条")
             lines.append("这说明她有回应，但还不能当成主动投入或升温。")
@@ -4238,6 +4252,28 @@ class AgentRuntime:
             "alternative",
             "suggested another",
             "proposed another",
+        )
+        return any(marker in text for marker in markers)
+
+    def _has_no_alternative_signal(self, text: str) -> bool:
+        markers = (
+            "没有说下次",
+            "没说下次",
+            "没有下次",
+            "没给替代时间",
+            "没有给替代时间",
+            "没有替代时间",
+            "没给别的时间",
+            "没有给别的时间",
+            "没有说别的时间",
+            "没说别的时间",
+            "没有具体安排",
+            "没落具体安排",
+            "without offering another time",
+            "without another time",
+            "no alternative",
+            "no other time",
+            "did not suggest another",
         )
         return any(marker in text for marker in markers)
 
