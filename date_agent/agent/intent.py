@@ -185,6 +185,14 @@ def _looks_like_status_question(text: str) -> bool:
         "冷淡是什么意思",
         "冷淡是什么",
         "冷淡是不是",
+        "只是礼貌",
+        "只是客气",
+        "是不是礼貌",
+        "是不是客套",
+        "在客套",
+        "敷衍我",
+        "是不是敷衍",
+        "在敷衍",
     ]
     return any(marker in text for marker in chinese_markers)
 
