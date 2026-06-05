@@ -75,10 +75,11 @@ python -m date_agent --config config.yaml
   to use the user's real strengths, communication style, constraints, boundaries,
   and voice samples first, while avoiding invented charm, wealth, status,
   confidence, or experiences.
-- Ordinary chat advice, date preparation/review, and conflict-repair replies
-  include a small grounded "本轮立足点" section when stored user strengths, user
-  boundaries, or target boundaries are available, so the user can see what real
-  advantages and constraints the draft is leaning on.
+- Ordinary chat advice, screenshot advice, date preparation/review, and
+  conflict-repair replies include a small grounded "本轮立足点" section when
+  stored user strengths, user boundaries, or target boundaries are available,
+  so the user can see what real advantages and constraints the draft is leaning
+  on.
 - Deep-context questions about long-term fit, compatibility, hidden taboo, or
   a target's real red flags are guarded by profile maturity checks. If the user
   or target profile is too thin, the bot returns missing-context prompts instead

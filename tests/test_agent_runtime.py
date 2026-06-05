@@ -2055,6 +2055,55 @@ def test_runtime_attachment_vision_generates_advice_from_screenshot(conn, tmp_pa
     assert "She replied with humor." in llm.prompts[0]
 
 
+def test_runtime_attachment_advice_response_shows_grounding_points(conn, tmp_path):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am steady and keep replies concise.",
+        structured_profile=user_profile_payload(
+            strengths=["steady"],
+            boundaries=["no fake wealth or status"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            boundaries_and_taboo=["avoid pressure from one playful screenshot"]
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "chat.jpg"
+    local_path.write_bytes(b"fake image bytes")
+    runtime, llm = _runtime(
+        conn,
+        attachment_vision_overrides={},
+        target_profile_overrides={
+            "boundaries_and_taboo": ["avoid pressure from one playful screenshot"]
+        },
+        drafts={
+            "safe": "Haha, fair enough.",
+            "natural": "Haha, I will take that as a tiny compliment.",
+            "progressive": "Then I have to keep earning that review.",
+        },
+    )
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="Chat screenshot.",
+    )
+
+    assert "图片已保存" in response
+    assert "本轮立足点" in response
+    assert "可用优势：steady" in response
+    assert "你的边界：no fake wealth or status" in response
+    assert "要避开的边界/雷区：avoid pressure from one playful screenshot" in response
+    assert "Haha, I will take that as a tiny compliment." in response
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_attachment_vision_failure_keeps_attachment_evidence(conn, tmp_path):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

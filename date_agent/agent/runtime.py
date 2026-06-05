@@ -2054,7 +2054,10 @@ class AgentRuntime:
         return "\n\n".join(
             [
                 f"图片已保存。截图识别：{vision_output.summary}",
-                self._format_response(advice_output),
+                self._format_response(
+                    advice_output,
+                    grounding_lines=self._advice_grounding_lines(active_target),
+                ),
             ]
         )
 
