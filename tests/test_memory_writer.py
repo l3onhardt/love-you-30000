@@ -140,6 +140,126 @@ def test_memory_writer_persists_target_insight_fields(target_with_evidence):
     assert row["status"] == "active"
 
 
+def test_memory_writer_persists_facts_on_referenced_evidence(target_with_evidence):
+    conn, target, evidence = target_with_evidence
+    output = _valid_output()
+
+    MemoryWriter(conn).write_advice(
+        target_id=target.id,
+        trigger_evidence_id=evidence.id,
+        output=output,
+    )
+
+    row = conn.execute(
+        "SELECT extracted_facts_json FROM evidence_items WHERE id = ?",
+        (evidence.id,),
+    ).fetchone()
+    assert json.loads(row["extracted_facts_json"]) == [
+        {
+            "text": "She said next week is easier.",
+            "source": "agent_output.fact",
+            "evidence_ref": "current_input",
+        }
+    ]
+
+
+def test_memory_writer_persists_facts_on_timeline_evidence_refs(target_with_evidence):
+    conn, target, evidence = target_with_evidence
+    repo = Repository(conn)
+    timeline_evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="Earlier she said work is intense.",
+    )
+    payload = valid_output_payload()
+    payload["facts"] = [
+        {
+            "text": "Earlier she said work is intense.",
+            "evidence_ref": "timeline_event_1",
+        },
+        {
+            "text": "She said next week is easier.",
+            "evidence_ref": "current_input",
+        },
+    ]
+    output = AgentOutput.model_validate(payload)
+
+    MemoryWriter(conn).write_advice(
+        target_id=target.id,
+        trigger_evidence_id=evidence.id,
+        output=output,
+        evidence_ref_map={"timeline_event_1": timeline_evidence.id},
+    )
+
+    timeline_row = conn.execute(
+        "SELECT extracted_facts_json FROM evidence_items WHERE id = ?",
+        (timeline_evidence.id,),
+    ).fetchone()
+    trigger_row = conn.execute(
+        "SELECT extracted_facts_json FROM evidence_items WHERE id = ?",
+        (evidence.id,),
+    ).fetchone()
+    assert json.loads(timeline_row["extracted_facts_json"]) == [
+        {
+            "text": "Earlier she said work is intense.",
+            "source": "agent_output.fact",
+            "evidence_ref": "timeline_event_1",
+        }
+    ]
+    assert json.loads(trigger_row["extracted_facts_json"]) == [
+        {
+            "text": "She said next week is easier.",
+            "source": "agent_output.fact",
+            "evidence_ref": "current_input",
+        }
+    ]
+
+
+def test_memory_writer_preserves_dict_evidence_facts_when_appending_agent_facts(
+    target_with_evidence,
+):
+    conn, target, evidence = target_with_evidence
+    conn.execute(
+        """
+        UPDATE evidence_items
+        SET extracted_facts_json = ?
+        WHERE id = ?
+        """,
+        (
+            json.dumps(
+                {
+                    "source_kind": "chat_screenshot",
+                    "visible_text": ["She: haha"],
+                }
+            ),
+            evidence.id,
+        ),
+    )
+    conn.commit()
+    output = _valid_output()
+
+    MemoryWriter(conn).write_advice(
+        target_id=target.id,
+        trigger_evidence_id=evidence.id,
+        output=output,
+    )
+
+    row = conn.execute(
+        "SELECT extracted_facts_json FROM evidence_items WHERE id = ?",
+        (evidence.id,),
+    ).fetchone()
+    extracted = json.loads(row["extracted_facts_json"])
+    assert extracted["source_kind"] == "chat_screenshot"
+    assert extracted["visible_text"] == ["She: haha"]
+    assert extracted["agent_output_facts"] == [
+        {
+            "text": "She said next week is easier.",
+            "source": "agent_output.fact",
+            "evidence_ref": "current_input",
+        }
+    ]
+
+
 def test_memory_writer_rejects_unsafe_advice_without_writing(target_with_evidence):
     conn, target, evidence = target_with_evidence
     payload = valid_output_payload()

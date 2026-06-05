@@ -124,6 +124,9 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
 - OpenAI-compatible chat client configured through `config.yaml`.
 - Strict model output validation before advice, feedback, and profile memory
   writes.
+- Advice facts are persisted on their referenced `evidence_items` through
+  `extracted_facts_json`, while uncertain interpretations are stored separately
+  as evidence-backed target insights.
 - A deterministic safety policy rejects obvious unsafe advice before memory
   writes, including false persona, fake wealth/status, pressure after refusal,
   harassment, negging, coercion, and jealousy-game tactics.
@@ -291,9 +294,10 @@ The app currently uses the real OpenAI-compatible client:
   structured user-profile extraction. It now has a basic missing-field
   follow-up loop, but not yet a full adaptive questionnaire or personality
   assessment workflow.
-- Model facts are displayed in the reply, but structured fact persistence through
-  `extracted_facts_json` is not wired yet; raw evidence and target insights are
-  persisted separately.
+- Advice facts are persisted into `extracted_facts_json` on the evidence item
+  they reference, and `/undo` can restore facts added to existing timeline
+  evidence. This is still a compact structured-fact layer, not semantic search
+  or a full knowledge graph.
 - Active-target messages run structured target-profile extraction. This is still
   text-first and depends on evidence visible in the current prompt; image
   attachments can now contribute model-extracted visible text and observations,

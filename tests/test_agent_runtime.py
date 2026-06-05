@@ -3659,6 +3659,65 @@ def test_runtime_undo_reverts_latest_advice_memory(conn):
     assert tx_row["status"] == "reverted"
 
 
+def test_runtime_undo_restores_facts_added_to_existing_timeline_evidence(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    history = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="Earlier she said work is intense.",
+    )
+    runtime, _llm = _runtime(
+        conn,
+        facts=[
+            {
+                "text": "Earlier she said work is intense.",
+                "evidence_ref": "timeline_event_1",
+            },
+            {
+                "text": "She said next week is easier.",
+                "evidence_ref": "current_input",
+            },
+        ],
+        inferences=[
+            {
+                "claim": "Her schedule is constrained but still open.",
+                "confidence": 0.58,
+                "evidence_refs": ["timeline_event_1", "current_input"],
+            }
+        ],
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She said next week is easier.",
+    )
+    history_row = conn.execute(
+        "SELECT extracted_facts_json FROM evidence_items WHERE id = ?",
+        (history.id,),
+    ).fetchone()
+    assert json.loads(history_row["extracted_facts_json"]) == [
+        {
+            "text": "Earlier she said work is intense.",
+            "source": "agent_output.fact",
+            "evidence_ref": "timeline_event_1",
+        }
+    ]
+
+    response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    assert "Undone" in response
+    restored_history_row = conn.execute(
+        "SELECT extracted_facts_json FROM evidence_items WHERE id = ?",
+        (history.id,),
+    ).fetchone()
+    assert restored_history_row["extracted_facts_json"] == "[]"
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "insights") == 0
+
+
 def test_runtime_undo_reverts_latest_date_review_memory(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

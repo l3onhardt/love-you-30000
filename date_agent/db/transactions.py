@@ -27,6 +27,9 @@ UNDO_TABLE_UPDATE_COLUMNS = {
         "outcome_evidence_id",
         "updated_at",
     },
+    "evidence_items": {
+        "extracted_facts_json",
+    },
     "pending_actions": {
         "payload_json",
         "status",

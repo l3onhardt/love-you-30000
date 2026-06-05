@@ -10,6 +10,7 @@ from date_agent.agent.output import AgentOutput, validate_agent_output
 class MemoryWriteResult:
     insight_ids: list[int]
     advice_record_id: int
+    updated_evidence_snapshots: dict[int, dict[str, object]]
 
 
 class MemoryWriter:
@@ -73,6 +74,7 @@ class MemoryWriter:
             evidence_id=trigger_evidence_id,
             label="trigger evidence",
         )
+        resolved_facts: list[tuple[int, dict[str, str]]] = []
         for fact in output.facts:
             evidence_id = self._resolve_evidence_ref(
                 fact.evidence_ref, evidence_ref_map
@@ -82,6 +84,17 @@ class MemoryWriter:
                 evidence_id=evidence_id,
                 label=f"fact evidence ref {fact.evidence_ref!r}",
             )
+            resolved_facts.append(
+                (
+                    evidence_id,
+                    {
+                        "text": fact.text,
+                        "source": "agent_output.fact",
+                        "evidence_ref": fact.evidence_ref,
+                    },
+                )
+            )
+        updated_evidence_snapshots = self._persist_extracted_facts(resolved_facts)
 
         resolved_inferences = [
             (
@@ -150,7 +163,88 @@ class MemoryWriter:
         return MemoryWriteResult(
             insight_ids=insight_ids,
             advice_record_id=cur.lastrowid,
+            updated_evidence_snapshots=updated_evidence_snapshots,
         )
+
+    def _persist_extracted_facts(
+        self,
+        resolved_facts: list[tuple[int, dict[str, str]]],
+    ) -> dict[int, dict[str, object]]:
+        facts_by_evidence_id: dict[int, list[dict[str, str]]] = {}
+        for evidence_id, fact_payload in resolved_facts:
+            facts_by_evidence_id.setdefault(evidence_id, []).append(fact_payload)
+
+        snapshots: dict[int, dict[str, object]] = {}
+        for evidence_id, fact_payloads in facts_by_evidence_id.items():
+            row = self.conn.execute(
+                """
+                SELECT extracted_facts_json
+                FROM evidence_items
+                WHERE id = ?
+                """,
+                (evidence_id,),
+            ).fetchone()
+            if row is None:
+                raise ValueError(f"evidence {evidence_id} does not exist")
+            existing = self._load_extracted_facts(row["extracted_facts_json"])
+            merged = self._merged_extracted_facts(existing, fact_payloads)
+            if merged == existing:
+                continue
+            snapshots[evidence_id] = {
+                "extracted_facts_json": row["extracted_facts_json"]
+            }
+            self.conn.execute(
+                """
+                UPDATE evidence_items
+                SET extracted_facts_json = ?
+                WHERE id = ?
+                """,
+                (json.dumps(merged), evidence_id),
+            )
+        return snapshots
+
+    def _load_extracted_facts(
+        self,
+        raw_json: str,
+    ) -> list[dict[str, object]] | dict[str, object]:
+        try:
+            value = json.loads(raw_json or "[]")
+        except json.JSONDecodeError:
+            return []
+        if isinstance(value, list):
+            return [item for item in value if isinstance(item, dict)]
+        if isinstance(value, dict):
+            return value
+        return []
+
+    def _merged_extracted_facts(
+        self,
+        existing: list[dict[str, object]] | dict[str, object],
+        fact_payloads: list[dict[str, str]],
+    ) -> list[dict[str, object]] | dict[str, object]:
+        if isinstance(existing, dict):
+            merged = dict(existing)
+            existing_agent_facts = merged.get("agent_output_facts")
+            agent_facts = (
+                [
+                    item
+                    for item in existing_agent_facts
+                    if isinstance(item, dict)
+                ]
+                if isinstance(existing_agent_facts, list)
+                else []
+            )
+            for fact_payload in fact_payloads:
+                if fact_payload not in agent_facts:
+                    agent_facts.append(fact_payload)
+            merged["agent_output_facts"] = agent_facts
+            return merged
+
+        merged = [*existing]
+        for fact_payload in fact_payloads:
+            if fact_payload not in merged:
+                merged.append(fact_payload)
+        return merged
 
     def _resolve_evidence_refs(
         self,

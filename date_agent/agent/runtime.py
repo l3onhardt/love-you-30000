@@ -860,6 +860,10 @@ class AgentRuntime:
                 transaction.record_created(
                     "advice_records", write_result.advice_record_id
                 )
+                self._record_memory_writer_evidence_updates(
+                    transaction,
+                    write_result,
+                )
                 if target_profile_update is not None:
                     target_profile_snapshot = self.repo.get_target_profile_snapshot(
                         active_target.id
@@ -1104,6 +1108,10 @@ class AgentRuntime:
             for insight_id in write_result.insight_ids:
                 transaction.record_created("insights", insight_id)
             transaction.record_created("advice_records", write_result.advice_record_id)
+            self._record_memory_writer_evidence_updates(
+                transaction,
+                write_result,
+            )
             if target_profile_update is not None:
                 target_profile_snapshot = self.repo.get_target_profile_snapshot(
                     target.id
@@ -1823,6 +1831,10 @@ class AgentRuntime:
                     "advice_records",
                     write_result.advice_record_id,
                 )
+                self._record_memory_writer_evidence_updates(
+                    transaction,
+                    write_result,
+                )
             if target_profile_update is not None:
                 target_profile_snapshot = self.repo.get_target_profile_snapshot(
                     active_target.id
@@ -1863,6 +1875,14 @@ class AgentRuntime:
                 self._format_response(advice_output),
             ]
         )
+
+    def _record_memory_writer_evidence_updates(
+        self,
+        transaction: MemoryTransaction,
+        write_result,
+    ) -> None:
+        for evidence_id, snapshot in write_result.updated_evidence_snapshots.items():
+            transaction.record_updated("evidence_items", evidence_id, snapshot)
 
     def _recent_evidence(self, target_id: str) -> list[EvidenceItem]:
         return self.repo.list_evidence_for_target(target_id)[-MAX_RECENT_EVENTS:]

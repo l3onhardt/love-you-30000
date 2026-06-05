@@ -44,6 +44,43 @@ def test_undo_reverts_created_evidence(tmp_path):
         conn.close()
 
 
+def test_undo_restores_updated_evidence_facts(conn):
+    repo = Repository(conn)
+    target = repo.create_target("target-a")
+    item = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="hello",
+    )
+    before = {
+        "extracted_facts_json": conn.execute(
+            "SELECT extracted_facts_json FROM evidence_items WHERE id = ?",
+            (item.id,),
+        ).fetchone()["extracted_facts_json"]
+    }
+
+    with MemoryTransaction(
+        conn, target_id=target.id, transaction_type="advice"
+    ) as tx:
+        conn.execute(
+            """
+            UPDATE evidence_items
+            SET extracted_facts_json = ?
+            WHERE id = ?
+            """,
+            (json.dumps([{"text": "hello"}]), item.id),
+        )
+        tx.record_updated("evidence_items", item.id, before)
+
+    MemoryTransaction(conn, transaction_type="undo").undo_latest()
+
+    row = conn.execute(
+        "SELECT extracted_facts_json FROM evidence_items WHERE id = ?",
+        (item.id,),
+    ).fetchone()
+    assert row["extracted_facts_json"] == "[]"
+
+
 def test_undo_reverts_new_user_profile_intro(conn):
     repo = Repository(conn)
 
