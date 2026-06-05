@@ -1516,9 +1516,9 @@ def test_runtime_feedback_records_timeline_event_for_active_target_only(conn):
     )
     response = runtime.handle_text(telegram_user_id=123, text="/timeline")
 
-    assert "Recent events" in response
+    assert "近期事件" in response
     assert (
-        "user_feedback: She replied with a laugh and kept the thread open."
+        "user_feedback：She replied with a laugh and kept the thread open."
         in response
     )
     assert "interest_delta=increased" in response
@@ -2402,9 +2402,12 @@ def test_runtime_lists_targets_and_marks_active_target(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/targets")
 
+    assert "对象列表" in response
     assert "target-a" in response
     assert "target-b" in response
-    assert "active" in response.lower()
+    assert "当前" in response
+    assert "来源：offline" in response
+    assert "阶段：unknown" in response
     assert "offline" in response
     assert llm.prompts == []
 
@@ -2416,7 +2419,7 @@ def test_runtime_targets_empty_state(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/targets")
 
-    assert "No targets" in response
+    assert "还没有对象档案" in response
     assert "/new" in response
     assert llm.prompts == []
 
@@ -3135,7 +3138,7 @@ def test_runtime_timeline_requires_active_target(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/timeline")
 
-    assert "No active target" in response
+    assert "还没有当前对象" in response
     assert "/use" in response
     assert llm.prompts == []
 
@@ -3181,11 +3184,16 @@ def test_runtime_timeline_shows_recent_active_target_history_only(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/timeline")
 
+    assert "时间线：target-a" in response
+    assert "近期证据" in response
+    assert "近期判断" in response
+    assert "近期建议" in response
     assert "target-a" in response
     assert "A target message." in response
     assert "A target insight." in response
     assert "A target strategy." in response
     assert "A natural draft." in response
+    assert "信心 0.64" in response
     assert "B target message." not in response
     assert "B target insight." not in response
     assert llm.prompts == []
@@ -3223,8 +3231,8 @@ def test_runtime_timeline_shows_recent_interaction_events_only(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/timeline")
 
-    assert "Recent events" in response
-    assert "date_review: A coffee date stayed warm." in response
+    assert "近期事件" in response
+    assert "date_review：A coffee date stayed warm." in response
     assert "B dinner date must not leak." not in response
     assert llm.prompts == []
 

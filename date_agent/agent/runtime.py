@@ -423,16 +423,16 @@ class AgentRuntime:
     def _handle_target_list(self, telegram_user_id: int) -> str:
         targets = self.repo.list_targets()
         if not targets:
-            return "No targets yet. Use /new <alias> to create one."
+            return "还没有对象档案。可以用 /new <代号> 新建一个，或者直接说“这是新认识的女生，帮我建档”。"
 
         active_target = self.repo.get_active_target(telegram_user_id)
         active_id = active_target.id if active_target is not None else None
-        lines = ["Targets"]
+        lines = ["对象列表"]
         for target in targets:
-            marker = " [active]" if target.id == active_id else ""
-            source = target.source or "unknown"
+            marker = "（当前）" if target.id == active_id else ""
+            source = target.source or "未知"
             lines.append(
-                f"- {target.alias}{marker} | source: {source} | stage: {target.relationship_stage.value}"
+                f"- {target.alias}{marker} | 来源：{source} | 阶段：{target.relationship_stage.value}"
             )
         return "\n".join(lines)
 
@@ -635,7 +635,7 @@ class AgentRuntime:
     def _handle_target_timeline(self, telegram_user_id: int) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
-            return "No active target. Use /new <alias> to create one, or /use <alias> to switch."
+            return "还没有当前对象。你可以用 /new <代号> 建档，或用 /use <代号> 切换。"
 
         evidence_items = self._recent_evidence(active_target.id)
         interaction_events = self.repo.list_recent_interaction_events_for_target(
@@ -643,31 +643,31 @@ class AgentRuntime:
         )
         insights = self.repo.list_recent_insights_for_target(active_target.id)
         advice_records = self.repo.list_recent_advice_for_target(active_target.id)
-        lines = [f"Timeline: {active_target.alias}", "", "Recent evidence"]
+        lines = [f"时间线：{active_target.alias}", "", "近期证据"]
         self._append_list(
             lines, [self._evidence_event_text(item) for item in evidence_items]
         )
-        lines.extend(["", "Recent events"])
+        lines.extend(["", "近期事件"])
         self._append_list(
             lines,
             [
-                f"{event.event_type}: {self._compact_text(event.summary)}"
+                f"{event.event_type}：{self._compact_text(event.summary)}"
                 for event in interaction_events
             ],
         )
-        lines.extend(["", "Recent insights"])
+        lines.extend(["", "近期判断"])
         self._append_list(
             lines,
             [
-                f"{insight.claim} (confidence {insight.confidence:.2f})"
+                f"{insight.claim}（信心 {insight.confidence:.2f}）"
                 for insight in insights
             ],
         )
-        lines.extend(["", "Recent advice"])
+        lines.extend(["", "近期建议"])
         self._append_list(
             lines,
             [
-                f"{record.strategy}: {record.draft_natural or 'no draft'}"
+                f"{record.strategy}：{record.draft_natural or '暂无草稿'}"
                 for record in advice_records
             ],
         )
