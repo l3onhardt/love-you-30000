@@ -12,6 +12,7 @@ from date_agent.agent.user_profile_output import UserProfileOutput
 from date_agent.db.connection import connect
 from date_agent.db.migrations import migrate
 from date_agent.db.repositories import Repository
+from date_agent.domain.stages import RelationshipStage
 from date_agent.llm.fake import FakeLlmClient
 
 
@@ -77,6 +78,7 @@ def target_profile_payload(**overrides):
         "match_assessment": {"fit": "uncertain"},
         "risk_summary": "Evidence is thin; keep things low pressure.",
         "open_questions": ["What pace is comfortable for her?"],
+        "relationship_stage": None,
         "current_strategy": "Keep rapport light.",
         "evidence_refs": ["current_input"],
     }
@@ -323,7 +325,10 @@ def test_runtime_updates_structured_target_profile_for_active_target(conn):
     repo.upsert_telegram_user(123, allowed=True)
     target = repo.create_target(alias="target-a", source="telegram")
     repo.set_active_target(123, target.id)
-    runtime, llm = _runtime(conn, target_profile_overrides={})
+    runtime, llm = _runtime(
+        conn,
+        target_profile_overrides={"relationship_stage": "warming"},
+    )
 
     runtime.handle_text(
         telegram_user_id=123,
@@ -334,6 +339,7 @@ def test_runtime_updates_structured_target_profile_for_active_target(conn):
     assert profile.summary == "She replies warmly but slowly."
     assert profile.interest_signals == ["replied with humor"]
     assert profile.hesitation_signals == ["slow response"]
+    assert repo.get_target(target.id).relationship_stage is RelationshipStage.WARMING
     assert repo.get_target(target.id).current_strategy == "Keep rapport light."
     assert len(llm.target_profile_prompts) == 1
     assert '<current_evidence ref="current_input">' in llm.target_profile_prompts[0]
@@ -387,6 +393,7 @@ def test_runtime_date_review_creates_event_advice_and_target_profile_update(conn
             "summary": "They have met offline once and the tone stayed warm.",
             "relationship_context": {"last_meeting": "offline date review"},
             "interest_signals": ["mentioned meeting again"],
+            "relationship_stage": "dated",
             "current_strategy": "Follow up calmly without rushing the next invite.",
         },
     )
@@ -424,6 +431,7 @@ def test_runtime_date_review_creates_event_advice_and_target_profile_update(conn
     assert json.loads(insight_rows[0]["evidence_ids_json"]) == [evidence_rows[0]["id"]]
     profile = repo.get_target_profile(target.id)
     assert profile.summary == "They have met offline once and the tone stayed warm."
+    assert repo.get_target(target.id).relationship_stage is RelationshipStage.DATED
     assert repo.get_target(target.id).current_strategy == (
         "Follow up calmly without rushing the next invite."
     )
@@ -1703,6 +1711,7 @@ def test_runtime_undo_reverts_latest_date_review_memory(conn):
         conn,
         target_profile_overrides={
             "summary": "They have met offline once and the tone stayed warm.",
+            "relationship_stage": "dated",
             "current_strategy": "Follow up calmly.",
         },
     )
@@ -1724,6 +1733,7 @@ def test_runtime_undo_reverts_latest_date_review_memory(conn):
     assert _table_count(conn, "insights") == 0
     profile = repo.get_target_profile(target.id)
     assert profile.summary == ""
+    assert repo.get_target(target.id).relationship_stage is RelationshipStage.UNKNOWN
     assert repo.get_target(target.id).current_strategy is None
 
 

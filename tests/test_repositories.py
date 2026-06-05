@@ -138,6 +138,7 @@ def test_update_target_profile_persists_structured_fields(conn):
             "match_assessment": {"fit": "uncertain"},
             "risk_summary": "Evidence is thin.",
             "open_questions": ["What pace is comfortable for her?"],
+            "relationship_stage": "warming",
             "current_strategy": "Keep rapport light.",
             "evidence_refs": ["current_input"],
         },
@@ -155,7 +156,56 @@ def test_update_target_profile_persists_structured_fields(conn):
     assert profile.open_questions == ["What pace is comfortable for her?"]
 
     loaded_target = repo.get_target(target.id)
+    assert loaded_target.relationship_stage is RelationshipStage.WARMING
     assert loaded_target.current_strategy == "Keep rapport light."
+
+
+def test_update_target_profile_preserves_stage_when_no_stage_update(conn):
+    repo = Repository(conn)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile={
+            "summary": "They have started warming up.",
+            "identity": {},
+            "relationship_context": {},
+            "communication_style": [],
+            "interest_signals": [],
+            "hesitation_signals": [],
+            "preferences": {},
+            "boundaries_and_taboo": [],
+            "match_assessment": {},
+            "risk_summary": "",
+            "open_questions": [],
+            "relationship_stage": "warming",
+            "current_strategy": "Keep it light.",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    repo.update_target_profile(
+        target.id,
+        structured_profile={
+            "summary": "Strategy changed but stage was not reclassified.",
+            "identity": {},
+            "relationship_context": {},
+            "communication_style": [],
+            "interest_signals": [],
+            "hesitation_signals": [],
+            "preferences": {},
+            "boundaries_and_taboo": [],
+            "match_assessment": {},
+            "risk_summary": "",
+            "open_questions": [],
+            "relationship_stage": None,
+            "current_strategy": "Ask one calm follow-up.",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    loaded_target = repo.get_target(target.id)
+    assert loaded_target.relationship_stage is RelationshipStage.WARMING
+    assert loaded_target.current_strategy == "Ask one calm follow-up."
 
 
 def test_update_target_profile_is_target_scoped(conn):

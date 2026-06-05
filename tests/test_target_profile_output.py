@@ -23,6 +23,7 @@ def valid_target_profile_payload(**overrides):
         },
         "risk_summary": "Evidence is thin; keep the next step low pressure.",
         "open_questions": ["What kind of offline pace is comfortable for her?"],
+        "relationship_stage": "warming",
         "current_strategy": "Keep rapport light and do not over-invest yet.",
         "evidence_refs": ["current_input", "timeline_event_1"],
     }
@@ -39,6 +40,7 @@ def test_target_profile_output_accepts_grounded_profile():
     )
 
     assert output.identity["source"] == "Douyin"
+    assert output.relationship_stage == "warming"
     assert output.current_strategy.startswith("Keep rapport")
 
 
@@ -64,3 +66,10 @@ def test_target_profile_output_rejects_unknown_evidence_refs():
 def test_target_profile_output_requires_non_empty_summary():
     with pytest.raises(ValidationError):
         TargetProfileOutput.model_validate(valid_target_profile_payload(summary=" "))
+
+
+def test_target_profile_output_rejects_unknown_relationship_stage():
+    with pytest.raises(ValidationError):
+        TargetProfileOutput.model_validate(
+            valid_target_profile_payload(relationship_stage="almost_dating")
+        )

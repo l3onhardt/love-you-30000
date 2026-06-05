@@ -1,4 +1,5 @@
 from date_agent.agent.output import NonEmptyStr, StrictOutputModel
+from date_agent.domain.stages import RelationshipStage
 
 
 class TargetProfileOutput(StrictOutputModel):
@@ -13,6 +14,7 @@ class TargetProfileOutput(StrictOutputModel):
     match_assessment: dict[str, object]
     risk_summary: str
     open_questions: list[NonEmptyStr]
+    relationship_stage: RelationshipStage | None = None
     current_strategy: str | None
     evidence_refs: list[NonEmptyStr]
 

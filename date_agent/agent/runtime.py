@@ -1162,6 +1162,9 @@ Rules:
 - Do not infer private facts, diagnosis, wealth, or intentions beyond evidence.
 - Keep uncertain claims cautious.
 - evidence_refs may only use current_input or timeline_event_N shown below.
+- relationship_stage must be null unless the visible evidence clearly supports
+  one of: unknown, discovered, opened, warming, flirting, inviting, dated,
+  cooling, conflict, repairing, relationship, closed.
 - Return only valid JSON with these fields:
   summary: string
   identity: object
@@ -1174,6 +1177,7 @@ Rules:
   match_assessment: object
   risk_summary: string
   open_questions: array of strings
+  relationship_stage: string from the allowed list above, or null
   current_strategy: string or null
   evidence_refs: array of strings
 

@@ -55,6 +55,10 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
 - `/profile` and later advice prompts include long-term target relationship
   state from the structured profile: relationship context, preferences, match
   assessment, risk summary, open questions, and current strategy.
+- Structured target-profile extraction can update the target's relationship
+  stage with a bounded enum such as `warming`, `dated`, `conflict`, or
+  `repairing`; `/targets` and `/profile` show that stage, and `/undo` can
+  restore the previous value.
 - OpenAI-compatible chat client configured through `config.yaml`.
 - Strict model output validation before advice, feedback, and profile memory
   writes.
@@ -63,7 +67,8 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
   boundaries, coaching preference, and missing fields.
 - Structured target-profile extraction for identity/context, communication
   style, interest signals, hesitation signals, preferences, boundaries, match
-  assessment, risk summary, open questions, and current strategy.
+  assessment, risk summary, open questions, relationship stage, and current
+  strategy.
 - Evidence-backed inferences with confidence scores.
 - Safe, natural, and progressive draft variants.
 - Automated tests for authorization, persistence rollback, and target isolation.
@@ -199,6 +204,10 @@ The app currently uses the real OpenAI-compatible client:
   in `/profile` and injected into later advice prompts. This is still a
   lightweight evidence-grounded summary, not a mature compatibility scoring
   engine or psychological assessment.
+- Relationship-stage updates are bounded to a small enum and happen through
+  structured target-profile extraction. They are useful for state tracking, but
+  remain evidence-limited and should not be treated as a definitive relationship
+  label.
 - If image vision or screenshot-based advice generation fails, the attachment
   evidence is still kept in the target timeline so the context is not lost.
 - Offline/date preparation support is a basic free-text loop. It creates a

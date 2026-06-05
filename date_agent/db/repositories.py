@@ -706,6 +706,12 @@ class Repository:
         commit: bool = True,
     ) -> TargetProfile:
         now = time.time()
+        relationship_stage = structured_profile.get("relationship_stage")
+        relationship_stage_value = (
+            RelationshipStage(relationship_stage).value
+            if relationship_stage is not None
+            else None
+        )
         try:
             self.conn.execute(
                 """
@@ -740,18 +746,35 @@ class Repository:
                     target_id,
                 ),
             )
-            self.conn.execute(
-                """
-                UPDATE targets
-                SET current_strategy = ?, last_active_at = ?
-                WHERE id = ?
-                """,
-                (
-                    structured_profile.get("current_strategy"),
-                    now,
-                    target_id,
-                ),
-            )
+            if relationship_stage_value is None:
+                self.conn.execute(
+                    """
+                    UPDATE targets
+                    SET current_strategy = ?, last_active_at = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        structured_profile.get("current_strategy"),
+                        now,
+                        target_id,
+                    ),
+                )
+            else:
+                self.conn.execute(
+                    """
+                    UPDATE targets
+                    SET relationship_stage = ?,
+                        current_strategy = ?,
+                        last_active_at = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        relationship_stage_value,
+                        structured_profile.get("current_strategy"),
+                        now,
+                        target_id,
+                    ),
+                )
             if commit:
                 self.conn.commit()
         except Exception:
