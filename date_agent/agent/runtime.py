@@ -2895,6 +2895,13 @@ class AgentRuntime:
                 recent_evidence=recent_evidence,
                 current_input=caption_context,
                 task=caption_profile_task,
+                evidence_type_summary=self._evidence_type_summary_with_current_attachment_caption(
+                    target_id=active_target.id,
+                    message_type=message_type,
+                    attachment_path=attachment_path,
+                    caption=caption,
+                    raw_content=caption_context,
+                ),
                 allowed_evidence_refs={
                     *evidence_ref_map,
                     "current_input",
@@ -4358,6 +4365,31 @@ class AgentRuntime:
             attachment_path=attachment_path,
             caption=caption,
             extracted_facts=self._attachment_vision_facts(vision_output),
+        )
+        return self._join_evidence_type_lines(
+            [*self.repo.list_evidence_for_target(target_id), current_input]
+        )
+
+    def _evidence_type_summary_with_current_attachment_caption(
+        self,
+        *,
+        target_id: str,
+        message_type: str,
+        attachment_path: str,
+        caption: str | None,
+        raw_content: str,
+    ) -> str | None:
+        current_input = EvidenceItem(
+            id=0,
+            target_id=target_id,
+            source_type=message_type,
+            raw_content=raw_content,
+            attachment_path=attachment_path,
+            caption=caption,
+            extracted_facts=self._attachment_caption_facts(
+                message_type=message_type,
+                caption=caption,
+            ),
         )
         return self._join_evidence_type_lines(
             [*self.repo.list_evidence_for_target(target_id), current_input]
