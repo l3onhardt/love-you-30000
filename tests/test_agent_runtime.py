@@ -8628,6 +8628,64 @@ def test_runtime_timeline_shows_advice_outcome_for_active_target_only(conn):
     assert llm.prompts == []
 
 
+def test_runtime_timeline_shows_active_target_memory_summary_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_a.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She likes warm playful banter.\n"
+            "Evidence type layer:\n"
+            "女方直接互动：1 条"
+        ),
+        covered_event_ids=[1],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_b.id,
+        content=(
+            "Rolling target summary for target-b.\n"
+            "Profile: Other target summary must not leak."
+        ),
+        covered_event_ids=[2],
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/timeline")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "时间线：target-a" in response
+    assert "长期记忆摘要" in response
+    assert "档案摘要：She likes warm playful banter." in response
+    assert "Evidence type layer:" in response
+    assert "女方直接互动：1 条" in response
+    assert "Other target summary" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_timeline_shows_public_evidence_weight_reminder(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

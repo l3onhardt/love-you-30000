@@ -1392,6 +1392,10 @@ class AgentRuntime:
         if offline_review_lines:
             lines.extend(["", "线下复盘闭环"])
             self._append_list(lines, offline_review_lines)
+        memory_summary_lines = self._status_memory_summary_lines(active_target.id)
+        if memory_summary_lines:
+            lines.extend(["", "长期记忆摘要"])
+            self._append_list(lines, memory_summary_lines)
         lines.extend(["", "近期判断"])
         self._append_list(
             lines,
