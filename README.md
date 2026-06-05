@@ -79,7 +79,8 @@ python -m date_agent --config config.yaml
   prompts use the completed target profile and target timeline.
 - `/use <alias>` to switch active targets.
 - `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, `/undo`, and `/help` for
-  target archive management.
+  target archive management. `/targets` shows each target's current stage and
+  compact profile maturity so thin archives are visible before asking for advice.
 - `/me` for user onboarding: stores a natural self-introduction, extracts a
   structured user profile, keeps the raw intro as evidence, and uses the profile
   in later advice prompts. `/me` also shows profile maturity, missing user
@@ -243,8 +244,8 @@ python -m date_agent --config config.yaml
   `/undo` can revert created or updated summaries.
 - Structured target-profile extraction can update the target's relationship
   stage with a bounded enum such as `warming`, `dated`, `conflict`, or
-  `repairing`; `/targets` and `/profile` show that stage, and `/undo` can
-  restore the previous value.
+  `repairing`; `/targets` and `/profile` show that stage, `/targets` also shows
+  compact target-profile maturity, and `/undo` can restore the previous value.
 - OpenAI-compatible chat client configured through `config.yaml`.
 - Strict model output validation before advice, feedback, and profile memory
   writes.

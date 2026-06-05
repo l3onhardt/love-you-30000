@@ -722,8 +722,11 @@ class AgentRuntime:
         for target in targets:
             marker = "（当前）" if target.id == active_id else ""
             source = target.source or "未知"
+            profile = self.repo.get_target_profile(target.id)
+            maturity = self._target_profile_maturity_label(target, profile)
             lines.append(
-                f"- {target.alias}{marker} | 来源：{source} | 阶段：{target.relationship_stage.value}"
+                f"- {target.alias}{marker} | 来源：{source} | "
+                f"阶段：{target.relationship_stage.value} | 档案：{maturity}"
             )
         return "\n".join(lines)
 
@@ -2178,21 +2181,10 @@ class AgentRuntime:
         target: Target,
         profile: TargetProfile,
     ) -> list[str]:
+        display_level = self._target_profile_maturity_label(target, profile)
         missing_fields = self._target_profile_missing_baseline_fields(
             self._target_profile_dict(target, profile)
         )
-        if len(missing_fields) >= 3:
-            level = "thin"
-        elif missing_fields:
-            level = "partial"
-        else:
-            level = "ready for strategy"
-
-        display_level = {
-            "thin": "信息很薄",
-            "partial": "部分可用",
-            "ready for strategy": "可用于策略",
-        }[level]
         lines = [f"成熟度：{display_level}"]
         if missing_fields:
             lines.append(
@@ -2203,6 +2195,27 @@ class AgentRuntime:
                 "深度判断提醒：基础背景可用，但长期判断仍要跟着新证据更新"
             )
         return lines
+
+    def _target_profile_maturity_label(
+        self,
+        target: Target,
+        profile: TargetProfile,
+    ) -> str:
+        missing_fields = self._target_profile_missing_baseline_fields(
+            self._target_profile_dict(target, profile)
+        )
+        if len(missing_fields) >= 3:
+            level = "thin"
+        elif missing_fields:
+            level = "partial"
+        else:
+            level = "ready for strategy"
+
+        return {
+            "thin": "信息很薄",
+            "partial": "部分可用",
+            "ready for strategy": "可用于策略",
+        }[level]
 
     def _target_profile_context_gap_lines(
         self,
