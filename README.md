@@ -55,7 +55,9 @@ python -m date_agent --config config.yaml
   and update the structured target profile without creating an advice record.
   If structured extraction fails or key baseline context is still missing, the
   raw context stays in the target timeline and the clarification remains open
-  with concrete follow-up questions.
+  with concrete follow-up questions. Offline/coworker/shared-circle profiles
+  get an extra reality-context hint asking for how many times you have met, the
+  setting, shared-circle boundaries, and her offline initiative level.
 - Later clarification follow-ups are merged with the existing target profile,
   the pending missing-field list, and previous target timeline evidence, so the
   bot can complete the same isolated profile across multiple turns.
@@ -376,6 +378,9 @@ The app currently uses the real OpenAI-compatible client:
   attachments can now contribute model-extracted visible text and observations,
   and can trigger immediate advice, while richer screenshot parsing is still
   basic.
+- Target-profile follow-up prompts can add a small scene-specific hint for
+  offline, coworker, or shared-circle contexts, but this is still deterministic
+  keyword/context matching rather than a full adaptive interview engine.
 - New-target clarification is a lightweight first-pass intake, not a full
   adaptive target questionnaire. When extraction is skipped, fails, or leaves
   key baseline fields empty, the raw context is preserved and the pending

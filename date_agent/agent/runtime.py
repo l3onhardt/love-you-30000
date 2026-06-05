@@ -1572,7 +1572,13 @@ class AgentRuntime:
             )
         elif missing_fields:
             lines.extend(
-                ["", self._target_profile_missing_context_prompt(missing_fields)]
+                [
+                    "",
+                    self._target_profile_missing_context_prompt(
+                        missing_fields,
+                        target_profile_update,
+                    ),
+                ]
             )
         else:
             lines.append(
@@ -1717,6 +1723,7 @@ class AgentRuntime:
     def _target_profile_missing_context_prompt(
         self,
         missing_fields: list[str],
+        profile: dict[str, object] | None = None,
     ) -> str:
         lines = [
             "还需要补几件事，这样后面的策略才不会靠猜：",
@@ -1726,10 +1733,46 @@ class AgentRuntime:
             for field in missing_fields
             if field in TARGET_PROFILE_BASELINE_FIELD_DISPLAY_PROMPTS
         )
+        lines.extend(self._target_profile_scene_hint_lines(profile))
         lines.append(
             "你可以一条消息自然回答，我会合并进这个对象的独立档案。"
         )
         return "\n".join(lines)
+
+    def _target_profile_scene_hint_lines(
+        self,
+        profile: dict[str, object] | None,
+    ) -> list[str]:
+        if profile is None:
+            return []
+        relationship_context = self._coerce_mapping(
+            profile.get("relationship_context")
+        )
+        context_text = " ".join(
+            str(value).lower()
+            for value in relationship_context.values()
+            if value is not None
+        )
+        offline_markers = (
+            "offline",
+            "coworker",
+            "coworkers",
+            "colleague",
+            "shared circle",
+            "workplace",
+            "同事",
+            "线下",
+            "共同圈子",
+            "现实",
+        )
+        if not any(marker in context_text for marker in offline_markers):
+            return []
+        return [
+            (
+                "现实认识补充：最好说清楚你们见过几次、每次是什么场景、"
+                "同事/共同圈子边界，以及她在线下互动里的主动程度。"
+            )
+        ]
 
     def _coerce_mapping(self, value: object) -> dict[str, object]:
         if isinstance(value, dict):
