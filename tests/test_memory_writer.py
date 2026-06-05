@@ -140,6 +140,23 @@ def test_memory_writer_persists_target_insight_fields(target_with_evidence):
     assert row["status"] == "active"
 
 
+def test_memory_writer_rejects_unsafe_advice_without_writing(target_with_evidence):
+    conn, target, evidence = target_with_evidence
+    payload = valid_output_payload()
+    payload["strategy"] = "Keep messaging her even if she says no until she answers."
+    output = AgentOutput.model_validate(payload)
+
+    with pytest.raises(ValueError, match="unsafe dating advice"):
+        MemoryWriter(conn).write_advice(
+            target_id=target.id,
+            trigger_evidence_id=evidence.id,
+            output=output,
+        )
+
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "insights") == 0
+
+
 def test_memory_writer_maps_current_input_to_trigger_evidence_id(target_with_evidence):
     conn, target, evidence = target_with_evidence
     output = AgentOutput.model_validate(valid_output_payload())

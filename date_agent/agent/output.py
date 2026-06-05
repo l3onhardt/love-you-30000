@@ -2,6 +2,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints
 
+from date_agent.domain.safety import validate_dating_safety
 from date_agent.domain.stages import RelationshipStage
 
 
@@ -48,6 +49,7 @@ class AgentOutput(StrictOutputModel):
 
 
 def validate_agent_output(output: AgentOutput, *, target_resolved: bool) -> None:
+    validate_dating_safety(_agent_output_safety_texts(output))
     for inference in output.inferences:
         if not inference.evidence_refs:
             raise ValueError("Inference requires at least one evidence reference")
@@ -59,3 +61,22 @@ def validate_agent_output(output: AgentOutput, *, target_resolved: bool) -> None
         if not target_resolved:
             raise ValueError("Cannot write target stage without resolved target")
         raise ValueError("updated_stage is not yet supported")
+
+
+def _agent_output_safety_texts(output: AgentOutput) -> list[tuple[str, str]]:
+    texts = [
+        ("current_goal", output.current_goal),
+        ("strategy", output.strategy),
+        ("drafts.safe", output.drafts.safe),
+        ("drafts.natural", output.drafts.natural),
+        ("drafts.progressive", output.drafts.progressive),
+    ]
+    texts.extend(
+        (f"inferences.{index}", inference.claim)
+        for index, inference in enumerate(output.inferences)
+    )
+    texts.extend(
+        (f"observe_after_send.{index}", item)
+        for index, item in enumerate(output.observe_after_send)
+    )
+    return texts

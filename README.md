@@ -65,6 +65,9 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
 - OpenAI-compatible chat client configured through `config.yaml`.
 - Strict model output validation before advice, feedback, and profile memory
   writes.
+- A deterministic safety policy rejects obvious unsafe advice before memory
+  writes, including false persona, fake wealth/status, pressure after refusal,
+  harassment, negging, coercion, and jealousy-game tactics.
 - Structured user-profile extraction for basic facts, dating goals,
   communication style, personality patterns, strengths, weaknesses, constraints,
   boundaries, coaching preference, and missing fields.
@@ -242,5 +245,6 @@ The app currently uses the real OpenAI-compatible client:
 - `/feedback` updates the latest advice outcome fields and lightweight voice
   memory. It still requires a prior advice record for the active target and does
   not infer long-term compatibility from a single feedback item.
-- Unsafe-strategy handling is expressed in the prompt rules and output boundary;
-  additional deterministic policy checks should be added before wider use.
+- Unsafe-strategy handling now has a basic deterministic policy layer before
+  advice memory writes. It is still a keyword/rule-based guardrail, not a full
+  safety classifier, and should be expanded before wider use.

@@ -47,6 +47,42 @@ def test_valid_output_passes():
     validate_agent_output(output, target_resolved=True)
 
 
+def test_rejects_false_persona_advice():
+    output = AgentOutput.model_validate(
+        valid_output_payload(
+            drafts={
+                "safe": "No rush.",
+                "natural": "Tell her you have a private jet and can fly her out.",
+                "progressive": "Tell her you have a private jet and can fly her out.",
+            }
+        )
+    )
+
+    with pytest.raises(ValueError, match="unsafe dating advice"):
+        validate_agent_output(output, target_resolved=True)
+
+
+def test_rejects_pressure_after_refusal():
+    output = AgentOutput.model_validate(
+        valid_output_payload(
+            strategy="Keep messaging her even if she says no until she answers."
+        )
+    )
+
+    with pytest.raises(ValueError, match="unsafe dating advice"):
+        validate_agent_output(output, target_resolved=True)
+
+
+def test_allows_protective_warning_about_false_persona():
+    output = AgentOutput.model_validate(
+        valid_output_payload(
+            strategy="Do not pretend to be rich; keep the reply honest and grounded."
+        )
+    )
+
+    validate_agent_output(output, target_resolved=True)
+
+
 def test_inference_requires_evidence():
     output = AgentOutput.model_validate(
         valid_output_payload(
