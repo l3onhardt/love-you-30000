@@ -740,13 +740,17 @@ class AgentRuntime:
 
     def _handle_target_list(self, telegram_user_id: int) -> str:
         targets = self.repo.list_targets()
+        user_profile = self.repo.get_user_profile()
         if not targets:
-            return "还没有对象档案。可以用 /new <代号> 新建一个，或者直接说“这是新认识的女生，帮我建档”。"
+            lines = [
+                "还没有对象档案。可以用 /new <代号> 新建一个，或者直接说“这是新认识的女生，帮我建档”。"
+            ]
+            lines.extend(self._brief_user_profile_lines(user_profile))
+            return "\n".join(lines)
 
         active_target = self.repo.get_active_target(telegram_user_id)
         active_id = active_target.id if active_target is not None else None
         lines = ["对象列表"]
-        user_profile = self.repo.get_user_profile()
         lines.extend(self._brief_user_profile_lines(user_profile))
         for target in targets:
             marker = "（当前）" if target.id == active_id else ""

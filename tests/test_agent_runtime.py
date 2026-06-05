@@ -4882,6 +4882,22 @@ def test_runtime_targets_empty_state(conn):
     assert llm.prompts == []
 
 
+def test_runtime_targets_empty_state_prompts_me_when_user_profile_missing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/targets")
+
+    assert "还没有对象档案" in response
+    assert "用户画像：未建立；用 /me 补一段自然自我介绍。" in response
+    assert "落地提醒：不能替你编身份、收入、状态或经历。" in response
+    assert "/new" in response
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert _table_count(conn, "user_profile") == 0
+
+
 def test_runtime_profile_requires_active_target(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
