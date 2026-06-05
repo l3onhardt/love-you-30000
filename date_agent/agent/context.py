@@ -12,6 +12,7 @@ class ContextBuilder:
         current_input: str,
         task: str,
         memory_summary: str | None = None,
+        relationship_state_summary: str | None = None,
     ) -> str:
         events = (
             "\n".join(
@@ -29,6 +30,11 @@ class ContextBuilder:
             memory_summary.strip()
             if memory_summary and memory_summary.strip()
             else "No rolling memory summary yet."
+        )
+        relationship_state = (
+            relationship_state_summary.strip()
+            if relationship_state_summary and relationship_state_summary.strip()
+            else "No derived relationship state yet."
         )
         user_advantage = (
             user_advantage_summary.strip()
@@ -64,6 +70,11 @@ Target Layer:
 <target_profile>
 {target}
 </target_profile>
+
+Relationship State Layer:
+<relationship_state>
+{relationship_state}
+</relationship_state>
 
 Memory Summary Layer:
 <memory_summary>

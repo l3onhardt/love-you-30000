@@ -1251,6 +1251,9 @@ class AgentRuntime:
             user_advantage_summary=self._user_advantage_summary(),
             target_summary=self._target_summary(active_target),
             memory_summary=self._target_memory_summary(active_target.id),
+            relationship_state_summary=self._relationship_state_summary(
+                active_target.id
+            ),
             recent_events=[
                 self._evidence_event_text(evidence) for evidence in recent_evidence
             ],
@@ -1485,6 +1488,7 @@ class AgentRuntime:
             user_advantage_summary=self._user_advantage_summary(),
             target_summary=self._target_summary(target),
             memory_summary=self._target_memory_summary(target.id),
+            relationship_state_summary=self._relationship_state_summary(target.id),
             recent_events=[
                 self._evidence_event_text(evidence) for evidence in recent_evidence
             ],
@@ -3993,6 +3997,19 @@ class AgentRuntime:
         )
         lines.append("复盘提醒：这是真实线下互动证据，但仍不要把单次见面当成长期结论。")
         return lines
+
+    def _relationship_state_summary(self, target_id: str) -> str | None:
+        interaction_events = self.repo.list_recent_interaction_events_for_target(
+            target_id
+        )
+        evidence_items = self.repo.list_evidence_for_target(target_id)
+        lines = self._status_recent_offline_review_lines(
+            interaction_events=interaction_events,
+            evidence_items=evidence_items,
+        )
+        if not lines:
+            return None
+        return "\n".join(lines)
 
     def _status_post_offline_review_followup_lines(
         self,

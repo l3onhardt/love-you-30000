@@ -6629,6 +6629,33 @@ def test_runtime_advice_prompt_includes_long_term_target_relationship_state(conn
     assert "Open questions: Whether she prefers weekday or weekend dates" in prompt
 
 
+def test_runtime_advice_prompt_includes_missing_post_review_followup_state(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    review = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content="We had coffee and she asked whether next week works.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Coffee stayed warm; she asked whether next week works.",
+        evidence_ids=[review.id],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(telegram_user_id=123, text="她约后还没回，我怎么回")
+
+    prompt = llm.prompts[0]
+    assert "Relationship State Layer" in prompt
+    assert "最近复盘：Coffee stayed warm; she asked whether next week works." in prompt
+    assert "约后延续：还没有看到复盘后的新直接互动证据。" in prompt
+    assert "下一条优先补：见面后她有没有继续回应" in prompt
+
+
 def test_runtime_refreshes_memory_summary_and_injects_it_into_later_prompt(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
