@@ -125,6 +125,14 @@ class AgentRuntime:
             return self._handle_start()
         if intent.name == "help":
             return self._handle_help()
+        active_target_for_deep_guard = self.repo.get_active_target(telegram_user_id)
+        if active_target_for_deep_guard is not None:
+            maturity_guard = self._deep_context_maturity_guard(
+                active_target_for_deep_guard,
+                text,
+            )
+            if maturity_guard is not None:
+                return maturity_guard
         pending_user_profile = self._open_user_profile_clarification()
         if (
             pending_user_profile is not None
