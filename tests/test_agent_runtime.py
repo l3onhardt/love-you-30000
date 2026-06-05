@@ -302,6 +302,9 @@ def test_runtime_generates_advice_for_active_target(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="她回：哈哈")
 
+    assert "本轮立足点" in response
+    assert "用户画像：未建立；用 /me 补一段自然自我介绍。" in response
+    assert "落地提醒：不能替你编身份、收入、状态或经历。" in response
     assert "推荐发法" in response
     assert "那我先收着点。" in response
     evidence_rows = conn.execute(

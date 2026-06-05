@@ -6246,6 +6246,8 @@ Rules:
     def _advice_grounding_lines(self, target: Target) -> list[str]:
         lines: list[str] = []
         user_profile = self.repo.get_user_profile()
+        if user_profile is None or not user_profile.summary.strip():
+            lines.extend(self._brief_user_profile_lines(user_profile))
         if user_profile is not None:
             if user_profile.strengths:
                 lines.append(
