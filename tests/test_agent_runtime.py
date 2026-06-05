@@ -404,6 +404,74 @@ def test_runtime_guards_deep_judgment_when_profiles_are_thin(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_deep_guard_shows_next_context_for_thin_online_target(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She has a public Douyin profile, but direct context is thin.",
+            relationship_context={
+                "how_met": "saw her public profile on Douyin",
+                "channel": "online",
+            },
+            interest_signals=[],
+            hesitation_signals=[],
+            preferences={},
+            boundaries_and_taboo=[],
+            match_assessment={},
+            risk_summary="Evidence is too thin for deep judgment.",
+            open_questions=[],
+            current_strategy=None,
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "user_profile",
+            "user_profile_evidence",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她适不适合长期发展？",
+    )
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "user_profile",
+            "user_profile_evidence",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "上下文成熟度提醒" in response
+    assert "下一条对象补充建议" in response
+    assert "线上主页补充" in response
+    assert "是否已经私聊过" in response
+    assert "公开资料不要当成亲密信号" in response
+    assert "用户画像补充" in response
+    assert "/me" in response
+    assert "不能替你编身份、收入、状态或经历" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_guards_deep_judgment_during_target_profile_clarification(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

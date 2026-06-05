@@ -90,9 +90,10 @@ python -m date_agent --config config.yaml
 - Deep-context questions about long-term fit, compatibility, hidden taboo, or
   a target's real red flags are guarded by profile maturity checks. If the user
   or target profile is too thin, the bot returns missing-context prompts instead
-  of calling the model or writing advice memory, plus a concise list of
-  interaction evidence, real-world context, target preference/boundary signals,
-  and user-baseline details that would raise judgment confidence.
+  of calling the model or writing advice memory, plus the next target-context
+  facts to add, `/me` grounding reminders for thin user profiles, and a concise
+  list of interaction evidence, real-world context, target preference/boundary
+  signals, and user-baseline details that would raise judgment confidence.
 - Once both user and target profiles have enough baseline context, those same
   deep-context questions return a read-only relationship report with stage,
   fit, evidence anchors, target risk, user risk patterns, boundaries, open
@@ -462,8 +463,9 @@ The app currently uses the real OpenAI-compatible client:
   assessment or a complete personality model.
 - Deep-context maturity guarding is deterministic and conservative. It prevents
   premature long-term fit, hidden-taboo, or red-flag claims when key user or
-  target context is missing; it also points to the evidence that would raise
-  confidence, but does not replace deeper evidence gathering.
+  target context is missing; it also points to the next target facts, user
+  grounding gaps, and evidence that would raise confidence, but does not
+  replace deeper evidence gathering.
 - Deep-context read-only reports reuse stored profile, timeline, insight, and
   advice evidence. They are working reads for reflection and next observations,
   not diagnoses, final verdicts, or psychological assessments.

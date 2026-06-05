@@ -2890,6 +2890,17 @@ class AgentRuntime:
         self._append_list(lines, user_display_gaps)
         lines.extend(["", "User profile gaps"])
         self._append_list(lines, user_gaps)
+        target_next_context_lines = self._target_profile_next_context_lines(
+            target,
+            target_profile,
+        )
+        if target_next_context_lines:
+            lines.extend(["", "下一条对象补充建议"])
+            self._append_list(lines, target_next_context_lines)
+        user_profile_gap_lines = self._status_user_profile_gap_lines(user_profile)
+        if user_profile_gap_lines:
+            lines.extend(["", "用户画像补充"])
+            self._append_list(lines, user_profile_gap_lines)
         lines.extend(["", "能提高判断置信度的证据"])
         self._append_list(lines, self._deep_context_confidence_evidence_lines())
         lines.extend(["", "Evidence that would raise confidence"])
