@@ -2709,6 +2709,31 @@ def test_runtime_attachment_saves_target_scoped_evidence_and_undoes(conn, tmp_pa
     assert repo.list_evidence_for_target(target.id) == []
 
 
+def test_runtime_attachment_save_response_names_active_target_when_multiple_exist(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target_a.id)
+    runtime, _ = _runtime(conn)
+    local_path = tmp_path / "chat.jpg"
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="Chat screenshot.",
+    )
+
+    assert "对象：target-a" in response
+    assert "target-b" not in response
+    assert len(repo.list_evidence_for_target(target_a.id)) == 1
+    assert repo.list_evidence_for_target(target_b.id) == []
+
+
 def test_runtime_video_attachment_saves_without_image_vision(conn, tmp_path):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -3039,6 +3064,36 @@ def test_runtime_attachment_vision_updates_evidence_and_target_profile(conn, tmp
     assert "She replied with humor." in llm.target_profile_prompts[0]
     assert len(llm.prompts) == 1
     assert "She: haha, you are kind of funny." in llm.prompts[0]
+
+
+def test_runtime_attachment_vision_response_names_active_target_when_multiple_exist(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target_a.id)
+    local_path = tmp_path / "chat.jpg"
+    local_path.write_bytes(b"fake image bytes")
+    runtime, _ = _runtime(
+        conn,
+        attachment_vision_overrides={},
+        target_profile_overrides={},
+    )
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="Chat screenshot.",
+    )
+
+    assert "对象：target-a" in response
+    assert "target-b" not in response
+    assert len(repo.list_evidence_for_target(target_a.id)) == 1
+    assert repo.list_evidence_for_target(target_b.id) == []
 
 
 def test_runtime_attachment_vision_generates_advice_from_screenshot(conn, tmp_path):

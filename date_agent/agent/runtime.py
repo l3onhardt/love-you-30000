@@ -3425,6 +3425,7 @@ class AgentRuntime:
                     attachment_path=attachment_path,
                 )
             ]
+            response_parts.append(f"对象：{active_target.alias}")
             profile_feedback = self._target_event_profile_feedback_block(
                 caption_profile_task or "",
                 target_profile_update,
@@ -3432,7 +3433,10 @@ class AgentRuntime:
             if profile_feedback is not None:
                 response_parts.append(profile_feedback)
             return "\n\n".join(response_parts)
-        response_parts = [f"图片已保存。截图识别：{vision_output.summary}"]
+        response_parts = [
+            f"图片已保存。截图识别：{vision_output.summary}",
+            f"对象：{active_target.alias}",
+        ]
         vision_clue_lines = self._attachment_vision_clue_lines(vision_output)
         if vision_clue_lines:
             formatted_clues = ["本次识别到的图片线索"]
