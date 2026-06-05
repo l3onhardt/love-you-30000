@@ -8072,6 +8072,65 @@ def test_runtime_context_panel_shows_active_memory_layers_without_writing(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_context_panel_shows_pending_context_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.create_pending_action(
+        action_type="user_profile_clarification",
+        payload={"missing_fields": ["strengths", "constraints"]},
+    )
+    repo.create_pending_action(
+        action_type="target_profile_clarification",
+        payload={
+            "target_id": target.id,
+            "alias": target.alias,
+            "missing_fields": ["how_met", "desired_next_step"],
+        },
+    )
+    repo.create_pending_action(
+        action_type="target_profile_clarification",
+        payload={
+            "target_id": other_target.id,
+            "alias": other_target.alias,
+            "missing_fields": ["known_interests"],
+            "note": "Other target pending context must not leak.",
+        },
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "待补充" in response
+    assert "用户画像：真实优势：后续建议要放大的优点" in response
+    assert "现实限制：时间、金钱、生活方式、距离或精力限制" in response
+    assert "对象档案：你们怎么认识的，不只是在哪个平台看到她" in response
+    assert "你希望下一步做什么：破冰、延续聊天、邀约、观察还是先停一停" in response
+    assert "Other target pending context must not leak." not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_brief_status_shows_recent_feedback_self_control_watch(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

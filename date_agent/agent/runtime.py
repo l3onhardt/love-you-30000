@@ -1177,6 +1177,7 @@ class AgentRuntime:
 
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
+            lines.extend(self._context_pending_action_lines(active_target_id=None))
             lines.extend(
                 [
                     "当前对象：未选择",
@@ -1212,6 +1213,9 @@ class AgentRuntime:
         )
         if evidence_weight_marker is not None:
             lines.append("证据权重：" + evidence_weight_marker)
+        lines.extend(
+            self._context_pending_action_lines(active_target_id=active_target.id)
+        )
         lines.extend(self._status_feedback_loop_lines(advice_records))
         memory_summary_lines = self._status_memory_summary_lines(active_target.id)
         if memory_summary_lines:
@@ -1237,6 +1241,96 @@ class AgentRuntime:
                 "你的边界：" + self._format_collection(user_profile.boundaries)
             )
         return lines
+
+    def _context_pending_action_lines(
+        self,
+        *,
+        active_target_id: str | None,
+    ) -> list[str]:
+        items: list[str] = []
+        user_profile_pending = self.repo.get_latest_open_pending_action(
+            action_type=USER_PROFILE_CLARIFICATION_ACTION,
+        )
+        if user_profile_pending is not None:
+            items.append(
+                self._context_pending_action_line(
+                    label="用户画像",
+                    pending_action=user_profile_pending,
+                    missing_field_labels=USER_PROFILE_DISPLAY_GAP_PROMPTS,
+                    fallback="补充自然自我介绍里的关键缺口",
+                )
+            )
+
+        if active_target_id is not None:
+            for action_type, label, missing_field_labels, fallback in [
+                (
+                    TARGET_PROFILE_CLARIFICATION_ACTION,
+                    "对象档案",
+                    TARGET_PROFILE_BASELINE_FIELD_DISPLAY_PROMPTS,
+                    "补充认识来源、目前进展、兴趣线索、边界和下一步目标",
+                ),
+                (
+                    DATE_PREPARE_CLARIFICATION_ACTION,
+                    "约会准备",
+                    {},
+                    "补充时间地点、关系阶段、她的偏好或雷区、你的目标",
+                ),
+                (
+                    DATE_REVIEW_CLARIFICATION_ACTION,
+                    "约会复盘",
+                    {},
+                    "补充见面过程、她的反应、你的感受和下一步困惑",
+                ),
+                (
+                    VIDEO_CAPTION_FOLLOWUP_ACTION,
+                    "视频说明",
+                    {},
+                    "补充可见文字、评论、她的回应或关键场景；我不会自动猜视频内容",
+                ),
+            ]:
+                pending = self.repo.get_latest_open_pending_action(
+                    action_type=action_type,
+                    target_id=active_target_id,
+                )
+                if pending is not None:
+                    items.append(
+                        self._context_pending_action_line(
+                            label=label,
+                            pending_action=pending,
+                            missing_field_labels=missing_field_labels,
+                            fallback=fallback,
+                        )
+                    )
+
+        if not items:
+            return []
+        return ["待补充", *items]
+
+    def _context_pending_action_line(
+        self,
+        *,
+        label: str,
+        pending_action: PendingAction,
+        missing_field_labels: dict[str, str],
+        fallback: str,
+    ) -> str:
+        missing_fields = [
+            str(field).strip()
+            for field in self._coerce_list(
+                pending_action.payload.get("missing_fields")
+            )
+            if str(field).strip()
+        ]
+        details = [
+            self._strip_leading_bullet(missing_field_labels.get(field, field))
+            for field in missing_fields
+        ]
+        if not details:
+            details = [fallback]
+        return f"- {label}：" + "；".join(details[:4])
+
+    def _strip_leading_bullet(self, value: str) -> str:
+        return value.lstrip("- ").strip()
 
     def _status_stage_suggestion(
         self,
