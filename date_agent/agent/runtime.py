@@ -37,6 +37,7 @@ DATE_PREPARE_CLARIFICATION_ACTION = "date_prepare_clarification"
 TARGET_MEMORY_SUMMARY_TYPE = "target_rollup"
 USER_PROFILE_CLARIFICATION_ACTION = "user_profile_clarification"
 TARGET_PROFILE_CLARIFICATION_ACTION = "target_profile_clarification"
+TARGET_CREATION_CLARIFICATION_ACTION = "target_creation_clarification"
 TARGET_PROFILE_BASELINE_FIELD_PROMPTS = {
     "how_met": "- how you met her, beyond just the app or channel",
     "what_happened_so_far": (
@@ -146,6 +147,35 @@ class AgentRuntime:
         self.repo.upsert_telegram_user(telegram_user_id, allowed=True)
         intent = self.router.route(text)
 
+        pending_target_creation = self._pending_target_creation_clarification()
+        pending_target_profile_for_create_request = (
+            self._active_target_pending_profile_clarification(telegram_user_id)
+        )
+        if (
+            intent.name == "target_create_request"
+            and pending_target_profile_for_create_request is not None
+        ):
+            return self._handle_target_profile_clarification_followup(
+                telegram_user_id=telegram_user_id,
+                text=text,
+                pending_action=pending_target_profile_for_create_request,
+            )
+        if intent.name == "target_create_request":
+            return self._handle_target_creation_request(text)
+        if pending_target_creation is not None and intent.name in {
+            "evidence_ingest",
+            "target_create",
+        }:
+            alias = (
+                intent.args["alias"]
+                if intent.name == "target_create"
+                else self._target_creation_alias_from_text(text)
+            )
+            return self._handle_target_creation_alias_followup(
+                telegram_user_id=telegram_user_id,
+                alias=alias,
+                pending_action=pending_target_creation,
+            )
         if intent.name == "target_create":
             return self._handle_target_create(
                 telegram_user_id=telegram_user_id,
@@ -277,6 +307,103 @@ class AgentRuntime:
                 + self._open_target_profile_clarification(target)
             )
         return message
+
+    def _handle_target_creation_request(self, text: str) -> str:
+        existing = self._pending_target_creation_clarification()
+        if existing is None:
+            with MemoryTransaction(
+                self.conn,
+                transaction_type=TARGET_CREATION_CLARIFICATION_ACTION,
+            ) as transaction:
+                pending = self.repo.create_pending_action(
+                    action_type=TARGET_CREATION_CLARIFICATION_ACTION,
+                    payload={"original_text": text.strip()},
+                    commit=False,
+                )
+                transaction.record_created("pending_actions", pending.id)
+        else:
+            pending_snapshot = self.repo.get_pending_action_snapshot(existing.id)
+            with MemoryTransaction(
+                self.conn,
+                transaction_type=TARGET_CREATION_CLARIFICATION_ACTION,
+            ) as transaction:
+                self.repo.update_pending_action_payload(
+                    existing.id,
+                    {"original_text": text.strip()},
+                    commit=False,
+                )
+                transaction.record_updated(
+                    "pending_actions",
+                    existing.id,
+                    pending_snapshot,
+                )
+        return self._target_creation_clarification_prompt()
+
+    def _handle_target_creation_alias_followup(
+        self,
+        *,
+        telegram_user_id: int,
+        alias: str,
+        pending_action: PendingAction,
+    ) -> str:
+        alias = alias.strip()
+        if not alias:
+            return self._target_creation_clarification_prompt()
+
+        created = False
+        try:
+            target = self.repo.create_target(alias=alias, source="telegram")
+            message = f"已创建并切换到对象：{target.alias}"
+            created = True
+        except sqlite3.IntegrityError:
+            target = self.repo.find_target_by_alias(alias)
+            if target is None:
+                raise
+            message = f"对象已存在，已切换到对象：{target.alias}"
+
+        self.repo.set_active_target(telegram_user_id, target.id)
+        pending_snapshot = self.repo.get_pending_action_snapshot(pending_action.id)
+        with MemoryTransaction(
+            self.conn,
+            target_id=target.id,
+            transaction_type=TARGET_CREATION_CLARIFICATION_ACTION,
+        ) as transaction:
+            self.repo.close_pending_action(pending_action.id, commit=False)
+            transaction.record_updated(
+                "pending_actions",
+                pending_action.id,
+                pending_snapshot,
+            )
+
+        original_text = str(pending_action.payload.get("original_text") or "").strip()
+        if not original_text:
+            if created:
+                message = (
+                    message
+                    + "\n\n"
+                    + self._open_target_profile_clarification(target)
+                )
+            return message
+
+        self._open_target_profile_clarification(target)
+        pending_profile = self._active_target_pending_profile_clarification(
+            telegram_user_id
+        )
+        if pending_profile is None:
+            return message
+
+        profile_response = self._handle_target_profile_clarification_followup(
+            telegram_user_id=telegram_user_id,
+            text=original_text,
+            pending_action=pending_profile,
+        )
+        return (
+            message
+            + "\n\n"
+            + "已把你刚才这段作为这个对象的初始背景处理："
+            + "\n"
+            + profile_response
+        )
 
     def _handle_target_switch(self, *, telegram_user_id: int, alias: str) -> str:
         target = self.repo.find_target_by_alias(alias)
@@ -654,6 +781,7 @@ class AgentRuntime:
                 "Date Agent commands",
                 "/me - show or add your own profile",
                 "/new <alias> - create and activate a target",
+                "Send '新认识的女生，帮我建档' - I will ask for an alias and preserve that context",
                 "/use <alias> - switch active target",
                 "/targets - list targets",
                 "/profile - show active target profile",
@@ -1025,6 +1153,11 @@ class AgentRuntime:
             action_type=USER_PROFILE_CLARIFICATION_ACTION,
         )
 
+    def _pending_target_creation_clarification(self) -> PendingAction | None:
+        return self.repo.get_latest_open_pending_action(
+            action_type=TARGET_CREATION_CLARIFICATION_ACTION,
+        )
+
     def _active_target_pending_profile_clarification(
         self,
         telegram_user_id: int,
@@ -1058,6 +1191,20 @@ class AgentRuntime:
                 )
                 transaction.record_created("pending_actions", pending.id)
         return self._target_profile_clarification_prompt(target.alias)
+
+    def _target_creation_clarification_prompt(self) -> str:
+        return (
+            "我可以帮你建档。先给她一个代号，比如：小A、抖音咖啡女生、同事A。\n"
+            "你直接回复代号就行；我会把你刚才这段作为这个对象的第一条背景证据。"
+        )
+
+    def _target_creation_alias_from_text(self, text: str) -> str:
+        alias = text.strip()
+        for prefix in ("代号", "叫她", "叫", "就叫", "名字"):
+            if alias.startswith(prefix):
+                alias = alias.removeprefix(prefix).strip(" ：:，,")
+                break
+        return alias
 
     def _handle_target_profile_clarification_followup(
         self,

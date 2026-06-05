@@ -1943,6 +1943,135 @@ def test_runtime_new_opens_target_profile_clarification(conn):
     assert action.payload["alias"] == "target-a"
 
 
+def test_runtime_natural_target_creation_request_asks_alias_and_preserves_context(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    runtime, llm = _runtime(conn)
+    text = "这是新认识的女生，帮我建档。她是我同事，今天一起吃了午饭。"
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "给她一个代号" in response
+    assert "刚才这段" in response
+    assert repo.list_targets() == []
+    action = repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    )
+    assert action is not None
+    assert action.payload["original_text"] == text
+    assert _table_count(conn, "evidence_items") == 0
+    assert _table_count(conn, "advice_records") == 0
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_target_creation_alias_followup_creates_target_and_saves_original_context(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    original_text = (
+        "这是新认识的女生，帮我建档。她是我同事，今天一起吃了午饭，"
+        "她提到喜欢咖啡。我想先低压力地继续聊天。"
+    )
+    first_runtime, _first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text=original_text)
+    second_runtime, second_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "They are coworkers who had lunch and mentioned coffee.",
+            "identity": {"source": "offline coworker"},
+            "relationship_context": {
+                "how_met": "coworkers",
+                "channel": "offline",
+                "conversation_status": "had lunch together",
+                "sensitive_context": "coworker context",
+            },
+            "interest_signals": ["she mentioned coffee during lunch"],
+            "hesitation_signals": [],
+            "preferences": {"topics": ["coffee"]},
+            "boundaries_and_taboo": ["respect workplace boundaries"],
+            "match_assessment": {"desired_next_step": "keep chatting low pressure"},
+            "risk_summary": "Workplace context means the next step should stay respectful.",
+            "open_questions": [],
+            "relationship_stage": RelationshipStage.DISCOVERED.value,
+            "current_strategy": "Continue with a low-pressure coffee-related thread.",
+        },
+    )
+
+    response = second_runtime.handle_text(telegram_user_id=123, text="target-a")
+
+    assert "已创建并切换到对象：target-a" in response
+    assert "Target context saved" in response
+    assert "Target baseline is ready" in response
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="target_creation_clarification"
+        )
+        is None
+    )
+    target = repo.find_target_by_alias("target-a")
+    assert target is not None
+    assert repo.get_active_target(123) == target
+    profile = repo.get_target_profile(target.id)
+    assert profile.summary == "They are coworkers who had lunch and mentioned coffee."
+    assert profile.relationship_context["how_met"] == "coworkers"
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 1
+    assert evidence[0].source_type == "target_profile_clarification"
+    assert evidence[0].raw_content == original_text
+    assert len(second_llm.target_profile_prompts) == 1
+    assert original_text in second_llm.target_profile_prompts[0]
+    assert second_llm.prompts == []
+
+
+def test_runtime_target_profile_clarification_keeps_newly_met_context_on_active_target(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    first_runtime, _first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text="/new target-a")
+    target = repo.find_target_by_alias("target-a")
+    assert target is not None
+    second_runtime, second_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "They are newly acquainted through Douyin.",
+            "identity": {"source": "Douyin"},
+            "relationship_context": {
+                "how_met": "newly met through Douyin",
+                "channel": "online",
+                "conversation_status": "no direct chat yet",
+                "sensitive_context": "none known",
+            },
+            "interest_signals": ["public profile mentions coffee"],
+            "hesitation_signals": ["no direct chat yet"],
+            "preferences": {"topics": ["coffee"]},
+            "boundaries_and_taboo": ["no known sensitive context"],
+            "match_assessment": {"desired_next_step": "open lightly"},
+            "risk_summary": "Do not assume rapport before a direct chat.",
+            "open_questions": [],
+            "relationship_stage": RelationshipStage.DISCOVERED.value,
+            "current_strategy": "Use a low-pressure opener.",
+        },
+    )
+
+    response = second_runtime.handle_text(
+        telegram_user_id=123,
+        text="我们是新认识的，我在抖音刷到她，她主页提到咖啡，我想自然开场。",
+    )
+
+    assert "Target context saved" in response
+    targets = repo.list_targets()
+    assert len(targets) == 1
+    assert targets[0].id == target.id
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="target_creation_clarification"
+        )
+        is None
+    )
+    assert len(second_llm.target_profile_prompts) == 1
+    assert second_llm.prompts == []
+
+
 def test_runtime_target_profile_clarification_updates_profile_without_advice(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -3504,6 +3633,7 @@ def test_runtime_help_lists_available_commands(conn):
         "/undo",
     ]:
         assert command in response
+    assert "帮我建档" in response
     assert "photo" in response.lower() or "attachment" in response.lower()
     assert llm.prompts == []
 

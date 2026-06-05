@@ -18,6 +18,10 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
   `target_profile_clarification` pending action so the first follow-up can save
   baseline context such as how you met, online/offline status, what happened so
   far, interests, boundaries, sensitive context, and the desired next step.
+- Natural new-target requests such as `这是新认识的女生，帮我建档` open a
+  lightweight alias clarification. After you reply with a nickname or alias,
+  the bot creates the active target and processes the original message as that
+  target's first isolated profile context.
 - Target-profile clarification follow-ups are stored as target-scoped evidence
   and update the structured target profile without creating an advice record.
   If structured extraction fails or key baseline context is still missing, the
@@ -172,18 +176,27 @@ I saw her on Douyin. We have not chatted yet. Her profile mentions coffee and we
    sensitive context, and the desired next step. If the baseline is complete,
    the bot should say the target baseline is ready for opener, strategy, or
    reply drafting.
-7. Send a short dating-context message, for example:
+7. Alternatively, from a blank target state, send:
+
+```text
+这是新认识的女生，帮我建档。她是我同事，今天一起吃了午饭。
+```
+
+   Verify the bot asks for an alias. Reply with `target-a`, then verify it
+   creates and activates that target and stores the original context as the
+   target's first profile clarification evidence.
+8. Send a short dating-context message, for example:
 
 ```text
 She replied: "haha, you are kind of funny." How should I answer?
 ```
 
-8. Verify the bot replies with facts, inferences, risk reminders, a current goal,
+9. Verify the bot replies with facts, inferences, risk reminders, a current goal,
    a strategy, a recommended draft, alternatives, and observation points.
-9. Send `/new target-b`, add different context, then switch with `/use target-a`.
-10. Send another advice request for target A. The prompt and advice for target A
+10. Send `/new target-b`, add different context, then switch with `/use target-a`.
+11. Send another advice request for target A. The prompt and advice for target A
    should not include target B's history.
-11. Send `/targets`, `/profile`, `/status`, and `/timeline` to inspect stored target context.
+12. Send `/targets`, `/profile`, `/status`, and `/timeline` to inspect stored target context.
    `/profile` includes the structured target profile after the first active
    target message, including relationship context, preferences, match
    assessment, risks, open questions, and current strategy when available.
@@ -194,50 +207,50 @@ She replied: "haha, you are kind of funny." How should I answer?
    You can also ask a natural investment question such as
    `她这么冷，我还要继续追吗`; it should return the same read-only status view
    without creating new advice memory.
-12. Send a Telegram photo or image document, such as a chat screenshot, while
+13. Send a Telegram photo or image document, such as a chat screenshot, while
     target A is active. `/timeline` should show the attachment evidence entry;
     when vision extraction succeeds, the timeline includes the visible text and
     screenshot summary, and the bot replies with advice and draft variants for
     the visible situation.
-13. Send an upcoming-date preparation request, for example:
+14. Send an upcoming-date preparation request, for example:
 
 ```text
 明天要和她吃饭，帮我准备一下约会。她喜欢咖啡，也说最近工作累。
 ```
 
-14. Verify the bot replies with a preparation strategy and `/timeline` shows a
+15. Verify the bot replies with a preparation strategy and `/timeline` shows a
     recent `date_prepare` event for target A only.
-15. For a thin preparation request such as `明天约会帮我准备`, verify the bot
+16. For a thin preparation request such as `明天约会帮我准备`, verify the bot
     asks for concrete follow-up details before calling the model. Reply with
     logistics, relationship stage, known preferences, and your goal, then verify
     the combined preparation is saved.
-16. Send an offline date review, for example:
+17. Send an offline date review, for example:
 
 ```text
 帮我复盘今天见面，她迟到了但一直笑，最后说下次再约。
 ```
 
-17. For a thin review such as `帮我复盘今天见面`, verify the bot asks for
+18. For a thin review such as `帮我复盘今天见面`, verify the bot asks for
     concrete follow-up details before calling the model. Reply with the missing
     details, then verify the combined review is saved.
-18. Send a conflict repair request, for example:
+19. Send a conflict repair request, for example:
 
 ```text
 她因为我昨晚没回消息生气了，现在不理我，帮我修复一下误会。
 ```
 
-19. Verify the bot replies with a repair strategy and `/timeline` shows a
+20. Verify the bot replies with a repair strategy and `/timeline` shows a
     recent `conflict_repair` event for target A only.
-20. Verify `/timeline` shows a recent `date_review` event for target A, and the
+21. Verify `/timeline` shows a recent `date_review` event for target A, and the
     advice/profile update remains scoped to target A only.
-21. After trying a suggested draft, send feedback such as:
+22. After trying a suggested draft, send feedback such as:
 
 ```text
 /feedback I sent the natural version. She laughed and kept chatting.
 ```
 
-22. Verify `/timeline` shows a recent `user_feedback` event for target A only.
-23. Send `/undo` to revert the latest attachment, advice, feedback,
+23. Verify `/timeline` shows a recent `user_feedback` event for target A only.
+24. Send `/undo` to revert the latest attachment, advice, feedback,
     date-preparation, date-review, conflict-repair, user-profile, or
     target-profile memory write if you want to remove it.
 
@@ -292,6 +305,9 @@ The app currently uses the real OpenAI-compatible client:
   clarification stays open for a richer follow-up. Later follow-ups include the
   existing profile snapshot, pending missing fields, and prior target timeline
   evidence in the profile-extraction prompt.
+- Natural new-target intake can preserve the first message while asking for an
+  alias, but it still needs the user to provide that alias; it does not scrape
+  social platforms or infer a private identity automatically.
 - Long-term relationship context, preferences, and match assessment are surfaced
   in `/profile` and injected into later advice prompts. `/profile` now shows a
   deterministic maturity level and missing context gaps, but this is still a

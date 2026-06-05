@@ -45,6 +45,8 @@ class IntentRouter:
             return Intent("undo")
         if _matches_command(text, "/start"):
             return Intent("onboarding")
+        if _looks_like_target_creation_request(text):
+            return Intent("target_create_request")
         if _looks_like_status_question(text):
             return Intent("target_status_query")
         if _looks_like_conflict_repair(text):
@@ -97,6 +99,35 @@ def _looks_like_conflict_repair(text: str) -> bool:
     return any(keyword in text for keyword in conflict_keywords) and any(
         cue in text for cue in user_involvement_cues
     )
+
+
+def _looks_like_target_creation_request(text: str) -> bool:
+    normalized = text.lower()
+    english_markers = [
+        "new target",
+        "create target",
+        "create a target",
+        "add target",
+        "new girl",
+        "new person",
+    ]
+    if any(marker in normalized for marker in english_markers):
+        return True
+
+    chinese_markers = [
+        "帮我建档",
+        "给她建档",
+        "建个档",
+        "新认识",
+        "刚认识",
+        "新对象",
+        "添加对象",
+        "新增对象",
+        "认识了一个",
+        "刷到一个女生",
+        "刷到个女生",
+    ]
+    return any(marker in text for marker in chinese_markers)
 
 
 def _looks_like_status_question(text: str) -> bool:

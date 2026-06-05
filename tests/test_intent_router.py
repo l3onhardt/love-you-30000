@@ -12,6 +12,14 @@ def test_routes_new_target_command():
     assert intent.args["alias"] == "target-a"
 
 
+def test_routes_natural_target_creation_request():
+    router = IntentRouter()
+
+    intent = router.route("这是新认识的女生，帮我建档")
+
+    assert intent.name == "target_create_request"
+
+
 def test_routes_use_target_command():
     router = IntentRouter()
 
