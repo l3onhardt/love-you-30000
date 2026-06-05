@@ -634,6 +634,11 @@ class AgentRuntime:
             "已发送：" + sent,
             "结果：" + (advice.outcome_summary or "暂无回传结果"),
         ]
+        if not advice.outcome_summary:
+            lines.append(
+                "学习闭环：这条建议还没有回传结果。"
+                "用 /feedback 告诉我她怎么回、多久回、你实际发了哪版。"
+            )
         if advice.draft_natural:
             lines.insert(
                 1,

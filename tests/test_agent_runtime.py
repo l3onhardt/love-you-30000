@@ -3225,6 +3225,35 @@ def test_runtime_profile_shows_latest_advice_outcome_for_active_target_only(conn
     assert llm.prompts == []
 
 
+def test_runtime_profile_prompts_feedback_when_latest_advice_has_no_outcome(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She asked if coffee next week works.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Invite lightly.",
+        draft_natural="Coffee next week?",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/profile")
+
+    assert "最近建议成效" in response
+    assert "结果：暂无回传结果" in response
+    assert "学习闭环：这条建议还没有回传结果" in response
+    assert "/feedback" in response
+    assert "她怎么回、多久回、你实际发了哪版" in response
+    assert llm.prompts == []
+
+
 def test_runtime_profile_shows_structured_target_profile(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
