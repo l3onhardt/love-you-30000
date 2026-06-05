@@ -730,11 +730,7 @@ class AgentRuntime:
         advice = self.repo.get_latest_advice_for_target(target_id)
         if advice is None:
             return []
-        sent = "未知"
-        if advice.user_sent is True:
-            sent = "是"
-        elif advice.user_sent is False:
-            sent = "否"
+        sent = self._format_sent_status(advice.user_sent)
         lines = [
             "建议策略：" + self._compact_text(advice.strategy),
             "用户采用：" + (advice.user_selected_variant or "暂未回传"),
@@ -833,6 +829,13 @@ class AgentRuntime:
         if memory_summary_lines:
             lines.extend(["", "长期记忆摘要"])
             self._append_list(lines, memory_summary_lines)
+        feedback_trend_lines = self._status_recent_feedback_trend_lines(
+            advice_records=advice_records,
+            interaction_events=interaction_events,
+        )
+        if feedback_trend_lines:
+            lines.extend(["", "近期反馈趋势"])
+            self._append_list(lines, feedback_trend_lines)
         status_lines = [
             "",
             "投入建议："
@@ -3618,6 +3621,101 @@ class AgentRuntime:
                 "用 /feedback 告诉我她怎么回、多久回、你实际发了哪版。"
             )
         ]
+
+    def _status_recent_feedback_trend_lines(
+        self,
+        *,
+        advice_records: list[AdviceRecord],
+        interaction_events: list[InteractionEvent],
+    ) -> list[str]:
+        completed_advice = [
+            advice for advice in advice_records if advice.outcome_summary
+        ]
+        feedback_events = [
+            self._parse_feedback_event_summary(event.summary)
+            for event in interaction_events
+            if event.event_type == "user_feedback"
+        ]
+        if not completed_advice and not feedback_events:
+            return []
+
+        lines: list[str] = []
+        if completed_advice:
+            latest = completed_advice[0]
+            lines.append(
+                "最近结果：" + self._compact_text(latest.outcome_summary or "")
+            )
+            lines.append(
+                "采用记录："
+                f"版本={latest.user_selected_variant or '未知'}；"
+                f"已发送={self._format_sent_status(latest.user_sent)}"
+            )
+
+        interest_counts = self._feedback_interest_delta_counts(feedback_events)
+        if interest_counts:
+            lines.append(
+                "兴趣变化记录："
+                + "；".join(
+                    f"{label} {count} 次"
+                    for label, count in interest_counts
+                )
+            )
+
+        strategy = next(
+            (
+                parsed["strategy"]
+                for parsed in feedback_events
+                if parsed.get("strategy")
+            ),
+            None,
+        )
+        if strategy:
+            lines.append("策略学习：" + self._compact_text(strategy))
+
+        lines.append(
+            "反馈提醒：这些是真实互动结果，用来校准下一轮建议；"
+            "不要把单次反馈当成长期结论。"
+        )
+        return lines
+
+    def _parse_feedback_event_summary(self, summary: str) -> dict[str, str]:
+        parts = [part.strip() for part in summary.split(";") if part.strip()]
+        parsed: dict[str, str] = {}
+        if parts:
+            parsed["outcome"] = parts[0]
+        for part in parts[1:]:
+            key, separator, value = part.partition("=")
+            if separator and key:
+                parsed[key.strip()] = value.strip()
+        return parsed
+
+    def _feedback_interest_delta_counts(
+        self,
+        feedback_events: list[dict[str, str]],
+    ) -> list[tuple[str, int]]:
+        labels = {
+            "increased": "升温",
+            "decreased": "降温",
+            "unchanged": "不变",
+            "uncertain": "不确定",
+        }
+        counts: dict[str, int] = {}
+        for event in feedback_events:
+            delta = event.get("interest_delta")
+            if delta in labels:
+                counts[delta] = counts.get(delta, 0) + 1
+        return [
+            (label, counts[delta])
+            for delta, label in labels.items()
+            if counts.get(delta)
+        ]
+
+    def _format_sent_status(self, user_sent: bool | None) -> str:
+        if user_sent is True:
+            return "是"
+        if user_sent is False:
+            return "否"
+        return "未知"
 
     def _status_target_boundary_lines(
         self,

@@ -206,10 +206,11 @@ python -m date_agent --config config.yaml
   user advantages to lean on, current user voice to preserve, current strategy,
   next move, evidence-trend reminder, low-evidence uncertainty reminder, recent
   feedback self-control watch, recent evidence anchors, open feedback-loop
-  reminder when the latest advice has no outcome, target rolling memory summary,
-  judgment-basis lines for the status summary, next context facts to add when
-  the target profile is still thin, and `/me` grounding reminders when the user
-  profile is missing or very thin.
+  reminder when the latest advice has no outcome, recent feedback trend when
+  completed feedback exists, target rolling memory summary, judgment-basis lines
+  for the status summary, next context facts to add when the target profile is
+  still thin, and `/me` grounding reminders when the user profile is missing or
+  very thin.
 - Natural questions such as "Should I keep investing?", "她这么冷，我还要继续追吗",
   "她对我有兴趣吗", "她喜欢我吗", "我是不是没戏了", "她为什么突然冷了",
   "她是不是只是礼貌", "她是不是只把我当朋友", or "她是不是在试探我" route to
@@ -317,8 +318,9 @@ She replied: "haha, you are kind of funny." How should I answer?
    and a pending-feedback marker when the latest advice still needs feedback.
    `/status` summarizes whether to observe, invest lightly, repair, or pause
    using the active target's stored evidence and profile only, and includes
-   recent evidence anchors, judgment-basis lines, and next-context prompts for
-   thin target or user profiles so the recommendation can be audited quickly.
+   recent evidence anchors, judgment-basis lines, recent feedback trend when
+   outcomes have been reported, and next-context prompts for thin target or user
+   profiles so the recommendation can be audited quickly.
    You can also ask a natural state question such as
    `她这么冷，我还要继续追吗`, `她对我有兴趣吗`, or `我是不是没戏了`; it
    should return the same read-only status view without creating new advice
@@ -466,6 +468,10 @@ The app currently uses the real OpenAI-compatible client:
 - `/status` can remind the user when the latest advice is still missing
   `/feedback`, but it does not infer whether that advice worked without an
   actual outcome from the user.
+- `/status` can show a `近期反馈趋势` block after completed feedback, including
+  recent outcome, sent variant, interest-delta counts, and the latest strategy
+  adjustment. This is a real-outcome calibration trail for the next reply, not
+  a long-term certainty claim.
 - `/status` can surface a recent target-scoped self-control risk learned from
   `/feedback`, but that is a behavioral reminder from recent outcomes, not a
   diagnosis of the user or the target.
