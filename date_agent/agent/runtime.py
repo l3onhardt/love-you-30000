@@ -821,9 +821,12 @@ class AgentRuntime:
             "你的画像",
             "",
             profile.summary,
-            "",
-            "语气样本",
         ]
+        profile_detail_lines = self._user_profile_display_detail_lines(profile)
+        if profile_detail_lines:
+            lines.extend(["", "现实基线"])
+            lines.extend(profile_detail_lines)
+        lines.extend(["", "语气样本"])
         self._append_list(lines, profile.voice_samples[-3:])
         lines.extend(["", "用户画像成熟度"])
         self._append_list(lines, self._user_profile_display_maturity_lines(profile))
@@ -2356,6 +2359,30 @@ class AgentRuntime:
             lines.append(
                 "建议提醒：用户基线可用，但仍要继续用真实反馈和语气样本更新"
             )
+        return lines
+
+    def _user_profile_display_detail_lines(self, profile: UserProfile) -> list[str]:
+        lines: list[str] = []
+        if profile.basic_facts:
+            lines.append("基础信息：" + self._format_collection(profile.basic_facts))
+        if profile.dating_goals:
+            lines.append("恋爱目标：" + self._format_collection(profile.dating_goals))
+        if profile.communication_style:
+            lines.append(
+                "沟通风格：" + self._format_collection(profile.communication_style)
+            )
+        if profile.personality_patterns:
+            lines.append(
+                "性格模式：" + self._format_collection(profile.personality_patterns)
+            )
+        if profile.strengths:
+            lines.append("真实优势：" + self._format_collection(profile.strengths))
+        if profile.weaknesses:
+            lines.append("需要留意：" + self._format_collection(profile.weaknesses))
+        if profile.constraints:
+            lines.append("现实限制：" + self._format_collection(profile.constraints))
+        if profile.boundaries:
+            lines.append("边界：" + self._format_collection(profile.boundaries))
         return lines
 
     def _user_profile_gap_lines(self, profile: UserProfile) -> list[str]:

@@ -67,9 +67,10 @@ python -m date_agent --config config.yaml
   target archive management.
 - `/me` for user onboarding: stores a natural self-introduction, extracts a
   structured user profile, keeps the raw intro as evidence, and uses the profile
-  in later advice prompts. `/me` also shows profile maturity and missing user
-  context gaps so advice does not invent strengths, lifestyle, constraints, or
-  dating goals.
+  in later advice prompts. `/me` also shows profile maturity, missing user
+  context gaps, and known user baseline details such as real strengths,
+  communication style, constraints, boundaries, and dating goals so advice does
+  not invent strengths, lifestyle, constraints, or dating goals.
 - Advice prompts include a dedicated user-advantage layer that tells the model
   to use the user's real strengths, communication style, constraints, boundaries,
   and voice samples first, while avoiding invented charm, wealth, status,

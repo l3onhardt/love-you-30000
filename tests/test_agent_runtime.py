@@ -3734,6 +3734,29 @@ def test_runtime_me_shows_existing_profile(conn):
     assert llm.prompts == []
 
 
+def test_runtime_me_shows_structured_user_profile_capital(conn):
+    repo = Repository(conn)
+    repo.save_user_profile_intro(
+        "I am 29 and live in Shenzhen.",
+        structured_profile=user_profile_payload(),
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/me")
+
+    assert "真实优势" in response
+    assert "steady" in response
+    assert "现实限制" in response
+    assert "busy weekdays" in response
+    assert "边界" in response
+    assert "no fake wealth or status" in response
+    assert "沟通风格" in response
+    assert "cautious" in response
+    assert "恋爱目标" in response
+    assert "serious relationship" in response
+    assert llm.prompts == []
+
+
 def test_runtime_me_shows_maturity_and_profile_gaps_for_thin_user_profile(conn):
     runtime, llm = _runtime(
         conn,
