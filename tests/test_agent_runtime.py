@@ -940,6 +940,54 @@ def test_runtime_feedback_updates_latest_advice_without_creating_new_advice(conn
     assert '<last_advice ref="last_advice">' in llm.feedback_prompts[0]
 
 
+def test_runtime_feedback_voice_learning_guides_later_advice_without_full_profile(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied with a short laugh.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Reply lightly.",
+        draft_natural="You are such a radiant soul.",
+    )
+    runtime, llm = _runtime(
+        conn,
+        feedback_overrides={
+            "voice_notes": [
+                "Avoid dramatic compliments; the user prefers dry, short replies."
+            ],
+            "user_voice_sample": "哈哈行，那我收着点。",
+            "target_strategy_adjustment": None,
+        },
+        target_profile_overrides={},
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I did not send it. It sounded too dramatic and unlike me.",
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied: haha, what should I say now?",
+    )
+
+    prompt = llm.prompts[0]
+    assert "User Advantage Layer" in prompt
+    assert (
+        "Avoid dramatic compliments; the user prefers dry, short replies."
+        in prompt
+    )
+    assert "哈哈行，那我收着点。" in prompt
+    assert "No user profile yet" not in prompt
+
+
 def test_runtime_feedback_requires_active_target(conn):
     runtime, llm = _runtime(conn, feedback_overrides={})
 

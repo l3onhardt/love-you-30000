@@ -50,6 +50,9 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
 - `/feedback` for outcome learning after you try a suggested draft: updates the
   latest advice record, stores target-scoped feedback evidence, learns user
   voice notes, and can adjust the active target strategy.
+- Feedback voice learning is used in later advice prompts even when the user has
+  not completed full `/me` onboarding, while still forbidding invented identity,
+  strengths, status, lifestyle, or constraints.
 - Natural-language date preparation for upcoming offline meetings: messages
   about preparing for a date are stored as target-scoped `date_prepare`
   evidence, recorded as interaction events, and turned into a grounded prep
@@ -306,7 +309,9 @@ The app currently uses the real OpenAI-compatible client:
   behavior. Text advice/evidence works after an active target is selected.
 - `/feedback` updates the latest advice outcome fields and lightweight voice
   memory. It still requires a prior advice record for the active target and does
-  not infer long-term compatibility from a single feedback item.
+  not infer long-term compatibility from a single feedback item. If full `/me`
+  onboarding is missing, feedback voice learning can steer draft style, but it
+  cannot replace a grounded user profile.
 - Unsafe-strategy handling now has a basic deterministic policy layer before
   advice memory writes. It is still a keyword/rule-based guardrail, not a full
   safety classifier, and should be expanded before wider use.

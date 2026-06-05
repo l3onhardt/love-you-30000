@@ -1991,13 +1991,19 @@ Natural draft: {latest_advice.draft_natural or ""}
 
     def _user_advantage_summary(self) -> str:
         profile = self.repo.get_user_profile()
-        if profile is None or not profile.summary.strip():
+        if profile is None:
             return (
                 "No user profile yet. Keep advice generic, low-risk, and do not "
                 "invent strengths, status, lifestyle, or voice."
             )
 
         lines: list[str] = []
+        if not profile.summary.strip():
+            lines.append(
+                "No completed user self-profile yet; use only known voice "
+                "feedback and do not invent identity, strengths, status, "
+                "lifestyle, or constraints."
+            )
         if profile.strengths:
             lines.append("Use strengths: " + self._format_collection(profile.strengths))
         else:
