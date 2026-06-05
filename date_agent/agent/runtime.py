@@ -716,6 +716,8 @@ class AgentRuntime:
             "档案：" + self._target_profile_maturity_label(target, profile),
             f"当前策略：{target.current_strategy or '暂未设置'}",
         ]
+        user_profile = self.repo.get_user_profile()
+        lines.extend(self._brief_user_profile_lines(user_profile))
         next_context_lines = self._target_profile_next_context_lines(target, profile)
         if next_context_lines:
             lines.append(next_context_lines[0])
