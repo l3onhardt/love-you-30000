@@ -49,6 +49,13 @@ TARGET_PROFILE_BASELINE_FIELD_PROMPTS = {
     ),
     "desired_next_step": "- what you want the next step to be",
 }
+TARGET_PROFILE_BASELINE_FIELD_DISPLAY_PROMPTS = {
+    "how_met": "- 你们怎么认识的，不只是在哪个平台看到她",
+    "what_happened_so_far": "- 到目前发生了什么，哪怕只是还没有直接聊过",
+    "known_interests": "- 你知道的兴趣或主页线索，比如照片、简介、评论区回复",
+    "boundaries_or_sensitive_context": "- 有没有边界、雷区或敏感背景；如果没有也可以直接说没有",
+    "desired_next_step": "- 你希望下一步做什么：破冰、延续聊天、邀约、观察还是先停一停",
+}
 USER_PROFILE_GAP_PROMPTS = {
     "basic_facts": "age/city/work or lifestyle baseline",
     "dating_goals": "what kind of relationship or dating outcome you want",
@@ -1294,12 +1301,12 @@ class AgentRuntime:
                 self._refresh_target_memory_summary(active_target.id, transaction)
 
         lines = [
-            "Target context saved.",
-            "I will use this as the baseline for this target's isolated profile.",
+            "对象背景已保存。",
+            "我会把它作为这个对象独立档案的基础，不和其他对象混在一起。",
         ]
         if target_profile_update is None:
             lines.append(
-                "Structured target-profile extraction was skipped this turn, but the raw context is in this target's timeline."
+                "这一轮结构化画像没有成功提取，但原始背景已经进了她的时间线。"
             )
         elif missing_fields:
             lines.extend(
@@ -1307,10 +1314,10 @@ class AgentRuntime:
             )
         else:
             lines.append(
-                "Target baseline is ready; the next turn can focus on opener, strategy, or reply drafting."
+                "基础档案够用了；下一轮可以开始帮你想开场、策略或回复。"
             )
             lines.append(
-                "Now you can send screenshots, replies, or ask what to say next."
+                "你可以继续发截图、她的回复，或者直接问我下一句怎么说。"
             )
         return "\n".join(lines)
 
@@ -1433,16 +1440,15 @@ class AgentRuntime:
         missing_fields: list[str],
     ) -> str:
         lines = [
-            "I still need a few details before strategy feels reliable:",
+            "还需要补几件事，这样后面的策略才不会靠猜：",
         ]
         lines.extend(
-            TARGET_PROFILE_BASELINE_FIELD_PROMPTS[field]
+            TARGET_PROFILE_BASELINE_FIELD_DISPLAY_PROMPTS[field]
             for field in missing_fields
-            if field in TARGET_PROFILE_BASELINE_FIELD_PROMPTS
+            if field in TARGET_PROFILE_BASELINE_FIELD_DISPLAY_PROMPTS
         )
         lines.append(
-            "You can answer these naturally in one message; "
-            "I will merge it into this target's profile."
+            "你可以一条消息自然回答，我会合并进这个对象的独立档案。"
         )
         return "\n".join(lines)
 
@@ -1506,12 +1512,13 @@ class AgentRuntime:
     def _target_profile_clarification_prompt(self, alias: str) -> str:
         return "\n".join(
             [
-                f"Before I help with strategy for {alias}, tell me a little context in your own words.",
-                "- how you met, and whether this is online or offline",
-                "- what has happened so far, including screenshots or public-profile clues if any",
-                "- what you know about her interests, pace, boundaries, or possible taboo topics",
-                "- whether there is sensitive context, like coworker, shared circle, distance, or power imbalance",
-                "- what you want the next step to be",
+                f"先补一点她的背景，我会把这些作为 {alias} 的独立档案基线。",
+                "不用像填表，用一段自然的话说就行：",
+                "- 你们怎么认识的，线上还是线下",
+                "- 到目前发生了什么，包括聊天截图、公开主页或评论区线索",
+                "- 你知道她哪些兴趣线索、节奏偏好、边界或可能的雷区",
+                "- 有没有敏感背景，比如同事、共同圈子、异地、身份差距或权力关系",
+                "- 你希望下一步是什么：先破冰、延续聊天、邀约、复盘，还是判断要不要继续投入",
             ]
         )
 

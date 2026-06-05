@@ -1931,9 +1931,14 @@ def test_runtime_new_opens_target_profile_clarification(conn):
 
     target = repo.find_target_by_alias("target-a")
     assert target is not None
-    assert "Before I help with strategy" in response
-    assert "how you met" in response
-    assert "online or offline" in response
+    assert "先补一点她的背景" in response
+    assert "你们怎么认识" in response
+    assert "线上还是线下" in response
+    assert "发生了什么" in response
+    assert "兴趣线索" in response
+    assert "边界" in response
+    assert "下一步" in response
+    assert "不用像填表" in response
     action = repo.get_latest_open_pending_action(
         action_type="target_profile_clarification",
         target_id=target.id,
@@ -2000,8 +2005,8 @@ def test_runtime_target_creation_alias_followup_creates_target_and_saves_origina
     response = second_runtime.handle_text(telegram_user_id=123, text="target-a")
 
     assert "已创建并切换到对象：target-a" in response
-    assert "Target context saved" in response
-    assert "Target baseline is ready" in response
+    assert "对象背景已保存" in response
+    assert "基础档案够用了" in response
     assert (
         repo.get_latest_open_pending_action(
             action_type="target_creation_clarification"
@@ -2058,7 +2063,7 @@ def test_runtime_target_profile_clarification_keeps_newly_met_context_on_active_
         text="我们是新认识的，我在抖音刷到她，她主页提到咖啡，我想自然开场。",
     )
 
-    assert "Target context saved" in response
+    assert "对象背景已保存" in response
     targets = repo.list_targets()
     assert len(targets) == 1
     assert targets[0].id == target.id
@@ -2105,8 +2110,8 @@ def test_runtime_target_profile_clarification_updates_profile_without_advice(con
         ),
     )
 
-    assert "Target context saved" in response
-    assert "Target baseline is ready" in response
+    assert "对象背景已保存" in response
+    assert "基础档案够用了" in response
     assert "advice" not in response.lower()
     assert (
         repo.get_latest_open_pending_action(
@@ -2205,12 +2210,12 @@ def test_runtime_target_profile_clarification_reasks_for_missing_baseline_contex
         text="I saw her profile online and only know she looks interesting.",
     )
 
-    assert "Target context saved" in response
-    assert "I still need a few details" in response
-    assert "how you met" in response
-    assert "interests" in response
-    assert "boundaries" in response
-    assert "next step" in response
+    assert "对象背景已保存" in response
+    assert "还需要补几件事" in response
+    assert "你们怎么认识" in response
+    assert "兴趣或主页线索" in response
+    assert "边界、雷区或敏感背景" in response
+    assert "你希望下一步" in response
     action = repo.get_latest_open_pending_action(
         action_type="target_profile_clarification",
         target_id=target.id,
@@ -2297,8 +2302,8 @@ def test_runtime_target_profile_clarification_second_followup_merges_pending_con
         ),
     )
 
-    assert "Target context saved" in response
-    assert "Now you can send screenshots" in response
+    assert "对象背景已保存" in response
+    assert "你可以继续发截图" in response
     assert (
         repo.get_latest_open_pending_action(
             action_type="target_profile_clarification",
@@ -2335,8 +2340,8 @@ def test_runtime_keeps_target_profile_clarification_open_when_extraction_fails(c
         text="We met online, but I only know she likes coffee.",
     )
 
-    assert "Target context saved" in response
-    assert "Structured target-profile extraction was skipped" in response
+    assert "对象背景已保存" in response
+    assert "结构化画像没有成功提取" in response
     action = repo.get_latest_open_pending_action(
         action_type="target_profile_clarification",
         target_id=target.id,
