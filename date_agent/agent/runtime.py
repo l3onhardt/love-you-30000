@@ -2064,10 +2064,29 @@ class AgentRuntime:
             if not user_risks:
                 user_risks = self._coerce_list(user_profile.personality_patterns)
         target_boundaries = self._coerce_list(target_profile.boundaries_and_taboo)
-        if not user_risks or not target_boundaries:
+        if not user_risks:
             return []
 
         user_risk = str(user_risks[0])
+        if not target_boundaries:
+            if recent_feedback_risk is None:
+                return []
+            return [
+                (
+                    "自我克制提醒："
+                    f"这段关系里你最该控制的是 {user_risk}；"
+                    "目标的敏感边界还不够明确，"
+                    "下一步保持简短、低压力、基于证据。"
+                ),
+                self._recent_feedback_risk_note(recent_feedback_risk),
+                (
+                    "Self-control reminder: "
+                    f"because your recent feedback risk is {user_risk} and her "
+                    "sensitive boundary is not enough evidence yet, keep the next "
+                    "move brief, low-pressure, and evidence-based."
+                ),
+            ]
+
         target_boundary = str(target_boundaries[0])
         lines = [
             (

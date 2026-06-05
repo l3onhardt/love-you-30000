@@ -339,7 +339,8 @@ The app currently uses the real OpenAI-compatible client:
 - Recent target-scoped feedback can override the static self-control reminder
   when it contains explicit over-explaining, push-too-fast pressure, or defensive
   arguing signals, so repeated user-side mistakes are surfaced earlier in later
-  deep reads.
+  deep reads. If the target's specific boundaries are still unknown, the
+  reminder says so instead of inventing a taboo.
 - Draft-style validation is a small deterministic guardrail for obvious
   AI-template or pickup-script phrasing. It is not a nuanced style scorer and
   may need more user-specific feedback data before it can judge subtle voice fit.
