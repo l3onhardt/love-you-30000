@@ -929,8 +929,11 @@ class AgentRuntime:
             )
         else:
             lines.append(
+                "Target baseline is ready; the next turn can focus on opener, strategy, or reply drafting."
+            )
+            lines.append(
                 "Now you can send screenshots, replies, or ask what to say next."
-        )
+            )
         return "\n".join(lines)
 
     def _target_profile_missing_baseline_fields(

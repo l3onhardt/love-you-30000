@@ -1331,6 +1331,7 @@ def test_runtime_target_profile_clarification_updates_profile_without_advice(con
     )
 
     assert "Target context saved" in response
+    assert "Target baseline is ready" in response
     assert "advice" not in response.lower()
     assert (
         repo.get_latest_open_pending_action(
@@ -1347,6 +1348,55 @@ def test_runtime_target_profile_clarification_updates_profile_without_advice(con
     assert _table_count(conn, "advice_records") == 0
     assert len(second_llm.target_profile_prompts) == 1
     assert second_llm.prompts == []
+
+
+def test_runtime_advice_after_target_clarification_uses_completed_profile(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    onboarding_runtime, _onboarding_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "They met on Douyin and have not opened a direct chat yet.",
+            "identity": {"source": "Douyin"},
+            "relationship_context": {
+                "how_met": "saw her public profile on Douyin",
+                "conversation_status": "no direct chat yet",
+                "sensitive_context": "none known",
+            },
+            "interest_signals": ["public profile mentions coffee and weekend hiking"],
+            "hesitation_signals": ["no direct chat yet"],
+            "preferences": {"topics": ["coffee", "weekend hiking"]},
+            "boundaries_and_taboo": ["no known sensitive context"],
+            "risk_summary": "Avoid assuming rapport before a direct chat.",
+            "open_questions": [],
+            "relationship_stage": RelationshipStage.DISCOVERED.value,
+            "current_strategy": "Use a low-pressure opener grounded in public interests.",
+        },
+    )
+    onboarding_runtime.handle_text(telegram_user_id=123, text="/new target-a")
+    onboarding_runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "I saw her on Douyin. We have not chatted yet. Her profile mentions "
+            "coffee and weekend hiking. No coworker or shared-circle issue. "
+            "I want a natural opening."
+        ),
+    )
+    advice_runtime, advice_llm = _runtime(conn)
+
+    response = advice_runtime.handle_text(
+        telegram_user_id=123,
+        text="How should I open the conversation?",
+    )
+
+    assert "推荐发法" in response
+    assert len(advice_llm.prompts) == 1
+    prompt = advice_llm.prompts[0]
+    assert "They met on Douyin and have not opened a direct chat yet." in prompt
+    assert "Use a low-pressure opener grounded in public interests." in prompt
+    assert "coffee and weekend hiking" in prompt
+    assert "I saw her on Douyin" in prompt
+    assert "How should I open the conversation?" in prompt
 
 
 def test_runtime_target_profile_clarification_reasks_for_missing_baseline_context(conn):

@@ -26,6 +26,9 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
 - Later clarification follow-ups are merged with the existing target profile,
   the pending missing-field list, and previous target timeline evidence, so the
   bot can complete the same isolated profile across multiple turns.
+- When the target baseline is complete, the bot explicitly marks it ready and
+  opens the next turn for opener, strategy, or reply drafting. Later advice
+  prompts use the completed target profile and target timeline.
 - `/use <alias>` to switch active targets.
 - `/targets`, `/profile`, `/status`, `/timeline`, `/undo`, and `/help` for
   target archive management.
@@ -133,7 +136,9 @@ I saw her on Douyin. We have not chatted yet. Her profile mentions coffee and we
    now shows the structured target profile when extraction succeeds. If the
    baseline is still too thin, the bot should ask for specific missing details
    such as how you met, what has happened so far, interests, boundaries or
-   sensitive context, and the desired next step.
+   sensitive context, and the desired next step. If the baseline is complete,
+   the bot should say the target baseline is ready for opener, strategy, or
+   reply drafting.
 7. Send a short dating-context message, for example:
 
 ```text
