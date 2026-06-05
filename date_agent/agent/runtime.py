@@ -4956,6 +4956,7 @@ Analyze the user's feedback after the last dating advice.
 Rules:
 - Active target alias: {target.alias}
 - Use <relationship_state> as context for pacing and uncertainty.
+- Use <evidence_type_summary> as context for evidence weight.
 - Use only current_feedback and last_advice as evidence_refs.
 - Treat the feedback as outcome tracking and voice learning, not as proof of deep intent.
 - Keep strategy adjustments conservative, authentic, consent-aware, and non-manipulative.
@@ -4981,6 +4982,11 @@ Relationship State Layer:
 <relationship_state>
 {self._relationship_state_summary(target.id) or "No derived relationship state yet."}
 </relationship_state>
+
+Evidence Type Layer:
+<evidence_type_summary>
+{self._evidence_type_summary(target.id) or "No evidence type summary yet."}
+</evidence_type_summary>
 
 <last_advice ref="last_advice">
 Strategy: {latest_advice.strategy}

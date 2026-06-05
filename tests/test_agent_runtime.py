@@ -1844,6 +1844,11 @@ def test_runtime_feedback_prompt_includes_post_review_state(conn):
         summary="Coffee stayed warm; she asked whether next week works.",
         evidence_ids=[review.id],
     )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她约后还没回，我怎么回",
+    )
     _insert_advice(
         conn,
         target_id=target.id,
@@ -1868,6 +1873,9 @@ def test_runtime_feedback_prompt_includes_post_review_state(conn):
     ) not in prompt
     assert "最近复盘：Coffee stayed warm; she asked whether next week works." in prompt
     assert "约后延续：还没有看到复盘后的新直接互动证据。" in prompt
+    assert "Evidence Type Layer" in prompt
+    assert "用户求助/主观判断：1 条" in prompt
+    assert "不要把你的焦虑、猜测或求助当成她的投入" in prompt
 
 
 def test_runtime_feedback_refreshes_target_memory_summary(conn):
