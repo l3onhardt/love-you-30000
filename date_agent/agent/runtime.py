@@ -392,20 +392,25 @@ class AgentRuntime:
             lines,
             self._status_judgment_basis(active_target, profile),
         )
-        lines.extend(
+        status_lines = [
+            "",
+            "Investment guidance: "
+            + self._investment_guidance(active_target, profile),
+            "Interest trend: " + self._interest_trend(profile),
+            "Match assessment: "
+            + (
+                self._format_collection(profile.match_assessment)
+                if profile.match_assessment
+                else "not enough evidence"
+            ),
+            "Compatibility radar: " + self._compatibility_radar(profile),
+            f"Risk summary: {profile.risk_summary or 'not enough evidence'}",
+        ]
+        status_lines.extend(
+            self._status_self_control_watch_lines(interaction_events)
+        )
+        status_lines.extend(
             [
-                "",
-                "Investment guidance: "
-                + self._investment_guidance(active_target, profile),
-                "Interest trend: " + self._interest_trend(profile),
-                "Match assessment: "
-                + (
-                    self._format_collection(profile.match_assessment)
-                    if profile.match_assessment
-                    else "not enough evidence"
-                ),
-                "Compatibility radar: " + self._compatibility_radar(profile),
-                f"Risk summary: {profile.risk_summary or 'not enough evidence'}",
                 (
                     "Current strategy: "
                     f"{active_target.current_strategy or 'not set'}"
@@ -414,6 +419,7 @@ class AgentRuntime:
                 "Uncertainty: " + self._status_uncertainty(profile),
             ]
         )
+        lines.extend(status_lines)
         return "\n".join(lines)
 
     def _handle_deep_context_report(self, active_target: Target) -> str:
@@ -2201,6 +2207,21 @@ class AgentRuntime:
                 + self._format_collection(list(profile.open_questions))
             )
         return basis
+
+    def _status_self_control_watch_lines(
+        self,
+        interaction_events: list[InteractionEvent],
+    ) -> list[str]:
+        recent_feedback_risk = self._recent_feedback_self_control_risk(
+            interaction_events
+        )
+        if recent_feedback_risk is None:
+            return []
+        return [
+            "Self-control watch: "
+            + self._recent_feedback_risk_note(recent_feedback_risk),
+            f"Recent self-control risk: {recent_feedback_risk}",
+        ]
 
     def _target_event_summary(self, output: AgentOutput, fallback: str) -> str:
         for fact in output.facts:

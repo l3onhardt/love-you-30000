@@ -103,7 +103,8 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
 - `/status` gives a read-only relationship-state view for the active target:
   stage, evidence base, investment guidance, interest trend, match assessment,
   compatibility radar, risk summary, current strategy, next move, uncertainty,
-  recent evidence anchors, and judgment-basis lines for the status summary.
+  recent feedback self-control watch, recent evidence anchors, and
+  judgment-basis lines for the status summary.
 - Natural questions such as "Should I keep investing?" or "她这么冷，我还要继续追吗"
   route to the same read-only `/status` engine instead of creating a new advice
   record.
@@ -298,6 +299,9 @@ The app currently uses the real OpenAI-compatible client:
   compatibility score. Its recent evidence anchors and judgment-basis lines are
   a compact audit trail for the recommendation, not an exhaustive timeline,
   psychological assessment, or definitive relationship verdict.
+- `/status` can surface a recent target-scoped self-control risk learned from
+  `/feedback`, but that is a behavioral reminder from recent outcomes, not a
+  diagnosis of the user or the target.
 - The compatibility radar in `/status` is a conservative signal-balance helper.
   It does not infer deep personality fit, values alignment, or long-term
   relationship viability without stored evidence.
