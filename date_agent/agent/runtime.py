@@ -766,15 +766,13 @@ class AgentRuntime:
                 transaction.record_created("pending_actions", pending.id)
 
         lines = [
-            "Saved your profile.",
-            "I will use this as your real-world baseline and voice sample.",
+            "已保存你的画像。",
+            "我会把它作为你的现实基线和语气样本。",
         ]
         if extraction_error is not None:
-            lines.append(
-                "The raw profile was saved, but structured extraction was skipped this turn."
-            )
+            lines.append("这一轮结构化提取没有成功，但原始内容已经保存。")
         lines.append(
-            "You can add more with /me <more context>, or use /undo to revert the latest profile write."
+            "你可以继续用 /me <补充信息> 更新，也可以用 /undo 撤销最近一次画像写入。"
         )
         if missing_fields:
             lines.extend(["", self._user_profile_clarification_prompt(missing_fields)])
@@ -783,35 +781,32 @@ class AgentRuntime:
     def _handle_undo(self) -> str:
         result = MemoryTransaction(self.conn, transaction_type="undo").undo_latest()
         if not result.reverted:
-            return "Nothing to undo."
+            return "没有可撤销的记录。"
 
         return (
-            f"Undone latest memory write ({result.transaction_type}); "
-            f"removed {len(result.deleted_rows)} row(s)."
+            f"已撤销最近一次记忆写入（{result.transaction_type}）；"
+            f"移除了 {len(result.deleted_rows)} 行记录。"
         )
 
     def _handle_help(self) -> str:
         return "\n".join(
             [
-                "Date Agent commands",
-                "/me - show or add your own profile",
-                "/new <alias> - create and activate a target",
-                "Send '新认识的女生，帮我建档' - I will ask for an alias and preserve that context",
-                "/use <alias> - switch active target",
-                "/targets - list targets",
-                "/profile - show active target profile",
-                "/status - show relationship state and investment guidance",
-                "/timeline - show active target timeline",
-                "/feedback <what happened> - update the latest advice outcome",
-                "Send a date preparation request - save an upcoming-date plan "
-                "and get a grounded prep strategy; if details are thin, "
-                "I will ask follow-up questions first",
-                "Send a date review - if details are thin, I will ask follow-up questions first",
-                "Send a conflict repair request - save a tension/repair event "
-                "and get a grounded de-escalation strategy",
-                "Send a photo or image document - save screenshot evidence and get advice when vision succeeds",
-                "/undo - revert latest memory write",
-                "/help - show this help",
+                "可用命令",
+                "/me - 查看或补充你的个人画像",
+                "/new <代号> - 新建并切换到一个对象档案",
+                "直接发“新认识的女生，帮我建档” - 我会先问对象代号，并把这段背景存进档案",
+                "/use <代号> - 切换当前对象",
+                "/targets - 查看对象列表",
+                "/profile - 查看当前对象档案",
+                "/status - 查看关系状态、投入建议和下一步",
+                "/timeline - 查看当前对象时间线",
+                "/feedback <发生了什么> - 反馈上一条建议的结果，让策略继续学习",
+                "约会前准备：直接说时间、地点、对方情况和你的目标；信息太少时我会先追问",
+                "约会后复盘：直接描述发生了什么；信息太少时我会先追问",
+                "冲突修复：描述摩擦、双方说过的话和你想修复到什么程度",
+                "发送照片、截图或图片文件 - 我会保存为证据；识别成功时会基于截图给建议",
+                "/undo - 撤销最近一次记忆写入",
+                "/help - 查看这份帮助",
             ]
         )
 

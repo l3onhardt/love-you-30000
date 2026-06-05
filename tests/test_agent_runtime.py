@@ -1646,7 +1646,7 @@ def test_runtime_attachment_saves_target_scoped_evidence_and_undoes(conn, tmp_pa
 
     undo_response = runtime.handle_text(telegram_user_id=123, text="/undo")
 
-    assert "Undone" in undo_response
+    assert "已撤销最近一次记忆写入" in undo_response
     assert repo.list_evidence_for_target(target.id) == []
 
 
@@ -1867,7 +1867,7 @@ def test_runtime_undo_reverts_latest_feedback_learning(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/undo")
 
-    assert "Undone" in response
+    assert "已撤销最近一次记忆写入" in response
     advice_row = conn.execute(
         """
         SELECT user_selected_variant, user_sent, outcome_summary, outcome_evidence_id
@@ -3263,7 +3263,7 @@ def test_runtime_me_saves_profile_intro_and_records_transaction(conn):
         text="/me I am 29, live in Shenzhen, and speak a bit cautiously.",
     )
 
-    assert "Saved your profile" in response
+    assert "已保存你的画像" in response
     profile = repo.get_user_profile()
     assert profile is not None
     assert profile.summary == (
@@ -3341,8 +3341,8 @@ def test_runtime_me_closes_profile_clarification_when_followup_completes(conn):
         text="/me I live in Shenzhen and work as an engineer.",
     )
 
-    assert "Saved your profile" in response
-    assert "A few profile details would help" not in response
+    assert "已保存你的画像" in response
+    assert "还缺一点关键信息" not in response
     assert (
         repo.get_latest_open_pending_action(
             action_type="user_profile_clarification"
@@ -3382,7 +3382,7 @@ def test_runtime_plain_text_completes_pending_profile_clarification(conn):
         text="I am in Shenzhen, and my daily rhythm is mostly office work.",
     )
 
-    assert "Saved your profile" in response
+    assert "已保存你的画像" in response
     assert (
         repo.get_latest_open_pending_action(
             action_type="user_profile_clarification"
@@ -3411,7 +3411,7 @@ def test_runtime_keeps_profile_clarification_open_when_followup_extraction_fails
         text="/me I live in Shenzhen and work as an engineer.",
     )
 
-    assert "structured extraction was skipped" in response
+    assert "结构化提取没有成功" in response
     action = repo.get_latest_open_pending_action(
         action_type="user_profile_clarification"
     )
@@ -3430,8 +3430,8 @@ def test_runtime_me_falls_back_to_raw_profile_when_extraction_fails(conn):
         text="/me I am 29 and still figuring out dating.",
     )
 
-    assert "Saved your profile" in response
-    assert "structured extraction was skipped" in response
+    assert "已保存你的画像" in response
+    assert "结构化提取没有成功" in response
     profile = repo.get_user_profile()
     assert profile is not None
     assert profile.summary == "I am 29 and still figuring out dating."
@@ -3620,7 +3620,7 @@ def test_runtime_undo_reverts_created_memory_summary(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/undo")
 
-    assert "Undone" in response
+    assert "已撤销最近一次记忆写入" in response
     assert _table_count(conn, "memory_summaries") == 0
 
 
@@ -3631,7 +3631,7 @@ def test_runtime_undo_reverts_latest_user_profile_write(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/undo")
 
-    assert "Undone" in response
+    assert "已撤销最近一次记忆写入" in response
     assert repo.get_user_profile() is None
     assert conn.execute("SELECT COUNT(*) FROM user_profile_evidence").fetchone()[0] == 0
 
@@ -3641,6 +3641,8 @@ def test_runtime_help_lists_available_commands(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/help")
 
+    assert "可用命令" in response
+    assert "Date Agent commands" not in response
     for command in [
         "/new",
         "/use",
@@ -3653,7 +3655,7 @@ def test_runtime_help_lists_available_commands(conn):
     ]:
         assert command in response
     assert "帮我建档" in response
-    assert "photo" in response.lower() or "attachment" in response.lower()
+    assert "照片" in response or "截图" in response
     assert llm.prompts == []
 
 
@@ -3670,7 +3672,7 @@ def test_runtime_undo_reverts_latest_advice_memory(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/undo")
 
-    assert "Undone" in response
+    assert "已撤销最近一次记忆写入" in response
     assert _table_count(conn, "evidence_items") == 0
     assert _table_count(conn, "advice_records") == 0
     assert _table_count(conn, "insights") == 0
@@ -3727,7 +3729,7 @@ def test_runtime_undo_restores_facts_added_to_existing_timeline_evidence(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/undo")
 
-    assert "Undone" in response
+    assert "已撤销最近一次记忆写入" in response
     restored_history_row = conn.execute(
         "SELECT extracted_facts_json FROM evidence_items WHERE id = ?",
         (history.id,),
@@ -3761,7 +3763,7 @@ def test_runtime_undo_reverts_latest_date_review_memory(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/undo")
 
-    assert "Undone" in response
+    assert "已撤销最近一次记忆写入" in response
     assert _table_count(conn, "evidence_items") == 0
     assert _table_count(conn, "interaction_events") == 0
     assert _table_count(conn, "advice_records") == 0
@@ -3795,7 +3797,7 @@ def test_runtime_undo_reverts_latest_date_prepare_memory(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/undo")
 
-    assert "Undone" in response
+    assert "已撤销最近一次记忆写入" in response
     assert _table_count(conn, "evidence_items") == 0
     assert _table_count(conn, "interaction_events") == 0
     assert _table_count(conn, "advice_records") == 0
@@ -3828,7 +3830,7 @@ def test_runtime_undo_reverts_latest_conflict_repair_memory(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/undo")
 
-    assert "Undone" in response
+    assert "已撤销最近一次记忆写入" in response
     assert _table_count(conn, "evidence_items") == 0
     assert _table_count(conn, "interaction_events") == 0
     assert _table_count(conn, "advice_records") == 0
@@ -3862,7 +3864,7 @@ def test_runtime_undo_reopens_pending_date_review_after_followup(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/undo")
 
-    assert "Undone" in response
+    assert "已撤销最近一次记忆写入" in response
     assert _table_count(conn, "evidence_items") == 0
     assert _table_count(conn, "interaction_events") == 0
     assert _table_count(conn, "advice_records") == 0
@@ -3899,7 +3901,7 @@ def test_runtime_undo_reopens_pending_date_prepare_after_followup(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/undo")
 
-    assert "Undone" in response
+    assert "已撤销最近一次记忆写入" in response
     assert _table_count(conn, "evidence_items") == 0
     assert _table_count(conn, "interaction_events") == 0
     assert _table_count(conn, "advice_records") == 0
@@ -3919,7 +3921,7 @@ def test_runtime_undo_empty_state(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/undo")
 
-    assert "Nothing to undo" in response
+    assert "没有可撤销的记录" in response
     assert llm.prompts == []
 
 
