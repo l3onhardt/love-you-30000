@@ -5810,6 +5810,12 @@ Rules:
                 "要避开的边界/雷区："
                 + self._format_collection(target_profile.boundaries_and_taboo)
             )
+        investment_signal_lines = self._investment_signal_lines(
+            self._recent_evidence(target.id)
+        )
+        if investment_signal_lines:
+            lines.append("投入信号层")
+            lines.extend(investment_signal_lines)
         evidence_type_lines = self._status_evidence_type_lines(
             self._recent_evidence(target.id)
         )

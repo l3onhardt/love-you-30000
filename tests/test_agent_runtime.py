@@ -3335,6 +3335,38 @@ def test_runtime_attachment_advice_response_shows_user_side_evidence_boundary(
     assert len(llm.prompts) == 1
 
 
+def test_runtime_advice_response_shows_explicit_rejection_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她说不要再约我了，我们就当普通朋友吧。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        drafts={
+            "safe": "明白，我会尊重你的边界。",
+            "natural": "明白，那我尊重你的想法，之后不再打扰。",
+            "progressive": "我尊重你，也会把边界放在前面。",
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="我还能怎么挽回？",
+    )
+
+    assert "本轮立足点" in response
+    assert "投入信号层" in response
+    assert "明确拒绝/边界：1 条" in response
+    assert "尊重边界，不继续推进、不反复解释、不用压力换回应" in response
+    assert "明白，那我尊重你的想法，之后不再打扰。" in response
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_attachment_vision_failure_keeps_attachment_evidence(conn, tmp_path):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
