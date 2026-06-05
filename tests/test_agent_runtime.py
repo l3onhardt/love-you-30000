@@ -1753,6 +1753,64 @@ def test_runtime_advice_prompt_includes_long_term_target_relationship_state(conn
     assert "Open questions: Whether she prefers weekday or weekend dates" in prompt
 
 
+def test_runtime_refreshes_memory_summary_and_injects_it_into_later_prompt(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "She enjoys warm playful chat.",
+            "relationship_stage": RelationshipStage.WARMING.value,
+            "current_strategy": "Keep the next move light.",
+        },
+    )
+
+    runtime.handle_text(telegram_user_id=123, text="She replied haha.")
+
+    summary_row = conn.execute(
+        """
+        SELECT content
+        FROM memory_summaries
+        WHERE subject_type = 'target'
+          AND subject_id = ?
+        """,
+        (target.id,),
+    ).fetchone()
+    assert summary_row is not None
+    assert "She enjoys warm playful chat." in summary_row["content"]
+
+    runtime.handle_text(telegram_user_id=123, text="She asked about my weekend.")
+
+    assert len(llm.prompts) == 2
+    assert "Memory Summary Layer" in llm.prompts[1]
+    assert "She enjoys warm playful chat." in llm.prompts[1]
+    assert _table_count(conn, "memory_summaries") == 1
+
+
+def test_runtime_undo_reverts_created_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "She enjoys warm playful chat.",
+            "current_strategy": "Keep the next move light.",
+        },
+    )
+
+    runtime.handle_text(telegram_user_id=123, text="She replied haha.")
+    assert _table_count(conn, "memory_summaries") == 1
+
+    response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    assert "Undone" in response
+    assert _table_count(conn, "memory_summaries") == 0
+
+
 def test_runtime_undo_reverts_latest_user_profile_write(conn):
     repo = Repository(conn)
     runtime, _llm = _runtime(conn)

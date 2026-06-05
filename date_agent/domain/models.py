@@ -58,6 +58,16 @@ class PendingAction:
 
 
 @dataclass(frozen=True)
+class MemorySummary:
+    id: int
+    summary_type: str
+    subject_type: str
+    subject_id: str
+    content: str
+    covered_event_ids: list[int]
+
+
+@dataclass(frozen=True)
 class Insight:
     id: int
     claim: str
@@ -102,3 +112,10 @@ class FeedbackApplyResult:
     user_profile_updated: bool
     user_profile_evidence_id: int | None
     target_updated: bool
+
+
+@dataclass(frozen=True)
+class MemorySummarySaveResult:
+    summary: MemorySummary
+    created: bool
+    previous_snapshot: dict[str, object] | None

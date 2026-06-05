@@ -64,6 +64,23 @@ def test_context_with_empty_recent_events_uses_none_marker():
     assert "- None" in prompt
 
 
+def test_context_includes_memory_summary_layer():
+    builder = ContextBuilder()
+
+    prompt = builder.build(
+        user_summary="User is cautious but warm.",
+        target_summary="target-a is in warming stage.",
+        memory_summary="Rolling summary: warm chat, slow replies, low-pressure next step.",
+        recent_events=["She laughed at a light joke."],
+        current_input="She asked about my weekend.",
+        task="chat_advice",
+    )
+
+    assert "Memory Summary Layer" in prompt
+    assert "<memory_summary>" in prompt
+    assert "warm chat, slow replies" in prompt
+
+
 def test_output_contract_contains_safe_natural_progressive_drafts():
     builder = ContextBuilder()
 

@@ -9,6 +9,8 @@ from date_agent.domain.models import (
     FeedbackApplyResult,
     Insight,
     InteractionEvent,
+    MemorySummary,
+    MemorySummarySaveResult,
     PendingAction,
     Target,
     TargetProfile,
@@ -70,6 +72,12 @@ ADVICE_RECORD_SNAPSHOT_COLUMNS = (
 PENDING_ACTION_SNAPSHOT_COLUMNS = (
     "payload_json",
     "status",
+    "updated_at",
+)
+
+MEMORY_SUMMARY_SNAPSHOT_COLUMNS = (
+    "content",
+    "covered_event_ids_json",
     "updated_at",
 )
 
@@ -502,6 +510,154 @@ class Repository:
             raise
 
         return self.get_pending_action(action_id)
+
+    def get_latest_memory_summary(
+        self,
+        *,
+        summary_type: str,
+        subject_type: str,
+        subject_id: str,
+    ) -> MemorySummary | None:
+        row = self.conn.execute(
+            """
+            SELECT
+              id,
+              summary_type,
+              subject_type,
+              subject_id,
+              content,
+              covered_event_ids_json
+            FROM memory_summaries
+            WHERE summary_type = ?
+              AND subject_type = ?
+              AND subject_id = ?
+            ORDER BY updated_at DESC, id DESC
+            LIMIT 1
+            """,
+            (summary_type, subject_type, subject_id),
+        ).fetchone()
+        if row is None:
+            return None
+        return _memory_summary_from_row(row)
+
+    def get_memory_summary_snapshot(
+        self,
+        summary_id: int,
+    ) -> dict[str, object]:
+        columns = ", ".join(MEMORY_SUMMARY_SNAPSHOT_COLUMNS)
+        row = self.conn.execute(
+            f"""
+            SELECT {columns}
+            FROM memory_summaries
+            WHERE id = ?
+            """,
+            (summary_id,),
+        ).fetchone()
+        if row is None:
+            raise KeyError(summary_id)
+        return {column: row[column] for column in MEMORY_SUMMARY_SNAPSHOT_COLUMNS}
+
+    def upsert_memory_summary(
+        self,
+        *,
+        summary_type: str,
+        subject_type: str,
+        subject_id: str,
+        content: str,
+        covered_event_ids: list[int],
+        commit: bool = True,
+    ) -> MemorySummarySaveResult:
+        clean_content = content.strip()
+        if not clean_content:
+            raise ValueError("Memory summary content cannot be empty")
+
+        now = time.time()
+        previous = self.get_latest_memory_summary(
+            summary_type=summary_type,
+            subject_type=subject_type,
+            subject_id=subject_id,
+        )
+        previous_snapshot = (
+            None
+            if previous is None
+            else self.get_memory_summary_snapshot(previous.id)
+        )
+        try:
+            if previous is None:
+                cur = self.conn.execute(
+                    """
+                    INSERT INTO memory_summaries(
+                      summary_type,
+                      subject_type,
+                      subject_id,
+                      content,
+                      covered_event_ids_json,
+                      created_at,
+                      updated_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        summary_type,
+                        subject_type,
+                        subject_id,
+                        clean_content,
+                        json.dumps(covered_event_ids),
+                        now,
+                        now,
+                    ),
+                )
+                summary_id = cur.lastrowid
+                created = True
+            else:
+                self.conn.execute(
+                    """
+                    UPDATE memory_summaries
+                    SET content = ?,
+                        covered_event_ids_json = ?,
+                        updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        clean_content,
+                        json.dumps(covered_event_ids),
+                        now,
+                        previous.id,
+                    ),
+                )
+                summary_id = previous.id
+                created = False
+            if commit:
+                self.conn.commit()
+        except Exception:
+            if commit:
+                self.conn.rollback()
+            raise
+
+        return MemorySummarySaveResult(
+            summary=self.get_memory_summary(summary_id),
+            created=created,
+            previous_snapshot=previous_snapshot,
+        )
+
+    def get_memory_summary(self, summary_id: int) -> MemorySummary:
+        row = self.conn.execute(
+            """
+            SELECT
+              id,
+              summary_type,
+              subject_type,
+              subject_id,
+              content,
+              covered_event_ids_json
+            FROM memory_summaries
+            WHERE id = ?
+            """,
+            (summary_id,),
+        ).fetchone()
+        if row is None:
+            raise KeyError(summary_id)
+        return _memory_summary_from_row(row)
 
     def list_recent_insights_for_target(
         self, target_id: str, *, limit: int = 5
@@ -1263,6 +1419,17 @@ def _pending_action_from_row(row: sqlite3.Row) -> PendingAction:
         action_type=row["action_type"],
         payload=json.loads(row["payload_json"]),
         status=row["status"],
+    )
+
+
+def _memory_summary_from_row(row: sqlite3.Row) -> MemorySummary:
+    return MemorySummary(
+        id=row["id"],
+        summary_type=row["summary_type"],
+        subject_type=row["subject_type"],
+        subject_id=row["subject_id"],
+        content=row["content"],
+        covered_event_ids=json.loads(row["covered_event_ids_json"]),
     )
 
 

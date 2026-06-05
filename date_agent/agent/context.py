@@ -10,6 +10,7 @@ class ContextBuilder:
         recent_events: list[str],
         current_input: str,
         task: str,
+        memory_summary: str | None = None,
     ) -> str:
         events = (
             "\n".join(
@@ -22,6 +23,11 @@ class ContextBuilder:
             target_summary.strip()
             if target_summary and target_summary.strip()
             else "No active target resolved."
+        )
+        memory = (
+            memory_summary.strip()
+            if memory_summary and memory_summary.strip()
+            else "No rolling memory summary yet."
         )
         return f"""
 Stable Layer:
@@ -36,6 +42,11 @@ Target Layer:
 <target_profile>
 {target}
 </target_profile>
+
+Memory Summary Layer:
+<memory_summary>
+{memory}
+</memory_summary>
 
 Timeline Layer:
 <timeline>

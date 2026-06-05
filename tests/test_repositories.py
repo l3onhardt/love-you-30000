@@ -9,6 +9,7 @@ from date_agent.db.repositories import Repository
 from date_agent.domain.models import (
     EvidenceItem,
     InteractionEvent,
+    MemorySummary,
     PendingAction,
     Target,
     TargetProfile,
@@ -239,6 +240,49 @@ def test_update_target_profile_is_target_scoped(conn):
     assert profile_a.interest_signals == ["A signal"]
     assert profile_b.summary == ""
     assert profile_b.interest_signals == []
+
+
+def test_upsert_memory_summary_creates_and_updates_target_summary(conn):
+    repo = Repository(conn)
+    target = repo.create_target(alias="target-a")
+
+    created = repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content="Stage: warming. Recent events: first warm chat.",
+        covered_event_ids=[1, 2],
+    )
+
+    assert created.created is True
+    assert isinstance(created.summary, MemorySummary)
+    assert created.summary.content == "Stage: warming. Recent events: first warm chat."
+    assert created.summary.covered_event_ids == [1, 2]
+    loaded = repo.get_latest_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+    )
+    assert loaded is not None
+    assert loaded.id == created.summary.id
+
+    updated = repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content="Stage: flirting. Recent events: invitation accepted.",
+        covered_event_ids=[3],
+    )
+
+    assert updated.created is False
+    assert updated.summary.id == created.summary.id
+    assert updated.summary.content == "Stage: flirting. Recent events: invitation accepted."
+    assert updated.summary.covered_event_ids == [3]
+    assert updated.previous_snapshot is not None
+    assert updated.previous_snapshot["content"] == (
+        "Stage: warming. Recent events: first warm chat."
+    )
+    assert json.loads(updated.previous_snapshot["covered_event_ids_json"]) == [1, 2]
 
 
 def test_apply_feedback_updates_latest_advice_and_user_voice(conn):

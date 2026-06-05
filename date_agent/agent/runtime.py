@@ -32,6 +32,7 @@ FEEDBACK_EVIDENCE_REFS = {"current_feedback", "last_advice"}
 ATTACHMENT_VISION_EVIDENCE_REFS = {"attachment_image"}
 DATE_REVIEW_CLARIFICATION_ACTION = "date_review_clarification"
 DATE_PREPARE_CLARIFICATION_ACTION = "date_prepare_clarification"
+TARGET_MEMORY_SUMMARY_TYPE = "target_rollup"
 
 
 class AgentRuntime:
@@ -397,6 +398,7 @@ class AgentRuntime:
         prompt = self.context_builder.build(
             user_summary=self._user_summary(),
             target_summary=self._target_summary(active_target),
+            memory_summary=self._target_memory_summary(active_target.id),
             recent_events=[
                 self._evidence_event_text(evidence) for evidence in recent_evidence
             ],
@@ -457,6 +459,10 @@ class AgentRuntime:
                         active_target.id,
                         target_snapshot,
                     )
+                self._refresh_target_memory_summary(
+                    active_target.id,
+                    transaction,
+                )
         except Exception:
             raise
 
@@ -618,6 +624,7 @@ class AgentRuntime:
         prompt = self.context_builder.build(
             user_summary=self._user_summary(),
             target_summary=self._target_summary(target),
+            memory_summary=self._target_memory_summary(target.id),
             recent_events=[
                 self._evidence_event_text(evidence) for evidence in recent_evidence
             ],
@@ -691,6 +698,7 @@ class AgentRuntime:
                     target_profile_snapshot,
                 )
                 transaction.record_updated("targets", target.id, target_snapshot)
+            self._refresh_target_memory_summary(target.id, transaction)
 
         return response_prefix + "\n\n" + self._format_response(output)
 
@@ -989,6 +997,7 @@ class AgentRuntime:
                     self.context_builder.build(
                         user_summary=self._user_summary(),
                         target_summary=self._target_summary(active_target),
+                        memory_summary=self._target_memory_summary(active_target.id),
                         recent_events=[
                             self._evidence_event_text(evidence)
                             for evidence in recent_evidence
@@ -1066,6 +1075,7 @@ class AgentRuntime:
                     active_target.id,
                     target_snapshot,
                 )
+            self._refresh_target_memory_summary(active_target.id, transaction)
 
         if vision_output is None:
             return (
@@ -1105,6 +1115,88 @@ class AgentRuntime:
         if len(text) > 200:
             return f"{text[:197]}..."
         return text
+
+    def _target_memory_summary(self, target_id: str) -> str | None:
+        summary = self.repo.get_latest_memory_summary(
+            summary_type=TARGET_MEMORY_SUMMARY_TYPE,
+            subject_type="target",
+            subject_id=target_id,
+        )
+        if summary is None:
+            return None
+        return summary.content
+
+    def _refresh_target_memory_summary(
+        self,
+        target_id: str,
+        transaction: MemoryTransaction,
+    ) -> None:
+        previous = self.repo.get_latest_memory_summary(
+            summary_type=TARGET_MEMORY_SUMMARY_TYPE,
+            subject_type="target",
+            subject_id=target_id,
+        )
+        previous_snapshot = (
+            None
+            if previous is None
+            else self.repo.get_memory_summary_snapshot(previous.id)
+        )
+        events = self.repo.list_recent_interaction_events_for_target(
+            target_id,
+            limit=5,
+        )
+        result = self.repo.upsert_memory_summary(
+            summary_type=TARGET_MEMORY_SUMMARY_TYPE,
+            subject_type="target",
+            subject_id=target_id,
+            content=self._build_target_rollup_summary(target_id, events),
+            covered_event_ids=[event.id for event in events],
+            commit=False,
+        )
+        if result.created:
+            transaction.record_created("memory_summaries", result.summary.id)
+        else:
+            transaction.record_updated(
+                "memory_summaries",
+                result.summary.id,
+                previous_snapshot,
+            )
+
+    def _build_target_rollup_summary(
+        self,
+        target_id: str,
+        events: list,
+    ) -> str:
+        target = self.repo.get_target(target_id)
+        profile = self.repo.get_target_profile(target_id)
+        lines = [
+            f"Rolling target summary for {target.alias}.",
+            f"Stage: {target.relationship_stage.value}",
+            f"Current strategy: {target.current_strategy or 'not set'}",
+            f"Profile: {profile.summary or 'not set'}",
+        ]
+        if profile.interest_signals:
+            lines.append(
+                "Interest signals: " + self._format_collection(profile.interest_signals)
+            )
+        if profile.hesitation_signals:
+            lines.append(
+                "Hesitation signals: "
+                + self._format_collection(profile.hesitation_signals)
+            )
+        if profile.risk_summary:
+            lines.append(f"Risk summary: {profile.risk_summary}")
+        if events:
+            lines.append(
+                "Recent events: "
+                + " | ".join(
+                    f"{event.event_type}: {self._compact_text(event.summary)}"
+                    for event in events
+                )
+            )
+        else:
+            lines.append("Recent events: none recorded")
+        return "\n".join(lines)
 
     def _investment_guidance(
         self, target: Target, profile: TargetProfile

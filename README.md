@@ -58,6 +58,9 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
 - `/status` gives a read-only relationship-state view for the active target:
   stage, evidence base, investment guidance, interest trend, match assessment,
   risk summary, current strategy, next move, and uncertainty.
+- Target memory writes refresh a target-scoped rolling summary in
+  `memory_summaries`; later advice prompts include that summary as a compact
+  long-term context layer, and `/undo` can revert created or updated summaries.
 - Structured target-profile extraction can update the target's relationship
   stage with a bounded enum such as `warming`, `dated`, `conflict`, or
   `repairing`; `/targets` and `/profile` show that stage, and `/undo` can
@@ -192,6 +195,9 @@ The app currently uses the real OpenAI-compatible client:
   observations, and uncertainties, then try to generate advice from that
   extracted evidence.
 - No vector database in v0.1.
+- Rolling target memory summaries are deterministic text rollups of the current
+  target profile and recent events. They are a first compression layer, not a
+  full semantic retrieval system.
 - Telegram attachment downloads are wired for photos and documents. Image
   attachments run vision extraction, can refresh the active target profile, and
   can produce immediate advice when extraction and advice generation both
