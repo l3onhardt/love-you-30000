@@ -1124,6 +1124,12 @@ class AgentRuntime:
         )
         if evidence_weight_lines:
             lines.append("证据权重：" + evidence_weight_lines[0])
+        evidence_type_marker = self._compact_evidence_type_marker(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        )
+        if evidence_type_marker is not None:
+            lines.append("证据层：" + evidence_type_marker)
         lines.extend(self._brief_target_profile_lines(active_target, profile))
         lines.extend(self._brief_user_profile_lines(user_profile))
         memory_summary_lines = self._status_memory_summary_lines(active_target.id)
@@ -5053,7 +5059,17 @@ class AgentRuntime:
         target_id: str,
         interaction_events: list[InteractionEvent],
     ) -> str | None:
-        evidence_items = self._recent_evidence(target_id)
+        return self._compact_evidence_type_marker(
+            evidence_items=self._recent_evidence(target_id),
+            interaction_events=interaction_events,
+        )
+
+    def _compact_evidence_type_marker(
+        self,
+        *,
+        evidence_items: list[EvidenceItem],
+        interaction_events: list[InteractionEvent],
+    ) -> str | None:
         has_direct = any(
             self._is_direct_interaction_evidence(evidence)
             and not self._is_user_side_context_evidence(evidence)
