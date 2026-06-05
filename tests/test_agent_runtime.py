@@ -2391,6 +2391,78 @@ def test_runtime_video_caption_updates_target_profile_without_image_vision(
     assert llm.prompts == []
 
 
+def test_runtime_video_caption_followup_updates_target_profile(conn, tmp_path):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "douyin-clip.mp4"
+    runtime, llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "Her video and comments point to coffee and easy chat.",
+            "relationship_context": {
+                "how_met": "saw her Douyin video",
+                "what_happened_so_far": "user added follow-up notes about the video",
+            },
+            "preferences": {"topics": ["coffee", "easy chat"]},
+            "interest_signals": ["she replied in comments that she wants easy chat"],
+            "current_strategy": "Open from coffee without pushing.",
+        },
+    )
+
+    first_response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_video",
+        attachment_path=str(local_path),
+        caption=None,
+    )
+
+    assert "补一句视频里她说了什么" in first_response
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="video_caption_followup",
+            target_id=target.id,
+        )
+        is not None
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="刚才那个视频里她说喜欢咖啡，评论区她回复别人说最近想轻松聊天。",
+    )
+
+    assert "视频补充说明已保存" in response
+    assert "本次视频补充说明提炼到的对象线索" in response
+    assert "已发生：user added follow-up notes about the video" in response
+    assert "兴趣线索：topics: coffee; easy chat" in response
+    assert "下一步方向：Open from coffee without pushing." in response
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 2
+    assert evidence[0].source_type == "telegram_video"
+    assert evidence[1].source_type == "video_caption_followup"
+    assert "刚才那个视频里她说喜欢咖啡" in evidence[1].raw_content
+    assert "评论区她回复别人说最近想轻松聊天" in evidence[1].raw_content
+    profile = repo.get_target_profile(target.id)
+    assert profile.summary == "Her video and comments point to coffee and easy chat."
+    assert profile.preferences["topics"] == ["coffee", "easy chat"]
+    assert repo.get_target(target.id).current_strategy == (
+        "Open from coffee without pushing."
+    )
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="video_caption_followup",
+            target_id=target.id,
+        )
+        is None
+    )
+    assert len(llm.target_profile_prompts) == 1
+    assert "video_caption_followup" in llm.target_profile_prompts[0]
+    assert "刚才那个视频里她说喜欢咖啡" in llm.target_profile_prompts[0]
+    assert llm.attachment_vision_prompts == []
+    assert llm.prompts == []
+
+
 def test_runtime_attachment_vision_updates_evidence_and_target_profile(conn, tmp_path):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
