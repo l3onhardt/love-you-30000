@@ -56,6 +56,28 @@ USER_PROFILE_GAP_PROMPTS = {
     "constraints": "time, money, lifestyle, distance, or energy limits",
     "boundaries": "lines we should not cross or fake",
 }
+DEEP_CONTEXT_REQUEST_MARKERS = [
+    "长期发展",
+    "长期关系",
+    "长期匹配",
+    "长期适合",
+    "适不适合",
+    "合不合适",
+    "匹配程度",
+    "真正的雷区",
+    "真正雷区",
+    "雷区是什么",
+    "深度画像",
+    "深层画像",
+    "攻略内心",
+    "long-term",
+    "compatibility",
+    "deep compatibility",
+    "deep profile",
+    "deep read",
+    "red flags",
+    "dealbreaker",
+]
 
 
 class AgentRuntime:
@@ -511,6 +533,10 @@ class AgentRuntime:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
             return "这条内容是关于哪个对象？你可以先用 /new 小A 建档，或 /use 小A 切换。"
+
+        maturity_guard = self._deep_context_maturity_guard(active_target, text)
+        if maturity_guard is not None:
+            return maturity_guard
 
         recent_evidence = self._recent_evidence(active_target.id)
         evidence_ref_map = self._evidence_ref_map(recent_evidence)
@@ -1795,6 +1821,61 @@ class AgentRuntime:
             f"{field}: {USER_PROFILE_GAP_PROMPTS[field]}"
             for field in self._user_profile_missing_fields(profile)
             if field in USER_PROFILE_GAP_PROMPTS
+        ]
+
+    def _deep_context_maturity_guard(
+        self,
+        target: Target,
+        text: str,
+    ) -> str | None:
+        if not self._looks_like_deep_context_request(text):
+            return None
+
+        target_profile = self.repo.get_target_profile(target.id)
+        target_gaps = self._target_profile_context_gap_lines(
+            target,
+            target_profile,
+        )
+        user_profile = self.repo.get_user_profile()
+        user_gaps = (
+            self._user_profile_gap_lines(user_profile)
+            if user_profile is not None
+            else self._all_user_profile_gap_lines()
+        )
+        if not target_gaps and not user_gaps:
+            return None
+
+        lines = [
+            "Context maturity guard",
+            (
+                "not enough grounded context for deep compatibility, hidden-taboo, "
+                "or long-term fit judgments yet."
+            ),
+            "",
+            "Target context gaps",
+        ]
+        self._append_list(lines, target_gaps)
+        lines.extend(["", "User profile gaps"])
+        self._append_list(lines, user_gaps)
+        lines.extend(
+            [
+                "",
+                (
+                    "Safe next step: keep the read provisional; add the missing "
+                    "context, then ask again for a deeper judgment."
+                ),
+            ]
+        )
+        return "\n".join(lines)
+
+    def _looks_like_deep_context_request(self, text: str) -> bool:
+        normalized = text.lower()
+        return any(marker in normalized for marker in DEEP_CONTEXT_REQUEST_MARKERS)
+
+    def _all_user_profile_gap_lines(self) -> list[str]:
+        return [
+            f"{field}: {prompt}"
+            for field, prompt in USER_PROFILE_GAP_PROMPTS.items()
         ]
 
     def _status_evidence_anchors(

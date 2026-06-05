@@ -320,6 +320,48 @@ def test_runtime_generates_advice_for_active_target(conn):
     assert "target-a" in llm.prompts[0]
 
 
+def test_runtime_guards_deep_judgment_when_profiles_are_thin(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她适不适合长期发展？她真正的雷区是什么？",
+    )
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    assert "Context maturity guard" in response
+    assert "not enough grounded context for deep compatibility" in response
+    assert "Target context gaps" in response
+    assert "how_met: how you met her, beyond just the app or channel" in response
+    assert "User profile gaps" in response
+    assert "basic_facts: age/city/work or lifestyle baseline" in response
+    assert "Safe next step: keep the read provisional" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_updates_structured_target_profile_for_active_target(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

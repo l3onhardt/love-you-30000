@@ -41,6 +41,10 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
   to use the user's real strengths, communication style, constraints, boundaries,
   and voice samples first, while avoiding invented charm, wealth, status,
   confidence, or experiences.
+- Deep-context questions about long-term fit, compatibility, hidden taboo, or
+  a target's real red flags are guarded by profile maturity checks. If the user
+  or target profile is too thin, the bot returns missing-context prompts instead
+  of calling the model or writing advice memory.
 - Advice generation has lightweight draft-style guardrails that reject obvious
   generic AI romantic copy, dramatic soul-language, high-value persona scripts,
   and chase-style pickup jargon before memory is written.
@@ -318,6 +322,9 @@ The app currently uses the real OpenAI-compatible client:
 - `/me` profile maturity and gaps are deterministic field checks. They help keep
   coaching grounded in the user's real life, but they are not a psychological
   assessment or a complete personality model.
+- Deep-context maturity guarding is deterministic and conservative. It prevents
+  premature long-term fit, hidden-taboo, or red-flag claims when key user or
+  target context is missing; it does not replace deeper evidence gathering.
 - Draft-style validation is a small deterministic guardrail for obvious
   AI-template or pickup-script phrasing. It is not a nuanced style scorer and
   may need more user-specific feedback data before it can judge subtle voice fit.
