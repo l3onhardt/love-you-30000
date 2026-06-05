@@ -719,6 +719,12 @@ class AgentRuntime:
         next_context_lines = self._target_profile_next_context_lines(target, profile)
         if next_context_lines:
             lines.append(next_context_lines[0])
+        interaction_events = self.repo.list_recent_interaction_events_for_target(
+            target.id
+        )
+        lines.extend(
+            self._status_self_control_watch_lines(interaction_events)
+        )
         lines.append("快速查看：/brief；完整状态：/status")
         return "\n".join(lines)
 

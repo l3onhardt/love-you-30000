@@ -79,7 +79,8 @@ python -m date_agent --config config.yaml
   prompts use the completed target profile and target timeline.
 - `/use <alias>` to switch active targets and immediately echo the selected
   target's stage, profile maturity, current strategy, next missing context, and
-  quick links back to `/brief` and `/status`.
+  recent self-control reminders learned from feedback, plus quick links back to
+  `/brief` and `/status`.
 - `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, `/undo`, and `/help` for
   target archive management. `/targets` shows each target's current stage and
   compact profile maturity so thin archives are visible before asking for advice.
