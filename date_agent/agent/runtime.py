@@ -793,14 +793,20 @@ class AgentRuntime:
                     "下一条最该补："
                 ).rstrip("。")
                 parts.append("补：" + self._compact_text(next_context))
+            interaction_events = self.repo.list_recent_interaction_events_for_target(
+                target.id
+            )
+            evidence_marker = self._target_list_evidence_marker(
+                target.id,
+                interaction_events,
+            )
+            if evidence_marker is not None:
+                parts.append(f"证据：{evidence_marker}")
             if self._target_memory_summary(target.id):
                 parts.append("记忆：有摘要")
             latest_advice = self.repo.get_latest_advice_for_target(target.id)
             if latest_advice is not None and not latest_advice.outcome_summary:
                 parts.append("学习：待 /feedback")
-            interaction_events = self.repo.list_recent_interaction_events_for_target(
-                target.id
-            )
             recent_feedback_risk = self._recent_feedback_self_control_risk(
                 interaction_events
             )
@@ -5018,6 +5024,21 @@ class AgentRuntime:
             "不要把主页、视频或评论区回复当成她对你的兴趣；它们只适合用来找低压力开场和避雷。",
             "下一步优先补一条她对你本人怎么回应、多久回、有没有主动延续。",
         ]
+
+    def _target_list_evidence_marker(
+        self,
+        target_id: str,
+        interaction_events: list[InteractionEvent],
+    ) -> str | None:
+        evidence_weight_lines = self._status_evidence_weight_lines(
+            evidence_items=self._recent_evidence(target_id),
+            interaction_events=interaction_events,
+        )
+        if not evidence_weight_lines:
+            return None
+        if evidence_weight_lines[0] == "公开资料线索较多，但直接互动证据还少。":
+            return "公开多/直聊少"
+        return None
 
     def _status_evidence_type_lines(
         self,
