@@ -8131,6 +8131,56 @@ def test_runtime_context_panel_shows_pending_context_without_writing(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_context_panel_shows_pending_target_creation_without_leaking_payload(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    attachment_path = tmp_path / "profile.png"
+    original_text = "这是新认识的女生，帮我建档。她是我同事。"
+    repo.create_pending_action(
+        action_type="target_creation_clarification",
+        payload={
+            "original_text": original_text,
+            "pending_attachment": {
+                "message_type": "telegram_photo",
+                "attachment_path": str(attachment_path),
+                "caption": "profile screenshot",
+            },
+        },
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "待补充" in response
+    assert "新对象建档：等待对象代号；已有文字背景；已有附件；已有附件附注" in response
+    assert "当前对象：未选择" in response
+    assert original_text not in response
+    assert str(attachment_path) not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_brief_status_shows_recent_feedback_self_control_watch(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

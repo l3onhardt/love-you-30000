@@ -1261,6 +1261,16 @@ class AgentRuntime:
                 )
             )
 
+        target_creation_pending = self.repo.get_latest_open_pending_action(
+            action_type=TARGET_CREATION_CLARIFICATION_ACTION,
+        )
+        if target_creation_pending is not None:
+            items.append(
+                self._context_target_creation_pending_line(
+                    target_creation_pending
+                )
+            )
+
         if active_target_id is not None:
             for action_type, label, missing_field_labels, fallback in [
                 (
@@ -1331,6 +1341,23 @@ class AgentRuntime:
 
     def _strip_leading_bullet(self, value: str) -> str:
         return value.lstrip("- ").strip()
+
+    def _context_target_creation_pending_line(
+        self,
+        pending_action: PendingAction,
+    ) -> str:
+        details = ["等待对象代号"]
+        original_text = str(pending_action.payload.get("original_text") or "").strip()
+        if original_text:
+            details.append("已有文字背景")
+        pending_attachment = self._pending_attachment_from_payload(
+            pending_action.payload
+        )
+        if pending_attachment is not None:
+            details.append("已有附件")
+            if pending_attachment.get("caption"):
+                details.append("已有附件附注")
+        return "- 新对象建档：" + "；".join(details)
 
     def _status_stage_suggestion(
         self,
