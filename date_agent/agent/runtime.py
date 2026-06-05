@@ -894,6 +894,8 @@ class AgentRuntime:
             self._append_list(lines, feedback_trend_lines)
         status_lines = [
             "",
+            "建议状态："
+            + self._status_stage_suggestion(active_target, evidence_items),
             "投入建议："
             + self._status_investment_guidance(active_target, profile),
             "兴趣趋势：" + self._status_interest_trend(profile),
@@ -929,6 +931,45 @@ class AgentRuntime:
         )
         lines.extend(status_lines)
         return "\n".join(lines)
+
+    def _status_stage_suggestion(
+        self,
+        active_target: Target,
+        evidence_items: list[EvidenceItem],
+    ) -> str:
+        direct_evidence_texts = [
+            self._evidence_signal_text(evidence)
+            for evidence in evidence_items
+            if self._is_direct_interaction_evidence(evidence)
+            and not self._is_user_side_context_evidence(evidence)
+            and not self._is_public_profile_evidence(evidence)
+        ]
+        has_rejection_boundary = any(
+            self._has_explicit_rejection_signal(text)
+            for text in direct_evidence_texts
+        )
+        if has_rejection_boundary:
+            return f"{RelationshipStage.CLOSED.value}（只读建议，不自动改档案）"
+        has_cooling_signal = any(
+            self._has_no_reply_signal(text) or self._has_no_alternative_signal(text)
+            for text in direct_evidence_texts
+        )
+        if has_cooling_signal:
+            return f"{RelationshipStage.COOLING.value}（只读建议，不自动改档案）"
+        has_initiative_signal = any(
+            self._has_initiative_signal(text)
+            and not self._has_explicit_rejection_signal(text)
+            and not self._has_resource_request_signal(text)
+            for text in direct_evidence_texts
+        )
+        has_alternative_time_signal = any(
+            self._has_alternative_time_signal(text)
+            and not self._has_no_alternative_signal(text)
+            for text in direct_evidence_texts
+        )
+        if has_initiative_signal and has_alternative_time_signal:
+            return f"{RelationshipStage.INVITING.value}（只读建议，不自动改档案）"
+        return f"{active_target.relationship_stage.value}（保持当前档案阶段）"
 
     def _handle_deep_context_report(self, active_target: Target) -> str:
         profile = self.repo.get_target_profile(active_target.id)

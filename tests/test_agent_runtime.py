@@ -6179,7 +6179,9 @@ def test_runtime_status_shows_investment_signal_layer_from_direct_chat(conn):
     assert "投入信号层" in response
     assert "主动延续：1 条" in response
     assert "替代方案/具体时间：1 条" in response
+    assert "建议状态：inviting（只读建议，不自动改档案）" in response
     assert "这些是真实互动信号，权重大于公开资料和主观猜测" in response
+    assert repo.get_target(target.id).relationship_stage is RelationshipStage.WARMING
     assert llm.prompts == []
 
 
@@ -6209,7 +6211,9 @@ def test_runtime_status_shows_no_reply_as_cooling_investment_signal(conn):
 
     assert "投入信号层" in response
     assert "回复降温/未回：1 条" in response
+    assert "建议状态：cooling（只读建议，不自动改档案）" in response
     assert "先降压，不要连续追加消息；等她给出更清楚的回应或替代方案" in response
+    assert repo.get_target(target.id).relationship_stage is RelationshipStage.WARMING
     assert llm.prompts == []
 
 
@@ -6270,8 +6274,10 @@ def test_runtime_status_shows_explicit_rejection_boundary_signal(conn):
 
     assert "投入信号层" in response
     assert "明确拒绝/边界：1 条" in response
+    assert "建议状态：closed（只读建议，不自动改档案）" in response
     assert "尊重边界，不继续推进、不反复解释、不用压力换回应" in response
     assert "礼貌/低信息回应：1 条" not in response
+    assert repo.get_target(target.id).relationship_stage is RelationshipStage.OPENED
     assert llm.prompts == []
 
 
