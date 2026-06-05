@@ -392,6 +392,11 @@ def test_runtime_guards_deep_judgment_when_profiles_are_thin(conn):
     assert "基础信息：年龄、地区、工作或生活基线" in response
     assert "User profile gaps" in response
     assert "basic_facts: age/city/work or lifestyle baseline" in response
+    assert "能提高判断置信度的证据" in response
+    assert "她怎么回、多久回、是否主动延续话题" in response
+    assert "你们怎么认识、是否同事/共同圈子/异地/时间压力" in response
+    assert "你的基础情况、真实优势、沟通风格和不能伪装的边界" in response
+    assert "Evidence that would raise confidence" in response
     assert "安全下一步" in response
     assert "Safe next step: keep the read provisional" in response
     assert before_counts == after_counts

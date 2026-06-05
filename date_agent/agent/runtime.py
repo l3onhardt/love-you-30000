@@ -2774,6 +2774,10 @@ class AgentRuntime:
         self._append_list(lines, user_display_gaps)
         lines.extend(["", "User profile gaps"])
         self._append_list(lines, user_gaps)
+        lines.extend(["", "能提高判断置信度的证据"])
+        self._append_list(lines, self._deep_context_confidence_evidence_lines())
+        lines.extend(["", "Evidence that would raise confidence"])
+        self._append_list(lines, self._deep_context_confidence_evidence_lines_en())
         lines.extend(
             [
                 "",
@@ -2785,6 +2789,34 @@ class AgentRuntime:
             ]
         )
         return "\n".join(lines)
+
+    def _deep_context_confidence_evidence_lines(self) -> list[str]:
+        return [
+            "互动证据：她怎么回、多久回、是否主动延续话题，以及你实际发了什么。",
+            "现实背景：你们怎么认识、是否同事/共同圈子/异地/时间压力。",
+            "偏好边界：她明确喜欢什么、抗拒什么、有没有说过不能碰的话题。",
+            "你的基线：你的基础情况、真实优势、沟通风格和不能伪装的边界。",
+        ]
+
+    def _deep_context_confidence_evidence_lines_en(self) -> list[str]:
+        return [
+            (
+                "interaction evidence: what she replied, how long replies take, "
+                "whether she sustains the thread, and what you actually sent"
+            ),
+            (
+                "real-world context: how you met, shared circles, distance, "
+                "workplace ties, or time pressure"
+            ),
+            (
+                "preferences and boundaries: what she clearly likes, avoids, "
+                "or has named as sensitive"
+            ),
+            (
+                "your baseline: basic facts, real strengths, communication style, "
+                "and boundaries you should not fake"
+            ),
+        ]
 
     def _looks_like_deep_context_request(self, text: str) -> bool:
         normalized = text.lower()
