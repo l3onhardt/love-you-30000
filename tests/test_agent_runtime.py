@@ -473,6 +473,64 @@ def test_runtime_deep_guard_shows_next_context_for_thin_online_target(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_deep_guard_blocks_public_only_evidence_with_complete_profiles(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am a 29-year-old Shenzhen engineer looking for a serious relationship.",
+        structured_profile=user_profile_payload(),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="Her public profile suggests coffee and weekend markets.",
+            relationship_context={
+                "how_met": "saw her public Douyin profile",
+                "what_happened_so_far": "no direct chat yet",
+                "boundaries": "no sensitive context known",
+            },
+            interest_signals=["public profile mentions coffee"],
+            preferences={"topics": ["coffee", "weekend markets"]},
+            boundaries_and_taboo=["avoid over-reading public posts"],
+            match_assessment={"desired_next_step": "open with a light topic"},
+            current_strategy="Use a low-pressure opener from coffee.",
+        ),
+    )
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Public Douyin profile screenshot: coffee and weekend markets.",
+        attachment_path="profile.jpg",
+        caption="public profile screenshot",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=evidence.id,
+        target_id=target.id,
+        raw_content="Public Douyin profile screenshot: coffee and weekend markets.",
+        extracted_facts={
+            "source_kind": "social_profile",
+            "summary": "Public profile clues only.",
+        },
+        agent_observations=[],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她适不适合长期发展？匹配程度怎么样？",
+    )
+
+    assert "上下文成熟度提醒" in response
+    assert "公开资料线索还不能支撑长期匹配判断" in response
+    assert "女方直接互动证据：0 条" in response
+    assert "公开资料只适合找话题和避雷，不能替代她对你的实际投入" in response
+    assert "深度关系判断" not in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_deep_guard_catches_short_fit_question(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

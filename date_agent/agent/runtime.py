@@ -3720,7 +3720,10 @@ class AgentRuntime:
             if user_profile is not None
             else self._all_user_profile_display_gap_lines()
         )
-        if not target_gaps and not user_gaps:
+        evidence_maturity_gaps = self._deep_context_evidence_maturity_gap_lines(
+            target
+        )
+        if not target_gaps and not user_gaps and not evidence_maturity_gaps:
             return None
 
         lines = [
@@ -3743,6 +3746,9 @@ class AgentRuntime:
                     "先看可验证证据：她是否明确拒绝、是否只在需要金钱/帮助/情绪价值时联系、是否长期不给替代方案、是否持续索要金钱或礼物，以及你是否越界施压。",
                 ]
             )
+        if evidence_maturity_gaps:
+            lines.extend(["", "证据成熟度缺口"])
+            self._append_list(lines, evidence_maturity_gaps)
         lines.extend(["", "对象信息缺口"])
         self._append_list(lines, target_display_gaps)
         lines.extend(["", "Target context gaps"])
@@ -3777,6 +3783,31 @@ class AgentRuntime:
             ]
         )
         return "\n".join(lines)
+
+    def _deep_context_evidence_maturity_gap_lines(
+        self,
+        target: Target,
+    ) -> list[str]:
+        evidence_items = self._recent_evidence(target.id)
+        public_count = sum(
+            1
+            for evidence in evidence_items
+            if self._is_public_profile_evidence(evidence)
+        )
+        direct_count = sum(
+            1
+            for evidence in evidence_items
+            if self._is_direct_interaction_evidence(evidence)
+            and not self._is_user_side_context_evidence(evidence)
+        )
+        if public_count == 0 or direct_count > 0:
+            return []
+        return [
+            f"公开资料线索还不能支撑长期匹配判断：当前公开资料 {public_count} 条。",
+            f"女方直接互动证据：{direct_count} 条。",
+            "公开资料只适合找话题和避雷，不能替代她对你的实际投入。",
+            "先补一条她对你本人的回复、回复速度、是否主动延续，或一次真实线下互动复盘。",
+        ]
 
     def _deep_context_confidence_evidence_lines(self) -> list[str]:
         return [
