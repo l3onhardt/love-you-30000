@@ -11,6 +11,7 @@ from date_agent.telegram.models import NormalizedUpdate
 
 
 PROCESSING_FAILED_MESSAGE = "这条处理失败了，请稍后重试。"
+TELEGRAM_REPLY_CHUNK_SIZE = 4000
 
 
 logger = logging.getLogger(__name__)
@@ -60,7 +61,7 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         return
 
     _mark_telegram_update_processed(runtime, update.update_id)
-    await update.message.reply_text(response[:4000])
+    await _reply_text_chunks(update.message, response)
 
 
 async def handle_attachment(
@@ -125,7 +126,12 @@ async def handle_attachment(
         return
 
     _mark_telegram_update_processed(runtime, update.update_id)
-    await update.message.reply_text(response[:4000])
+    await _reply_text_chunks(update.message, response)
+
+
+async def _reply_text_chunks(message, text: str) -> None:
+    for start in range(0, len(text), TELEGRAM_REPLY_CHUNK_SIZE):
+        await message.reply_text(text[start : start + TELEGRAM_REPLY_CHUNK_SIZE])
 
 
 def _try_record_telegram_update(

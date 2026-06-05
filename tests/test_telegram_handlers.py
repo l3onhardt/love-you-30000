@@ -195,6 +195,21 @@ async def test_handle_text_authorizes_user_and_replies_with_runtime_response():
 
 
 @pytest.mark.asyncio
+async def test_handle_text_sends_long_runtime_response_in_chunks():
+    long_response = ("a" * 4000) + ("b" * 20)
+    runtime = RecordingRuntime(long_response)
+    gateway = TelegramGateway(allowed_user_ids=[123])
+    update = FakeUpdate(telegram_user_id=123, text="/status")
+    context = FakeContext(runtime, gateway)
+
+    await handle_text(update, context)
+
+    assert update.message.replies == ["a" * 4000, "b" * 20]
+    assert "".join(update.message.replies) == long_response
+    assert all(len(reply) <= 4000 for reply in update.message.replies)
+
+
+@pytest.mark.asyncio
 async def test_handle_text_skips_duplicate_telegram_update_without_runtime_call():
     runtime = RecordingRuntime("hello from runtime")
     gateway = TelegramGateway(allowed_user_ids=[123])
@@ -289,6 +304,29 @@ async def test_handle_attachment_downloads_photo_and_calls_runtime(tmp_path):
         }
     ]
     assert update.message.replies == ["saved"]
+
+
+@pytest.mark.asyncio
+async def test_handle_attachment_sends_long_runtime_response_in_chunks(tmp_path):
+    long_response = ("甲" * 4000) + ("乙" * 30)
+    runtime = RecordingAttachmentRuntime(long_response)
+    gateway = TelegramGateway(allowed_user_ids=[123])
+    telegram_file = FakeTelegramFile()
+    bot = FakeBot(telegram_file)
+    photo = FakePhoto(file_id="big-file", file_unique_id="bigUnique")
+    update = FakeUpdate(
+        telegram_user_id=123,
+        text=None,
+        photo=[photo],
+        caption="Chat screenshot.",
+    )
+    context = FakeContext(runtime, gateway, data_dir=tmp_path, bot=bot)
+
+    await handle_attachment(update, context)
+
+    assert update.message.replies == ["甲" * 4000, "乙" * 30]
+    assert "".join(update.message.replies) == long_response
+    assert all(len(reply) <= 4000 for reply in update.message.replies)
 
 
 @pytest.mark.asyncio

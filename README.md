@@ -45,6 +45,9 @@ python -m date_agent --config config.yaml
 - Telegram updates are recorded in SQLite before runtime processing; repeated
   update IDs are skipped so Telegram retries do not duplicate evidence, advice,
   or attachment downloads.
+- Long Telegram responses are sent in multiple message chunks instead of being
+  truncated, so detailed `/status`, `/profile`, and review output keeps its
+  full content.
 - Local SQLite database and local evidence storage schema.
 - `/new <alias>` to create and activate a target. New targets open a
   `target_profile_clarification` pending action so the first follow-up can save
