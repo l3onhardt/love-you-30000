@@ -5017,7 +5017,10 @@ Existing target profile:
 
 Evidence Type Layer:
 <evidence_type_summary>
-{self._evidence_type_summary(target.id) or "No evidence type summary yet."}
+{self._evidence_type_summary_with_current_chat_text(
+    target_id=target.id,
+    text=current_input,
+) or "No evidence type summary yet."}
 </evidence_type_summary>
 
 <timeline>
