@@ -3915,8 +3915,11 @@ def test_runtime_status_uses_chinese_empty_evidence_placeholders(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/status")
 
+    assert "证据基线：0 条证据，0 个事件，0 条判断，0 条建议记录" in response
     assert "匹配评估：证据还不够" in response
     assert "风险摘要：证据还不够" in response
+    assert "不确定性：证据很薄：现在不能判断喜欢、长期适配或真实雷区" in response
+    assert "先补充她怎么回、多久回、是否主动延续，以及你们怎么认识。" in response
     assert "not enough evidence" not in response
     assert llm.prompts == []
 

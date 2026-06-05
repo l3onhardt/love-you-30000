@@ -2763,6 +2763,16 @@ class AgentRuntime:
             return "开放问题：" + self._format_collection(
                 profile.open_questions
             )
+        if (
+            not profile.interest_signals
+            and not profile.hesitation_signals
+            and not profile.match_assessment
+            and not profile.risk_summary
+        ):
+            return (
+                "证据很薄：现在不能判断喜欢、长期适配或真实雷区；"
+                "先补充她怎么回、多久回、是否主动延续，以及你们怎么认识。"
+            )
         return "保持暂定；有新证据后再更新判断。"
 
     def _user_profile_missing_fields(self, profile: UserProfile) -> list[str]:
