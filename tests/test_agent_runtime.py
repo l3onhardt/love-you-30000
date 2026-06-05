@@ -1749,6 +1749,94 @@ def test_runtime_target_creation_alias_followup_processes_pending_attachment(
     assert len(second_llm.prompts) == 1
 
 
+def test_runtime_target_creation_alias_followup_processes_pending_text_and_attachment(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    original_text = (
+        "这是新认识的女生，帮我建档。她是我同事，今天一起喝了咖啡，"
+        "我想先自然一点继续聊。"
+    )
+    local_path = tmp_path / "coffee-chat.jpg"
+    first_runtime, first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text=original_text)
+    first_runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="Coffee chat screenshot.",
+    )
+    pending = repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    )
+    assert pending is not None
+    assert pending.payload["original_text"] == original_text
+    assert pending.payload["pending_attachment"]["attachment_path"] == str(local_path)
+    second_runtime, second_llm = _runtime(
+        conn,
+        attachment_vision_overrides={
+            "source_kind": "chat_screenshot",
+            "summary": "A coffee chat screenshot with light rapport.",
+            "visible_text": ["She: coffee was nice today"],
+            "extracted_facts": ["She said coffee was nice today."],
+            "observations": ["The visible tone is light."],
+            "uncertainties": ["The screenshot is only partial."],
+        },
+        target_profile_overrides={
+            "summary": "They are coworkers who had coffee and light rapport.",
+            "identity": {"source": "coworker plus screenshot"},
+            "relationship_context": {
+                "how_met": "coworkers",
+                "channel": "offline",
+                "conversation_status": "had coffee and light chat",
+                "sensitive_context": "coworker context",
+            },
+            "interest_signals": ["said coffee was nice"],
+            "hesitation_signals": [],
+            "preferences": {"topics": ["coffee"]},
+            "boundaries_and_taboo": ["respect workplace boundaries"],
+            "match_assessment": {"desired_next_step": "keep chatting low pressure"},
+            "risk_summary": "Workplace context means the next step should stay respectful.",
+            "open_questions": [],
+            "relationship_stage": RelationshipStage.DISCOVERED.value,
+            "current_strategy": "Continue with one low-pressure coffee-related thread.",
+        },
+    )
+
+    response = second_runtime.handle_text(
+        telegram_user_id=123,
+        text="同事咖啡女生",
+    )
+
+    assert "已创建并切换到对象：同事咖啡女生" in response
+    assert "已把刚才那张图片作为这个对象的初始证据处理" in response
+    assert "已把你刚才这段作为这个对象的初始背景处理" in response
+    target = repo.find_target_by_alias("同事咖啡女生")
+    assert target is not None
+    assert repo.get_active_target(123) == target
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 2
+    assert [item.source_type for item in evidence] == [
+        "telegram_photo",
+        "target_profile_clarification",
+    ]
+    assert evidence[0].attachment_path == str(local_path)
+    assert evidence[1].raw_content == original_text
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="target_creation_clarification"
+        )
+        is None
+    )
+    assert first_llm.prompts == []
+    assert first_llm.attachment_vision_prompts == []
+    assert len(second_llm.attachment_vision_prompts) == 1
+    assert len(second_llm.target_profile_prompts) == 2
+    assert len(second_llm.prompts) == 1
+
+
 def test_runtime_attachment_saves_target_scoped_evidence_and_undoes(conn, tmp_path):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

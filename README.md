@@ -123,6 +123,8 @@ python -m date_agent --config config.yaml
   storage. If an active target exists, the attachment is recorded immediately as
   target-scoped evidence. If no target is active yet, the bot asks for an alias
   and then processes that pending image as the new target's first evidence.
+  If a natural new-target message and an image are both pending before the
+  alias, the bot processes both as the new target's initial context.
   Image attachments are passed through the configured vision model for
   grounded visible-text extraction.
 - When image vision succeeds, the extracted screenshot evidence can directly

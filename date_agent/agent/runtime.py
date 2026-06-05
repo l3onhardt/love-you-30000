@@ -438,6 +438,7 @@ class AgentRuntime:
         pending_attachment = self._pending_attachment_from_payload(
             pending_action.payload
         )
+        followup_sections: list[str] = []
         if pending_attachment is not None:
             attachment_response = self.handle_attachment(
                 telegram_user_id=telegram_user_id,
@@ -445,16 +446,18 @@ class AgentRuntime:
                 attachment_path=pending_attachment["attachment_path"],
                 caption=pending_attachment["caption"],
             )
-            if not original_text:
-                return (
-                    message
-                    + "\n\n"
-                    + "已把刚才那张图片作为这个对象的初始证据处理："
-                    + "\n"
-                    + attachment_response
+            followup_sections.append(
+                "\n".join(
+                    [
+                        "已把刚才那张图片作为这个对象的初始证据处理：",
+                        attachment_response,
+                    ]
                 )
+            )
 
         if not original_text:
+            if followup_sections:
+                return message + "\n\n" + "\n\n".join(followup_sections)
             if created:
                 message = (
                     message
@@ -468,6 +471,8 @@ class AgentRuntime:
             telegram_user_id
         )
         if pending_profile is None:
+            if followup_sections:
+                return message + "\n\n" + "\n\n".join(followup_sections)
             return message
 
         profile_response = self._handle_target_profile_clarification_followup(
@@ -475,13 +480,15 @@ class AgentRuntime:
             text=original_text,
             pending_action=pending_profile,
         )
-        return (
-            message
-            + "\n\n"
-            + "已把你刚才这段作为这个对象的初始背景处理："
-            + "\n"
-            + profile_response
+        followup_sections.append(
+            "\n".join(
+                [
+                    "已把你刚才这段作为这个对象的初始背景处理：",
+                    profile_response,
+                ]
+            )
         )
+        return message + "\n\n" + "\n\n".join(followup_sections)
 
     def _pending_attachment_from_payload(
         self,
