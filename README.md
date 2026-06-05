@@ -8,6 +8,34 @@ the configured model for grounded advice in a strict JSON output format.
 
 See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design notes.
 
+## 中文快速开始
+
+这个项目当前只做 Telegram 入口：一个本地运行、单用户白名单、SQLite
+持久记忆的关系辅助 agent。它不会自动替你给对方发消息，也不会鼓励伪装身份、
+财富、职业或经历；它的重点是保存证据、隔离每个对象的上下文，并基于你的真实
+画像给出可落地的回复、复盘和风险提醒。
+
+1. 用 BotFather 创建 Telegram bot，拿到 bot token。
+2. 复制 `config.example.yaml` 为 `config.yaml`。
+3. 在 `config.yaml` 里填入 `telegram.bot_token`，并把
+   `allowed_user_ids` 改成你自己的 Telegram user ID。v0.1 只允许一个操作者。
+4. 设置模型 API key，例如 PowerShell：
+
+```powershell
+$env:DATE_AGENT_API_KEY="你的-api-key"
+```
+
+5. 启动：
+
+```powershell
+python -m date_agent --config config.yaml
+```
+
+6. 在 Telegram 私聊 bot，按这个顺序试：
+   `/start`，`/me <用自然语言介绍你自己>`，`/new 小A`，然后补充这个对象的背景。
+   后续可以发截图、她的回复、约会准备、约会复盘、冲突修复，或者用
+   `/status`、`/profile`、`/timeline` 查看状态。
+
 ## What Works in v0.1
 
 - Telegram polling app for private chats.
@@ -174,7 +202,7 @@ python -m date_agent --config config.yaml
 I saw her on Douyin. We have not chatted yet. Her profile mentions coffee and weekend hiking, and I want a natural opening.
 ```
 
-6. Verify the bot replies with `Target context saved`, and that `/profile`
+6. Verify the bot replies with `对象背景已保存`, and that `/profile`
    now shows the structured target profile when extraction succeeds. If the
    baseline is still too thin, the bot should ask for specific missing details
    such as how you met, what has happened so far, interests, boundaries or
@@ -270,7 +298,8 @@ The app currently uses the real OpenAI-compatible client:
 
 - `llm.base_url` points at the provider endpoint.
 - `llm.model` is used for chat completions.
-- `llm.vision_model` is reserved for later screenshot support.
+- `llm.vision_model` is used for Telegram image/document screenshot extraction
+  when configured.
 
 ## v0.1 Limitations
 
