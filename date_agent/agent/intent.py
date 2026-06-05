@@ -200,6 +200,12 @@ def _looks_like_status_question(text: str) -> bool:
         "友谊区",
         "友情区",
         "friendzone",
+        "在试探我",
+        "是不是试探",
+        "在考验我",
+        "是不是考验",
+        "在测试我",
+        "是不是测试",
     ]
     return any(marker in text for marker in chinese_markers)
 

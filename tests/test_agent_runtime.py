@@ -4881,6 +4881,57 @@ def test_runtime_natural_friendzone_question_uses_read_only_status(conn):
     assert llm.prompts == []
 
 
+def test_runtime_natural_testing_question_uses_read_only_status(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She sometimes asks challenging questions, but intent is unclear.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=["keeps the conversation going"],
+            hesitation_signals=["asks ambiguous challenging questions"],
+            match_assessment={"fit": "uncertain"},
+            risk_summary="Do not frame ambiguous questions as tests without evidence.",
+        ),
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她是不是在试探我？",
+    )
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "关系状态：target-a" in response
+    assert "兴趣趋势：信号混合或持平（1 vs 1）" in response
+    assert "匹配雷达：混合" in response
+    assert "Do not frame ambiguous questions as tests without evidence." in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
 def test_runtime_timeline_requires_active_target(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
