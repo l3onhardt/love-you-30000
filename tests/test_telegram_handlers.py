@@ -134,17 +134,22 @@ class RecordingTelegramUpdateRepository:
         self.started_update_ids: list[int] = []
         self.processed_update_ids: list[int] = []
         self.failed_updates: list[tuple[int, str]] = []
+        self.update_statuses: dict[int, str] = {}
 
     def try_record_telegram_update(self, *, update_id: int, **_kwargs) -> bool:
-        if update_id in self.started_update_ids:
+        status = self.update_statuses.get(update_id)
+        if status in {"processing", "processed"}:
             return False
+        self.update_statuses[update_id] = "processing"
         self.started_update_ids.append(update_id)
         return True
 
     def mark_telegram_update_processed(self, update_id: int) -> None:
+        self.update_statuses[update_id] = "processed"
         self.processed_update_ids.append(update_id)
 
     def mark_telegram_update_failed(self, update_id: int, error_message: str) -> None:
+        self.update_statuses[update_id] = "failed"
         self.failed_updates.append((update_id, error_message))
 
 
@@ -178,6 +183,19 @@ class RaisingRuntime:
     def handle_text(self, *, telegram_user_id: int, text: str) -> str:
         self.calls.append((telegram_user_id, text))
         raise RuntimeError("runtime failed")
+
+
+class FailsOnceRuntime:
+    def __init__(self, response: str = "retry succeeded"):
+        self.response = response
+        self.calls: list[tuple[int, str]] = []
+        self.repo = RecordingTelegramUpdateRepository()
+
+    def handle_text(self, *, telegram_user_id: int, text: str) -> str:
+        self.calls.append((telegram_user_id, text))
+        if len(self.calls) == 1:
+            raise RuntimeError("runtime failed once")
+        return self.response
 
 
 @pytest.mark.asyncio
@@ -265,6 +283,25 @@ async def test_handle_text_runtime_failure_replies_with_fixed_message():
     assert runtime.calls == [(123, "hi")]
     assert update.message.replies == [PROCESSING_FAILED_MESSAGE]
     assert runtime.repo.failed_updates == [(1, "runtime failed")]
+
+
+@pytest.mark.asyncio
+async def test_handle_text_retries_failed_telegram_update():
+    runtime = FailsOnceRuntime("retry worked")
+    gateway = TelegramGateway(allowed_user_ids=[123])
+    failed_update = FakeUpdate(telegram_user_id=123, text="hi", update_id=66)
+    retry_update = FakeUpdate(telegram_user_id=123, text="hi", update_id=66)
+    context = FakeContext(runtime, gateway)
+
+    await handle_text(failed_update, context)
+    await handle_text(retry_update, context)
+
+    assert runtime.calls == [(123, "hi"), (123, "hi")]
+    assert failed_update.message.replies == [PROCESSING_FAILED_MESSAGE]
+    assert retry_update.message.replies == ["retry worked"]
+    assert runtime.repo.started_update_ids == [66, 66]
+    assert runtime.repo.failed_updates == [(66, "runtime failed once")]
+    assert runtime.repo.processed_update_ids == [66]
 
 
 @pytest.mark.asyncio
