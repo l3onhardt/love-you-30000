@@ -4273,14 +4273,45 @@ class AgentRuntime:
         source_kind = self._evidence_source_kind(evidence)
         if source_kind == "chat_screenshot":
             return True
+        if evidence.source_type == "chat_text":
+            return not self._is_no_reply_advice_request_text(
+                evidence.raw_content or evidence.caption or ""
+            )
         return evidence.source_type in {
-            "chat_text",
             "user_feedback",
             "date_review",
             "date_prepare",
             "conflict_repair",
             TARGET_PROFILE_CLARIFICATION_ACTION,
         }
+
+    def _is_no_reply_advice_request_text(self, text: str) -> bool:
+        if not text.strip():
+            return False
+        if not self._looks_like_reply_advice_request(text):
+            return False
+        if self._looks_like_target_reply_update(text):
+            return False
+
+        normalized = text.lower()
+        no_reply_markers = (
+            "还没回",
+            "还没有回",
+            "没有回",
+            "没回",
+            "没回复",
+            "未回复",
+            "不回",
+            "没理",
+            "hasn't replied",
+            "has not replied",
+            "not replied",
+            "no reply",
+            "no response",
+            "haven't heard from",
+            "have not heard from",
+        )
+        return any(marker in normalized for marker in no_reply_markers)
 
     def _is_direct_interaction_event(self, event: InteractionEvent) -> bool:
         return event.event_type in {

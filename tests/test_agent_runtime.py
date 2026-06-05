@@ -4705,6 +4705,54 @@ def test_runtime_status_prompts_post_review_followup_when_no_later_direct_chat(
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_status_does_not_treat_no_reply_advice_request_as_post_review_chat(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    review = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content="We had coffee, and I have not heard from her after it.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Coffee happened, but there is no post-date reply yet.",
+        evidence_ids=[review.id],
+    )
+    runtime, llm = _runtime(
+        conn,
+        facts=[
+            {
+                "text": "The user asked for advice after no post-date reply.",
+                "evidence_ref": "current_input",
+            }
+        ],
+        inferences=[
+            {
+                "claim": "There is not yet evidence of post-date continuity.",
+                "confidence": 0.7,
+                "evidence_refs": ["current_input"],
+            }
+        ],
+    )
+
+    runtime.handle_text(telegram_user_id=123, text="她约后还没回，我怎么回")
+    prompt_count = len(llm.prompts)
+    target_profile_prompt_count = len(llm.target_profile_prompts)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "约后延续：还没有看到复盘后的新直接互动证据" in response
+    assert "下一条优先补：见面后她有没有继续回应" in response
+    assert "复盘后已经有新的直接互动证据" not in response
+    assert len(llm.prompts) == prompt_count
+    assert len(llm.target_profile_prompts) == target_profile_prompt_count
+
+
 def test_runtime_status_warns_when_public_profile_evidence_lacks_direct_interaction(
     conn,
 ):
