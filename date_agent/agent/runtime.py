@@ -1017,6 +1017,7 @@ class AgentRuntime:
         profile = self.repo.get_target_profile(active_target.id)
         user_profile = self.repo.get_user_profile()
         evidence_items = self._recent_evidence(active_target.id)
+        advice_records = self.repo.list_recent_advice_for_target(active_target.id)
         signal_summary = self._investment_signal_summary(evidence_items)
         lines = [
             f"状态速览：{active_target.alias}",
@@ -1028,6 +1029,7 @@ class AgentRuntime:
         ]
         lines.extend(self._brief_target_profile_lines(active_target, profile))
         lines.extend(self._brief_user_profile_lines(user_profile))
+        lines.extend(self._status_feedback_loop_lines(advice_records))
         if active_target.current_strategy:
             lines.append("当前策略：" + active_target.current_strategy)
         lines.append("完整状态：/status")
