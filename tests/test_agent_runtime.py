@@ -3739,6 +3739,64 @@ def test_runtime_status_uses_chinese_empty_evidence_placeholders(conn):
     assert llm.prompts == []
 
 
+def test_runtime_status_shows_next_context_to_add_for_thin_online_target(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She has a public Douyin profile, but direct context is thin.",
+            relationship_context={
+                "how_met": "saw her public profile on Douyin",
+                "channel": "online",
+            },
+            interest_signals=[],
+            hesitation_signals=[],
+            preferences={},
+            boundaries_and_taboo=[],
+            match_assessment={},
+            risk_summary="Evidence is too thin for deep judgment.",
+            open_questions=[],
+            current_strategy=None,
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "关系状态：target-a" in response
+    assert "下一条建议补充" in response
+    assert "优先一条消息补清楚" in response
+    assert "线上主页补充" in response
+    assert "是否已经私聊过" in response
+    assert "公开资料不要当成亲密信号" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_status_prompts_feedback_when_latest_advice_has_no_outcome(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
