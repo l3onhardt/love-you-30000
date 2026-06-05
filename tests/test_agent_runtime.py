@@ -4277,6 +4277,45 @@ def test_runtime_status_shows_next_context_to_add_for_thin_online_target(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_status_shows_offline_scene_context_for_real_life_target(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They are coworkers with light but early rapport.",
+            relationship_context={
+                "how_met": "coworkers",
+                "channel": "offline",
+                "conversation_status": "they greet each other at work",
+                "sensitive_context": "coworker context",
+            },
+            preferences={"topics": ["coffee"]},
+            interest_signals=["she smiles and keeps small talk going"],
+            hesitation_signals=[],
+            boundaries_and_taboo=["avoid workplace pressure"],
+            match_assessment={"desired_next_step": "keep it natural at work"},
+            risk_summary="Workplace politeness can look warmer than it is.",
+            current_strategy="Keep shared-circle pressure low.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "下一条建议补充" not in response
+    assert "线下场景提醒" in response
+    assert "现实认识对象要把礼貌、共同圈子压力和真实好感分开看" in response
+    assert "见过几次/每次场景" in response
+    assert "是否单独互动" in response
+    assert "她有没有主动找你" in response
+    assert "不要在工作或共同圈子里施压" in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_status_warns_when_public_profile_evidence_lacks_direct_interaction(
     conn,
 ):

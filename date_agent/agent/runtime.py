@@ -835,6 +835,10 @@ class AgentRuntime:
         if evidence_weight_lines:
             lines.extend(["", "证据权重提醒"])
             self._append_list(lines, evidence_weight_lines)
+        offline_scene_lines = self._status_offline_scene_context_lines(profile)
+        if offline_scene_lines:
+            lines.extend(["", "线下场景提醒"])
+            self._append_list(lines, offline_scene_lines)
         lines.extend(["", "判断依据"])
         self._append_list(
             lines,
@@ -2290,19 +2294,7 @@ class AgentRuntime:
             for value in relationship_context.values()
             if value is not None
         )
-        offline_markers = (
-            "offline",
-            "coworker",
-            "coworkers",
-            "colleague",
-            "shared circle",
-            "workplace",
-            "同事",
-            "线下",
-            "共同圈子",
-            "现实",
-        )
-        if not any(marker in context_text for marker in offline_markers):
+        if not self._is_offline_relationship_context(relationship_context):
             online_markers = (
                 "online",
                 "public profile",
@@ -3964,6 +3956,97 @@ class AgentRuntime:
             "不要把主页、视频或评论区回复当成她对你的兴趣；它们只适合用来找低压力开场和避雷。",
             "下一步优先补一条她对你本人怎么回应、多久回、有没有主动延续。",
         ]
+
+    def _status_offline_scene_context_lines(
+        self,
+        profile: TargetProfile,
+    ) -> list[str]:
+        relationship_context = self._coerce_mapping(profile.relationship_context)
+        if not self._is_offline_relationship_context(relationship_context):
+            return []
+        if self._has_offline_scene_detail_baseline(relationship_context):
+            return []
+        return [
+            "现实认识对象要把礼貌、共同圈子压力和真实好感分开看。",
+            "下一条优先补：见过几次/每次场景、是否单独互动、她有没有主动找你。",
+            "不要在工作或共同圈子里施压；先保护自然相处和边界。",
+        ]
+
+    def _is_offline_relationship_context(
+        self,
+        relationship_context: dict[str, object],
+    ) -> bool:
+        context_text = " ".join(
+            str(value).lower()
+            for value in relationship_context.values()
+            if value is not None
+        )
+        offline_markers = (
+            "offline",
+            "coworker",
+            "coworkers",
+            "colleague",
+            "classmate",
+            "shared circle",
+            "workplace",
+            "同事",
+            "同学",
+            "线下",
+            "共同圈子",
+            "现实",
+        )
+        return any(marker in context_text for marker in offline_markers)
+
+    def _has_offline_scene_detail_baseline(
+        self,
+        relationship_context: dict[str, object],
+    ) -> bool:
+        meeting_keys = (
+            "meeting_count",
+            "meeting_frequency",
+            "seen_count",
+            "times_met",
+            "last_meeting",
+            "offline_interaction",
+            "interaction_history",
+            "what_happened_so_far",
+        )
+        solo_keys = (
+            "solo_interaction",
+            "private_interaction",
+            "alone_time",
+            "one_on_one",
+        )
+        initiative_keys = (
+            "her_initiative",
+            "offline_initiative",
+            "initiative",
+            "active_degree",
+        )
+        return (
+            self._has_any_relationship_context_key(
+                relationship_context,
+                meeting_keys,
+            )
+            and self._has_any_relationship_context_key(
+                relationship_context,
+                solo_keys,
+            )
+            and self._has_any_relationship_context_key(
+                relationship_context,
+                initiative_keys,
+            )
+        )
+
+    def _has_any_relationship_context_key(
+        self,
+        relationship_context: dict[str, object],
+        keys: tuple[str, ...],
+    ) -> bool:
+        return any(
+            self._has_meaningful_value(relationship_context.get(key))
+            for key in keys
+        )
 
     def _is_public_profile_evidence(self, evidence: EvidenceItem) -> bool:
         source_kind = self._evidence_source_kind(evidence)
