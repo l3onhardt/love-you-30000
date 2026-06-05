@@ -5211,8 +5211,11 @@ class AgentRuntime:
         return [f"{label}：{count} 条" for label, count in categories if count > 0]
 
     def _evidence_type_summary(self, target_id: str) -> str | None:
-        return self._join_evidence_type_lines(
-            self.repo.list_evidence_for_target(target_id)
+        return self._join_evidence_context_lines(
+            evidence_items=self.repo.list_evidence_for_target(target_id),
+            interaction_events=self.repo.list_recent_interaction_events_for_target(
+                target_id
+            ),
         )
 
     def _evidence_type_summary_with_current_chat_text(
@@ -5226,7 +5229,12 @@ class AgentRuntime:
             self._is_user_side_context_text(text)
             or self._looks_like_target_reply_update(text)
         ):
-            return self._join_evidence_type_lines(evidence_items)
+            return self._join_evidence_context_lines(
+                evidence_items=evidence_items,
+                interaction_events=self.repo.list_recent_interaction_events_for_target(
+                    target_id
+                ),
+            )
 
         current_input = EvidenceItem(
             id=0,
@@ -5237,7 +5245,12 @@ class AgentRuntime:
             caption=None,
             extracted_facts={},
         )
-        return self._join_evidence_type_lines([*evidence_items, current_input])
+        return self._join_evidence_context_lines(
+            evidence_items=[*evidence_items, current_input],
+            interaction_events=self.repo.list_recent_interaction_events_for_target(
+                target_id
+            ),
+        )
 
     def _evidence_type_summary_with_current_attachment(
         self,
@@ -5258,8 +5271,14 @@ class AgentRuntime:
             caption=caption,
             extracted_facts=self._attachment_vision_facts(vision_output),
         )
-        return self._join_evidence_type_lines(
-            [*self.repo.list_evidence_for_target(target_id), current_input]
+        return self._join_evidence_context_lines(
+            evidence_items=[
+                *self.repo.list_evidence_for_target(target_id),
+                current_input,
+            ],
+            interaction_events=self.repo.list_recent_interaction_events_for_target(
+                target_id
+            ),
         )
 
     def _evidence_type_summary_with_current_attachment_caption(
@@ -5283,8 +5302,14 @@ class AgentRuntime:
                 caption=caption,
             ),
         )
-        return self._join_evidence_type_lines(
-            [*self.repo.list_evidence_for_target(target_id), current_input]
+        return self._join_evidence_context_lines(
+            evidence_items=[
+                *self.repo.list_evidence_for_target(target_id),
+                current_input,
+            ],
+            interaction_events=self.repo.list_recent_interaction_events_for_target(
+                target_id
+            ),
         )
 
     def _evidence_type_summary_with_current_video_caption_followup(
@@ -5310,15 +5335,33 @@ class AgentRuntime:
                 pending_action=pending_action,
             ),
         )
-        return self._join_evidence_type_lines(
-            [*self.repo.list_evidence_for_target(target_id), current_input]
+        return self._join_evidence_context_lines(
+            evidence_items=[
+                *self.repo.list_evidence_for_target(target_id),
+                current_input,
+            ],
+            interaction_events=self.repo.list_recent_interaction_events_for_target(
+                target_id
+            ),
         )
 
-    def _join_evidence_type_lines(
+    def _join_evidence_context_lines(
         self,
+        *,
         evidence_items: list[EvidenceItem],
+        interaction_events: list[InteractionEvent],
     ) -> str | None:
         lines = self._status_evidence_type_lines(evidence_items)
+        evidence_weight_lines = self._status_evidence_weight_lines(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        )
+        if evidence_weight_lines:
+            if lines:
+                lines.append("证据权重提醒")
+            else:
+                lines = ["证据权重提醒"]
+            lines.extend(evidence_weight_lines)
         if not lines:
             return None
         return "\n".join(lines)

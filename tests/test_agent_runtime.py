@@ -9588,6 +9588,56 @@ def test_runtime_advice_prompt_includes_public_profile_evidence_type_layer(conn)
     assert "No evidence type summary yet." not in prompt
 
 
+def test_runtime_advice_prompt_includes_public_evidence_weight_reminder(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    social_profile = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (social_profile): coffee and travel.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=social_profile.id,
+        target_id=target.id,
+        raw_content=social_profile.raw_content or "",
+        extracted_facts={
+            "source_kind": "social_profile",
+            "extracted_facts": ["Her profile mentions coffee and travel."],
+        },
+        agent_observations=[],
+    )
+    comment_thread = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (comment_thread): relaxed chat.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=comment_thread.id,
+        target_id=target.id,
+        raw_content=comment_thread.raw_content or "",
+        extracted_facts={
+            "source_kind": "comment_thread",
+            "extracted_facts": ["She told someone else she likes relaxed chat."],
+        },
+        agent_observations=[],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她主页喜欢咖啡，我还没和她私聊，怎么开场？",
+    )
+
+    prompt = llm.prompts[0]
+    assert "Evidence Type Layer" in prompt
+    assert "证据权重提醒" in prompt
+    assert "公开资料线索较多，但直接互动证据还少" in prompt
+    assert "不要把主页、视频或评论区回复当成她对你的兴趣" in prompt
+    assert "下一步优先补一条她对你本人怎么回应" in prompt
+
+
 def test_runtime_advice_prompt_includes_evidence_source_taxonomy(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
