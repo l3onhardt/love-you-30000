@@ -702,6 +702,82 @@ def test_runtime_deep_read_prioritizes_recent_feedback_pressure_risk(conn):
     assert llm.feedback_prompts == []
 
 
+def test_runtime_deep_read_prioritizes_recent_feedback_defensive_risk(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, live in Shenzhen, and want a serious relationship.",
+        structured_profile=user_profile_payload(
+            personality_patterns=["over-explains when anxious"],
+            weaknesses=["over-explains"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They are trying to repair a small misunderstanding.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            relationship_context={
+                "how_met": "offline colleague",
+                "current_status": "warm but recovering from a tense exchange",
+            },
+            interest_signals=["she still replied after the misunderstanding"],
+            hesitation_signals=["she said the tone felt sharp"],
+            boundaries_and_taboo=["avoid arguments and feeling attacked"],
+            match_assessment={
+                "fit": "promising but needs calmer repair",
+                "desired_next_step": "acknowledge and lower tension",
+            },
+            current_strategy="Repair lightly without debating who was right.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She said my tone felt sharp.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Acknowledge her feeling without litigating details.",
+        draft_natural="I get why that came across sharp. I did not mean it that way.",
+    )
+    feedback_runtime, _feedback_llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": (
+                "The user got defensive and argued the details, so she felt attacked."
+            ),
+            "target_interest_delta": "decreased",
+            "voice_notes": ["Recent feedback shows defensive arguing risk."],
+            "user_voice_sample": "I got defensive and argued, and she felt attacked.",
+        },
+    )
+    feedback_runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I got defensive and argued, and she felt attacked.",
+    )
+    report_runtime, llm = _runtime(conn)
+
+    response = report_runtime.handle_text(
+        telegram_user_id=123,
+        text="她适不适合长期发展？",
+    )
+
+    assert "自我克制提醒：这段关系里你最该控制的是 防御性反驳" in response
+    assert (
+        "近期反馈提示：你刚在这个对象上出现过防御性反驳/让对方感到被攻击的风险"
+        in response
+    )
+    assert "because your recent feedback risk is 防御性反驳" in response
+    assert "自我克制提醒：这段关系里你最该控制的是 over-explains" not in response
+    assert llm.prompts == []
+    assert llm.feedback_prompts == []
+
+
 def test_runtime_updates_structured_target_profile_for_active_target(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

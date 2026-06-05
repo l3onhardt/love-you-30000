@@ -337,8 +337,9 @@ The app currently uses the real OpenAI-compatible client:
 - Deep-context self-control reminders include a Telegram-facing Chinese line
   plus a stable English marker for tests and debugging.
 - Recent target-scoped feedback can override the static self-control reminder
-  when it contains explicit over-explaining or push-too-fast pressure signals,
-  so repeated user-side mistakes are surfaced earlier in later deep reads.
+  when it contains explicit over-explaining, push-too-fast pressure, or defensive
+  arguing signals, so repeated user-side mistakes are surfaced earlier in later
+  deep reads.
 - Draft-style validation is a small deterministic guardrail for obvious
   AI-template or pickup-script phrasing. It is not a nuanced style scorer and
   may need more user-specific feedback data before it can judge subtle voice fit.

@@ -56,6 +56,59 @@ USER_PROFILE_GAP_PROMPTS = {
     "constraints": "time, money, lifestyle, distance, or energy limits",
     "boundaries": "lines we should not cross or fake",
 }
+RECENT_FEEDBACK_SELF_CONTROL_RISKS = (
+    (
+        "解释太多",
+        "近期反馈提示：你刚在这个对象上出现过解释太多/过度解释的风险。",
+        (
+            "解释太多",
+            "解释过多",
+            "过度解释",
+            "话太多",
+            "说太多",
+            "over-explain",
+            "overexplained",
+            "explained too much",
+        ),
+    ),
+    (
+        "推进太快",
+        "近期反馈提示：你刚在这个对象上出现过推进太快/给压力的风险。",
+        (
+            "推进太快",
+            "推太快",
+            "太急",
+            "急着推进",
+            "给压力",
+            "有压力",
+            "pushed too fast",
+            "push too fast",
+            "too fast",
+            "felt pressured",
+            "pressure risk",
+        ),
+    ),
+    (
+        "防御性反驳",
+        "近期反馈提示：你刚在这个对象上出现过防御性反驳/让对方感到被攻击的风险。",
+        (
+            "防御性反驳",
+            "防御性",
+            "反驳",
+            "争辩",
+            "抬杠",
+            "语气很冲",
+            "被攻击",
+            "argued",
+            "arguing",
+            "got defensive",
+            "defensive arguing",
+            "felt attacked",
+            "tone felt sharp",
+            "sounded sharp",
+        ),
+    ),
+)
 DEEP_CONTEXT_REQUEST_MARKERS = [
     "长期发展",
     "长期关系",
@@ -2051,43 +2104,16 @@ class AgentRuntime:
             if event.event_type != "user_feedback":
                 continue
             normalized = event.summary.lower()
-            if any(
-                marker in normalized
-                for marker in (
-                    "解释太多",
-                    "解释过多",
-                    "过度解释",
-                    "话太多",
-                    "说太多",
-                    "over-explain",
-                    "overexplained",
-                    "explained too much",
-                )
-            ):
-                return "解释太多"
-            if any(
-                marker in normalized
-                for marker in (
-                    "推进太快",
-                    "推太快",
-                    "太急",
-                    "急着推进",
-                    "给压力",
-                    "有压力",
-                    "pushed too fast",
-                    "push too fast",
-                    "too fast",
-                    "felt pressured",
-                    "pressure risk",
-                )
-            ):
-                return "推进太快"
+            for risk, _note, markers in RECENT_FEEDBACK_SELF_CONTROL_RISKS:
+                if any(marker in normalized for marker in markers):
+                    return risk
         return None
 
     def _recent_feedback_risk_note(self, risk: str) -> str:
-        if risk == "推进太快":
-            return "近期反馈提示：你刚在这个对象上出现过推进太快/给压力的风险。"
-        return "近期反馈提示：你刚在这个对象上出现过解释太多/过度解释的风险。"
+        for known_risk, note, _markers in RECENT_FEEDBACK_SELF_CONTROL_RISKS:
+            if risk == known_risk:
+                return note
+        return f"近期反馈提示：你刚在这个对象上出现过{risk}的风险。"
 
     def _deep_report_next_observation(self, profile: TargetProfile) -> str:
         open_questions = [
