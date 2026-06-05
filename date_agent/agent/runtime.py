@@ -4144,6 +4144,9 @@ class AgentRuntime:
             1
             for evidence in direct_evidence
             if self._has_initiative_signal(self._evidence_signal_text(evidence))
+            and not self._has_resource_request_signal(
+                self._evidence_signal_text(evidence)
+            )
         )
         alternative_count = sum(
             1
@@ -4155,13 +4158,29 @@ class AgentRuntime:
             for evidence in direct_evidence
             if self._has_no_reply_signal(self._evidence_signal_text(evidence))
         )
-        if initiative_count == 0 and alternative_count == 0 and no_reply_count == 0:
+        resource_count = sum(
+            1
+            for evidence in direct_evidence
+            if self._has_resource_request_signal(self._evidence_signal_text(evidence))
+        )
+        if (
+            initiative_count == 0
+            and alternative_count == 0
+            and no_reply_count == 0
+            and resource_count == 0
+        ):
             return []
 
         lines = [
             f"主动延续：{initiative_count} 条",
             f"替代方案/具体时间：{alternative_count} 条",
         ]
+        if resource_count:
+            lines.append(f"资源/帮忙请求：{resource_count} 条")
+            lines.append(
+                "这不是亲密或投入证据；先看她是否也投入时间、回应和具体安排。"
+            )
+            lines.append("不要用钱、礼物或帮忙去换关系推进。")
         if no_reply_count:
             lines.append(f"回复降温/未回：{no_reply_count} 条")
             lines.append(
@@ -4208,6 +4227,27 @@ class AgentRuntime:
             "alternative",
             "suggested another",
             "proposed another",
+        )
+        return any(marker in text for marker in markers)
+
+    def _has_resource_request_signal(self, text: str) -> bool:
+        markers = (
+            "缺钱",
+            "借钱",
+            "转我",
+            "转她",
+            "转账",
+            "红包",
+            "礼物",
+            "代付",
+            "帮我付",
+            "请客",
+            "money",
+            "borrow money",
+            "transfer",
+            "gift",
+            "pay for",
+            "help me pay",
         )
         return any(marker in text for marker in markers)
 

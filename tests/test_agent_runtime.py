@@ -6177,6 +6177,38 @@ def test_runtime_status_shows_no_reply_as_cooling_investment_signal(conn):
     assert llm.prompts == []
 
 
+def test_runtime_status_shows_resource_request_as_one_sided_signal(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="The chat includes a concrete request for money.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=[],
+            hesitation_signals=["asks for money before reciprocal context is clear"],
+            current_strategy="Keep boundaries clear and do not solve with money.",
+        ),
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她说最近缺钱，问我能不能先转她 500，还没有回应我的邀约。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "投入信号层" in response
+    assert "资源/帮忙请求：1 条" in response
+    assert "主动延续：1 条" not in response
+    assert "这不是亲密或投入证据；先看她是否也投入时间、回应和具体安排" in response
+    assert "不要用钱、礼物或帮忙去换关系推进" in response
+    assert llm.prompts == []
+
+
 def test_runtime_natural_investment_question_uses_read_only_status(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -7403,6 +7435,28 @@ def test_runtime_advice_prompt_includes_direct_chat_investment_signal_layer(conn
     assert "主动延续：1 条" in prompt
     assert "替代方案/具体时间：1 条" in prompt
     assert "这些是真实互动信号，权重大于公开资料和主观猜测" in prompt
+
+
+def test_runtime_advice_prompt_includes_resource_request_investment_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她说最近缺钱，问我能不能先转她 500，还没有回应我的邀约。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(telegram_user_id=123, text="我该怎么处理这个？")
+
+    prompt = llm.prompts[0]
+    assert "Relationship State Layer" in prompt
+    assert "投入信号层" in prompt
+    assert "资源/帮忙请求：1 条" in prompt
+    assert "主动延续：1 条" not in prompt
+    assert "不要用钱、礼物或帮忙去换关系推进" in prompt
 
 
 def test_runtime_advice_prompt_includes_user_side_evidence_type_layer(conn):
