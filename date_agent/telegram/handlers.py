@@ -43,16 +43,23 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     except PermissionError:
         return
 
+    recorded_update = False
     try:
+        recorded_update = _try_record_telegram_update(runtime, normalized_update)
+        if not recorded_update:
+            return
         response = runtime.handle_text(
             telegram_user_id=update.effective_user.id,
             text=update.message.text,
         )
-    except Exception:
+    except Exception as exc:
+        if recorded_update:
+            _mark_telegram_update_failed(runtime, update.update_id, exc)
         logger.exception("Failed to handle Telegram text update")
         await update.message.reply_text(PROCESSING_FAILED_MESSAGE)
         return
 
+    _mark_telegram_update_processed(runtime, update.update_id)
     await update.message.reply_text(response[:4000])
 
 
@@ -91,7 +98,11 @@ async def handle_attachment(
     except PermissionError:
         return
 
+    recorded_update = False
     try:
+        recorded_update = _try_record_telegram_update(runtime, normalized_update)
+        if not recorded_update:
+            return
         data_dir = context.application.bot_data["data_dir"]
         local_path = attachment_path(
             data_dir,
@@ -106,12 +117,51 @@ async def handle_attachment(
             attachment_path=str(local_path),
             caption=update.message.caption,
         )
-    except Exception:
+    except Exception as exc:
+        if recorded_update:
+            _mark_telegram_update_failed(runtime, update.update_id, exc)
         logger.exception("Failed to handle Telegram attachment update")
         await update.message.reply_text(PROCESSING_FAILED_MESSAGE)
         return
 
+    _mark_telegram_update_processed(runtime, update.update_id)
     await update.message.reply_text(response[:4000])
+
+
+def _try_record_telegram_update(
+    runtime: AgentRuntime,
+    update: NormalizedUpdate,
+) -> bool:
+    repo = getattr(runtime, "repo", None)
+    if repo is None:
+        return True
+    return repo.try_record_telegram_update(
+        update_id=update.update_id,
+        telegram_user_id=update.telegram_user_id,
+        chat_id=update.chat_id,
+        message_id=update.message_id,
+        message_type=update.message_type,
+        raw_update=update.model_dump(mode="json", exclude_none=True),
+    )
+
+
+def _mark_telegram_update_processed(
+    runtime: AgentRuntime,
+    update_id: int,
+) -> None:
+    repo = getattr(runtime, "repo", None)
+    if repo is not None:
+        repo.mark_telegram_update_processed(update_id)
+
+
+def _mark_telegram_update_failed(
+    runtime: AgentRuntime,
+    update_id: int,
+    exc: Exception,
+) -> None:
+    repo = getattr(runtime, "repo", None)
+    if repo is not None:
+        repo.mark_telegram_update_failed(update_id, str(exc))
 
 
 def _attachment_from_message(message) -> dict[str, str] | None:

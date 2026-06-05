@@ -129,10 +129,30 @@ class FakeContext:
         self.bot = bot
 
 
+class RecordingTelegramUpdateRepository:
+    def __init__(self):
+        self.started_update_ids: list[int] = []
+        self.processed_update_ids: list[int] = []
+        self.failed_updates: list[tuple[int, str]] = []
+
+    def try_record_telegram_update(self, *, update_id: int, **_kwargs) -> bool:
+        if update_id in self.started_update_ids:
+            return False
+        self.started_update_ids.append(update_id)
+        return True
+
+    def mark_telegram_update_processed(self, update_id: int) -> None:
+        self.processed_update_ids.append(update_id)
+
+    def mark_telegram_update_failed(self, update_id: int, error_message: str) -> None:
+        self.failed_updates.append((update_id, error_message))
+
+
 class RecordingRuntime:
     def __init__(self, response: str = "runtime response"):
         self.response = response
         self.calls: list[tuple[int, str]] = []
+        self.repo = RecordingTelegramUpdateRepository()
 
     def handle_text(self, *, telegram_user_id: int, text: str) -> str:
         self.calls.append((telegram_user_id, text))
@@ -143,6 +163,7 @@ class RecordingAttachmentRuntime:
     def __init__(self, response: str = "attachment response"):
         self.response = response
         self.calls: list[dict[str, object]] = []
+        self.repo = RecordingTelegramUpdateRepository()
 
     def handle_attachment(self, **kwargs) -> str:
         self.calls.append(kwargs)
@@ -152,6 +173,7 @@ class RecordingAttachmentRuntime:
 class RaisingRuntime:
     def __init__(self):
         self.calls: list[tuple[int, str]] = []
+        self.repo = RecordingTelegramUpdateRepository()
 
     def handle_text(self, *, telegram_user_id: int, text: str) -> str:
         self.calls.append((telegram_user_id, text))
@@ -169,6 +191,25 @@ async def test_handle_text_authorizes_user_and_replies_with_runtime_response():
 
     assert runtime.calls == [(123, "hi")]
     assert update.message.replies == ["hello from runtime"]
+    assert runtime.repo.processed_update_ids == [1]
+
+
+@pytest.mark.asyncio
+async def test_handle_text_skips_duplicate_telegram_update_without_runtime_call():
+    runtime = RecordingRuntime("hello from runtime")
+    gateway = TelegramGateway(allowed_user_ids=[123])
+    first_update = FakeUpdate(telegram_user_id=123, text="hi", update_id=44)
+    duplicate_update = FakeUpdate(telegram_user_id=123, text="hi", update_id=44)
+    context = FakeContext(runtime, gateway)
+
+    await handle_text(first_update, context)
+    await handle_text(duplicate_update, context)
+
+    assert runtime.calls == [(123, "hi")]
+    assert first_update.message.replies == ["hello from runtime"]
+    assert duplicate_update.message.replies == []
+    assert runtime.repo.started_update_ids == [44]
+    assert runtime.repo.processed_update_ids == [44]
 
 
 @pytest.mark.asyncio
@@ -208,6 +249,7 @@ async def test_handle_text_runtime_failure_replies_with_fixed_message():
 
     assert runtime.calls == [(123, "hi")]
     assert update.message.replies == [PROCESSING_FAILED_MESSAGE]
+    assert runtime.repo.failed_updates == [(1, "runtime failed")]
 
 
 @pytest.mark.asyncio
@@ -247,6 +289,42 @@ async def test_handle_attachment_downloads_photo_and_calls_runtime(tmp_path):
         }
     ]
     assert update.message.replies == ["saved"]
+
+
+@pytest.mark.asyncio
+async def test_handle_attachment_skips_duplicate_telegram_update_without_download(
+    tmp_path,
+):
+    runtime = RecordingAttachmentRuntime("saved")
+    gateway = TelegramGateway(allowed_user_ids=[123])
+    telegram_file = FakeTelegramFile()
+    bot = FakeBot(telegram_file)
+    photo = FakePhoto(file_id="big-file", file_unique_id="bigUnique")
+    first_update = FakeUpdate(
+        telegram_user_id=123,
+        text=None,
+        update_id=55,
+        photo=[photo],
+        caption="Chat screenshot.",
+    )
+    duplicate_update = FakeUpdate(
+        telegram_user_id=123,
+        text=None,
+        update_id=55,
+        photo=[photo],
+        caption="Chat screenshot.",
+    )
+    context = FakeContext(runtime, gateway, data_dir=tmp_path, bot=bot)
+
+    await handle_attachment(first_update, context)
+    await handle_attachment(duplicate_update, context)
+
+    assert bot.file_ids == ["big-file"]
+    assert len(runtime.calls) == 1
+    assert first_update.message.replies == ["saved"]
+    assert duplicate_update.message.replies == []
+    assert runtime.repo.started_update_ids == [55]
+    assert runtime.repo.processed_update_ids == [55]
 
 
 @pytest.mark.asyncio

@@ -598,6 +598,78 @@ def test_upsert_telegram_user_preserves_created_at_and_updates_allowed(conn, mon
     assert dict(row) == {"allowed": 1, "created_at": 10.0, "updated_at": 25.0}
 
 
+def test_try_record_telegram_update_records_once_and_can_mark_processed(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+
+    first = repo.try_record_telegram_update(
+        update_id=77,
+        telegram_user_id=123,
+        chat_id=456,
+        message_id=789,
+        message_type="text",
+        raw_update={"text": "hi"},
+    )
+    second = repo.try_record_telegram_update(
+        update_id=77,
+        telegram_user_id=123,
+        chat_id=456,
+        message_id=789,
+        message_type="text",
+        raw_update={"text": "hi again"},
+    )
+    repo.mark_telegram_update_processed(77)
+
+    row = conn.execute(
+        """
+        SELECT telegram_user_id, chat_id, message_id, message_type,
+               raw_update_json, processing_status, processed_at
+        FROM telegram_updates
+        WHERE update_id = 77
+        """
+    ).fetchone()
+    assert first is True
+    assert second is False
+    assert row["telegram_user_id"] == 123
+    assert row["chat_id"] == 456
+    assert row["message_id"] == 789
+    assert row["message_type"] == "text"
+    assert json.loads(row["raw_update_json"]) == {"text": "hi"}
+    assert row["processing_status"] == "processed"
+    assert row["processed_at"] is not None
+
+
+def test_try_record_telegram_update_creates_authorized_user_row(conn):
+    repo = Repository(conn)
+
+    recorded = repo.try_record_telegram_update(
+        update_id=88,
+        telegram_user_id=123,
+        chat_id=456,
+        message_id=789,
+        message_type="text",
+        raw_update={"text": "/start"},
+    )
+
+    user_row = conn.execute(
+        """
+        SELECT allowed
+        FROM telegram_users
+        WHERE telegram_user_id = 123
+        """
+    ).fetchone()
+    update_row = conn.execute(
+        """
+        SELECT telegram_user_id
+        FROM telegram_updates
+        WHERE update_id = 88
+        """
+    ).fetchone()
+    assert recorded is True
+    assert user_row["allowed"] == 1
+    assert update_row["telegram_user_id"] == 123
+
+
 def test_set_active_target_can_clear_active_target(conn):
     repo = Repository(conn)
     user_id = 123

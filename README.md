@@ -42,6 +42,9 @@ python -m date_agent --config config.yaml
 - Telegram polling app for private chats.
 - Single-operator whitelist through `allowed_user_ids`; configure one Telegram
   user ID for v0.1.
+- Telegram updates are recorded in SQLite before runtime processing; repeated
+  update IDs are skipped so Telegram retries do not duplicate evidence, advice,
+  or attachment downloads.
 - Local SQLite database and local evidence storage schema.
 - `/new <alias>` to create and activate a target. New targets open a
   `target_profile_clarification` pending action so the first follow-up can save

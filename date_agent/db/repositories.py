@@ -105,6 +105,92 @@ class Repository:
         )
         self.conn.commit()
 
+    def try_record_telegram_update(
+        self,
+        *,
+        update_id: int,
+        telegram_user_id: int,
+        chat_id: int,
+        message_id: int,
+        message_type: str,
+        raw_update: dict[str, object],
+    ) -> bool:
+        now = time.time()
+        try:
+            self.conn.execute(
+                """
+                INSERT INTO telegram_users(
+                  telegram_user_id,
+                  allowed,
+                  created_at,
+                  updated_at
+                )
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(telegram_user_id) DO UPDATE SET
+                  allowed = excluded.allowed,
+                  updated_at = excluded.updated_at
+                """,
+                (telegram_user_id, 1, now, now),
+            )
+            cur = self.conn.execute(
+                """
+                INSERT OR IGNORE INTO telegram_updates(
+                  update_id,
+                  telegram_user_id,
+                  chat_id,
+                  message_id,
+                  message_type,
+                  raw_update_json,
+                  processing_status,
+                  received_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    update_id,
+                    telegram_user_id,
+                    chat_id,
+                    message_id,
+                    message_type,
+                    json.dumps(raw_update, ensure_ascii=False, sort_keys=True),
+                    "processing",
+                    now,
+                ),
+            )
+            self.conn.commit()
+        except sqlite3.Error:
+            self.conn.rollback()
+            raise
+        return cur.rowcount == 1
+
+    def mark_telegram_update_processed(self, update_id: int) -> None:
+        now = time.time()
+        self.conn.execute(
+            """
+            UPDATE telegram_updates
+            SET processing_status = ?, processed_at = ?, error_message = NULL
+            WHERE update_id = ?
+            """,
+            ("processed", now, update_id),
+        )
+        self.conn.commit()
+
+    def mark_telegram_update_failed(
+        self,
+        update_id: int,
+        error_message: str,
+    ) -> None:
+        now = time.time()
+        self.conn.execute(
+            """
+            UPDATE telegram_updates
+            SET processing_status = ?, processed_at = ?, error_message = ?
+            WHERE update_id = ?
+            """,
+            ("failed", now, error_message[:1000], update_id),
+        )
+        self.conn.commit()
+
     def create_target(self, alias: str, source: str | None = None) -> Target:
         target_id = str(uuid.uuid4())
         now = time.time()
