@@ -1172,6 +1172,37 @@ def test_runtime_updates_structured_target_profile_for_active_target(conn):
     assert "target-a" in llm.target_profile_prompts[0]
 
 
+def test_runtime_target_profile_prompt_includes_public_evidence_type_layer(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    social_profile = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (social_profile): coffee and travel.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=social_profile.id,
+        target_id=target.id,
+        raw_content=social_profile.raw_content or "",
+        extracted_facts={
+            "source_kind": "social_profile",
+            "extracted_facts": ["Her profile mentions coffee and travel."],
+        },
+        agent_observations=[],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn, target_profile_overrides={})
+
+    runtime.handle_text(telegram_user_id=123, text="She replied haha.")
+
+    prompt = llm.target_profile_prompts[0]
+    assert "Evidence Type Layer" in prompt
+    assert "Use <evidence_type_summary> as context for evidence weight." in prompt
+    assert "公开资料线索：1 条" in prompt
+    assert "公开资料只适合找话题和避雷，不能替代她对你的实际投入" in prompt
+
+
 def test_runtime_target_profile_extraction_failure_keeps_advice_memory(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

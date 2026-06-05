@@ -4881,6 +4881,7 @@ Rules:
 - Active target alias: {target.alias}
 - Task: {task}
 - Use only <timeline> and <current_evidence ref="current_input">.
+- Use <evidence_type_summary> as context for evidence weight.
 - Pending clarification details are focus notes, not evidence.
 - Do not infer private facts, diagnosis, wealth, or intentions beyond evidence.
 - Keep uncertain claims cautious.
@@ -4908,6 +4909,11 @@ Existing target profile:
 {self._target_profile_prompt_snapshot(current_profile)}
 
 {pending_context}
+
+Evidence Type Layer:
+<evidence_type_summary>
+{self._evidence_type_summary(target.id) or "No evidence type summary yet."}
+</evidence_type_summary>
 
 <timeline>
 {timeline}
