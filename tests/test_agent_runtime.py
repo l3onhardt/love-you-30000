@@ -3635,6 +3635,9 @@ def test_runtime_natural_target_creation_request_asks_alias_and_preserves_contex
 
     assert "给她一个代号" in response
     assert "刚才这段" in response
+    assert "用户画像：未建立；用 /me 补一段自然自我介绍。" in response
+    assert "落地提醒：不能替你编身份、收入、状态或经历。" in response
+    assert "下一步可以先补你自己：/me" in response
     assert repo.list_targets() == []
     action = repo.get_latest_open_pending_action(
         action_type="target_creation_clarification"
@@ -3643,6 +3646,7 @@ def test_runtime_natural_target_creation_request_asks_alias_and_preserves_contex
     assert action.payload["original_text"] == text
     assert _table_count(conn, "evidence_items") == 0
     assert _table_count(conn, "advice_records") == 0
+    assert llm.user_profile_prompts == []
     assert llm.prompts == []
     assert llm.target_profile_prompts == []
 

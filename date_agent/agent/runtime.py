@@ -548,7 +548,10 @@ class AgentRuntime:
                     existing.id,
                     pending_snapshot,
                 )
-        return self._target_creation_clarification_prompt()
+        return self._message_with_user_profile_grounding(
+            self._target_creation_clarification_prompt(),
+            include_onboarding_hint=True,
+        )
 
     def _save_pending_target_creation_attachment(
         self,
