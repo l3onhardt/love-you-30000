@@ -2516,6 +2516,75 @@ def test_runtime_status_summarizes_investment_and_next_move(conn):
     assert llm.prompts == []
 
 
+def test_runtime_status_shows_user_advantage_to_lean_on(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, steady, sincere, and looking for a serious relationship.",
+        structured_profile=user_profile_payload(
+            strengths=["steady", "sincere"],
+            weaknesses=["over-explains when anxious"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have warm but still early rapport.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=["she replied warmly"],
+            hesitation_signals=["slow replies"],
+            match_assessment={"fit": "possible but early"},
+            current_strategy="Keep the next move grounded and calm.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied warmly but slowly.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=evidence.id,
+        strategy="Use steady warmth instead of a flashy persona.",
+        draft_natural="No rush, reply when you are free.",
+    )
+    runtime, llm = _runtime(conn)
+
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    assert "User advantage to lean on: steady; sincere" in response
+    assert (
+        "Advantage guardrail: use these real strengths; do not invent charm, "
+        "wealth, status, or a different personality."
+    ) in response
+    assert "over-explains when anxious" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
 def test_runtime_status_shows_recent_feedback_self_control_watch(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

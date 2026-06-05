@@ -359,6 +359,7 @@ class AgentRuntime:
             return "No active target. Use /new <alias> to create one, or /use <alias> to switch."
 
         profile = self.repo.get_target_profile(active_target.id)
+        user_profile = self.repo.get_user_profile()
         evidence_items = self._recent_evidence(active_target.id)
         interaction_events = self.repo.list_recent_interaction_events_for_target(
             active_target.id
@@ -406,6 +407,7 @@ class AgentRuntime:
             "Compatibility radar: " + self._compatibility_radar(profile),
             f"Risk summary: {profile.risk_summary or 'not enough evidence'}",
         ]
+        status_lines.extend(self._status_user_advantage_lines(user_profile))
         status_lines.extend(
             self._status_self_control_watch_lines(interaction_events)
         )
@@ -2221,6 +2223,21 @@ class AgentRuntime:
             "Self-control watch: "
             + self._recent_feedback_risk_note(recent_feedback_risk),
             f"Recent self-control risk: {recent_feedback_risk}",
+        ]
+
+    def _status_user_advantage_lines(
+        self,
+        user_profile: UserProfile | None,
+    ) -> list[str]:
+        if user_profile is None or not user_profile.strengths:
+            return []
+        return [
+            "User advantage to lean on: "
+            + self._format_collection(user_profile.strengths),
+            (
+                "Advantage guardrail: use these real strengths; do not invent "
+                "charm, wealth, status, or a different personality."
+            ),
         ]
 
     def _target_event_summary(self, output: AgentOutput, fallback: str) -> str:
