@@ -1919,6 +1919,78 @@ def test_runtime_status_summarizes_investment_and_next_move(conn):
     assert llm.prompts == []
 
 
+def test_runtime_status_shows_recent_evidence_anchors_for_active_target_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target_a.id)
+    evidence_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She laughed and said next week could work.",
+    )
+    evidence_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="Other target evidence must not leak.",
+    )
+    repo.add_interaction_event(
+        target_id=target_a.id,
+        event_type="date_prepare",
+        summary="Planning a light coffee invitation.",
+        evidence_ids=[evidence_a.id],
+    )
+    repo.add_interaction_event(
+        target_id=target_b.id,
+        event_type="date_prepare",
+        summary="Other target event must not leak.",
+        evidence_ids=[evidence_b.id],
+    )
+    _insert_insight(
+        conn,
+        target_id=target_a.id,
+        claim="She is open to a low-pressure invitation.",
+        confidence=0.68,
+        evidence_id=evidence_a.id,
+    )
+    _insert_insight(
+        conn,
+        target_id=target_b.id,
+        claim="Other target insight must not leak.",
+        confidence=0.8,
+        evidence_id=evidence_b.id,
+    )
+    _insert_advice(
+        conn,
+        target_id=target_a.id,
+        trigger_evidence_id=evidence_a.id,
+        strategy="Invite without pressure.",
+        draft_natural="Coffee next week?",
+    )
+    _insert_advice(
+        conn,
+        target_id=target_b.id,
+        trigger_evidence_id=evidence_b.id,
+        strategy="Other target advice must not leak.",
+        draft_natural="Other draft.",
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "Evidence anchors" in response
+    assert "evidence: She laughed and said next week could work." in response
+    assert "event: date_prepare: Planning a light coffee invitation." in response
+    assert (
+        "insight: She is open to a low-pressure invitation. "
+        "(confidence 0.68)" in response
+    )
+    assert "advice: Invite without pressure." in response
+    assert "Other target" not in response
+    assert llm.prompts == []
+
+
 def test_runtime_natural_investment_question_uses_read_only_status(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

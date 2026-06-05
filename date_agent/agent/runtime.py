@@ -17,6 +17,8 @@ from date_agent.db.transactions import MemoryTransaction
 from date_agent.domain.models import (
     AdviceRecord,
     EvidenceItem,
+    Insight,
+    InteractionEvent,
     PendingAction,
     Target,
     TargetProfile,
@@ -266,24 +268,39 @@ class AgentRuntime:
                 f"{len(advice_records)} advice record(s)"
             ),
             "",
-            "Investment guidance: "
-            + self._investment_guidance(active_target, profile),
-            "Interest trend: " + self._interest_trend(profile),
-            "Match assessment: "
-            + (
-                self._format_collection(profile.match_assessment)
-                if profile.match_assessment
-                else "not enough evidence"
-            ),
-            "Compatibility radar: " + self._compatibility_radar(profile),
-            f"Risk summary: {profile.risk_summary or 'not enough evidence'}",
-            (
-                "Current strategy: "
-                f"{active_target.current_strategy or 'not set'}"
-            ),
-            "Next move: " + self._next_status_move(active_target, profile),
-            "Uncertainty: " + self._status_uncertainty(profile),
+            "Evidence anchors",
         ]
+        self._append_list(
+            lines,
+            self._status_evidence_anchors(
+                evidence_items=evidence_items,
+                interaction_events=interaction_events,
+                insights=insights,
+                advice_records=advice_records,
+            ),
+        )
+        lines.extend(
+            [
+                "",
+                "Investment guidance: "
+                + self._investment_guidance(active_target, profile),
+                "Interest trend: " + self._interest_trend(profile),
+                "Match assessment: "
+                + (
+                    self._format_collection(profile.match_assessment)
+                    if profile.match_assessment
+                    else "not enough evidence"
+                ),
+                "Compatibility radar: " + self._compatibility_radar(profile),
+                f"Risk summary: {profile.risk_summary or 'not enough evidence'}",
+                (
+                    "Current strategy: "
+                    f"{active_target.current_strategy or 'not set'}"
+                ),
+                "Next move: " + self._next_status_move(active_target, profile),
+                "Uncertainty: " + self._status_uncertainty(profile),
+            ]
+        )
         return "\n".join(lines)
 
     def _handle_target_timeline(self, telegram_user_id: int) -> str:
@@ -1642,6 +1659,35 @@ class AgentRuntime:
                 profile.open_questions
             )
         return "Keep this provisional; update it when new evidence arrives."
+
+    def _status_evidence_anchors(
+        self,
+        *,
+        evidence_items: list[EvidenceItem],
+        interaction_events: list[InteractionEvent],
+        insights: list[Insight],
+        advice_records: list[AdviceRecord],
+    ) -> list[str]:
+        anchors = []
+        if evidence_items:
+            anchors.append(f"evidence: {self._evidence_event_text(evidence_items[-1])}")
+        if interaction_events:
+            event = interaction_events[0]
+            anchors.append(
+                "event: "
+                f"{event.event_type}: {self._compact_text(event.summary)}"
+            )
+        if insights:
+            insight = insights[0]
+            anchors.append(
+                "insight: "
+                f"{self._compact_text(insight.claim)} "
+                f"(confidence {insight.confidence:.2f})"
+            )
+        if advice_records:
+            advice = advice_records[0]
+            anchors.append(f"advice: {self._compact_text(advice.strategy)}")
+        return anchors
 
     def _target_event_summary(self, output: AgentOutput, fallback: str) -> str:
         for fact in output.facts:

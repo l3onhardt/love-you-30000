@@ -89,8 +89,8 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
   assessment, risk summary, open questions, and current strategy.
 - `/status` gives a read-only relationship-state view for the active target:
   stage, evidence base, investment guidance, interest trend, match assessment,
-  compatibility radar, risk summary, current strategy, next move, and
-  uncertainty.
+  compatibility radar, risk summary, current strategy, next move, uncertainty,
+  and recent evidence anchors for the status judgment.
 - Natural questions such as "Should I keep investing?" or "她这么冷，我还要继续追吗"
   route to the same read-only `/status` engine instead of creating a new advice
   record.
@@ -172,7 +172,8 @@ She replied: "haha, you are kind of funny." How should I answer?
    target message, including relationship context, preferences, match
    assessment, risks, open questions, and current strategy when available.
    `/status` summarizes whether to observe, invest lightly, repair, or pause
-   using the active target's stored evidence and profile only.
+   using the active target's stored evidence and profile only, and includes
+   recent evidence anchors so the judgment can be audited quickly.
    You can also ask a natural investment question such as
    `她这么冷，我还要继续追吗`; it should return the same read-only status view
    without creating new advice memory.
@@ -279,8 +280,9 @@ The app currently uses the real OpenAI-compatible client:
   lightweight evidence-grounded summary, not a mature compatibility scoring
   engine or psychological assessment.
 - `/status` is a deterministic read-only summary, not a model-generated
-  compatibility score. It should be treated as a practical checkpoint rather
-  than a definitive relationship verdict.
+  compatibility score. Its recent evidence anchors are a compact audit trail
+  for the judgment, not an exhaustive timeline or definitive relationship
+  verdict.
 - The compatibility radar in `/status` is a conservative signal-balance helper.
   It does not infer deep personality fit, values alignment, or long-term
   relationship viability without stored evidence.
