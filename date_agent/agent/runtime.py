@@ -1339,6 +1339,13 @@ class AgentRuntime:
         if evidence_type_lines:
             lines.extend(["", "证据类型分层"])
             self._append_list(lines, evidence_type_lines)
+        evidence_weight_lines = self._status_evidence_weight_lines(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        )
+        if evidence_weight_lines:
+            lines.extend(["", "证据权重提醒"])
+            self._append_list(lines, evidence_weight_lines)
         lines.extend(["", "近期事件"])
         self._append_list(
             lines,

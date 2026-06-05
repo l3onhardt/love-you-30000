@@ -8152,6 +8152,56 @@ def test_runtime_timeline_shows_advice_outcome_for_active_target_only(conn):
     assert llm.prompts == []
 
 
+def test_runtime_timeline_shows_public_evidence_weight_reminder(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    social_profile = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (social_profile): coffee and travel.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=social_profile.id,
+        target_id=target.id,
+        raw_content=social_profile.raw_content or "",
+        extracted_facts={
+            "source_kind": "social_profile",
+            "extracted_facts": ["Her profile mentions coffee and travel."],
+        },
+        agent_observations=[],
+    )
+    comment_thread = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (comment_thread): relaxed chat.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=comment_thread.id,
+        target_id=target.id,
+        raw_content=comment_thread.raw_content or "",
+        extracted_facts={
+            "source_kind": "comment_thread",
+            "extracted_facts": ["She told someone else she likes relaxed chat."],
+        },
+        agent_observations=[],
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/timeline")
+
+    assert "时间线：target-a" in response
+    assert "证据类型分层" in response
+    assert "公开资料线索：2 条" in response
+    assert "证据权重提醒" in response
+    assert "公开资料线索较多，但直接互动证据还少" in response
+    assert "不要把主页、视频或评论区回复当成她对你的兴趣" in response
+    assert "下一步优先补一条她对你本人怎么回应" in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_timeline_marks_advice_pending_feedback_when_no_outcome(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
