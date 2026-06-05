@@ -639,6 +639,43 @@ def test_try_record_telegram_update_records_once_and_can_mark_processed(conn):
     assert row["processed_at"] is not None
 
 
+def test_try_record_telegram_update_retries_failed_update(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+
+    first = repo.try_record_telegram_update(
+        update_id=77,
+        telegram_user_id=123,
+        chat_id=456,
+        message_id=789,
+        message_type="text",
+        raw_update={"text": "hi"},
+    )
+    repo.mark_telegram_update_failed(77, "runtime failed")
+    retried = repo.try_record_telegram_update(
+        update_id=77,
+        telegram_user_id=123,
+        chat_id=456,
+        message_id=789,
+        message_type="text",
+        raw_update={"text": "hi retry"},
+    )
+
+    row = conn.execute(
+        """
+        SELECT raw_update_json, processing_status, error_message, processed_at
+        FROM telegram_updates
+        WHERE update_id = 77
+        """
+    ).fetchone()
+    assert first is True
+    assert retried is True
+    assert json.loads(row["raw_update_json"]) == {"text": "hi retry"}
+    assert row["processing_status"] == "processing"
+    assert row["error_message"] is None
+    assert row["processed_at"] is None
+
+
 def test_try_record_telegram_update_creates_authorized_user_row(conn):
     repo = Repository(conn)
 

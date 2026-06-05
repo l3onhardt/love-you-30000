@@ -42,9 +42,10 @@ python -m date_agent --config config.yaml
 - Telegram polling app for private chats.
 - Single-operator whitelist through `allowed_user_ids`; configure one Telegram
   user ID for v0.1.
-- Telegram updates are recorded in SQLite before runtime processing; repeated
-  update IDs are skipped so Telegram retries do not duplicate evidence, advice,
-  or attachment downloads.
+- Telegram updates are recorded in SQLite before runtime processing; already
+  processed or in-flight update IDs are skipped so Telegram retries do not
+  duplicate evidence, advice, or attachment downloads, while failed updates can
+  be retried.
 - Long Telegram responses are sent in multiple message chunks instead of being
   truncated, so detailed `/status`, `/profile`, and review output keeps its
   full content.

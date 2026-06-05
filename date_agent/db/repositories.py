@@ -134,7 +134,7 @@ class Repository:
             )
             cur = self.conn.execute(
                 """
-                INSERT OR IGNORE INTO telegram_updates(
+                INSERT INTO telegram_updates(
                   update_id,
                   telegram_user_id,
                   chat_id,
@@ -145,6 +145,17 @@ class Repository:
                   received_at
                 )
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(update_id) DO UPDATE SET
+                  telegram_user_id = excluded.telegram_user_id,
+                  chat_id = excluded.chat_id,
+                  message_id = excluded.message_id,
+                  message_type = excluded.message_type,
+                  raw_update_json = excluded.raw_update_json,
+                  processing_status = excluded.processing_status,
+                  error_message = NULL,
+                  received_at = excluded.received_at,
+                  processed_at = NULL
+                WHERE telegram_updates.processing_status = 'failed'
                 """,
                 (
                     update_id,
