@@ -157,6 +157,22 @@ def test_routes_natural_politeness_status_questions(text):
     assert intent.name == "target_status_query"
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她是不是只把我当朋友",
+        "她是不是把我当普通朋友",
+        "我是不是进友谊区了",
+    ],
+)
+def test_routes_natural_friendzone_status_questions(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "target_status_query"
+
+
 def test_routes_undo_command():
     router = IntentRouter()
 
@@ -228,6 +244,7 @@ def test_routes_chat_advice_natural_language():
         "今天见面后，我怎么接",
         "她突然冷淡了，我怎么回",
         "她有点敷衍我，我怎么回",
+        "她把我当朋友，我怎么回",
     ],
 )
 def test_routes_chat_advice_before_broader_natural_language_matches(text):

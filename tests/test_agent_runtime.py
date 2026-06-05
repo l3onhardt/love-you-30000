@@ -4830,6 +4830,57 @@ def test_runtime_natural_politeness_question_uses_read_only_status(conn):
     assert llm.prompts == []
 
 
+def test_runtime_natural_friendzone_question_uses_read_only_status(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She chats comfortably but avoids romantic escalation.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=["comfortable chatting"],
+            hesitation_signals=["avoids escalation", "calls the dynamic friendly"],
+            match_assessment={"fit": "uncertain"},
+            risk_summary="Do not force a romantic frame without reciprocal signals.",
+        ),
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她是不是只把我当朋友？",
+    )
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "关系状态：target-a" in response
+    assert "兴趣趋势：犹豫信号多于兴趣信号（1 vs 2）" in response
+    assert "匹配雷达：谨慎" in response
+    assert "Do not force a romantic frame without reciprocal signals." in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
 def test_runtime_timeline_requires_active_target(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

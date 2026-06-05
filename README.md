@@ -184,8 +184,8 @@ python -m date_agent --config config.yaml
   profile is missing or very thin.
 - Natural questions such as "Should I keep investing?", "她这么冷，我还要继续追吗",
   "她对我有兴趣吗", "她喜欢我吗", "我是不是没戏了", "她为什么突然冷了",
-  or "她是不是只是礼貌" route to the same read-only `/status` engine instead
-  of creating a new advice record.
+  "她是不是只是礼貌", or "她是不是只把我当朋友" route to the same read-only
+  `/status` engine instead of creating a new advice record.
 - High-risk attribution questions such as "她是不是在吊着我", "她是不是在养鱼",
   or "她是不是把我当备胎" route through the deep-context maturity guard when
   the user/target profiles are still thin, so the bot asks for grounded context

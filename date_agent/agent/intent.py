@@ -193,6 +193,13 @@ def _looks_like_status_question(text: str) -> bool:
         "敷衍我",
         "是不是敷衍",
         "在敷衍",
+        "只把我当朋友",
+        "把我当朋友",
+        "把我当普通朋友",
+        "当普通朋友",
+        "友谊区",
+        "友情区",
+        "friendzone",
     ]
     return any(marker in text for marker in chinese_markers)
 
