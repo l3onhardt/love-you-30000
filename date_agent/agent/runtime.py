@@ -1860,18 +1860,6 @@ class AgentRuntime:
             target_id=active_target.id,
             transaction_type="feedback",
         ) as transaction:
-            advice_snapshot = self.repo.get_advice_snapshot(latest_advice.id)
-            target_snapshot = (
-                self.repo.get_target_snapshot(active_target.id)
-                if feedback.target_strategy_adjustment is not None
-                else None
-            )
-            target_profile_snapshot = (
-                self.repo.get_target_profile_snapshot(active_target.id)
-                if feedback.target_interest_delta in {"increased", "decreased"}
-                else None
-            )
-            user_profile_snapshot = self.repo.get_user_profile_snapshot()
             feedback_evidence = self.repo.add_evidence(
                 target_id=active_target.id,
                 source_type="user_feedback",
@@ -1879,53 +1867,13 @@ class AgentRuntime:
                 commit=False,
             )
             transaction.record_created("evidence_items", feedback_evidence.id)
-            feedback_event = self.repo.add_interaction_event(
-                target_id=active_target.id,
-                event_type="user_feedback",
-                summary=self._feedback_event_summary(feedback),
-                evidence_ids=[feedback_evidence.id],
-                commit=False,
-            )
-            transaction.record_created("interaction_events", feedback_event.id)
-            apply_result = self.repo.apply_feedback_to_latest_advice(
-                target_id=active_target.id,
+            self._record_feedback_memory(
+                transaction=transaction,
+                target=active_target,
+                latest_advice=latest_advice,
                 feedback_evidence_id=feedback_evidence.id,
-                feedback=feedback.model_dump(),
-                commit=False,
+                feedback=feedback,
             )
-            transaction.record_updated(
-                "advice_records",
-                apply_result.advice_record_id,
-                advice_snapshot,
-            )
-            if apply_result.user_profile_created:
-                transaction.record_created("user_profile", DEFAULT_USER_PROFILE_ID)
-            elif apply_result.user_profile_updated:
-                transaction.record_updated(
-                    "user_profile",
-                    DEFAULT_USER_PROFILE_ID,
-                    user_profile_snapshot,
-                )
-            if apply_result.user_profile_evidence_id is not None:
-                transaction.record_created(
-                    "user_profile_evidence",
-                    apply_result.user_profile_evidence_id,
-                )
-            if apply_result.target_updated and target_snapshot is not None:
-                transaction.record_updated(
-                    "targets",
-                    active_target.id,
-                    target_snapshot,
-                )
-            if (
-                apply_result.target_profile_updated
-                and target_profile_snapshot is not None
-            ):
-                transaction.record_updated(
-                    "target_profile",
-                    active_target.id,
-                    target_profile_snapshot,
-                )
 
         feedback_response = self._format_feedback_response(feedback)
         if self._feedback_requests_next_advice(text):
@@ -1937,6 +1885,68 @@ class AgentRuntime:
             return f"{feedback_response}\n\n下一轮建议\n{next_advice}"
 
         return feedback_response
+
+    def _record_feedback_memory(
+        self,
+        *,
+        transaction: MemoryTransaction,
+        target: Target,
+        latest_advice: AdviceRecord,
+        feedback_evidence_id: int,
+        feedback: FeedbackOutput,
+    ) -> None:
+        advice_snapshot = self.repo.get_advice_snapshot(latest_advice.id)
+        target_snapshot = (
+            self.repo.get_target_snapshot(target.id)
+            if feedback.target_strategy_adjustment is not None
+            else None
+        )
+        target_profile_snapshot = (
+            self.repo.get_target_profile_snapshot(target.id)
+            if feedback.target_interest_delta in {"increased", "decreased"}
+            else None
+        )
+        user_profile_snapshot = self.repo.get_user_profile_snapshot()
+        feedback_event = self.repo.add_interaction_event(
+            target_id=target.id,
+            event_type="user_feedback",
+            summary=self._feedback_event_summary(feedback),
+            evidence_ids=[feedback_evidence_id],
+            commit=False,
+        )
+        transaction.record_created("interaction_events", feedback_event.id)
+        apply_result = self.repo.apply_feedback_to_latest_advice(
+            target_id=target.id,
+            feedback_evidence_id=feedback_evidence_id,
+            feedback=feedback.model_dump(),
+            commit=False,
+        )
+        transaction.record_updated(
+            "advice_records",
+            apply_result.advice_record_id,
+            advice_snapshot,
+        )
+        if apply_result.user_profile_created:
+            transaction.record_created("user_profile", DEFAULT_USER_PROFILE_ID)
+        elif apply_result.user_profile_updated:
+            transaction.record_updated(
+                "user_profile",
+                DEFAULT_USER_PROFILE_ID,
+                user_profile_snapshot,
+            )
+        if apply_result.user_profile_evidence_id is not None:
+            transaction.record_created(
+                "user_profile_evidence",
+                apply_result.user_profile_evidence_id,
+            )
+        if apply_result.target_updated and target_snapshot is not None:
+            transaction.record_updated("targets", target.id, target_snapshot)
+        if apply_result.target_profile_updated and target_profile_snapshot is not None:
+            transaction.record_updated(
+                "target_profile",
+                target.id,
+                target_profile_snapshot,
+            )
 
     def _feedback_requests_next_advice(self, text: str) -> bool:
         next_reply_markers = [
@@ -1971,12 +1981,19 @@ class AgentRuntime:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
             return False
-        latest_advice = self.repo.get_latest_advice_for_target(active_target.id)
-        if latest_advice is None:
-            return False
+        return self._latest_pending_feedback_advice(active_target.id) is not None
 
+    def _latest_pending_feedback_advice(
+        self,
+        target_id: str,
+    ) -> AdviceRecord | None:
+        latest_advice = self.repo.get_latest_advice_for_target(target_id)
+        if latest_advice is None:
+            return None
         latest_snapshot = self.repo.get_advice_snapshot(latest_advice.id)
-        return latest_snapshot["outcome_evidence_id"] is None
+        if latest_snapshot["outcome_evidence_id"] is not None:
+            return None
+        return latest_advice
 
     def _looks_like_target_reply_update(self, text: str) -> bool:
         target_reply_markers = [
@@ -2026,9 +2043,31 @@ class AgentRuntime:
         target_profile_update = None
         advice_output = None
         advice_error: Exception | None = None
+        feedback_output = None
+        feedback_advice = None
         vision_context = None
         if vision_output is not None:
             vision_context = self._attachment_vision_context(vision_output)
+            if vision_output.source_kind == "chat_screenshot":
+                feedback_advice = self._latest_pending_feedback_advice(
+                    active_target.id
+                )
+                if feedback_advice is not None:
+                    feedback_output = self.llm.complete_feedback(
+                        self._feedback_analysis_prompt(
+                            target=active_target,
+                            latest_advice=feedback_advice,
+                            feedback_text=self._attachment_feedback_text(
+                                vision_context=vision_context,
+                                caption=caption,
+                            ),
+                        ),
+                        allowed_evidence_refs=FEEDBACK_EVIDENCE_REFS,
+                    )
+                    validate_feedback_output(
+                        feedback_output,
+                        allowed_evidence_refs=FEEDBACK_EVIDENCE_REFS,
+                    )
             try:
                 advice_output = self.llm.complete(
                     self.context_builder.build(
@@ -2079,6 +2118,14 @@ class AgentRuntime:
                     agent_observations=vision_output.observations,
                     commit=False,
                 )
+            if feedback_output is not None and feedback_advice is not None:
+                self._record_feedback_memory(
+                    transaction=transaction,
+                    target=active_target,
+                    latest_advice=feedback_advice,
+                    feedback_evidence_id=evidence.id,
+                    feedback=feedback_output,
+                )
             if advice_output is not None:
                 write_result = self.memory_writer.write_advice(
                     target_id=active_target.id,
@@ -2121,22 +2168,31 @@ class AgentRuntime:
 
         if vision_output is None:
             return "图片已保存到当前对象时间线；这一轮没有成功提取截图内容。"
+        response_parts = [f"图片已保存。截图识别：{vision_output.summary}"]
+        if feedback_output is not None:
+            response_parts.append(self._format_feedback_response(feedback_output))
         if advice_output is None:
             if advice_error is not None:
-                return (
-                    f"图片已保存。截图识别：{vision_output.summary}\n"
-                    "建议生成这一轮跳过了。"
-                )
-            return f"图片已保存。截图识别：{vision_output.summary}"
-        return "\n\n".join(
-            [
-                f"图片已保存。截图识别：{vision_output.summary}",
-                self._format_response(
-                    advice_output,
-                    grounding_lines=self._advice_grounding_lines(active_target),
-                ),
-            ]
+                response_parts.append("建议生成这一轮跳过了。")
+            return "\n\n".join(response_parts)
+        response_parts.append(
+            self._format_response(
+                advice_output,
+                grounding_lines=self._advice_grounding_lines(active_target),
+            )
         )
+        return "\n\n".join(response_parts)
+
+    def _attachment_feedback_text(
+        self,
+        *,
+        vision_context: str,
+        caption: str | None,
+    ) -> str:
+        caption_text = (caption or "").strip()
+        if not caption_text:
+            return vision_context
+        return f"用户附注：{caption_text}\n\n{vision_context}"
 
     def _record_memory_writer_evidence_updates(
         self,

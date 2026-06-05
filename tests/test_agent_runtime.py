@@ -2144,6 +2144,70 @@ def test_runtime_attachment_vision_generates_advice_from_screenshot(conn, tmp_pa
     assert "She replied with humor." in llm.prompts[0]
 
 
+def test_runtime_attachment_after_pending_advice_records_feedback(conn, tmp_path):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied haha.",
+    )
+    advice_id = _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Reply lightly.",
+        draft_natural="Haha, fair.",
+    )
+    local_path = tmp_path / "chat.jpg"
+    local_path.write_bytes(b"fake image bytes")
+    runtime, llm = _runtime(
+        conn,
+        attachment_vision_overrides={},
+        feedback_overrides={},
+        target_profile_overrides={},
+        facts=[
+            {
+                "text": "The screenshot shows a playful reply.",
+                "evidence_ref": "current_input",
+            }
+        ],
+    )
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="She replied after I sent the natural draft.",
+    )
+
+    assert "图片已保存" in response
+    assert "反馈已保存" in response
+    assert "推荐发法" in response
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 2
+    assert evidence[-1].source_type == "telegram_photo"
+    advice_row = conn.execute(
+        """
+        SELECT outcome_summary, outcome_evidence_id
+        FROM advice_records
+        WHERE id = ?
+        """,
+        (advice_id,),
+    ).fetchone()
+    assert advice_row["outcome_summary"] == (
+        "She replied with a laugh and kept the thread open."
+    )
+    assert advice_row["outcome_evidence_id"] == evidence[-1].id
+    assert _table_count(conn, "advice_records") == 2
+    assert len(llm.attachment_vision_prompts) == 1
+    assert len(llm.feedback_prompts) == 1
+    assert "She replied with humor." in llm.feedback_prompts[0]
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_attachment_advice_response_shows_grounding_points(conn, tmp_path):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
