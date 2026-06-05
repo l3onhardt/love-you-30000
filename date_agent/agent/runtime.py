@@ -1063,10 +1063,9 @@ class AgentRuntime:
             ]
         missing_fields = self._user_profile_display_gap_lines(user_profile)
         if len(missing_fields) >= 4:
-            missing_labels = [field.split("：", 1)[0] for field in missing_fields]
             return [
                 "用户画像：偏薄；/me 还可以补："
-                + "；".join(missing_labels[:4])
+                + "；".join(self._user_profile_gap_labels(missing_fields)[:4])
                 + "。",
                 "落地提醒：不能替你编优势、生活方式、限制或恋爱目标。",
             ]
@@ -1241,6 +1240,18 @@ class AgentRuntime:
         profile = self.repo.get_user_profile()
         if profile is None or not profile.summary.strip():
             return self._onboarding_prompt()
+        missing_fields = self._user_profile_display_gap_lines(profile)
+        if len(missing_fields) >= 4:
+            return "\n".join(
+                [
+                    "欢迎回来。",
+                    "你的用户画像还偏薄；/me 里还可以补："
+                    + "；".join(self._user_profile_gap_labels(missing_fields)[:4])
+                    + "。",
+                    "落地提醒：这些不补，我会更保守；不能替你编优势、生活方式、限制或恋爱目标。",
+                    "也可以先用 /new <代号> 建对象档案，或用 /help 看完整命令。",
+                ]
+            )
         return self._handle_help()
 
     def _should_treat_as_initial_user_profile(
@@ -3856,6 +3867,9 @@ class AgentRuntime:
             for field in self._user_profile_missing_fields(profile)
             if field in USER_PROFILE_DISPLAY_GAP_PROMPTS
         ]
+
+    def _user_profile_gap_labels(self, gap_lines: list[str]) -> list[str]:
+        return [line.split("：", 1)[0] for line in gap_lines]
 
     def _deep_context_maturity_guard(
         self,

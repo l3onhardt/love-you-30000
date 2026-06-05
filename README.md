@@ -87,7 +87,9 @@ python -m date_agent --config config.yaml
   communication style, constraints, boundaries, and dating goals so advice does
   not invent strengths, lifestyle, constraints, or dating goals. The empty
   onboarding prompt includes a one-paragraph Chinese example so the user can
-  answer naturally instead of filling a rigid form.
+  answer naturally instead of filling a rigid form. If `/start` is used after a
+  very thin profile already exists, it welcomes the user back but keeps the next
+  step focused on filling the most important `/me` gaps before generic help.
 - Advice prompts include a dedicated user-advantage layer that tells the model
   to use the user's real strengths, communication style, constraints, boundaries,
   and voice samples first, while avoiding invented charm, wealth, status,

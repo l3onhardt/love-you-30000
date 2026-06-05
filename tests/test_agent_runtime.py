@@ -7248,6 +7248,56 @@ def test_runtime_me_without_profile_returns_onboarding_prompt(conn):
     assert llm.prompts == []
 
 
+def test_runtime_start_prompts_profile_gaps_when_existing_profile_is_thin(conn):
+    repo = Repository(conn)
+    repo.save_user_profile_intro(
+        "I am shy and I do not know what my strengths are.",
+        structured_profile=user_profile_payload(
+            summary="A shy user with little grounded baseline yet.",
+            basic_facts={},
+            dating_goals=[],
+            communication_style=[],
+            strengths=[],
+            constraints=[],
+            boundaries=[],
+        ),
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "user_profile",
+            "user_profile_evidence",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/start")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "user_profile",
+            "user_profile_evidence",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "欢迎回来" in response
+    assert "你的用户画像还偏薄" in response
+    assert "/me 里还可以补：基础信息；恋爱目标；沟通风格；真实优势" in response
+    assert "不能替你编优势、生活方式、限制或恋爱目标" in response
+    assert "/new <代号>" in response
+    assert "/help" in response
+    assert "可用命令" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+
+
 def test_runtime_initial_plain_self_intro_saves_user_profile(conn):
     repo = Repository(conn)
     runtime, llm = _runtime(conn, user_profile_overrides={})
