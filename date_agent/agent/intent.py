@@ -131,6 +131,9 @@ def _looks_like_target_creation_request(text: str) -> bool:
 
 
 def _looks_like_status_question(text: str) -> bool:
+    if _looks_like_reply_advice_request(text):
+        return False
+
     normalized = text.lower()
     english_markers = [
         "should i keep investing",
@@ -175,5 +178,25 @@ def _looks_like_status_question(text: str) -> bool:
         "是不是没机会",
         "是不是没希望",
         "没希望了",
+        "为什么突然冷",
+        "为什么冷",
+        "突然冷了",
+        "突然冷淡",
+        "冷淡是什么意思",
+        "冷淡是什么",
+        "冷淡是不是",
     ]
     return any(marker in text for marker in chinese_markers)
+
+
+def _looks_like_reply_advice_request(text: str) -> bool:
+    normalized = text.lower()
+    reply_markers = [
+        "怎么回",
+        "怎么接",
+        "how do i reply",
+        "how should i reply",
+        "what should i reply",
+        "how should i respond",
+    ]
+    return any(marker in normalized for marker in reply_markers)
