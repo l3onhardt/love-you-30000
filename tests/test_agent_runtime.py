@@ -1660,6 +1660,10 @@ def test_runtime_thin_date_review_asks_for_clarification_without_llm(conn):
 
     assert "信息有点薄" in response
     assert "见面多久" in response
+    assert "谁提出见面" in response
+    assert "是否单独相处" in response
+    assert "分别时" in response
+    assert "后续有没有自然延续" in response
     assert llm.prompts == []
     assert llm.target_profile_prompts == []
     assert _table_count(conn, "pending_actions") == 1
@@ -1748,6 +1752,9 @@ def test_runtime_pending_date_review_reasks_when_followup_is_still_thin(conn):
 
     assert "信息还是有点薄" in response
     assert "见面多久" in response
+    assert "谁提出见面" in response
+    assert "分别时" in response
+    assert "后续有没有自然延续" in response
     assert llm.prompts == []
     assert _table_count(conn, "pending_actions") == 1
     assert _table_count(conn, "evidence_items") == 0
