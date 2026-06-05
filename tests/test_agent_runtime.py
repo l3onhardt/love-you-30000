@@ -2255,6 +2255,74 @@ def test_runtime_attachment_after_pending_advice_records_feedback(conn, tmp_path
     assert "哈哈行，那我收着点。" in llm.prompts[0]
 
 
+def test_runtime_social_profile_attachment_after_pending_advice_does_not_record_feedback(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied haha.",
+    )
+    advice_id = _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Reply lightly.",
+        draft_natural="Haha, fair.",
+    )
+    local_path = tmp_path / "profile.jpg"
+    local_path.write_bytes(b"fake image bytes")
+    runtime, llm = _runtime(
+        conn,
+        attachment_vision_overrides={
+            "source_kind": "social_profile",
+            "summary": "A social profile screenshot with hiking and coffee clues.",
+            "visible_text": ["coffee", "weekend hiking"],
+            "observations": ["The image is a profile page, not a chat reply."],
+        },
+        target_profile_overrides={},
+        facts=[
+            {
+                "text": "The profile screenshot shows coffee and hiking clues.",
+                "evidence_ref": "current_input",
+            }
+        ],
+        strategy="Use the profile clues as context, not as feedback.",
+    )
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="Her Douyin profile.",
+    )
+
+    assert "图片已保存" in response
+    assert "没有回填上一条建议结果" in response
+    assert "反馈已保存" not in response
+    advice_row = conn.execute(
+        """
+        SELECT outcome_summary, outcome_evidence_id
+        FROM advice_records
+        WHERE id = ?
+        """,
+        (advice_id,),
+    ).fetchone()
+    assert dict(advice_row) == {
+        "outcome_summary": None,
+        "outcome_evidence_id": None,
+    }
+    assert _table_count(conn, "advice_records") == 2
+    assert len(llm.feedback_prompts) == 0
+    assert len(llm.prompts) == 1
+    assert "即时反馈学习" not in llm.prompts[0]
+
+
 def test_runtime_undo_reverts_combined_screenshot_feedback_and_advice(conn, tmp_path):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

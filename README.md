@@ -118,7 +118,9 @@ python -m date_agent --config config.yaml
   advice while still producing fresh screenshot-based advice. The fresh
   screenshot advice receives an immediate feedback-learning block with the
   outcome, strategy update, voice notes, and real user voice sample from that
-  prior-advice feedback.
+  prior-advice feedback. Social-profile, comment-thread, document, or unknown
+  screenshots are kept as target evidence and can still produce fresh advice,
+  but they are not automatically treated as the prior advice outcome.
 - Feedback voice learning is used in later advice prompts even when the user has
   not completed full `/me` onboarding, while still forbidding invented identity,
   strengths, status, lifestyle, or constraints.
@@ -418,6 +420,10 @@ The app currently uses the real OpenAI-compatible client:
   label.
 - If image vision or screenshot-based advice generation fails, the attachment
   evidence is still kept in the target timeline so the context is not lost.
+- Only image vision classified as `chat_screenshot` is allowed to close the
+  prior-advice feedback loop automatically. Profile or comment screenshots can
+  enrich the target file, but the user still needs a chat screenshot or
+  `/feedback` text to record what happened after a draft was sent.
 - Offline/date preparation support is a basic free-text loop. It creates a
   target-scoped preparation event and advice record. Very thin preparation
   requests trigger a simple follow-up prompt and pending-action state, but it

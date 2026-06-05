@@ -2149,6 +2149,7 @@ class AgentRuntime:
         advice_error: Exception | None = None
         feedback_output = None
         feedback_advice = None
+        skipped_feedback_note: str | None = None
         vision_context = None
         if vision_output is not None:
             vision_context = self._attachment_vision_context(vision_output)
@@ -2172,6 +2173,11 @@ class AgentRuntime:
                         feedback_output,
                         allowed_evidence_refs=FEEDBACK_EVIDENCE_REFS,
                     )
+            elif self._latest_pending_feedback_advice(active_target.id) is not None:
+                skipped_feedback_note = (
+                    "这张图我按对象资料/截图线索处理，没有回填上一条建议结果。"
+                    "如果这是她的回复截图，请发聊天截图或用 /feedback 说明结果。"
+                )
             try:
                 advice_output = self.llm.complete(
                     self.context_builder.build(
@@ -2276,6 +2282,8 @@ class AgentRuntime:
         if vision_output is None:
             return "图片已保存到当前对象时间线；这一轮没有成功提取截图内容。"
         response_parts = [f"图片已保存。截图识别：{vision_output.summary}"]
+        if skipped_feedback_note is not None:
+            response_parts.append(skipped_feedback_note)
         if feedback_output is not None:
             response_parts.append(self._format_feedback_response(feedback_output))
         if advice_output is None:
