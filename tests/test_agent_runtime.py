@@ -1584,6 +1584,11 @@ def test_runtime_date_prepare_creates_event_advice_and_target_profile_update(con
     assert "已发生：upcoming offline dinner" in response
     assert "兴趣线索：topics: coffee; work rhythm" in response
     assert "下一步方向：Use coffee and work rhythm as light topics." in response
+    assert (
+        "记忆写入：对象 target-a｜证据 1、互动记录 1、建议 1、洞察 1、对象档案 1、待反馈 1"
+        in response
+    )
+    assert "target-b" not in response
     evidence_rows = conn.execute(
         "SELECT id, target_id, source_type, raw_content FROM evidence_items"
     ).fetchall()

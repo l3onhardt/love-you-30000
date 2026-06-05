@@ -2050,6 +2050,15 @@ class AgentRuntime:
             self._format_response(
                 output,
                 grounding_lines=self._advice_grounding_lines(target),
+                memory_receipt_lines=self._advice_memory_receipt_lines(
+                    target=target,
+                    evidence_count=1,
+                    interaction_count=1,
+                    advice_count=1,
+                    insight_count=len(write_result.insight_ids),
+                    target_profile_count=1 if target_profile_update is not None else 0,
+                    pending_feedback=output.memory_patch.pending_feedback,
+                ),
             )
         )
         return "\n\n".join(response_parts)
@@ -6629,12 +6638,22 @@ Rules:
         advice_count: int,
         insight_count: int,
         pending_feedback: bool,
+        interaction_count: int = 0,
+        target_profile_count: int = 0,
     ) -> list[str]:
         parts = [
             f"证据 {evidence_count}",
-            f"建议 {advice_count}",
-            f"洞察 {insight_count}",
         ]
+        if interaction_count:
+            parts.append(f"互动记录 {interaction_count}")
+        parts.extend(
+            [
+                f"建议 {advice_count}",
+                f"洞察 {insight_count}",
+            ]
+        )
+        if target_profile_count:
+            parts.append(f"对象档案 {target_profile_count}")
         if pending_feedback:
             parts.append("待反馈 1")
         return [f"记忆写入：对象 {target.alias}｜{'、'.join(parts)}"]
