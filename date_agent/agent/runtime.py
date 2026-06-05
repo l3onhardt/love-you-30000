@@ -2842,8 +2842,13 @@ class AgentRuntime:
                         relationship_state_summary=self._relationship_state_summary(
                             active_target.id
                         ),
-                        evidence_type_summary=self._evidence_type_summary(
-                            active_target.id
+                        evidence_type_summary=self._evidence_type_summary_with_current_attachment(
+                            target_id=active_target.id,
+                            message_type=message_type,
+                            attachment_path=attachment_path,
+                            caption=caption,
+                            vision_output=vision_output,
+                            raw_content=vision_context,
                         ),
                         recent_events=[
                             self._evidence_event_text(evidence)
@@ -4326,6 +4331,29 @@ class AgentRuntime:
             extracted_facts={},
         )
         return self._join_evidence_type_lines([*evidence_items, current_input])
+
+    def _evidence_type_summary_with_current_attachment(
+        self,
+        *,
+        target_id: str,
+        message_type: str,
+        attachment_path: str,
+        caption: str | None,
+        vision_output: AttachmentVisionOutput,
+        raw_content: str | None,
+    ) -> str | None:
+        current_input = EvidenceItem(
+            id=0,
+            target_id=target_id,
+            source_type=message_type,
+            raw_content=raw_content,
+            attachment_path=attachment_path,
+            caption=caption,
+            extracted_facts=self._attachment_vision_facts(vision_output),
+        )
+        return self._join_evidence_type_lines(
+            [*self.repo.list_evidence_for_target(target_id), current_input]
+        )
 
     def _join_evidence_type_lines(
         self,
