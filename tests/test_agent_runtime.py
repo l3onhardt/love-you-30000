@@ -4030,6 +4030,72 @@ def test_runtime_timeline_shows_recent_active_target_history_only(conn):
     assert llm.prompts == []
 
 
+def test_runtime_timeline_shows_advice_outcome_for_active_target_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    evidence_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="A target message.",
+    )
+    evidence_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="B target message.",
+    )
+    advice_a = _insert_advice(
+        conn,
+        target_id=target_a.id,
+        trigger_evidence_id=evidence_a.id,
+        strategy="A target strategy.",
+        draft_natural="A natural draft.",
+    )
+    advice_b = _insert_advice(
+        conn,
+        target_id=target_b.id,
+        trigger_evidence_id=evidence_b.id,
+        strategy="B target strategy.",
+        draft_natural="B natural draft.",
+    )
+    conn.execute(
+        """
+        UPDATE advice_records
+        SET outcome_summary = ?,
+            user_selected_variant = ?,
+            user_sent = ?
+        WHERE id = ?
+        """,
+        ("A target outcome stayed warm.", "natural", 1, advice_a),
+    )
+    conn.execute(
+        """
+        UPDATE advice_records
+        SET outcome_summary = ?,
+            user_selected_variant = ?,
+            user_sent = ?
+        WHERE id = ?
+        """,
+        ("B target outcome must not leak.", "safe", 1, advice_b),
+    )
+    conn.commit()
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/timeline")
+
+    assert "近期建议" in response
+    assert "A target strategy." in response
+    assert "草稿：A natural draft." in response
+    assert "采用：natural" in response
+    assert "已发送：是" in response
+    assert "结果：A target outcome stayed warm." in response
+    assert "B target outcome" not in response
+    assert "B target strategy" not in response
+    assert llm.prompts == []
+
+
 def test_runtime_timeline_shows_recent_interaction_events_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

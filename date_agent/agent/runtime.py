@@ -864,12 +864,29 @@ class AgentRuntime:
         lines.extend(["", "近期建议"])
         self._append_list(
             lines,
-            [
-                f"{record.strategy}：{record.draft_natural or '暂无草稿'}"
-                for record in advice_records
-            ],
+            [self._timeline_advice_text(record) for record in advice_records],
         )
         return "\n".join(lines)
+
+    def _timeline_advice_text(self, advice: AdviceRecord) -> str:
+        sent = "未知"
+        if advice.user_sent is True:
+            sent = "是"
+        elif advice.user_sent is False:
+            sent = "否"
+        parts = [
+            "策略：" + self._compact_text(advice.strategy),
+            "草稿："
+            + (
+                self._compact_text(advice.draft_natural)
+                if advice.draft_natural
+                else "暂无草稿"
+            ),
+            "采用：" + (advice.user_selected_variant or "暂未回传"),
+            "已发送：" + sent,
+            "结果：" + (advice.outcome_summary or "暂无回传结果"),
+        ]
+        return "；".join(parts)
 
     def _handle_start(self) -> str:
         profile = self.repo.get_user_profile()
