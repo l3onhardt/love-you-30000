@@ -72,6 +72,44 @@ USER_PROFILE_DISPLAY_GAP_PROMPTS = {
     "constraints": "现实限制：时间、金钱、生活方式、距离或精力限制",
     "boundaries": "边界：不能越过、不能伪装的线",
 }
+USER_PROFILE_CLARIFICATION_EXPLANATIONS = (
+    (
+        ("communication_style", "communication style", "voice", "tone", "语气", "沟通"),
+        "沟通风格：我会尽量保留你真实的说话习惯，避免草稿像机器人或不像你。",
+    ),
+    (
+        ("strength", "advantage", "优势", "优点"),
+        "真实优势：后续建议会优先放大你已经有的优点，而不是替你编人设。",
+    ),
+    (
+        (
+            "constraint",
+            "income",
+            "money",
+            "lifestyle",
+            "schedule",
+            "distance",
+            "限制",
+            "收入",
+            "金钱",
+            "生活",
+            "距离",
+        ),
+        "现实限制：时间、金钱、生活方式和距离会决定推进节奏，先说清楚能避免建议脱离现实。",
+    ),
+    (
+        ("basic", "city", "age", "work", "location", "基础", "城市", "地区", "年龄", "工作"),
+        "基础信息：年龄、地区和工作会决定真实场景，避免建议泛泛而谈。",
+    ),
+    (
+        ("dating", "goal", "relationship", "恋爱", "目标", "关系"),
+        "恋爱目标：你想要认真关系、轻松认识还是先练习，会影响推进速度和边界。",
+    ),
+    (
+        ("boundary", "boundaries", "fake", "边界", "伪装"),
+        "边界：先说清楚不能越过、不能伪装的线，我就不会建议你硬装身份或过度迎合。",
+    ),
+)
 RECENT_FEEDBACK_SELF_CONTROL_RISKS = (
     (
         "解释太多",
@@ -3874,13 +3912,35 @@ Rules:
 
     def _user_profile_clarification_prompt(self, missing_fields: list[str]) -> str:
         fields = ", ".join(missing_fields)
-        return "\n".join(
-            [
-                f"还缺一点关键信息：{fields}。",
-                "不用像填表，用一两句自然补充就行。",
-                "如果这里先不回答，我就不能很好地把建议落到你的真实生活里，也不能替你编身份、收入、地区或约会条件。",
-            ]
-        )
+        lines = [
+            f"还缺一点关键信息：{fields}。",
+            "不用像填表，用一两句自然补充就行。",
+            "如果这里先不回答，我就不能很好地把建议落到你的真实生活里，也不能替你编身份、收入、地区或约会条件。",
+        ]
+        explanations = self._user_profile_clarification_explanations(missing_fields)
+        if explanations:
+            lines.extend(["", "为什么要补"])
+            self._append_list(lines, explanations)
+        return "\n".join(lines)
+
+    def _user_profile_clarification_explanations(
+        self,
+        missing_fields: list[str],
+    ) -> list[str]:
+        normalized_fields = [field.lower() for field in missing_fields]
+        explanations: list[str] = []
+        seen: set[str] = set()
+        for markers, explanation in USER_PROFILE_CLARIFICATION_EXPLANATIONS:
+            if explanation in seen:
+                continue
+            if any(
+                marker in field
+                for field in normalized_fields
+                for marker in markers
+            ):
+                explanations.append(explanation)
+                seen.add(explanation)
+        return explanations
 
     def _advice_grounding_lines(self, target: Target) -> list[str]:
         lines: list[str] = []

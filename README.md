@@ -108,8 +108,11 @@ python -m date_agent --config config.yaml
 - If structured onboarding finds missing context such as city, income/lifestyle
   constraints, dating goals, or coaching preferences, the bot opens a
   `user_profile_clarification` pending action and asks for a natural follow-up.
-  A direct follow-up or another `/me <more context>` updates the profile and
-  closes the clarification when extraction succeeds.
+  The follow-up prompt explains why core gaps matter, such as preserving the
+  user's real voice, amplifying real strengths, and keeping advice inside real
+  time, money, lifestyle, and distance constraints. A direct follow-up or
+  another `/me <more context>` updates the profile and closes the clarification
+  when extraction succeeds.
 - `/feedback` for outcome learning after you try a suggested draft: updates the
   latest advice record, stores target-scoped feedback evidence, learns user
   voice notes, can adjust the active target strategy, and turns clear interest
@@ -382,8 +385,9 @@ The app currently uses the real OpenAI-compatible client:
 - Conversational onboarding works through `/me <self-introduction>` or a first
   plain self-introduction when no user profile and no active target exist, then
   runs structured user-profile extraction. It now has a basic missing-field
-  follow-up loop and a natural one-paragraph example, but not yet a full
-  adaptive questionnaire or personality assessment workflow.
+  follow-up loop with field-specific "why this matters" reminders and a natural
+  one-paragraph example, but not yet a full adaptive questionnaire or
+  personality assessment workflow.
 - Advice facts are persisted into `extracted_facts_json` on the evidence item
   they reference, and `/undo` can restore facts added to existing timeline
   evidence. Later prompts can reuse those facts through the target timeline.

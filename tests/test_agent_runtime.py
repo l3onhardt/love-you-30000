@@ -5314,6 +5314,29 @@ def test_runtime_me_opens_clarification_for_missing_profile_fields(conn):
     )
 
 
+def test_runtime_me_clarification_explains_why_core_user_gaps_matter(conn):
+    runtime, _llm = _runtime(
+        conn,
+        user_profile_overrides={
+            "missing_fields": [
+                "communication_style",
+                "strengths",
+                "constraints",
+            ]
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/me I am shy and I do not know how to show my good parts.",
+    )
+
+    assert "为什么要补" in response
+    assert "沟通风格：我会尽量保留你真实的说话习惯，避免草稿像机器人或不像你" in response
+    assert "真实优势：后续建议会优先放大你已经有的优点，而不是替你编人设" in response
+    assert "现实限制：时间、金钱、生活方式和距离会决定推进节奏，先说清楚能避免建议脱离现实" in response
+
+
 def test_runtime_me_closes_profile_clarification_when_followup_completes(conn):
     repo = Repository(conn)
     first_runtime, _llm = _runtime(
