@@ -172,10 +172,13 @@ class AgentRuntime:
             "",
             "Structured profile",
             profile.summary or "not set",
+            f"Relationship context: {self._format_collection(profile.relationship_context) if profile.relationship_context else 'not set'}",
             f"Communication style: {self._format_collection(profile.communication_style) if profile.communication_style else 'not set'}",
             f"Interest signals: {self._format_collection(profile.interest_signals) if profile.interest_signals else 'not set'}",
             f"Hesitation signals: {self._format_collection(profile.hesitation_signals) if profile.hesitation_signals else 'not set'}",
+            f"Preferences: {self._format_collection(profile.preferences) if profile.preferences else 'not set'}",
             f"Boundaries and taboo: {self._format_collection(profile.boundaries_and_taboo) if profile.boundaries_and_taboo else 'not set'}",
+            f"Match assessment: {self._format_collection(profile.match_assessment) if profile.match_assessment else 'not set'}",
             f"Risk summary: {profile.risk_summary or 'not set'}",
             f"Open questions: {self._format_collection(profile.open_questions) if profile.open_questions else 'not set'}",
             "",
@@ -1066,6 +1069,11 @@ class AgentRuntime:
         ]
         if profile.summary:
             lines.append(f"Profile summary: {profile.summary}")
+        if profile.relationship_context:
+            lines.append(
+                "Relationship context: "
+                + self._format_collection(profile.relationship_context)
+            )
         if profile.communication_style:
             lines.append(
                 "Communication style: "
@@ -1081,13 +1089,24 @@ class AgentRuntime:
                 "Hesitation signals: "
                 + self._format_collection(profile.hesitation_signals)
             )
+        if profile.preferences:
+            lines.append("Preferences: " + self._format_collection(profile.preferences))
         if profile.boundaries_and_taboo:
             lines.append(
                 "Boundaries and taboo: "
                 + self._format_collection(profile.boundaries_and_taboo)
             )
+        if profile.match_assessment:
+            lines.append(
+                "Match assessment: "
+                + self._format_collection(profile.match_assessment)
+            )
         if profile.risk_summary:
             lines.append(f"Risk summary: {profile.risk_summary}")
+        if profile.open_questions:
+            lines.append(
+                "Open questions: " + self._format_collection(profile.open_questions)
+            )
         return "\n".join(lines)
 
     def _extract_target_profile_update(

@@ -1392,9 +1392,12 @@ def test_runtime_profile_shows_structured_target_profile(conn):
     response = runtime.handle_text(telegram_user_id=123, text="/profile")
 
     assert "She replies warmly but slowly." in response
+    assert "how_met: social media" in response
     assert "replied with humor" in response
     assert "slow response" in response
+    assert "topics: ['travel', 'food']" in response
     assert "avoid pressure" in response
+    assert "fit: uncertain" in response
     assert "Evidence is thin" in response
     assert llm.prompts == []
 
@@ -1604,6 +1607,39 @@ def test_runtime_advice_prompt_includes_structured_user_profile(conn):
     assert "Strengths: steady" in llm.prompts[0]
     assert "Risks to watch: over-explains" in llm.prompts[0]
     assert "Boundaries: no fake wealth or status" in llm.prompts[0]
+
+
+def test_runtime_advice_prompt_includes_long_term_target_relationship_state(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            relationship_context={
+                "how_met": "offline colleague",
+                "last_meeting": "coffee after work",
+            },
+            preferences={"topics": ["coffee", "novels"], "pace": "slow"},
+            match_assessment={
+                "fit": "promising but unproven",
+                "reason": "similar daily rhythm",
+            },
+            open_questions=["Whether she prefers weekday or weekend dates"],
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(telegram_user_id=123, text="She replied haha.")
+
+    prompt = llm.prompts[0]
+    assert "Relationship context: how_met: offline colleague" in prompt
+    assert "last_meeting: coffee after work" in prompt
+    assert "Preferences: topics: ['coffee', 'novels']; pace: slow" in prompt
+    assert "Match assessment: fit: promising but unproven" in prompt
+    assert "reason: similar daily rhythm" in prompt
+    assert "Open questions: Whether she prefers weekday or weekend dates" in prompt
 
 
 def test_runtime_undo_reverts_latest_user_profile_write(conn):

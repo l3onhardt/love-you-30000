@@ -52,6 +52,9 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
   progressive draft variants.
 - Target-scoped text evidence, recent target context, advice records, insights,
   and structured target profiles.
+- `/profile` and later advice prompts include long-term target relationship
+  state from the structured profile: relationship context, preferences, match
+  assessment, risk summary, open questions, and current strategy.
 - OpenAI-compatible chat client configured through `config.yaml`.
 - Strict model output validation before advice, feedback, and profile memory
   writes.
@@ -103,7 +106,8 @@ She replied: "haha, you are kind of funny." How should I answer?
    should not include target B's history.
 9. Send `/targets`, `/profile`, and `/timeline` to inspect stored target context.
    `/profile` includes the structured target profile after the first active
-   target message.
+   target message, including relationship context, preferences, match
+   assessment, risks, open questions, and current strategy when available.
 10. Send a Telegram photo or image document, such as a chat screenshot, while
     target A is active. `/timeline` should show the attachment evidence entry;
     when vision extraction succeeds, the timeline includes the visible text and
@@ -191,6 +195,10 @@ The app currently uses the real OpenAI-compatible client:
   attachments can now contribute model-extracted visible text and observations,
   and can trigger immediate advice, while richer screenshot parsing is still
   basic.
+- Long-term relationship context, preferences, and match assessment are surfaced
+  in `/profile` and injected into later advice prompts. This is still a
+  lightweight evidence-grounded summary, not a mature compatibility scoring
+  engine or psychological assessment.
 - If image vision or screenshot-based advice generation fails, the attachment
   evidence is still kept in the target timeline so the context is not lost.
 - Offline/date preparation support is a basic free-text loop. It creates a
