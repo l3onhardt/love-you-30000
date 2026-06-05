@@ -1861,6 +1861,12 @@ class AgentRuntime:
             recent_evidence=recent_evidence,
             current_input=followup_context,
             task=VIDEO_CAPTION_FOLLOWUP_ACTION,
+            evidence_type_summary=self._evidence_type_summary_with_current_video_caption_followup(
+                target_id=active_target.id,
+                pending_action=pending_action,
+                text=text,
+                raw_content=followup_context,
+            ),
             allowed_evidence_refs={
                 *evidence_ref_map,
                 "current_input",
@@ -4389,6 +4395,33 @@ class AgentRuntime:
             extracted_facts=self._attachment_caption_facts(
                 message_type=message_type,
                 caption=caption,
+            ),
+        )
+        return self._join_evidence_type_lines(
+            [*self.repo.list_evidence_for_target(target_id), current_input]
+        )
+
+    def _evidence_type_summary_with_current_video_caption_followup(
+        self,
+        *,
+        target_id: str,
+        pending_action: PendingAction,
+        text: str,
+        raw_content: str,
+    ) -> str | None:
+        payload = pending_action.payload
+        attachment_path = payload.get("attachment_path")
+        caption = payload.get("caption")
+        current_input = EvidenceItem(
+            id=0,
+            target_id=target_id,
+            source_type=VIDEO_CAPTION_FOLLOWUP_ACTION,
+            raw_content=raw_content,
+            attachment_path=str(attachment_path) if attachment_path else None,
+            caption=str(caption) if caption else None,
+            extracted_facts=self._video_caption_followup_facts(
+                text=text,
+                pending_action=pending_action,
             ),
         )
         return self._join_evidence_type_lines(

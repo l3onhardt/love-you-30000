@@ -2639,6 +2639,43 @@ def test_runtime_video_caption_followup_updates_target_profile(conn, tmp_path):
     assert llm.prompts == []
 
 
+def test_runtime_video_caption_followup_profile_prompt_classifies_current_followup(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "douyin-clip.mp4"
+    runtime, llm = _runtime(
+        conn,
+        target_profile_overrides={},
+    )
+
+    runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_video",
+        attachment_path=str(local_path),
+        caption=None,
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "In that video, she says she likes coffee; "
+            "the comment area mentions weekend markets."
+        ),
+    )
+
+    prompt = llm.target_profile_prompts[0]
+    assert "Evidence Type Layer" in prompt
+    assert "公开资料线索：2 条" in prompt
+    assert "女方直接互动：0 条" in prompt
+    assert "公开资料/评论区/视频：2 条" in prompt
+    assert "公开资料只适合找话题和避雷，不能替代她对你的实际投入" in prompt
+    assert "No evidence type summary yet." not in prompt
+
+
 def test_runtime_attachment_vision_updates_evidence_and_target_profile(conn, tmp_path):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
