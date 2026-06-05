@@ -1026,6 +1026,7 @@ class AgentRuntime:
             "投入信号：" + self._brief_investment_signal_line(signal_summary),
             "下一步：" + self._next_status_move(active_target, profile),
         ]
+        lines.extend(self._brief_target_profile_lines(active_target, profile))
         lines.extend(self._brief_user_profile_lines(user_profile))
         if active_target.current_strategy:
             lines.append("当前策略：" + active_target.current_strategy)
@@ -1065,6 +1066,20 @@ class AgentRuntime:
         if summary.alternative_count:
             parts.append(f"替代方案/具体时间：{summary.alternative_count} 条")
         return "；".join(parts)
+
+    def _brief_target_profile_lines(
+        self,
+        target: Target,
+        profile: TargetProfile,
+    ) -> list[str]:
+        lines = [
+            "对象档案：" + self._target_profile_maturity_label(target, profile),
+        ]
+        next_context_lines = self._target_profile_next_context_lines(target, profile)
+        if next_context_lines:
+            lines.append(next_context_lines[0])
+            lines.append("深度判断先保守：对象档案还不足以支撑长期匹配或真实雷区判断。")
+        return lines
 
     def _brief_user_profile_lines(
         self,

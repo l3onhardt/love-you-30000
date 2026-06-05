@@ -6401,6 +6401,57 @@ def test_runtime_brief_status_is_concise_and_read_only(conn):
     assert _table_count(conn, "memory_transactions") == 0
 
 
+def test_runtime_brief_status_shows_thin_target_profile_maturity(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have only one thin public-profile clue.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            relationship_context={"how_met": "saw her public Douyin profile"},
+            interest_signals=[],
+            hesitation_signals=[],
+            preferences={},
+            boundaries_and_taboo=[],
+            match_assessment={},
+            current_strategy="Ask for direct-chat context before judging.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "对象档案：信息很薄" in response
+    assert "下一条最该补：到目前发生了什么" in response
+    assert "深度判断先保守" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_brief_status_prompts_me_when_user_profile_missing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
