@@ -88,12 +88,14 @@ python -m date_agent --config config.yaml
   so the user can see what real advantages and constraints the draft is leaning
   on.
 - Deep-context questions about long-term fit, compatibility, hidden taboo, or
-  a target's real red flags are guarded by profile maturity checks. If the user
-  or target profile is too thin, the bot returns missing-context prompts instead
-  of calling the model or writing advice memory, plus the next target-context
-  facts to add, `/me` grounding reminders for thin user profiles, and a concise
-  list of interaction evidence, real-world context, target preference/boundary
-  signals, and user-baseline details that would raise judgment confidence.
+  a target's real red flags, including short natural questions such as
+  "她适合我吗" or "我们合适吗", are guarded by profile maturity checks. If the
+  user or target profile is too thin, the bot returns missing-context prompts
+  instead of calling the model or writing advice memory, plus the next
+  target-context facts to add, `/me` grounding reminders for thin user
+  profiles, and a concise list of interaction evidence, real-world context,
+  target preference/boundary signals, and user-baseline details that would
+  raise judgment confidence.
 - Once both user and target profiles have enough baseline context, those same
   deep-context questions return a read-only relationship report with stage,
   fit, evidence anchors, target risk, user risk patterns, boundaries, open

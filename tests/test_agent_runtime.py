@@ -472,6 +472,50 @@ def test_runtime_deep_guard_shows_next_context_for_thin_online_target(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_deep_guard_catches_short_fit_question(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她适合我吗？",
+    )
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "上下文成熟度提醒" in response
+    assert "我先不急着做长期匹配、真实雷区或深度画像判断" in response
+    assert "对象信息缺口" in response
+    assert "你的画像缺口" in response
+    assert "下一条对象补充建议" in response
+    assert "用户画像补充" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_guards_deep_judgment_during_target_profile_clarification(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
