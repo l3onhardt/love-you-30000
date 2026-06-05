@@ -173,7 +173,9 @@ python -m date_agent --config config.yaml
   If a natural new-target message and an image are both pending before the
   alias, the bot processes both as the new target's initial context.
   Image attachments are passed through the configured vision model for
-  grounded visible-text extraction.
+  grounded visible-text extraction, and successful image recognition replies
+  include a `本次识别到的图片线索` block with source type, visible text, extracted
+  facts, observations, and uncertainties.
 - When image vision succeeds, the extracted screenshot evidence can directly
   trigger advice generation with facts, risks, strategy, and safe/natural/
   progressive draft variants.
@@ -392,8 +394,9 @@ The app currently uses the real OpenAI-compatible client:
 - Telegram attachment downloads are wired for photos and documents. If no
   target is active, the downloaded attachment is held in a target-creation
   clarification until the user replies with an alias. Image attachments run
-  vision extraction, can refresh the active target profile, and can produce
-  immediate advice when extraction and advice generation both succeed.
+  vision extraction, show a compact image-clue feedback block, can refresh the
+  active target profile, and can produce immediate advice when extraction and
+  advice generation both succeed.
   Non-image documents are stored as attachments but are not deeply parsed yet.
 - Conversational onboarding works through `/me <self-introduction>` or a first
   plain self-introduction when no user profile and no active target exist, then

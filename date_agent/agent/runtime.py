@@ -2668,6 +2668,11 @@ class AgentRuntime:
         if vision_output is None:
             return "图片已保存到当前对象时间线；这一轮没有成功提取截图内容。"
         response_parts = [f"图片已保存。截图识别：{vision_output.summary}"]
+        vision_clue_lines = self._attachment_vision_clue_lines(vision_output)
+        if vision_clue_lines:
+            formatted_clues = ["本次识别到的图片线索"]
+            self._append_list(formatted_clues, vision_clue_lines)
+            response_parts.append("\n".join(formatted_clues))
         if skipped_feedback_note is not None:
             response_parts.append(skipped_feedback_note)
         if feedback_output is not None:
@@ -2717,6 +2722,21 @@ class AgentRuntime:
             lines.append(f"- 用户真实语气样本：{feedback.user_voice_sample}")
         lines.extend(["", "截图内容：", vision_context])
         return "\n".join(lines)
+
+    def _attachment_vision_clue_lines(
+        self,
+        output: AttachmentVisionOutput,
+    ) -> list[str]:
+        lines = [f"类型：{output.source_kind}"]
+        if output.visible_text:
+            lines.append("可见文字：" + self._format_collection(output.visible_text))
+        if output.extracted_facts:
+            lines.append("事实线索：" + self._format_collection(output.extracted_facts))
+        if output.observations:
+            lines.append("观察：" + self._format_collection(output.observations))
+        if output.uncertainties:
+            lines.append("不确定点：" + self._format_collection(output.uncertainties))
+        return lines
 
     def _record_memory_writer_evidence_updates(
         self,

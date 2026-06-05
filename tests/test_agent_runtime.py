@@ -2308,6 +2308,12 @@ def test_runtime_attachment_vision_updates_evidence_and_target_profile(conn, tmp
 
     assert "图片已保存" in response
     assert "截图识别" in response
+    assert "本次识别到的图片线索" in response
+    assert "类型：chat_screenshot" in response
+    assert "可见文字：She: haha, you are kind of funny." in response
+    assert "事实线索：She replied with humor." in response
+    assert "观察：The visible tone is light and playful." in response
+    assert "不确定点：The screenshot does not show full context." in response
     evidence = repo.list_evidence_for_target(target.id)
     assert len(evidence) == 1
     assert "She: haha, you are kind of funny." in evidence[0].raw_content
@@ -2525,6 +2531,10 @@ def test_runtime_social_profile_attachment_after_pending_advice_does_not_record_
     )
 
     assert "图片已保存" in response
+    assert "本次识别到的图片线索" in response
+    assert "类型：social_profile" in response
+    assert "可见文字：coffee; weekend hiking" in response
+    assert "观察：The image is a profile page, not a chat reply." in response
     assert "没有回填上一条建议结果" in response
     assert "反馈已保存" not in response
     advice_row = conn.execute(
