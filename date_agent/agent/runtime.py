@@ -490,7 +490,7 @@ class AgentRuntime:
     def _handle_target_status(self, telegram_user_id: int) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
-            return "No active target. Use /new <alias> to create one, or /use <alias> to switch."
+            return "还没有当前对象。你可以用 /new <代号> 建档，或用 /use <代号> 切换。"
 
         profile = self.repo.get_target_profile(active_target.id)
         user_profile = self.repo.get_user_profile()
@@ -501,45 +501,45 @@ class AgentRuntime:
         insights = self.repo.list_recent_insights_for_target(active_target.id)
         advice_records = self.repo.list_recent_advice_for_target(active_target.id)
         lines = [
-            f"Status: {active_target.alias}",
-            f"Stage: {active_target.relationship_stage.value}",
+            f"关系状态：{active_target.alias}",
+            f"阶段：{active_target.relationship_stage.value}",
             (
-                "Evidence base: "
-                f"{len(evidence_items)} evidence item(s), "
-                f"{len(interaction_events)} event(s), "
-                f"{len(insights)} insight(s), "
-                f"{len(advice_records)} advice record(s)"
+                "证据基线："
+                f"{len(evidence_items)} 条证据，"
+                f"{len(interaction_events)} 个事件，"
+                f"{len(insights)} 条判断，"
+                f"{len(advice_records)} 条建议记录"
             ),
             "",
-            "Evidence anchors",
+            "证据锚点",
         ]
         self._append_list(
             lines,
-            self._status_evidence_anchors(
+            self._status_display_evidence_anchors(
                 evidence_items=evidence_items,
                 interaction_events=interaction_events,
                 insights=insights,
                 advice_records=advice_records,
             ),
         )
-        lines.extend(["", "Judgment basis"])
+        lines.extend(["", "判断依据"])
         self._append_list(
             lines,
             self._status_judgment_basis(active_target, profile),
         )
         status_lines = [
             "",
-            "Investment guidance: "
+            "投入建议："
             + self._investment_guidance(active_target, profile),
-            "Interest trend: " + self._interest_trend(profile),
-            "Match assessment: "
+            "兴趣趋势：" + self._interest_trend(profile),
+            "匹配评估："
             + (
                 self._format_collection(profile.match_assessment)
                 if profile.match_assessment
                 else "not enough evidence"
             ),
-            "Compatibility radar: " + self._compatibility_radar(profile),
-            f"Risk summary: {profile.risk_summary or 'not enough evidence'}",
+            "匹配雷达：" + self._compatibility_radar(profile),
+            f"风险摘要：{profile.risk_summary or 'not enough evidence'}",
         ]
         status_lines.extend(self._status_target_boundary_lines(profile))
         status_lines.extend(self._status_user_advantage_lines(user_profile))
@@ -550,11 +550,11 @@ class AgentRuntime:
         status_lines.extend(
             [
                 (
-                    "Current strategy: "
-                    f"{active_target.current_strategy or 'not set'}"
+                    "当前策略："
+                    f"{active_target.current_strategy or '暂未设置'}"
                 ),
-                "Next move: " + self._next_status_move(active_target, profile),
-                "Uncertainty: " + self._status_uncertainty(profile),
+                "下一步：" + self._next_status_move(active_target, profile),
+                "不确定性：" + self._status_uncertainty(profile),
             ]
         )
         lines.extend(status_lines)
@@ -2411,6 +2411,35 @@ class AgentRuntime:
             anchors.append(f"advice: {self._compact_text(advice.strategy)}")
         return anchors
 
+    def _status_display_evidence_anchors(
+        self,
+        *,
+        evidence_items: list[EvidenceItem],
+        interaction_events: list[InteractionEvent],
+        insights: list[Insight],
+        advice_records: list[AdviceRecord],
+    ) -> list[str]:
+        anchors = []
+        if evidence_items:
+            anchors.append(f"证据：{self._evidence_event_text(evidence_items[-1])}")
+        if interaction_events:
+            event = interaction_events[0]
+            anchors.append(
+                "事件："
+                f"{event.event_type}: {self._compact_text(event.summary)}"
+            )
+        if insights:
+            insight = insights[0]
+            anchors.append(
+                "判断："
+                f"{self._compact_text(insight.claim)}"
+                f"（信心 {insight.confidence:.2f}）"
+            )
+        if advice_records:
+            advice = advice_records[0]
+            anchors.append(f"建议：{self._compact_text(advice.strategy)}")
+        return anchors
+
     def _status_judgment_basis(
         self,
         target: Target,
@@ -2420,23 +2449,23 @@ class AgentRuntime:
         hesitation_signals = list(profile.hesitation_signals)
         basis = [
             (
-                "investment: "
-                f"stage={target.relationship_stage.value}; "
-                f"interest_signals={len(interest_signals)}; "
-                f"hesitation_signals={len(hesitation_signals)}"
+                "投入："
+                f"阶段={target.relationship_stage.value}；"
+                f"兴趣信号={len(interest_signals)}；"
+                f"犹豫信号={len(hesitation_signals)}"
             )
         ]
         if interest_signals:
-            basis.append("interest: " + self._format_collection(interest_signals))
+            basis.append("兴趣信号：" + self._format_collection(interest_signals))
         if hesitation_signals:
             basis.append(
-                "hesitation: " + self._format_collection(hesitation_signals)
+                "犹豫信号：" + self._format_collection(hesitation_signals)
             )
         if profile.risk_summary:
-            basis.append(f"risk: {self._compact_text(profile.risk_summary)}")
+            basis.append(f"风险：{self._compact_text(profile.risk_summary)}")
         if profile.open_questions:
             basis.append(
-                "open_questions: "
+                "待确认问题："
                 + self._format_collection(list(profile.open_questions))
             )
         return basis

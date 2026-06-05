@@ -2440,7 +2440,7 @@ def test_runtime_status_requires_active_target(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/status")
 
-    assert "No active target" in response
+    assert "还没有当前对象" in response
     assert "/use" in response
     assert llm.prompts == []
 
@@ -2635,18 +2635,24 @@ def test_runtime_status_summarizes_investment_and_next_move(conn):
         ]
     }
 
-    assert "Status: target-a" in response
-    assert "Stage: warming" in response
-    assert "Evidence base: 1 evidence item(s), 1 event(s), 1 insight(s), 1 advice record(s)" in response
-    assert "Investment guidance" in response
+    assert "关系状态：target-a" in response
+    assert "阶段：warming" in response
+    assert "证据基线：1 条证据，1 个事件，1 条判断，1 条建议记录" in response
+    assert "证据锚点" in response
+    assert "证据：She laughed and said next week could work." in response
+    assert "事件：date_prepare: Planning a light coffee invitation." in response
+    assert "判断：She is open to a low-pressure invitation.（信心 0.68）" in response
+    assert "建议：Invite without pressure." in response
+    assert "判断依据" in response
+    assert "投入建议" in response
     assert "measured investment" in response
-    assert "Interest trend: interest signals outweigh hesitation signals (2 vs 1)" in response
+    assert "兴趣趋势：interest signals outweigh hesitation signals (2 vs 1)" in response
     assert "fit: promising but early" in response
-    assert "Compatibility radar: promising but provisional" in response
+    assert "匹配雷达：promising but provisional" in response
     assert "verify open questions before increasing investment" in response
     assert "Avoid making the pace feel heavy." in response
     assert "Keep rapport warm and invite lightly." in response
-    assert "Next move" in response
+    assert "下一步" in response
     assert "Does she make time when invited concretely?" in response
     assert "Other target" not in response
     assert before_counts == after_counts
@@ -2948,7 +2954,7 @@ def test_runtime_status_shows_recent_feedback_self_control_watch(conn):
         ]
     }
 
-    assert "Status: target-a" in response
+    assert "关系状态：target-a" in response
     assert (
         "Self-control watch: 近期反馈提示：你刚在这个对象上出现过推进太快/给压力的风险。"
         in response
@@ -3020,14 +3026,14 @@ def test_runtime_status_shows_recent_evidence_anchors_for_active_target_only(con
 
     response = runtime.handle_text(telegram_user_id=123, text="/status")
 
-    assert "Evidence anchors" in response
-    assert "evidence: She laughed and said next week could work." in response
-    assert "event: date_prepare: Planning a light coffee invitation." in response
+    assert "证据锚点" in response
+    assert "证据：She laughed and said next week could work." in response
+    assert "事件：date_prepare: Planning a light coffee invitation." in response
     assert (
-        "insight: She is open to a low-pressure invitation. "
-        "(confidence 0.68)" in response
+        "判断：She is open to a low-pressure invitation.（信心 0.68）"
+        in response
     )
-    assert "advice: Invite without pressure." in response
+    assert "建议：Invite without pressure." in response
     assert "Other target" not in response
     assert llm.prompts == []
 
@@ -3064,12 +3070,12 @@ def test_runtime_status_explains_judgment_basis_from_active_profile_only(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/status")
 
-    assert "Judgment basis" in response
-    assert "investment: stage=warming; interest_signals=2; hesitation_signals=1" in response
-    assert "interest: replies with humor; accepted a light invitation" in response
-    assert "hesitation: slow replies" in response
-    assert "risk: Avoid making the pace feel heavy." in response
-    assert "open_questions: Does she make time when invited concretely?" in response
+    assert "判断依据" in response
+    assert "投入：阶段=warming；兴趣信号=2；犹豫信号=1" in response
+    assert "兴趣信号：replies with humor; accepted a light invitation" in response
+    assert "犹豫信号：slow replies" in response
+    assert "风险：Avoid making the pace feel heavy." in response
+    assert "待确认问题：Does she make time when invited concretely?" in response
     assert "Other target" not in response
     assert llm.prompts == []
 
@@ -3117,10 +3123,10 @@ def test_runtime_natural_investment_question_uses_read_only_status(conn):
         ]
     }
 
-    assert "Status: target-a" in response
-    assert "Investment guidance" in response
+    assert "关系状态：target-a" in response
+    assert "投入建议" in response
     assert "low investment" in response
-    assert "Compatibility radar: caution" in response
+    assert "匹配雷达：caution" in response
     assert before_counts == after_counts
     assert llm.prompts == []
 
