@@ -6209,6 +6209,37 @@ def test_runtime_status_shows_resource_request_as_one_sided_signal(conn):
     assert llm.prompts == []
 
 
+def test_runtime_status_shows_polite_low_information_reply_signal(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="The latest direct reply is polite but low information.",
+            relationship_stage=RelationshipStage.OPENED.value,
+            interest_signals=[],
+            hesitation_signals=[],
+            current_strategy="Keep the next move light and easy to answer.",
+        ),
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她回复：哈哈好的。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "投入信号层" in response
+    assert "礼貌/低信息回应：1 条" in response
+    assert "这说明她有回应，但还不能当成主动投入或升温" in response
+    assert "主动延续：1 条" not in response
+    assert llm.prompts == []
+
+
 def test_runtime_natural_investment_question_uses_read_only_status(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -7457,6 +7488,28 @@ def test_runtime_advice_prompt_includes_resource_request_investment_boundary(con
     assert "资源/帮忙请求：1 条" in prompt
     assert "主动延续：1 条" not in prompt
     assert "不要用钱、礼物或帮忙去换关系推进" in prompt
+
+
+def test_runtime_advice_prompt_includes_polite_low_information_reply_signal(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她回复：哈哈好的。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(telegram_user_id=123, text="我下一句怎么接？")
+
+    prompt = llm.prompts[0]
+    assert "Relationship State Layer" in prompt
+    assert "投入信号层" in prompt
+    assert "礼貌/低信息回应：1 条" in prompt
+    assert "这说明她有回应，但还不能当成主动投入或升温" in prompt
+    assert "主动延续：1 条" not in prompt
 
 
 def test_runtime_advice_prompt_includes_user_side_evidence_type_layer(conn):

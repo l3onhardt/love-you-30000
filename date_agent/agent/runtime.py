@@ -4163,11 +4163,19 @@ class AgentRuntime:
             for evidence in direct_evidence
             if self._has_resource_request_signal(self._evidence_signal_text(evidence))
         )
+        polite_low_info_count = sum(
+            1
+            for evidence in direct_evidence
+            if self._has_polite_low_information_signal(
+                self._evidence_signal_text(evidence)
+            )
+        )
         if (
             initiative_count == 0
             and alternative_count == 0
             and no_reply_count == 0
             and resource_count == 0
+            and polite_low_info_count == 0
         ):
             return []
 
@@ -4175,6 +4183,9 @@ class AgentRuntime:
             f"主动延续：{initiative_count} 条",
             f"替代方案/具体时间：{alternative_count} 条",
         ]
+        if polite_low_info_count:
+            lines.append(f"礼貌/低信息回应：{polite_low_info_count} 条")
+            lines.append("这说明她有回应，但还不能当成主动投入或升温。")
         if resource_count:
             lines.append(f"资源/帮忙请求：{resource_count} 条")
             lines.append(
@@ -4250,6 +4261,38 @@ class AgentRuntime:
             "help me pay",
         )
         return any(marker in text for marker in markers)
+
+    def _has_polite_low_information_signal(self, text: str) -> bool:
+        if (
+            self._has_initiative_signal(text)
+            or self._has_alternative_time_signal(text)
+            or self._has_resource_request_signal(text)
+            or self._has_no_reply_signal(text)
+        ):
+            return False
+        compact = "".join(
+            char
+            for char in text
+            if char.isalnum() or "\u4e00" <= char <= "\u9fff"
+        )
+        if len(compact) > 18:
+            return False
+        markers = (
+            "哈哈",
+            "好的",
+            "好呀",
+            "嗯嗯",
+            "嗯",
+            "行",
+            "可以",
+            "收到",
+            "ok",
+            "okay",
+            "haha",
+            "lol",
+            "sure",
+        )
+        return any(marker in compact for marker in markers)
 
     def _has_no_reply_signal(self, text: str) -> bool:
         markers = (
