@@ -1581,10 +1581,59 @@ class AgentRuntime:
         if not result.reverted:
             return "没有可撤销的记录。"
 
-        return (
-            f"已撤销最近一次记忆写入（{result.transaction_type}）；"
-            f"移除了 {len(result.deleted_rows)} 行记录。"
+        lines = [f"已撤销最近一次记忆写入（{result.transaction_type}）。"]
+        target_alias = self._undo_target_alias(result.target_id)
+        if target_alias is not None:
+            lines.append(f"对象：{target_alias}")
+        reverted_summary = self._undo_reverted_summary(
+            deleted_rows=result.deleted_rows,
+            restored_rows=result.restored_rows,
         )
+        if reverted_summary is not None:
+            lines.append(f"撤销内容：{reverted_summary}")
+        return "\n".join(lines)
+
+    def _undo_target_alias(self, target_id: str | None) -> str | None:
+        if target_id is None:
+            return None
+        try:
+            return self.repo.get_target(target_id).alias
+        except KeyError:
+            return f"已删除对象 {target_id}"
+
+    def _undo_reverted_summary(
+        self,
+        *,
+        deleted_rows: list[dict[str, object]],
+        restored_rows: list[dict[str, object]],
+    ) -> str | None:
+        labels = {
+            "evidence_items": "证据",
+            "advice_records": "建议",
+            "insights": "洞察",
+            "interaction_events": "互动记录",
+            "memory_summaries": "长期摘要",
+            "pending_actions": "待补充问题",
+            "target_profile": "对象档案",
+            "targets": "对象状态",
+            "user_profile": "用户画像",
+            "user_profile_evidence": "画像证据",
+        }
+        order = list(labels)
+        affected_rows: dict[str, set[str]] = {table: set() for table in labels}
+        for item in [*deleted_rows, *restored_rows]:
+            table = item.get("table")
+            row_id = item.get("id")
+            if isinstance(table, str) and table in affected_rows:
+                affected_rows[table].add(str(row_id))
+        parts = [
+            f"{labels[table]} {len(affected_rows[table])}"
+            for table in order
+            if affected_rows[table]
+        ]
+        if not parts:
+            return None
+        return "、".join(parts)
 
     def _handle_help(self) -> str:
         lines = ["可用命令"]

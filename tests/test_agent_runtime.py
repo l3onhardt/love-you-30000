@@ -10062,6 +10062,23 @@ def test_runtime_undo_reverts_latest_advice_memory(conn):
     assert tx_row["status"] == "reverted"
 
 
+def test_runtime_undo_response_names_target_and_reverted_memory_kinds(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(conn)
+    runtime.handle_text(telegram_user_id=123, text="She replied haha.")
+
+    response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    assert "对象：target-a" in response
+    assert "撤销内容：证据 1、建议 1、洞察 1" in response
+    assert _table_count(conn, "evidence_items") == 0
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "insights") == 0
+
+
 def test_runtime_undo_restores_facts_added_to_existing_timeline_evidence(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

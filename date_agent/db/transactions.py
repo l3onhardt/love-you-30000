@@ -84,8 +84,10 @@ UNDO_TABLE_UPDATE_COLUMNS = {
 class UndoResult:
     reverted: bool
     transaction_id: int | None = None
+    target_id: str | None = None
     transaction_type: str | None = None
     deleted_rows: list[dict[str, object]] = field(default_factory=list)
+    restored_rows: list[dict[str, object]] = field(default_factory=list)
 
 
 class MemoryTransaction:
@@ -203,8 +205,10 @@ class MemoryTransaction:
             return UndoResult(
                 reverted=True,
                 transaction_id=row["id"],
+                target_id=row["target_id"],
                 transaction_type=row["transaction_type"],
                 deleted_rows=created_rows,
+                restored_rows=updated_rows,
             )
         except Exception:
             self.conn.rollback()
