@@ -7672,6 +7672,7 @@ def test_runtime_advice_prompt_includes_decline_without_alternative_signal(conn)
 
     prompt = llm.prompts[0]
     assert "Relationship State Layer" in prompt
+    assert "建议状态：cooling（只读建议，不自动改档案）" in prompt
     assert "投入信号层" in prompt
     assert "无替代方案/未落具体安排：1 条" in prompt
     assert "先把邀约压力降下来；下一步只做轻量延续或暂时停一停" in prompt

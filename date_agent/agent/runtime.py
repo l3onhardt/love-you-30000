@@ -4203,12 +4203,20 @@ class AgentRuntime:
             interaction_events=interaction_events,
             evidence_items=evidence_items,
         )
-        investment_signal_lines = self._investment_signal_lines(evidence_items)
-        if investment_signal_lines:
+        investment_signal_summary = self._investment_signal_summary(evidence_items)
+        if investment_signal_summary.suggested_stage is not None:
+            if lines:
+                lines.append("")
+            lines.append(
+                "建议状态："
+                f"{investment_signal_summary.suggested_stage.value}"
+                "（只读建议，不自动改档案）"
+            )
+        if investment_signal_summary.lines:
             if lines:
                 lines.append("")
             lines.append("投入信号层")
-            lines.extend(investment_signal_lines)
+            lines.extend(investment_signal_summary.lines)
         if not lines:
             return None
         return "\n".join(lines)
