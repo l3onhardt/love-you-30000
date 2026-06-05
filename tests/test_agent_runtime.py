@@ -2333,6 +2333,64 @@ def test_runtime_video_attachment_saves_without_image_vision(conn, tmp_path):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_video_caption_updates_target_profile_without_image_vision(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "douyin-clip.mp4"
+    runtime, llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "Her Douyin video suggests coffee and light conversation.",
+            "relationship_context": {
+                "how_met": "saw her Douyin video",
+                "what_happened_so_far": "user sent a Douyin video with caption context",
+            },
+            "preferences": {"topics": ["coffee", "light conversation"]},
+            "interest_signals": ["she replied warmly in the comment area"],
+            "current_strategy": "Use the coffee clue as a light opener.",
+        },
+    )
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_video",
+        attachment_path=str(local_path),
+        caption=(
+            "她视频里说喜欢咖啡，评论区她回复别人说最近想轻松聊天，"
+            "我想用这个找开场。"
+        ),
+    )
+
+    assert "视频已保存到当前对象时间线" in response
+    assert "本次视频附注提炼到的对象线索" in response
+    assert "已发生：user sent a Douyin video with caption context" in response
+    assert "兴趣线索：topics: coffee; light conversation" in response
+    assert "兴趣信号：she replied warmly in the comment area" in response
+    assert "下一步方向：Use the coffee clue as a light opener." in response
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 1
+    assert evidence[0].source_type == "telegram_video"
+    assert evidence[0].caption is not None
+    assert "她视频里说喜欢咖啡" in evidence[0].raw_content
+    assert "评论区她回复别人说最近想轻松聊天" in evidence[0].raw_content
+    profile = repo.get_target_profile(target.id)
+    assert profile.summary == "Her Douyin video suggests coffee and light conversation."
+    assert profile.preferences["topics"] == ["coffee", "light conversation"]
+    assert repo.get_target(target.id).current_strategy == (
+        "Use the coffee clue as a light opener."
+    )
+    assert len(llm.target_profile_prompts) == 1
+    assert "telegram_video" in llm.target_profile_prompts[0]
+    assert "她视频里说喜欢咖啡" in llm.target_profile_prompts[0]
+    assert llm.attachment_vision_prompts == []
+    assert llm.prompts == []
+
+
 def test_runtime_attachment_vision_updates_evidence_and_target_profile(conn, tmp_path):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -187,8 +187,10 @@ python -m date_agent --config config.yaml
   grounded visible-text extraction, and successful image recognition replies
   include a `本次识别到的图片线索` block with source type, visible text, extracted
   facts, observations, and uncertainties. Video attachments are stored as local
-  target evidence first; v0.1 asks the user to add key visible text, comments,
-  or scene details instead of pretending to understand the video automatically.
+  target evidence first; v0.1 does not pretend to understand the video
+  automatically, but any user-written video caption or note is treated as
+  grounded text context and can update the active target profile with a
+  `本次视频附注提炼到的对象线索` block.
 - When image vision succeeds, the extracted screenshot evidence can directly
   trigger advice generation with facts, risks, strategy, and safe/natural/
   progressive draft variants.
@@ -407,7 +409,9 @@ The app currently uses the real OpenAI-compatible client:
   stored locally as target-scoped attachment evidence. Image attachments run a
   lightweight vision extraction pass for visible text, grounded facts,
   observations, and uncertainties, then try to generate advice from that
-  extracted evidence. Video attachments are saved without image-vision parsing.
+  extracted evidence. Video attachments are saved without image-vision parsing,
+  while their captions/notes can still be used as text evidence for target
+  profile updates.
 - No vector database in v0.1.
 - Rolling target memory summaries are deterministic text rollups of the current
   target profile and recent events. They are a first compression layer, not a
@@ -497,8 +501,9 @@ The app currently uses the real OpenAI-compatible client:
 - If image vision or screenshot-based advice generation fails, the attachment
   evidence is still kept in the target timeline so the context is not lost.
 - Video attachments are also kept in the target timeline, but v0.1 does not run
-  video understanding or frame extraction yet; add the visible text, comments,
-  or important scene details in a follow-up message.
+  video understanding or frame extraction yet. Captions sent with the video can
+  update the target profile; otherwise add the visible text, comments, or
+  important scene details in a follow-up message.
 - Only image vision classified as `chat_screenshot` is allowed to close the
   prior-advice feedback loop automatically. Profile or comment screenshots can
   enrich the target file, but the user still needs a chat screenshot or

@@ -1938,6 +1938,8 @@ class AgentRuntime:
             "date_prepare": "本次准备提炼到的约会要点",
             "date_review": "本次复盘提炼到的对象变化",
             "conflict_repair": "本次修复提炼到的关系变化",
+            "video_caption_ingest": "本次视频附注提炼到的对象线索",
+            "attachment_caption_ingest": "本次附件附注提炼到的对象线索",
         }
         title = title_by_task.get(task)
         if title is None:
@@ -2624,6 +2626,8 @@ class AgentRuntime:
         feedback_advice = None
         skipped_feedback_note: str | None = None
         vision_context = None
+        caption_context = None
+        caption_profile_task = None
         if vision_output is not None:
             vision_context = self._attachment_vision_context(vision_output)
             if vision_output.source_kind == "chat_screenshot":
@@ -2681,6 +2685,25 @@ class AgentRuntime:
                     "current_input",
                 },
             )
+        elif (
+            not supports_image_vision
+            and self._has_attachment_caption_context(caption)
+        ):
+            caption_context = self._attachment_caption_context(
+                message_type=message_type,
+                caption=caption,
+            )
+            caption_profile_task = self._attachment_caption_profile_task(message_type)
+            target_profile_update = self._extract_target_profile_update(
+                target=active_target,
+                recent_evidence=recent_evidence,
+                current_input=caption_context,
+                task=caption_profile_task,
+                allowed_evidence_refs={
+                    *evidence_ref_map,
+                    "current_input",
+                },
+            )
 
         with MemoryTransaction(
             self.conn,
@@ -2702,6 +2725,18 @@ class AgentRuntime:
                     raw_content=vision_context or self._attachment_vision_context(vision_output),
                     extracted_facts=self._attachment_vision_facts(vision_output),
                     agent_observations=vision_output.observations,
+                    commit=False,
+                )
+            elif caption_context is not None:
+                self.repo.update_evidence_analysis(
+                    evidence_id=evidence.id,
+                    target_id=active_target.id,
+                    raw_content=caption_context,
+                    extracted_facts=self._attachment_caption_facts(
+                        message_type=message_type,
+                        caption=caption,
+                    ),
+                    agent_observations=[],
                     commit=False,
                 )
             if feedback_output is not None and feedback_advice is not None:
@@ -2753,10 +2788,19 @@ class AgentRuntime:
             self._refresh_target_memory_summary(active_target.id, transaction)
 
         if vision_output is None:
-            return self._attachment_saved_without_vision_response(
-                message_type=message_type,
-                attachment_path=attachment_path,
+            response_parts = [
+                self._attachment_saved_without_vision_response(
+                    message_type=message_type,
+                    attachment_path=attachment_path,
+                )
+            ]
+            profile_feedback = self._target_event_profile_feedback_block(
+                caption_profile_task or "",
+                target_profile_update,
             )
+            if profile_feedback is not None:
+                response_parts.append(profile_feedback)
+            return "\n\n".join(response_parts)
         response_parts = [f"图片已保存。截图识别：{vision_output.summary}"]
         vision_clue_lines = self._attachment_vision_clue_lines(vision_output)
         if vision_clue_lines:
@@ -2778,6 +2822,39 @@ class AgentRuntime:
             )
         )
         return "\n\n".join(response_parts)
+
+    def _has_attachment_caption_context(self, caption: str | None) -> bool:
+        return len((caption or "").strip()) >= 20
+
+    def _attachment_caption_context(
+        self,
+        *,
+        message_type: str,
+        caption: str | None,
+    ) -> str:
+        return (
+            "Attachment caption context\n"
+            f"Message type: {message_type}\n"
+            f"User caption: {(caption or '').strip()}"
+        )
+
+    def _attachment_caption_profile_task(self, message_type: str) -> str:
+        if message_type == "telegram_video":
+            return "video_caption_ingest"
+        return "attachment_caption_ingest"
+
+    def _attachment_caption_facts(
+        self,
+        *,
+        message_type: str,
+        caption: str | None,
+    ) -> dict[str, object]:
+        return {
+            "source_kind": "attachment_caption",
+            "message_type": message_type,
+            "caption": (caption or "").strip(),
+            "evidence_refs": ["current_input"],
+        }
 
     def _attachment_supports_image_vision(
         self,
