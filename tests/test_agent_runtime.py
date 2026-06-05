@@ -3512,16 +3512,21 @@ def test_runtime_switches_target_by_alias(conn):
 def test_runtime_new_creates_target_and_sets_active(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
-    runtime, _llm = _runtime(conn)
+    runtime, llm = _runtime(conn)
 
     response = runtime.handle_text(telegram_user_id=123, text="/new target-a")
 
     assert "已创建并切换到对象：target-a" in response
+    assert "用户画像：未建立；用 /me 补一段自然自我介绍。" in response
+    assert "落地提醒：不能替你编身份、收入、状态或经历。" in response
     target = repo.find_target_by_alias("target-a")
     assert target is not None
     assert target.source == "telegram"
     active = repo.get_active_target(123)
     assert active == target
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert _table_count(conn, "user_profile") == 0
 
 
 def test_runtime_new_opens_target_profile_clarification(conn):

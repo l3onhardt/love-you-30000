@@ -514,7 +514,7 @@ class AgentRuntime:
                 + "\n\n"
                 + self._open_target_profile_clarification(target)
             )
-        return message
+        return self._message_with_user_profile_grounding(message)
 
     def _handle_target_creation_request(self, text: str) -> str:
         existing = self._pending_target_creation_clarification()
