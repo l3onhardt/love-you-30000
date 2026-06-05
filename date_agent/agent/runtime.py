@@ -4918,6 +4918,11 @@ User context:
 Target context:
 {self._target_summary(target)}
 
+Relationship State Layer:
+<relationship_state>
+{self._relationship_state_summary(target.id) or "No derived relationship state yet."}
+</relationship_state>
+
 <last_advice ref="last_advice">
 Strategy: {latest_advice.strategy}
 Natural draft: {latest_advice.draft_natural or ""}

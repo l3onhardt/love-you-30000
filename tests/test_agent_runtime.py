@@ -1829,6 +1829,42 @@ def test_runtime_feedback_updates_latest_advice_without_creating_new_advice(conn
     assert '<last_advice ref="last_advice">' in llm.feedback_prompts[0]
 
 
+def test_runtime_feedback_prompt_includes_post_review_state(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    review = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content="We had coffee and she asked whether next week works.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Coffee stayed warm; she asked whether next week works.",
+        evidence_ids=[review.id],
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=review.id,
+        strategy="Wait for actual post-date continuity.",
+        draft_natural="那下周看你哪天轻松。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn, feedback_overrides={})
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She has not replied yet.",
+    )
+
+    prompt = llm.feedback_prompts[0]
+    assert "Relationship State Layer" in prompt
+    assert "最近复盘：Coffee stayed warm; she asked whether next week works." in prompt
+    assert "约后延续：还没有看到复盘后的新直接互动证据。" in prompt
+
+
 def test_runtime_feedback_refreshes_target_memory_summary(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
