@@ -125,6 +125,19 @@ RECENT_FEEDBACK_SELF_CONTROL_RISKS = (
         ),
     ),
 )
+HIGH_RISK_ATTRIBUTION_MARKERS = [
+    "吊着我",
+    "在吊着",
+    "吊着",
+    "养鱼",
+    "鱼塘",
+    "备胎",
+    "把我当备胎",
+    "当备胎",
+    "leading me on",
+    "breadcrumb",
+    "backup option",
+]
 DEEP_CONTEXT_REQUEST_MARKERS = [
     "长期发展",
     "长期关系",
@@ -2890,9 +2903,17 @@ class AgentRuntime:
                 "not enough grounded context for deep compatibility, hidden-taboo, "
                 "or long-term fit judgments yet."
             ),
-            "",
-            "对象信息缺口",
         ]
+        if self._looks_like_high_risk_attribution_request(text):
+            lines.extend(
+                [
+                    "",
+                    "高风险归因提醒",
+                    "先不要把冷淡或模糊回应直接解释成吊着、养鱼或备胎。",
+                    "先看可验证证据：她是否明确拒绝、是否只在需要时联系、是否长期不给替代方案，以及你是否越界施压。",
+                ]
+            )
+        lines.extend(["", "对象信息缺口"])
         self._append_list(lines, target_display_gaps)
         lines.extend(["", "Target context gaps"])
         self._append_list(lines, target_gaps)
@@ -2957,7 +2978,28 @@ class AgentRuntime:
 
     def _looks_like_deep_context_request(self, text: str) -> bool:
         normalized = text.lower()
-        return any(marker in normalized for marker in DEEP_CONTEXT_REQUEST_MARKERS)
+        if any(marker in normalized for marker in DEEP_CONTEXT_REQUEST_MARKERS):
+            return True
+        return (
+            self._looks_like_high_risk_attribution_request(text)
+            and not self._looks_like_reply_advice_request(text)
+        )
+
+    def _looks_like_high_risk_attribution_request(self, text: str) -> bool:
+        normalized = text.lower()
+        return any(marker in normalized for marker in HIGH_RISK_ATTRIBUTION_MARKERS)
+
+    def _looks_like_reply_advice_request(self, text: str) -> bool:
+        normalized = text.lower()
+        reply_markers = [
+            "怎么回",
+            "怎么接",
+            "how do i reply",
+            "how should i reply",
+            "what should i reply",
+            "how should i respond",
+        ]
+        return any(marker in normalized for marker in reply_markers)
 
     def _all_user_profile_gap_lines(self) -> list[str]:
         return [

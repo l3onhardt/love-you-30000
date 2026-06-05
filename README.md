@@ -184,6 +184,10 @@ python -m date_agent --config config.yaml
 - Natural questions such as "Should I keep investing?", "她这么冷，我还要继续追吗",
   "她对我有兴趣吗", "她喜欢我吗", or "我是不是没戏了" route to the same
   read-only `/status` engine instead of creating a new advice record.
+- High-risk attribution questions such as "她是不是在吊着我", "她是不是在养鱼",
+  or "她是不是把我当备胎" route through the deep-context maturity guard when
+  the user/target profiles are still thin, so the bot asks for grounded context
+  instead of turning anxiety into a hostile certainty.
 - Target memory writes refresh a target-scoped rolling summary in
   `memory_summaries`; later advice prompts include that summary as a compact
   long-term context layer, ordinary feedback refreshes that summary too, and

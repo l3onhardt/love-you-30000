@@ -516,6 +516,74 @@ def test_runtime_deep_guard_catches_short_fit_question(conn):
     assert llm.target_profile_prompts == []
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她是不是在吊着我？",
+        "她是不是在养鱼？",
+        "她是不是把我当备胎？",
+    ],
+)
+def test_runtime_guards_high_risk_attribution_when_profiles_are_thin(conn, text):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=text,
+    )
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "上下文成熟度提醒" in response
+    assert "高风险归因提醒" in response
+    assert "先不要把冷淡或模糊回应直接解释成吊着、养鱼或备胎" in response
+    assert "对象信息缺口" in response
+    assert "你的画像缺口" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_high_risk_attribution_with_reply_request_still_generates_advice(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她说这周忙，我有点怀疑她在养鱼，我怎么回",
+    )
+
+    assert "推荐发法" in response
+    assert "上下文成熟度提醒" not in response
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_guards_deep_judgment_during_target_profile_clarification(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
