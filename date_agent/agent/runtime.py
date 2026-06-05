@@ -407,6 +407,7 @@ class AgentRuntime:
             "Compatibility radar: " + self._compatibility_radar(profile),
             f"Risk summary: {profile.risk_summary or 'not enough evidence'}",
         ]
+        status_lines.extend(self._status_target_boundary_lines(profile))
         status_lines.extend(self._status_user_advantage_lines(user_profile))
         status_lines.extend(self._status_user_voice_lines(user_profile))
         status_lines.extend(
@@ -2224,6 +2225,21 @@ class AgentRuntime:
             "Self-control watch: "
             + self._recent_feedback_risk_note(recent_feedback_risk),
             f"Recent self-control risk: {recent_feedback_risk}",
+        ]
+
+    def _status_target_boundary_lines(
+        self,
+        profile: TargetProfile,
+    ) -> list[str]:
+        boundaries = self._coerce_list(profile.boundaries_and_taboo)
+        if not boundaries:
+            return []
+        return [
+            "Target boundaries to respect: " + self._format_collection(boundaries),
+            (
+                "Boundary guardrail: treat these as current evidence-backed "
+                "caution points; do not push through them."
+            ),
         ]
 
     def _status_user_advantage_lines(

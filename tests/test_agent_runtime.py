@@ -2516,6 +2516,77 @@ def test_runtime_status_summarizes_investment_and_next_move(conn):
     assert llm.prompts == []
 
 
+def test_runtime_status_shows_target_boundaries_to_respect(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have warm but still early rapport.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=["she replied warmly"],
+            hesitation_signals=["she avoids workplace gossip"],
+            boundaries_and_taboo=["avoid workplace gossip", "avoid pressure"],
+            match_assessment={"fit": "possible but early"},
+            current_strategy="Keep it respectful and outside gossip.",
+        ),
+    )
+    repo.update_target_profile(
+        other_target.id,
+        structured_profile=target_profile_payload(
+            summary="Other target context must stay isolated.",
+            boundaries_and_taboo=["Other target boundary must not leak."],
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She avoids workplace gossip.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=evidence.id,
+        strategy="Avoid gossip and keep it low pressure.",
+        draft_natural="Let's keep it simple.",
+    )
+    runtime, llm = _runtime(conn)
+
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    assert "Target boundaries to respect: avoid workplace gossip; avoid pressure" in response
+    assert (
+        "Boundary guardrail: treat these as current evidence-backed caution points; "
+        "do not push through them."
+    ) in response
+    assert "Other target boundary" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
 def test_runtime_status_shows_user_advantage_to_lean_on(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
