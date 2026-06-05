@@ -4222,6 +4222,14 @@ class AgentRuntime:
         ]
         if public_count:
             lines.append(f"公开资料线索：{public_count} 条")
+        taxonomy_lines = self._evidence_source_taxonomy_lines(evidence_items)
+        if taxonomy_lines:
+            lines.append("证据来源细分")
+            lines.extend(taxonomy_lines)
+            lines.append(
+                "权重提醒：判断投入优先看聊天截图、线下复盘和反馈结果；"
+                "公开资料先用于话题，用户主观判断只用于理解你的焦虑和补证据。"
+            )
         lines.append(
             "提醒：不要把你的焦虑、猜测或求助当成她的投入；它们只说明你需要策略或补证据。"
         )
@@ -4230,6 +4238,62 @@ class AgentRuntime:
                 "公开资料只适合找话题和避雷，不能替代她对你的实际投入。"
             )
         return lines
+
+    def _evidence_source_taxonomy_lines(
+        self,
+        evidence_items: list[EvidenceItem],
+    ) -> list[str]:
+        categories = [
+            (
+                "聊天截图/直接对话",
+                sum(
+                    1
+                    for evidence in evidence_items
+                    if self._is_chat_interaction_evidence(evidence)
+                ),
+            ),
+            (
+                "线下复盘/现实互动",
+                sum(
+                    1
+                    for evidence in evidence_items
+                    if evidence.source_type == "date_review"
+                ),
+            ),
+            (
+                "建议反馈结果",
+                sum(
+                    1
+                    for evidence in evidence_items
+                    if evidence.source_type == "user_feedback"
+                ),
+            ),
+            (
+                "约会准备/冲突修复",
+                sum(
+                    1
+                    for evidence in evidence_items
+                    if evidence.source_type in {"date_prepare", "conflict_repair"}
+                ),
+            ),
+            (
+                "公开资料/评论区/视频",
+                sum(
+                    1
+                    for evidence in evidence_items
+                    if self._is_public_profile_evidence(evidence)
+                ),
+            ),
+            (
+                "用户主观求助/猜测",
+                sum(
+                    1
+                    for evidence in evidence_items
+                    if self._is_user_side_context_evidence(evidence)
+                ),
+            ),
+        ]
+        return [f"{label}：{count} 条" for label, count in categories if count > 0]
 
     def _evidence_type_summary(self, target_id: str) -> str | None:
         lines = self._status_evidence_type_lines(
@@ -4359,6 +4423,14 @@ class AgentRuntime:
             "conflict_repair",
             TARGET_PROFILE_CLARIFICATION_ACTION,
         }
+
+    def _is_chat_interaction_evidence(self, evidence: EvidenceItem) -> bool:
+        if self._evidence_source_kind(evidence) == "chat_screenshot":
+            return True
+        return (
+            evidence.source_type == "chat_text"
+            and not self._is_user_side_context_evidence(evidence)
+        )
 
     def _is_no_reply_advice_request_text(self, text: str) -> bool:
         if not text.strip():

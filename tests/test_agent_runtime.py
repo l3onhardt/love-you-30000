@@ -7126,6 +7126,71 @@ def test_runtime_advice_prompt_includes_public_profile_evidence_type_layer(conn)
     assert "No evidence type summary yet." not in prompt
 
 
+def test_runtime_advice_prompt_includes_evidence_source_taxonomy(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    social_profile = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (social_profile): coffee and travel.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=social_profile.id,
+        target_id=target.id,
+        raw_content=social_profile.raw_content or "",
+        extracted_facts={"source_kind": "social_profile"},
+        agent_observations=[],
+    )
+    chat_screenshot = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (chat_screenshot): she replied haha.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=chat_screenshot.id,
+        target_id=target.id,
+        raw_content=chat_screenshot.raw_content or "",
+        extracted_facts={"source_kind": "chat_screenshot"},
+        agent_observations=[],
+    )
+    review = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content="We had coffee and she asked a follow-up question.",
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="user_feedback",
+        raw_content="She replied with a laugh after I sent the natural draft.",
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她是不是只是礼貌，我是不是没戏了",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Coffee stayed warm.",
+        evidence_ids=[review.id],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(telegram_user_id=123, text="她刚刚回哈哈哈，我怎么接")
+
+    prompt = llm.prompts[0]
+    assert "Evidence Type Layer" in prompt
+    assert "证据来源细分" in prompt
+    assert "聊天截图/直接对话：1 条" in prompt
+    assert "线下复盘/现实互动：1 条" in prompt
+    assert "建议反馈结果：1 条" in prompt
+    assert "公开资料/评论区/视频：1 条" in prompt
+    assert "用户主观求助/猜测：1 条" in prompt
+    assert "判断投入优先看聊天截图、线下复盘和反馈结果" in prompt
+
+
 def test_runtime_refreshes_memory_summary_and_injects_it_into_later_prompt(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
