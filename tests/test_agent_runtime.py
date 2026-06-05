@@ -1561,6 +1561,9 @@ def test_runtime_conflict_repair_creates_event_advice_and_target_profile_update(
         strategy="Acknowledge the missed reply, give space, and avoid repeated chasing.",
         target_profile_overrides={
             "summary": "They are in a repair moment after a missed reply caused tension.",
+            "relationship_context": {
+                "current_status": "repair moment after missed reply",
+            },
             "hesitation_signals": ["not replying after conflict"],
             "boundaries_and_taboo": ["avoid repeated pressure while she is upset"],
             "current_strategy": "Offer one sincere repair message and give her room.",
@@ -1570,6 +1573,11 @@ def test_runtime_conflict_repair_creates_event_advice_and_target_profile_update(
     response = runtime.handle_text(telegram_user_id=123, text=conflict_text)
 
     assert "冲突修复已保存" in response
+    assert "本次修复提炼到的关系变化" in response
+    assert "已发生：repair moment after missed reply" in response
+    assert "犹豫信号：not replying after conflict" in response
+    assert "边界/敏感背景：avoid repeated pressure while she is upset" in response
+    assert "下一步方向：Offer one sincere repair message and give her room." in response
     evidence_rows = conn.execute(
         "SELECT id, target_id, source_type, raw_content FROM evidence_items"
     ).fetchall()

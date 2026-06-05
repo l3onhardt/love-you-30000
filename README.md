@@ -167,7 +167,10 @@ python -m date_agent --config config.yaml
 - Natural-language conflict repair: messages about arguments, coldness,
   misunderstandings, apologies, or repair are stored as target-scoped
   `conflict_repair` evidence, recorded as interaction events, and turned into
-  grounded de-escalation advice that avoids pressure or repeated chasing.
+  grounded de-escalation advice that avoids pressure or repeated chasing. When
+  profile extraction succeeds, the reply includes a `本次修复提炼到的关系变化`
+  block showing the current repair status, hesitation signals, boundaries, and
+  next-step direction.
 - Telegram photo and document messages are downloaded to local attachment
   storage. If an active target exists, the attachment is recorded immediately as
   target-scoped evidence. If no target is active yet, the bot asks for an alias
@@ -351,18 +354,20 @@ She replied: "haha, you are kind of funny." How should I answer?
 她因为我昨晚没回消息生气了，现在不理我，帮我修复一下误会。
 ```
 
-21. Verify the bot replies with a repair strategy and `/timeline` shows a
-    recent `conflict_repair` event for target A only.
+21. Verify the bot replies with `冲突修复已保存`, a
+    `本次修复提炼到的关系变化` block when target-profile extraction succeeds, and a
+    repair strategy. `/timeline` should show a recent `conflict_repair` event
+    for target A only.
 22. Verify `/timeline` shows a recent `date_review` event for target A, and the
     advice/profile update remains scoped to target A only.
-22. After trying a suggested draft, send feedback such as:
+23. After trying a suggested draft, send feedback such as:
 
 ```text
 /feedback I sent the natural version. She laughed and kept chatting.
 ```
 
-23. Verify `/timeline` shows a recent `user_feedback` event for target A only.
-24. Send `/undo` to revert the latest attachment, advice, feedback,
+24. Verify `/timeline` shows a recent `user_feedback` event for target A only.
+25. Send `/undo` to revert the latest attachment, advice, feedback,
     date-preparation, date-review, conflict-repair, user-profile, or
     target-profile memory write if you want to remove it.
 
@@ -489,9 +494,9 @@ The app currently uses the real OpenAI-compatible client:
   pending-action state, but it does not yet have a full adaptive questionnaire,
   calendar/location context, or date-preparation workflow.
 - Conflict repair support is a basic free-text loop. It stores a target-scoped
-  event and creates de-escalation advice, but it does not yet have a dedicated
-  safety classifier, multi-turn mediation flow, or structured repair plan
-  schema.
+  event, creates de-escalation advice, and can show the extracted repair-change
+  block in the reply, but it does not yet have a dedicated safety classifier,
+  multi-turn mediation flow, or structured repair plan schema.
 - User voice samples are collected from `/me` input and `/feedback` learning.
   This is still lightweight list-based voice memory, not a full style-learning
   or voice-imitation algorithm.

@@ -1930,12 +1930,17 @@ class AgentRuntime:
         task: str,
         profile: dict[str, object] | None,
     ) -> str | None:
-        if task != "date_review":
+        title_by_task = {
+            "date_review": "本次复盘提炼到的对象变化",
+            "conflict_repair": "本次修复提炼到的关系变化",
+        }
+        title = title_by_task.get(task)
+        if title is None:
             return None
         lines = self._target_event_profile_change_lines(profile)
         if not lines:
             return None
-        formatted = ["本次复盘提炼到的对象变化"]
+        formatted = [title]
         self._append_list(formatted, lines)
         return "\n".join(formatted)
 
