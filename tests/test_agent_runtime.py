@@ -4277,6 +4277,143 @@ def test_runtime_status_shows_next_context_to_add_for_thin_online_target(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_status_warns_when_public_profile_evidence_lacks_direct_interaction(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She has several public profile clues but no direct chat yet.",
+            relationship_context={
+                "how_met": "saw her public Douyin profile",
+                "conversation_status": "no direct chat yet",
+            },
+            preferences={"topics": ["coffee", "travel"]},
+            interest_signals=["warm replies to other people's comments"],
+            hesitation_signals=[],
+            risk_summary="Public clues are not proof of interest in the user.",
+            current_strategy="Use one grounded low-pressure opener.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    video = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_video",
+        raw_content="Video attachment follow-up context\nUser follow-up: 她视频里说喜欢咖啡。",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=video.id,
+        target_id=target.id,
+        raw_content=video.raw_content or "",
+        extracted_facts={
+            "source_kind": "video_caption_followup",
+            "followup": "她视频里说喜欢咖啡。",
+        },
+        agent_observations=[],
+    )
+    social_profile = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (social_profile): coffee and travel.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=social_profile.id,
+        target_id=target.id,
+        raw_content=social_profile.raw_content or "",
+        extracted_facts={
+            "source_kind": "social_profile",
+            "extracted_facts": ["Her profile mentions coffee and travel."],
+        },
+        agent_observations=[],
+    )
+    comment_thread = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (comment_thread): relaxed chat.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=comment_thread.id,
+        target_id=target.id,
+        raw_content=comment_thread.raw_content or "",
+        extracted_facts={
+            "source_kind": "comment_thread",
+            "extracted_facts": ["She told someone else she likes relaxed chat."],
+        },
+        agent_observations=[],
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "证据权重提醒" in response
+    assert "公开资料线索较多，但直接互动证据还少" in response
+    assert "不要把主页、视频或评论区回复当成她对你的兴趣" in response
+    assert "下一步优先补一条她对你本人怎么回应" in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_status_does_not_warn_when_direct_interaction_exists(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="Public clues plus one direct warm reply.",
+            relationship_context={
+                "how_met": "saw her public Douyin profile",
+                "conversation_status": "she replied directly once",
+            },
+            preferences={"topics": ["coffee"]},
+            interest_signals=["she replied directly with humor"],
+            current_strategy="Continue from her actual reply.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    video = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_video",
+        raw_content="Video note: 她视频里说喜欢咖啡。",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=video.id,
+        target_id=target.id,
+        raw_content=video.raw_content or "",
+        extracted_facts={"source_kind": "video_caption_followup"},
+        agent_observations=[],
+    )
+    social_profile = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (social_profile): coffee.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=social_profile.id,
+        target_id=target.id,
+        raw_content=social_profile.raw_content or "",
+        extracted_facts={"source_kind": "social_profile"},
+        agent_observations=[],
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied to me: haha, coffee is fine.",
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "证据权重提醒" not in response
+    assert "公开资料线索较多，但直接互动证据还少" not in response
+    assert "证据：She replied to me: haha, coffee is fine." in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_status_prompts_feedback_when_latest_advice_has_no_outcome(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

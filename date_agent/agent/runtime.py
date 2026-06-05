@@ -828,6 +828,13 @@ class AgentRuntime:
                 advice_records=advice_records,
             ),
         )
+        evidence_weight_lines = self._status_evidence_weight_lines(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        )
+        if evidence_weight_lines:
+            lines.extend(["", "证据权重提醒"])
+            self._append_list(lines, evidence_weight_lines)
         lines.extend(["", "判断依据"])
         self._append_list(
             lines,
@@ -3928,6 +3935,78 @@ class AgentRuntime:
             advice = advice_records[0]
             anchors.append(f"建议：{self._compact_text(advice.strategy)}")
         return anchors
+
+    def _status_evidence_weight_lines(
+        self,
+        *,
+        evidence_items: list[EvidenceItem],
+        interaction_events: list[InteractionEvent],
+    ) -> list[str]:
+        public_count = sum(
+            1
+            for evidence in evidence_items
+            if self._is_public_profile_evidence(evidence)
+        )
+        direct_count = sum(
+            1
+            for evidence in evidence_items
+            if self._is_direct_interaction_evidence(evidence)
+        )
+        direct_count += sum(
+            1
+            for event in interaction_events
+            if self._is_direct_interaction_event(event)
+        )
+        if public_count < 2 or direct_count > 0:
+            return []
+        return [
+            "公开资料线索较多，但直接互动证据还少。",
+            "不要把主页、视频或评论区回复当成她对你的兴趣；它们只适合用来找低压力开场和避雷。",
+            "下一步优先补一条她对你本人怎么回应、多久回、有没有主动延续。",
+        ]
+
+    def _is_public_profile_evidence(self, evidence: EvidenceItem) -> bool:
+        source_kind = self._evidence_source_kind(evidence)
+        if source_kind in {
+            "social_profile",
+            "comment_thread",
+            "video_caption_followup",
+            "attachment_caption",
+        }:
+            return True
+        return evidence.source_type in {
+            "telegram_video",
+            "video_caption_followup",
+        }
+
+    def _is_direct_interaction_evidence(self, evidence: EvidenceItem) -> bool:
+        source_kind = self._evidence_source_kind(evidence)
+        if source_kind == "chat_screenshot":
+            return True
+        return evidence.source_type in {
+            "chat_text",
+            "user_feedback",
+            "date_review",
+            "date_prepare",
+            "conflict_repair",
+            TARGET_PROFILE_CLARIFICATION_ACTION,
+        }
+
+    def _is_direct_interaction_event(self, event: InteractionEvent) -> bool:
+        return event.event_type in {
+            "user_feedback",
+            "date_review",
+            "date_prepare",
+            "conflict_repair",
+        }
+
+    def _evidence_source_kind(self, evidence: EvidenceItem) -> str:
+        facts = evidence.extracted_facts
+        if isinstance(facts, dict):
+            source_kind = facts.get("source_kind")
+            if source_kind is not None:
+                return str(source_kind)
+        return ""
 
     def _status_judgment_basis(
         self,
