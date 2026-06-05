@@ -3821,6 +3821,86 @@ def test_runtime_profile_shows_recent_feedback_learning_for_active_target_only(c
     assert llm.prompts == []
 
 
+def test_runtime_profile_shows_latest_offline_review_for_active_target_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    old_review = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="date_review",
+        raw_content="Old coffee review should not be the profile headline.",
+    )
+    latest_review = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="date_review",
+        raw_content="今天线下喝咖啡，她主动问我之后有没有空。",
+    )
+    other_review = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="date_review",
+        raw_content="Other target review must not leak.",
+    )
+    repo.add_interaction_event(
+        target_id=target_a.id,
+        event_type="date_review",
+        summary="Old coffee review.",
+        evidence_ids=[old_review.id],
+        event_time=1.0,
+    )
+    repo.add_interaction_event(
+        target_id=target_a.id,
+        event_type="date_review",
+        summary="Coffee stayed warm; she asked whether I was free later.",
+        evidence_ids=[latest_review.id],
+        event_time=2.0,
+    )
+    repo.add_interaction_event(
+        target_id=target_b.id,
+        event_type="date_review",
+        summary="Other target review must not leak.",
+        evidence_ids=[other_review.id],
+        event_time=3.0,
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/profile")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "最近线下互动" in response
+    assert (
+        "最近复盘：Coffee stayed warm; she asked whether I was free later."
+        in response
+    )
+    assert "原始记录：今天线下喝咖啡，她主动问我之后有没有空。" in response
+    assert "观察点：她有主动延展线索" in response
+    assert "Old coffee review should not be the profile headline." not in response
+    assert "Other target review must not leak." not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_profile_shows_latest_advice_outcome_for_active_target_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

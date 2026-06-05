@@ -671,6 +671,10 @@ class AgentRuntime:
 
         insights = self.repo.list_recent_insights_for_target(active_target.id)
         profile = self.repo.get_target_profile(active_target.id)
+        evidence_items = self._recent_evidence(active_target.id)
+        interaction_events = self.repo.list_recent_interaction_events_for_target(
+            active_target.id
+        )
         lines = [
             f"对象档案：{active_target.alias}",
             f"来源：{active_target.source or '未知'}",
@@ -707,6 +711,13 @@ class AgentRuntime:
         if next_context_lines:
             lines.extend(["", "下一条建议补充"])
             self._append_list(lines, next_context_lines)
+        offline_review_lines = self._status_recent_offline_review_lines(
+            interaction_events=interaction_events,
+            evidence_items=evidence_items,
+        )
+        if offline_review_lines:
+            lines.extend(["", "最近线下互动"])
+            self._append_list(lines, offline_review_lines)
         lines.extend(["", "近期反馈学习"])
         self._append_list(
             lines,
