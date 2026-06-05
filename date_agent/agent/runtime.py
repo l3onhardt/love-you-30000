@@ -750,6 +750,14 @@ class AgentRuntime:
             latest_advice = self.repo.get_latest_advice_for_target(target.id)
             if latest_advice is not None and not latest_advice.outcome_summary:
                 parts.append("学习：待 /feedback")
+            interaction_events = self.repo.list_recent_interaction_events_for_target(
+                target.id
+            )
+            recent_feedback_risk = self._recent_feedback_self_control_risk(
+                interaction_events
+            )
+            if recent_feedback_risk is not None:
+                parts.append(f"自控：{recent_feedback_risk}")
             lines.append(
                 " | ".join(parts)
             )

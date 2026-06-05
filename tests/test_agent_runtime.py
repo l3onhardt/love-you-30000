@@ -4470,6 +4470,65 @@ def test_runtime_targets_marks_targets_with_pending_feedback(conn):
     assert llm.feedback_prompts == []
 
 
+def test_runtime_targets_marks_recent_feedback_self_control_risk(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="offline")
+    repo.add_interaction_event(
+        target_id=target_a.id,
+        event_type="user_feedback",
+        summary="The user pushed too fast and she said it felt pressured.",
+        evidence_ids=[],
+    )
+    repo.add_interaction_event(
+        target_id=target_b.id,
+        event_type="user_feedback",
+        summary="Other target feedback is calm and should not leak.",
+        evidence_ids=[],
+    )
+    repo.set_active_target(123, target_b.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/targets")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert (
+        "- target-a | 来源：telegram | 阶段：unknown | "
+        "档案：信息很薄 | 自控：推进太快"
+    ) in response
+    assert "target-b（当前） | 来源：offline" in response
+    assert (
+        "target-b（当前） | 来源：offline | 阶段：unknown | "
+        "档案：信息很薄 | 自控：推进太快"
+    ) not in response
+    assert "Other target feedback" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.feedback_prompts == []
+
+
 def test_runtime_targets_empty_state(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
