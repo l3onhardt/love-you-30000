@@ -387,6 +387,44 @@ def test_runtime_advice_response_shows_thin_user_profile_grounding(conn):
     assert llm.user_profile_prompts == []
 
 
+def test_runtime_advice_response_shows_compact_evidence_type_layer(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    social_profile = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (social_profile): coffee and travel.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=social_profile.id,
+        target_id=target.id,
+        raw_content=social_profile.raw_content or "",
+        extracted_facts={
+            "source_kind": "social_profile",
+            "extracted_facts": ["Her profile mentions coffee and travel."],
+        },
+        agent_observations=[],
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她是不是只是礼貌回复我？我是不是没戏了？",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她回：哈哈，可以啊。",
+    )
+
+    assert "本轮立足点" in response
+    assert "本轮证据层：直聊/公开/主观" in response
+    assert "推荐发法" in response
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_guards_deep_judgment_when_profiles_are_thin(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

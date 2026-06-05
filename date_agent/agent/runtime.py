@@ -6380,8 +6380,17 @@ Rules:
         if investment_signal_lines:
             lines.append("投入信号层")
             lines.extend(investment_signal_lines)
+        recent_evidence = self._recent_evidence(target.id)
+        evidence_type_marker = self._compact_evidence_type_marker(
+            evidence_items=recent_evidence,
+            interaction_events=self.repo.list_recent_interaction_events_for_target(
+                target.id
+            ),
+        )
+        if evidence_type_marker is not None:
+            lines.append("本轮证据层：" + evidence_type_marker)
         evidence_type_lines = self._status_evidence_type_lines(
-            self._recent_evidence(target.id)
+            recent_evidence
         )
         if evidence_type_lines:
             lines.append("证据类型分层")
