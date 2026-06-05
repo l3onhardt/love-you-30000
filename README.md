@@ -164,10 +164,11 @@ python -m date_agent --config config.yaml
 - `/profile` and later advice prompts include long-term target relationship
   state from the structured profile: relationship context, preferences, match
   assessment, risk summary, open questions, current strategy, profile maturity,
-  context gaps for deeper judgment, and recent target-scoped feedback learning
-  plus the latest advice outcome so strategy changes can be audited from the
-  object file itself; when the latest advice has no outcome yet, `/profile`
-  asks the user to close the loop with `/feedback`.
+  context gaps for deeper judgment, the next context facts to add with
+  scene-specific hints, and recent target-scoped feedback learning plus the
+  latest advice outcome so strategy changes can be audited from the object file
+  itself; when the latest advice has no outcome yet, `/profile` asks the user
+  to close the loop with `/feedback`.
 - `/status` gives a read-only relationship-state view for the active target:
   stage, evidence base, investment guidance, interest trend, match assessment,
   compatibility radar, risk summary, target boundaries/taboo to respect, real
@@ -383,8 +384,10 @@ The app currently uses the real OpenAI-compatible client:
   basic.
 - Target-profile follow-up prompts can add a small scene-specific hint for
   offline/coworker/shared-circle contexts or online public-profile/comment
-  contexts, but this is still deterministic keyword/context matching rather
-  than a full adaptive interview engine.
+  contexts. `/profile` can surface the same scene-aware next-context hint when
+  the active target's baseline profile is still thin, but this is still
+  deterministic keyword/context matching rather than a full adaptive interview
+  engine.
 - New-target clarification is a lightweight first-pass intake, not a full
   adaptive target questionnaire. When extraction is skipped, fails, or leaves
   key baseline fields empty, the raw context is preserved and the pending
@@ -396,11 +399,12 @@ The app currently uses the real OpenAI-compatible client:
   social platforms or infer a private identity automatically.
 - Long-term relationship context, preferences, and match assessment are surfaced
   in `/profile` and injected into later advice prompts. `/profile` now shows a
-  deterministic maturity level, missing context gaps, and the latest advice
-  outcome when feedback exists. If the latest advice is still missing feedback,
-  it reminds the user to report what was sent, how long she took to reply, and
-  what happened, but this is still a lightweight evidence-grounded summary, not
-  a mature compatibility scoring engine or psychological assessment.
+  deterministic maturity level, missing context gaps, next facts to add for a
+  thin target file, and the latest advice outcome when feedback exists. If the
+  latest advice is still missing feedback, it reminds the user to report what
+  was sent, how long she took to reply, and what happened, but this is still a
+  lightweight evidence-grounded summary, not a mature compatibility scoring
+  engine or psychological assessment.
 - `/status` is a deterministic read-only summary, not a model-generated
   compatibility score. Its recent evidence anchors, active-target rolling
   memory summary, and judgment-basis lines are a compact audit trail for the

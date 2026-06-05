@@ -585,6 +585,13 @@ class AgentRuntime:
             lines,
             self._target_profile_display_context_gap_lines(active_target, profile),
         )
+        next_context_lines = self._target_profile_next_context_lines(
+            active_target,
+            profile,
+        )
+        if next_context_lines:
+            lines.extend(["", "下一条建议补充"])
+            self._append_list(lines, next_context_lines)
         lines.extend(["", "近期反馈学习"])
         self._append_list(
             lines,
@@ -1707,6 +1714,34 @@ class AgentRuntime:
             for field in missing_fields
             if field in TARGET_PROFILE_BASELINE_FIELD_DISPLAY_PROMPTS
         ]
+
+    def _target_profile_next_context_lines(
+        self,
+        target: Target,
+        profile: TargetProfile,
+    ) -> list[str]:
+        profile_dict = self._target_profile_dict(target, profile)
+        missing_fields = self._target_profile_missing_baseline_fields(profile_dict)
+        if not missing_fields:
+            return []
+
+        field_prompts = [
+            TARGET_PROFILE_BASELINE_FIELD_DISPLAY_PROMPTS[field].removeprefix("- ")
+            for field in missing_fields
+            if field in TARGET_PROFILE_BASELINE_FIELD_DISPLAY_PROMPTS
+        ]
+        lines = []
+        if field_prompts:
+            lines.append(
+                "优先一条消息补清楚："
+                + "；".join(field_prompts[:3])
+                + "。"
+            )
+            if len(field_prompts) > 3:
+                lines.append("剩下的缺口可以后续慢慢补，不需要一次写完。")
+        lines.extend(self._target_profile_scene_hint_lines(profile_dict))
+        lines.append("我会把这些事实合并进当前对象档案。")
+        return lines
 
     def _has_current_status(self, relationship_context: dict[str, object]) -> bool:
         return any(
