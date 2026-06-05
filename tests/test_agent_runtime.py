@@ -4922,6 +4922,23 @@ def test_runtime_status_requires_active_target(conn):
     assert llm.prompts == []
 
 
+def test_runtime_brief_requires_active_target_prompts_me_when_user_profile_missing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+
+    assert "还没有当前对象" in response
+    assert "/new" in response
+    assert "/use" in response
+    assert "用户画像：未建立；用 /me 补一段自然自我介绍。" in response
+    assert "落地提醒：不能替你编身份、收入、状态或经历。" in response
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert _table_count(conn, "user_profile") == 0
+
+
 def test_runtime_profile_shows_active_target_summary_and_recent_insights(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

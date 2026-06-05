@@ -1061,7 +1061,11 @@ class AgentRuntime:
     def _handle_target_brief_status(self, telegram_user_id: int) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
-            return "还没有当前对象。你可以用 /new <代号> 建档，或用 /use <代号> 切换。"
+            lines = [
+                "还没有当前对象。你可以用 /new <代号> 建档，或用 /use <代号> 切换。"
+            ]
+            lines.extend(self._brief_user_profile_lines(self.repo.get_user_profile()))
+            return "\n".join(lines)
 
         profile = self.repo.get_target_profile(active_target.id)
         user_profile = self.repo.get_user_profile()
