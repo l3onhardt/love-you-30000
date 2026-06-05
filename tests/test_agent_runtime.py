@@ -3324,14 +3324,21 @@ def test_runtime_status_summarizes_investment_and_next_move(conn):
     assert "建议：Invite without pressure." in response
     assert "判断依据" in response
     assert "投入建议" in response
-    assert "measured investment" in response
-    assert "兴趣趋势：interest signals outweigh hesitation signals (2 vs 1)" in response
+    assert "有节制投入：继续稳定表达兴趣" in response
+    assert "measured investment" not in response
+    assert "兴趣趋势：兴趣信号多于犹豫信号（2 vs 1）" in response
+    assert "interest signals outweigh" not in response
     assert "fit: promising but early" in response
-    assert "匹配雷达：promising but provisional" in response
-    assert "verify open questions before increasing investment" in response
+    assert "匹配雷达：有希望但仍需验证" in response
+    assert "再投入更多之前先验证开放问题" in response
+    assert "promising but provisional" not in response
     assert "Avoid making the pace feel heavy." in response
     assert "Keep rapport warm and invite lightly." in response
     assert "下一步" in response
+    assert "下一步：给一个具体、低压力的小步骤" in response
+    assert "Offer one concrete" not in response
+    assert "不确定性：开放问题：Does she make time when invited concretely?" in response
+    assert "Open question(s)" not in response
     assert "Does she make time when invited concretely?" in response
     assert "Other target" not in response
     assert before_counts == after_counts
@@ -3865,8 +3872,10 @@ def test_runtime_natural_investment_question_uses_read_only_status(conn):
 
     assert "关系状态：target-a" in response
     assert "投入建议" in response
-    assert "low investment" in response
-    assert "匹配雷达：caution" in response
+    assert "低投入：先收集更清楚的信号" in response
+    assert "low investment" not in response
+    assert "匹配雷达：谨慎" in response
+    assert "caution" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
 

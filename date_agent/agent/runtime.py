@@ -690,15 +690,15 @@ class AgentRuntime:
         status_lines = [
             "",
             "投入建议："
-            + self._investment_guidance(active_target, profile),
-            "兴趣趋势：" + self._interest_trend(profile),
+            + self._status_investment_guidance(active_target, profile),
+            "兴趣趋势：" + self._status_interest_trend(profile),
             "匹配评估："
             + (
                 self._format_collection(profile.match_assessment)
                 if profile.match_assessment
                 else "not enough evidence"
             ),
-            "匹配雷达：" + self._compatibility_radar(profile),
+            "匹配雷达：" + self._status_compatibility_radar(profile),
             f"风险摘要：{profile.risk_summary or 'not enough evidence'}",
         ]
         status_lines.extend(self._status_target_boundary_lines(profile))
@@ -2416,6 +2416,56 @@ class AgentRuntime:
             lines.append("Recent events: none recorded")
         return "\n".join(lines)
 
+    def _status_investment_guidance(
+        self, target: Target, profile: TargetProfile
+    ) -> str:
+        interest_count = len(profile.interest_signals)
+        hesitation_count = len(profile.hesitation_signals)
+        stage = target.relationship_stage
+        if stage in {RelationshipStage.CLOSED, RelationshipStage.COOLING}:
+            return "低投入：停止推进，等她出现更清楚的双向能量。"
+        if stage in {RelationshipStage.CONFLICT, RelationshipStage.REPAIRING}:
+            return "先修复：降低压力，承认影响，不把冲突当作升级关系的机会。"
+        if interest_count < hesitation_count:
+            return "低投入：先收集更清楚的信号，再投入更多情绪、时间或金钱。"
+        if stage in {
+            RelationshipStage.WARMING,
+            RelationshipStage.FLIRTING,
+            RelationshipStage.INVITING,
+            RelationshipStage.DATED,
+        }:
+            return "有节制投入：继续稳定表达兴趣，但每一步都保持低压力、基于证据。"
+        if stage == RelationshipStage.RELATIONSHIP:
+            return "关系维护：优先稳定、修复和共同预期，不追求新鲜感。"
+        return "先观察：证据还薄，动作小一点，看她是否也投入回来。"
+
+    def _status_interest_trend(self, profile: TargetProfile) -> str:
+        interest_count = len(profile.interest_signals)
+        hesitation_count = len(profile.hesitation_signals)
+        if interest_count > hesitation_count:
+            return f"兴趣信号多于犹豫信号（{interest_count} vs {hesitation_count}）"
+        if hesitation_count > interest_count:
+            return f"犹豫信号多于兴趣信号（{interest_count} vs {hesitation_count}）"
+        if interest_count == 0:
+            return "证据还不够（0 vs 0）"
+        return f"信号混合或持平（{interest_count} vs {hesitation_count}）"
+
+    def _status_compatibility_radar(self, profile: TargetProfile) -> str:
+        interest_count = len(profile.interest_signals)
+        hesitation_count = len(profile.hesitation_signals)
+        if not profile.match_assessment and interest_count == 0 and hesitation_count == 0:
+            return "未知：证据还不够，暂时不能判断适配度。"
+        if hesitation_count > interest_count:
+            return "谨慎：犹豫信号多于兴趣信号，保持轻投入并确认边界。"
+        if interest_count > hesitation_count and profile.match_assessment:
+            return (
+                "有希望但仍需验证：参考已存的匹配评估，"
+                "再投入更多之前先验证开放问题。"
+            )
+        if profile.match_assessment:
+            return "混合：有一些适配证据，但信号仍然持平，先不要过度解读。"
+        return "薄但有动静：有信号可以观察，但还不足以支撑更大投入。"
+
     def _investment_guidance(
         self, target: Target, profile: TargetProfile
     ) -> str:
@@ -2496,11 +2546,11 @@ class AgentRuntime:
     def _next_status_move(self, target: Target, profile: TargetProfile) -> str:
         stage = target.relationship_stage
         if stage in {RelationshipStage.CONFLICT, RelationshipStage.REPAIRING}:
-            return "Repair the tension before sending a playful or romantic move."
+            return "先修复紧张感，再考虑玩笑或暧昧推进。"
         if stage in {RelationshipStage.CLOSED, RelationshipStage.COOLING}:
-            return "Pause and protect your attention unless she reopens contact."
+            return "先暂停，保护自己的注意力；除非她重新打开联系。"
         if profile.hesitation_signals and not profile.interest_signals:
-            return "Ask one light, easy-to-answer question and avoid over-investing."
+            return "问一个轻松、容易回答的问题，避免过度投入。"
         if stage in {
             RelationshipStage.WARMING,
             RelationshipStage.FLIRTING,
@@ -2508,17 +2558,16 @@ class AgentRuntime:
             RelationshipStage.DATED,
         }:
             return (
-                "Offer one concrete, low-pressure step and watch whether she "
-                "invests back."
+                "给一个具体、低压力的小步骤，然后观察她是否也投入回来。"
             )
-        return "Add one concrete piece of context or try a small opening."
+        return "补充一个具体上下文，或尝试一个很小的开场。"
 
     def _status_uncertainty(self, profile: TargetProfile) -> str:
         if profile.open_questions:
-            return "Open question(s): " + self._format_collection(
+            return "开放问题：" + self._format_collection(
                 profile.open_questions
             )
-        return "Keep this provisional; update it when new evidence arrives."
+        return "保持暂定；有新证据后再更新判断。"
 
     def _user_profile_missing_fields(self, profile: UserProfile) -> list[str]:
         missing = []
