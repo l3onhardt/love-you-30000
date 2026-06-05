@@ -1001,6 +1001,7 @@ class AgentRuntime:
             return "还没有当前对象。你可以用 /new <代号> 建档，或用 /use <代号> 切换。"
 
         profile = self.repo.get_target_profile(active_target.id)
+        user_profile = self.repo.get_user_profile()
         evidence_items = self._recent_evidence(active_target.id)
         signal_summary = self._investment_signal_summary(evidence_items)
         lines = [
@@ -1011,6 +1012,7 @@ class AgentRuntime:
             "投入信号：" + self._brief_investment_signal_line(signal_summary),
             "下一步：" + self._next_status_move(active_target, profile),
         ]
+        lines.extend(self._brief_user_profile_lines(user_profile))
         if active_target.current_strategy:
             lines.append("当前策略：" + active_target.current_strategy)
         lines.append("完整状态：/status")
@@ -1049,6 +1051,30 @@ class AgentRuntime:
         if summary.alternative_count:
             parts.append(f"替代方案/具体时间：{summary.alternative_count} 条")
         return "；".join(parts)
+
+    def _brief_user_profile_lines(
+        self,
+        user_profile: UserProfile | None,
+    ) -> list[str]:
+        if user_profile is None or not user_profile.summary.strip():
+            return [
+                "用户画像：未建立；用 /me 补一段自然自我介绍。",
+                "落地提醒：不能替你编身份、收入、状态或经历。",
+            ]
+        missing_fields = self._user_profile_display_gap_lines(user_profile)
+        if len(missing_fields) >= 4:
+            missing_labels = [field.split("：", 1)[0] for field in missing_fields]
+            return [
+                "用户画像：偏薄；/me 还可以补："
+                + "；".join(missing_labels[:4])
+                + "。",
+                "落地提醒：不能替你编优势、生活方式、限制或恋爱目标。",
+            ]
+        if user_profile.strengths:
+            return [
+                "可用优势：" + self._format_collection(user_profile.strengths),
+            ]
+        return []
 
     def _handle_deep_context_report(self, active_target: Target) -> str:
         profile = self.repo.get_target_profile(active_target.id)

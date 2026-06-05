@@ -223,8 +223,9 @@ python -m date_agent --config config.yaml
   reminders when the user profile is missing or very thin.
 - `/brief` gives a Telegram-friendly read-only state snapshot for the active
   target: current stage, suggested stage, compact investment signals, next move,
-  current strategy when present, and a pointer back to `/status` for the full
-  report.
+  compact user-profile grounding such as missing `/me` context or usable real
+  strengths, current strategy when present, and a pointer back to `/status` for
+  the full report.
 - Natural questions such as "Should I keep investing?", "她这么冷，我还要继续追吗",
   "她对我有兴趣吗", "她喜欢我吗", "我是不是没戏了", "她为什么突然冷了",
   "她是不是只是礼貌", "她是不是只把我当朋友", or "她是不是在试探我" route to

@@ -6286,6 +6286,101 @@ def test_runtime_brief_status_is_concise_and_read_only(conn):
     assert _table_count(conn, "memory_transactions") == 0
 
 
+def test_runtime_brief_status_prompts_me_when_user_profile_missing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have warm but still early rapport.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            current_strategy="Keep the next move grounded and calm.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+
+    assert "用户画像：未建立" in response
+    assert "/me" in response
+    assert "不能替你编身份、收入、状态或经历" in response
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert _table_count(conn, "user_profile") == 0
+    assert _table_count(conn, "memory_transactions") == 0
+
+
+def test_runtime_brief_status_summarizes_thin_user_profile_gaps(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am shy and I do not know what my strengths are.",
+        structured_profile=user_profile_payload(
+            summary="A shy user with little grounded baseline yet.",
+            basic_facts={},
+            dating_goals=[],
+            communication_style=[],
+            strengths=[],
+            constraints=[],
+            boundaries=[],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have warm but still early rapport.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            current_strategy="Keep the next move grounded and calm.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+
+    assert "用户画像：偏薄" in response
+    assert "/me 还可以补：基础信息；恋爱目标；沟通风格；真实优势" in response
+    assert "不能替你编优势、生活方式、限制或恋爱目标" in response
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert _table_count(conn, "memory_transactions") == 0
+
+
+def test_runtime_brief_status_shows_user_strengths_when_profile_is_usable(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, steady, sincere, and looking for a serious relationship.",
+        structured_profile=user_profile_payload(
+            strengths=["steady", "sincere"],
+            weaknesses=["over-explains when anxious"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have warm but still early rapport.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            current_strategy="Keep the next move grounded and calm.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+
+    assert "可用优势：steady; sincere" in response
+    assert "用户画像：偏薄" not in response
+    assert "用户画像：未建立" not in response
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert _table_count(conn, "memory_transactions") == 0
+
+
 def test_runtime_status_shows_decline_without_alternative_signal(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
