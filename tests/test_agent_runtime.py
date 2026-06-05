@@ -357,6 +357,36 @@ def test_runtime_advice_response_shows_user_advantage_grounding(conn):
     assert len(llm.prompts) == 1
 
 
+def test_runtime_advice_response_shows_thin_user_profile_grounding(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am shy and not sure what my strengths are.",
+        structured_profile=user_profile_payload(
+            summary="A shy user with little grounded baseline yet.",
+            basic_facts={},
+            dating_goals=[],
+            communication_style=[],
+            strengths=[],
+            constraints=[],
+            boundaries=[],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="她回：哈哈")
+
+    assert "本轮立足点" in response
+    assert "用户画像：偏薄；/me 还可以补：" in response
+    assert "基础信息；恋爱目标；沟通风格；真实优势" in response
+    assert "落地提醒：不能替你编优势、生活方式、限制或恋爱目标。" in response
+    assert "推荐发法" in response
+    assert len(llm.prompts) == 1
+    assert llm.user_profile_prompts == []
+
+
 def test_runtime_guards_deep_judgment_when_profiles_are_thin(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
