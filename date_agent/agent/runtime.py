@@ -3952,11 +3952,69 @@ class AgentRuntime:
 
         lines = ["最近复盘：" + self._compact_text(event.summary)]
         evidence = self._first_event_evidence(event)
+        evidence_text = ""
         if evidence is not None:
             evidence_text = evidence.raw_content or evidence.caption or ""
             if evidence_text.strip():
                 lines.append("原始记录：" + self._compact_text(evidence_text))
+        lines.extend(
+            self._status_offline_review_observation_lines(
+                event_summary=event.summary,
+                evidence_text=evidence_text,
+            )
+        )
         lines.append("复盘提醒：这是真实线下互动证据，但仍不要把单次见面当成长期结论。")
+        return lines
+
+    def _status_offline_review_observation_lines(
+        self,
+        *,
+        event_summary: str,
+        evidence_text: str,
+    ) -> list[str]:
+        text = f"{event_summary}\n{evidence_text}".lower()
+        lines: list[str] = []
+        if any(
+            marker in text
+            for marker in (
+                "主动",
+                "问我",
+                "asked",
+                "follow-up",
+                "follow up",
+            )
+        ):
+            lines.append(
+                "观察点：她有主动延展线索，下一轮看这种主动是否在见面后继续出现，"
+                "而不只是现场礼貌。"
+            )
+        if any(
+            marker in text
+            for marker in (
+                "下次",
+                "再约",
+                "next time",
+                "again",
+                "再见",
+            )
+        ):
+            lines.append(
+                "观察点：她提到下次或再约，下一轮重点看她是否愿意把时间、地点或具体安排落下来。"
+            )
+        if any(
+            marker in text
+            for marker in (
+                "冷场",
+                "赶时间",
+                "回避",
+                "avoid",
+                "awkward",
+                "rushed",
+            )
+        ):
+            lines.append(
+                "观察点：复盘里有回避或降温线索，下一步先降低推进力度，看她是否自然回到互动里。"
+            )
         return lines
 
     def _first_event_evidence(

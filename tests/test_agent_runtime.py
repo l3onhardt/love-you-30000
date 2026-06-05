@@ -4401,6 +4401,10 @@ def test_runtime_status_shows_latest_offline_review_summary(conn):
         in response
     )
     assert "原始记录：今天下班后单独喝咖啡一小时" in response
+    assert "观察点：她有主动延展线索" in response
+    assert "下一轮看这种主动是否在见面后继续出现" in response
+    assert "观察点：她提到下次或再约" in response
+    assert "是否愿意把时间、地点或具体安排落下来" in response
     assert "Older review should not be the status headline." not in response
     assert before_counts == after_counts
     assert llm.prompts == []
