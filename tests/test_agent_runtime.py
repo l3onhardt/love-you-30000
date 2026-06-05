@@ -4109,6 +4109,7 @@ def test_runtime_status_shows_next_context_to_add_for_thin_online_target(conn):
     }
     assert "关系状态：target-a" in response
     assert "下一条建议补充" in response
+    assert "下一条最该补：到目前发生了什么" in response
     assert "优先一条消息补清楚" in response
     assert "线上主页补充" in response
     assert "是否已经私聊过" in response

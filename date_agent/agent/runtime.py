@@ -2097,6 +2097,7 @@ class AgentRuntime:
     ) -> list[str]:
         lines = []
         if field_prompts:
+            lines.append("下一条最该补：" + field_prompts[0] + "。")
             lines.append(
                 "优先一条消息补清楚："
                 + "；".join(field_prompts[:3])
