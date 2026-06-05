@@ -6623,6 +6623,88 @@ def test_runtime_brief_status_shows_active_target_memory_summary_only(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_brief_status_shows_recent_feedback_self_control_watch(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have warm but still early rapport.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=["she replied warmly"],
+            hesitation_signals=["she slowed down after pressure"],
+            boundaries_and_taboo=["avoid pressure"],
+            current_strategy="Back off and keep the next move small.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She became quieter after a direct invite.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Pause the direct invite and keep the next message light.",
+        draft_natural="No rush, we can see next week.",
+    )
+    repo.add_interaction_event(
+        target_id=other_target.id,
+        event_type="user_feedback",
+        summary="Other target explained too much and must not leak.",
+        evidence_ids=[],
+    )
+    feedback_runtime, _feedback_llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": (
+                "The user pushed too fast and she said it felt pressured."
+            ),
+            "target_interest_delta": "decreased",
+            "voice_notes": ["Recent feedback shows pressure risk."],
+            "user_voice_sample": "I pushed too fast and she felt pressured.",
+        },
+    )
+    feedback_runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I pushed too fast and she felt pressured.",
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "自控提醒：近期反馈提示：你刚在这个对象上出现过推进太快/给压力的风险。" in response
+    assert "近期自控风险：推进太快" in response
+    assert "Other target" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.feedback_prompts == []
+
+
 def test_runtime_brief_status_prompts_me_when_user_profile_missing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

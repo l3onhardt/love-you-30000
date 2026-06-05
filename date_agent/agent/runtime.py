@@ -1044,6 +1044,9 @@ class AgentRuntime:
         if feedback_trend_lines:
             lines.append("近期反馈趋势")
             lines.extend(feedback_trend_lines)
+        lines.extend(
+            self._status_self_control_watch_lines(interaction_events)
+        )
         if active_target.current_strategy:
             lines.append("当前策略：" + active_target.current_strategy)
         lines.append("完整状态：/status")
