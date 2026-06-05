@@ -28,6 +28,10 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
   about preparing for a date are stored as target-scoped `date_prepare`
   evidence, recorded as interaction events, and turned into a grounded prep
   strategy using the user profile, active target profile, and recent timeline.
+- Thin date-preparation requests are held as pending actions and the bot asks
+  for key logistics, relationship stage, known preferences, risk areas, and the
+  user's goal before generating advice. The follow-up is merged into the
+  original preparation request, and `/undo` can reopen that pending preparation.
 - Natural-language date reviews for offline meetings: messages that ask to
   review a meeting/date are stored as target-scoped `date_review` evidence,
   recorded as interaction events, shown in `/timeline`, and can update the
@@ -113,32 +117,36 @@ She replied: "haha, you are kind of funny." How should I answer?
 
 12. Verify the bot replies with a preparation strategy and `/timeline` shows a
     recent `date_prepare` event for target A only.
-13. Send an offline date review, for example:
+13. For a thin preparation request such as `明天约会帮我准备`, verify the bot
+    asks for concrete follow-up details before calling the model. Reply with
+    logistics, relationship stage, known preferences, and your goal, then verify
+    the combined preparation is saved.
+14. Send an offline date review, for example:
 
 ```text
 帮我复盘今天见面，她迟到了但一直笑，最后说下次再约。
 ```
 
-14. For a thin review such as `帮我复盘今天见面`, verify the bot asks for
+15. For a thin review such as `帮我复盘今天见面`, verify the bot asks for
     concrete follow-up details before calling the model. Reply with the missing
     details, then verify the combined review is saved.
-15. Send a conflict repair request, for example:
+16. Send a conflict repair request, for example:
 
 ```text
 她因为我昨晚没回消息生气了，现在不理我，帮我修复一下误会。
 ```
 
-16. Verify the bot replies with a repair strategy and `/timeline` shows a
+17. Verify the bot replies with a repair strategy and `/timeline` shows a
     recent `conflict_repair` event for target A only.
-17. Verify `/timeline` shows a recent `date_review` event for target A, and the
+18. Verify `/timeline` shows a recent `date_review` event for target A, and the
     advice/profile update remains scoped to target A only.
-18. After trying a suggested draft, send feedback such as:
+19. After trying a suggested draft, send feedback such as:
 
 ```text
 /feedback I sent the natural version. She laughed and kept chatting.
 ```
 
-19. Send `/undo` to revert the latest attachment, advice, feedback,
+20. Send `/undo` to revert the latest attachment, advice, feedback,
     date-preparation, date-review, conflict-repair, user-profile, or
     target-profile memory write if you want to remove it.
 
@@ -186,9 +194,10 @@ The app currently uses the real OpenAI-compatible client:
 - If image vision or screenshot-based advice generation fails, the attachment
   evidence is still kept in the target timeline so the context is not lost.
 - Offline/date preparation support is a basic free-text loop. It creates a
-  target-scoped preparation event and advice record, but it does not yet have a
-  calendar, location planner, structured checklist output, or adaptive
-  preparation questionnaire.
+  target-scoped preparation event and advice record. Very thin preparation
+  requests trigger a simple follow-up prompt and pending-action state, but it
+  does not yet have a full adaptive questionnaire, calendar, location planner,
+  or structured checklist output.
 - Offline/date review support is a basic free-text loop. It stores a
   target-scoped event, creates advice from the current review, and can refresh
   the active target profile. Very thin review requests trigger a simple

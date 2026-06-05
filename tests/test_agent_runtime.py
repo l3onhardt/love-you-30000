@@ -544,6 +544,128 @@ def test_runtime_date_prepare_requires_active_target(conn):
     assert _table_count(conn, "advice_records") == 0
 
 
+def test_runtime_thin_date_prepare_asks_for_clarification_without_llm(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="明天约会帮我准备")
+
+    assert "准备信息有点薄" in response
+    assert "地点" in response
+    assert "关系阶段" in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+    assert _table_count(conn, "pending_actions") == 1
+    assert _table_count(conn, "evidence_items") == 0
+    assert _table_count(conn, "interaction_events") == 0
+    assert _table_count(conn, "advice_records") == 0
+    action = repo.get_latest_open_pending_action(
+        action_type="date_prepare_clarification",
+        target_id=target.id,
+    )
+    assert action is not None
+    assert action.payload["original_text"] == "明天约会帮我准备"
+
+
+def test_runtime_date_prepare_followup_completes_pending_prepare(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        facts=[
+            {
+                "text": "The user is preparing a Saturday coffee date at a bookstore.",
+                "evidence_ref": "current_input",
+            }
+        ],
+        inferences=[
+            {
+                "claim": "The preparation now has enough concrete logistics and goal context.",
+                "confidence": 0.64,
+                "evidence_refs": ["current_input"],
+            }
+        ],
+        strategy="Prepare light topics, a time-boxed plan, and one graceful exit.",
+        target_profile_overrides={
+            "summary": "They are preparing for a Saturday bookstore coffee date.",
+            "preferences": {"topics": ["coffee", "books", "work rhythm"]},
+            "current_strategy": "Keep the first offline plan light and time-boxed.",
+        },
+    )
+    runtime.handle_text(telegram_user_id=123, text="明天约会帮我准备")
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "周六下午在书店咖啡，第一次单独见面。她喜欢咖啡和小说，"
+            "我的目标是自然熟悉一点，不急着表白。"
+        ),
+    )
+
+    assert "Date preparation saved with your added details" in response
+    evidence_rows = conn.execute(
+        "SELECT id, source_type, raw_content FROM evidence_items"
+    ).fetchall()
+    event_rows = conn.execute(
+        "SELECT event_type, summary, evidence_ids_json FROM interaction_events"
+    ).fetchall()
+    assert len(evidence_rows) == 1
+    assert evidence_rows[0]["source_type"] == "date_prepare"
+    assert "明天约会帮我准备" in evidence_rows[0]["raw_content"]
+    assert "补充细节" in evidence_rows[0]["raw_content"]
+    assert "书店咖啡" in evidence_rows[0]["raw_content"]
+    assert len(event_rows) == 1
+    assert event_rows[0]["event_type"] == "date_prepare"
+    assert event_rows[0]["summary"] == (
+        "The user is preparing a Saturday coffee date at a bookstore."
+    )
+    assert json.loads(event_rows[0]["evidence_ids_json"]) == [evidence_rows[0]["id"]]
+    action = repo.get_latest_open_pending_action(
+        action_type="date_prepare_clarification",
+        target_id=target.id,
+    )
+    assert action is None
+    profile = repo.get_target_profile(target.id)
+    assert profile.summary == "They are preparing for a Saturday bookstore coffee date."
+    assert repo.get_target(target.id).current_strategy == (
+        "Keep the first offline plan light and time-boxed."
+    )
+    assert len(llm.prompts) == 1
+    assert "date_prepare" in llm.prompts[0]
+    assert "明天约会帮我准备" in llm.prompts[0]
+    assert "书店咖啡" in llm.prompts[0]
+    assert len(llm.target_profile_prompts) == 1
+    assert "date_prepare" in llm.target_profile_prompts[0]
+
+
+def test_runtime_pending_date_prepare_reasks_when_followup_is_still_thin(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    runtime.handle_text(telegram_user_id=123, text="明天约会帮我准备")
+
+    response = runtime.handle_text(telegram_user_id=123, text="就是准备一下")
+
+    assert "信息还是有点薄" in response
+    assert "地点" in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+    assert _table_count(conn, "pending_actions") == 1
+    action = repo.get_latest_open_pending_action(
+        action_type="date_prepare_clarification",
+        target_id=target.id,
+    )
+    assert action is not None
+    assert action.payload["original_text"] == "明天约会帮我准备"
+
+
 def test_runtime_conflict_repair_creates_event_advice_and_target_profile_update(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -1670,6 +1792,43 @@ def test_runtime_undo_reopens_pending_date_review_after_followup(conn):
     )
     assert reopened is not None
     assert reopened.payload["original_text"] == "帮我复盘今天见面"
+
+
+def test_runtime_undo_reopens_pending_date_prepare_after_followup(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "They are preparing for a light coffee date.",
+            "current_strategy": "Keep the meeting light.",
+        },
+    )
+    runtime.handle_text(telegram_user_id=123, text="明天约会帮我准备")
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="周六下午在咖啡店第一次见面，她喜欢猫和电影，我想自然熟悉一点。",
+    )
+    assert repo.get_latest_open_pending_action(
+        action_type="date_prepare_clarification",
+        target_id=target.id,
+    ) is None
+
+    response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    assert "Undone" in response
+    assert _table_count(conn, "evidence_items") == 0
+    assert _table_count(conn, "interaction_events") == 0
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "insights") == 0
+    reopened = repo.get_latest_open_pending_action(
+        action_type="date_prepare_clarification",
+        target_id=target.id,
+    )
+    assert reopened is not None
+    assert reopened.payload["original_text"] == "明天约会帮我准备"
 
 
 def test_runtime_undo_empty_state(conn):

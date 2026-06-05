@@ -24,6 +24,7 @@ MAX_RECENT_EVENTS = 5
 FEEDBACK_EVIDENCE_REFS = {"current_feedback", "last_advice"}
 ATTACHMENT_VISION_EVIDENCE_REFS = {"attachment_image"}
 DATE_REVIEW_CLARIFICATION_ACTION = "date_review_clarification"
+DATE_PREPARE_CLARIFICATION_ACTION = "date_prepare_clarification"
 
 
 class AgentRuntime:
@@ -80,6 +81,20 @@ class AgentRuntime:
                 telegram_user_id=telegram_user_id,
                 text=text,
                 pending_action=pending_date_review,
+            )
+        pending_date_prepare = self._active_target_pending_date_prepare(
+            telegram_user_id
+        )
+        if pending_date_prepare is not None and intent.name in {
+            "chat_advice",
+            "date_prepare",
+            "date_review",
+            "evidence_ingest",
+        }:
+            return self._handle_date_prepare_followup(
+                telegram_user_id=telegram_user_id,
+                text=text,
+                pending_action=pending_date_prepare,
             )
         if intent.name == "date_prepare":
             return self._handle_date_prepare(
@@ -302,7 +317,8 @@ class AgentRuntime:
                 "/timeline - show active target timeline",
                 "/feedback <what happened> - update the latest advice outcome",
                 "Send a date preparation request - save an upcoming-date plan "
-                "and get a grounded prep strategy",
+                "and get a grounded prep strategy; if details are thin, "
+                "I will ask follow-up questions first",
                 "Send a date review - if details are thin, I will ask follow-up questions first",
                 "Send a conflict repair request - save a tension/repair event "
                 "and get a grounded de-escalation strategy",
@@ -399,12 +415,15 @@ class AgentRuntime:
                 "or /use <alias> to switch."
             )
 
-        return self._complete_target_event_advice(
+        if self._date_prepare_needs_clarification(text):
+            return self._open_date_prepare_clarification(
+                target=active_target,
+                text=text,
+            )
+
+        return self._complete_date_prepare(
             target=active_target,
             text=text,
-            task="date_prepare",
-            source_type="date_prepare",
-            event_type="date_prepare",
             response_prefix="Date preparation saved.",
         )
 
@@ -445,6 +464,29 @@ class AgentRuntime:
             response_prefix="Conflict repair saved.",
         )
 
+    def _handle_date_prepare_followup(
+        self,
+        *,
+        telegram_user_id: int,
+        text: str,
+        pending_action: PendingAction,
+    ) -> str:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return (
+                "Date preparation is about which target? Use /new <alias> first, "
+                "or /use <alias> to switch."
+            )
+        if self._date_prepare_needs_clarification(text):
+            return self._date_prepare_clarification_prompt(still_thin=True)
+        original_text = str(pending_action.payload.get("original_text") or "").strip()
+        return self._complete_date_prepare(
+            target=active_target,
+            text=self._combined_date_prepare_text(original_text, text),
+            response_prefix="Date preparation saved with your added details.",
+            pending_action=pending_action,
+        )
+
     def _handle_date_review_followup(
         self,
         *,
@@ -482,6 +524,24 @@ class AgentRuntime:
             task="date_review",
             source_type="date_review",
             event_type="date_review",
+            response_prefix=response_prefix,
+            pending_action=pending_action,
+        )
+
+    def _complete_date_prepare(
+        self,
+        *,
+        target: Target,
+        text: str,
+        response_prefix: str,
+        pending_action: PendingAction | None = None,
+    ) -> str:
+        return self._complete_target_event_advice(
+            target=target,
+            text=text,
+            task="date_prepare",
+            source_type="date_prepare",
+            event_type="date_prepare",
             response_prefix=response_prefix,
             pending_action=pending_action,
         )
@@ -591,6 +651,54 @@ class AgentRuntime:
             target_id=active_target.id,
         )
 
+    def _active_target_pending_date_prepare(
+        self,
+        telegram_user_id: int,
+    ) -> PendingAction | None:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return None
+        return self.repo.get_latest_open_pending_action(
+            action_type=DATE_PREPARE_CLARIFICATION_ACTION,
+            target_id=active_target.id,
+        )
+
+    def _open_date_prepare_clarification(self, *, target: Target, text: str) -> str:
+        with MemoryTransaction(
+            self.conn,
+            target_id=target.id,
+            transaction_type="date_prepare_clarification",
+        ) as transaction:
+            pending = self.repo.create_pending_action(
+                action_type=DATE_PREPARE_CLARIFICATION_ACTION,
+                payload={
+                    "target_id": target.id,
+                    "original_text": text.strip(),
+                },
+                commit=False,
+            )
+            transaction.record_created("pending_actions", pending.id)
+
+        return self._date_prepare_clarification_prompt(still_thin=False)
+
+    def _date_prepare_clarification_prompt(self, *, still_thin: bool) -> str:
+        lead = (
+            "信息还是有点薄，我先不急着替你编计划。"
+            if still_thin
+            else "这次约会准备信息有点薄，我先不急着替你编计划。"
+        )
+        return "\n".join(
+            [
+                lead,
+                "请补充几个关键细节：",
+                "- 时间和地点大概是什么？比如吃饭、咖啡、电影、散步，见多久？",
+                "- 你们现在是什么关系阶段？第一次单独见面、暧昧、同事朋友，还是已经约过？",
+                "- 她已知喜欢什么、最近状态怎样？有没有明确雷区或不能聊的事？",
+                "- 你这次的目标是什么？自然熟悉、推进一点、确认态度，还是只想别踩雷？",
+                "你直接回复这些细节，我会合并到这次约会准备里。",
+            ]
+        )
+
     def _open_date_review_clarification(self, *, target: Target, text: str) -> str:
         with MemoryTransaction(
             self.conn,
@@ -646,8 +754,77 @@ class AgentRuntime:
         ]
         return not any(marker in normalized for marker in concrete_markers)
 
+    def _date_prepare_needs_clarification(self, text: str) -> bool:
+        normalized = "".join(text.split())
+        marker_groups = [
+            [
+                "几点",
+                "上午",
+                "下午",
+                "晚上",
+                "周",
+                "明天",
+                "后天",
+                "今晚",
+                "地点",
+                "地方",
+                "咖啡",
+                "吃饭",
+                "餐厅",
+                "书店",
+                "电影",
+                "公园",
+                "酒吧",
+                "商场",
+            ],
+            [
+                "第一次",
+                "单独",
+                "同事",
+                "朋友",
+                "刚认识",
+                "见过",
+                "聊了",
+                "暧昧",
+                "约过",
+            ],
+            [
+                "喜欢",
+                "讨厌",
+                "工作",
+                "累",
+                "小说",
+                "猫",
+                "音乐",
+                "雷区",
+            ],
+            [
+                "目标",
+                "想",
+                "希望",
+                "表白",
+                "熟悉",
+                "推进",
+                "自然",
+                "不急",
+                "确认",
+                "别踩雷",
+            ],
+        ]
+        matched_groups = sum(
+            1
+            for markers in marker_groups
+            if any(marker in normalized for marker in markers)
+        )
+        return matched_groups < 2
+
     def _combined_date_review_text(self, original_text: str, followup_text: str) -> str:
         original = original_text.strip() or "用户请求复盘一次线下见面。"
+        followup = followup_text.strip()
+        return f"{original}\n\n补充细节：\n{followup}"
+
+    def _combined_date_prepare_text(self, original_text: str, followup_text: str) -> str:
+        original = original_text.strip() or "用户请求准备一次约会。"
         followup = followup_text.strip()
         return f"{original}\n\n补充细节：\n{followup}"
 
