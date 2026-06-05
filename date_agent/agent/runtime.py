@@ -4049,8 +4049,14 @@ class AgentRuntime:
             for event in interaction_events
             if self._is_direct_interaction_event(event)
         )
-        if public_count < 2 or direct_count > 0:
+        if public_count < 2:
             return []
+        if direct_count > 0:
+            return [
+                "已经有她对你本人的直接回应，后续判断要优先看真实互动，而不是继续放大主页、视频或评论区线索。",
+                "下一轮重点观察：回复速度、是否主动延续、有没有愿意把话题或见面安排落到具体时间地点。",
+                "公开资料仍可用来找话题和避雷，但不能替代她对你的实际投入。",
+            ]
         return [
             "公开资料线索较多，但直接互动证据还少。",
             "不要把主页、视频或评论区回复当成她对你的兴趣；它们只适合用来找低压力开场和避雷。",

@@ -4560,7 +4560,7 @@ def test_runtime_status_warns_when_public_profile_evidence_lacks_direct_interact
     assert llm.target_profile_prompts == []
 
 
-def test_runtime_status_does_not_warn_when_direct_interaction_exists(conn):
+def test_runtime_status_shows_evidence_shift_when_direct_interaction_exists(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
     target = repo.create_target(alias="target-a", source="telegram")
@@ -4611,8 +4611,12 @@ def test_runtime_status_does_not_warn_when_direct_interaction_exists(conn):
 
     response = runtime.handle_text(telegram_user_id=123, text="/status")
 
-    assert "证据权重提醒" not in response
+    assert "证据权重提醒" in response
     assert "公开资料线索较多，但直接互动证据还少" not in response
+    assert "已经有她对你本人的直接回应" in response
+    assert "后续判断要优先看真实互动" in response
+    assert "回复速度、是否主动延续" in response
+    assert "公开资料仍可用来找话题和避雷" in response
     assert "证据：She replied to me: haha, coffee is fine." in response
     assert llm.prompts == []
     assert llm.target_profile_prompts == []
