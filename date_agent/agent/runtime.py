@@ -5227,6 +5227,12 @@ Rules:
                 "要避开的边界/雷区："
                 + self._format_collection(target_profile.boundaries_and_taboo)
             )
+        evidence_type_lines = self._status_evidence_type_lines(
+            self._recent_evidence(target.id)
+        )
+        if evidence_type_lines:
+            lines.append("证据类型分层")
+            lines.extend(evidence_type_lines)
         return lines
 
     def _format_response(

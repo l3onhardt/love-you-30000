@@ -2974,6 +2974,42 @@ def test_runtime_attachment_advice_response_shows_grounding_points(conn, tmp_pat
     assert len(llm.prompts) == 1
 
 
+def test_runtime_attachment_advice_response_shows_user_side_evidence_boundary(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她约后还没回，我怎么回",
+    )
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "chat.jpg"
+    local_path.write_bytes(b"fake image bytes")
+    runtime, llm = _runtime(
+        conn,
+        attachment_vision_overrides={},
+        target_profile_overrides={},
+    )
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="Chat screenshot.",
+    )
+
+    assert "本轮立足点" in response
+    assert "证据类型分层" in response
+    assert "用户求助/主观判断：1 条" in response
+    assert "女方直接互动：1 条" in response
+    assert "不要把你的焦虑、猜测或求助当成她的投入" in response
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_attachment_vision_failure_keeps_attachment_evidence(conn, tmp_path):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
