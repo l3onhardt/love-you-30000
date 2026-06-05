@@ -13,6 +13,7 @@ class ContextBuilder:
         task: str,
         memory_summary: str | None = None,
         relationship_state_summary: str | None = None,
+        evidence_type_summary: str | None = None,
     ) -> str:
         events = (
             "\n".join(
@@ -35,6 +36,11 @@ class ContextBuilder:
             relationship_state_summary.strip()
             if relationship_state_summary and relationship_state_summary.strip()
             else "No derived relationship state yet."
+        )
+        evidence_type = (
+            evidence_type_summary.strip()
+            if evidence_type_summary and evidence_type_summary.strip()
+            else "No evidence type summary yet."
         )
         user_advantage = (
             user_advantage_summary.strip()
@@ -75,6 +81,11 @@ Relationship State Layer:
 <relationship_state>
 {relationship_state}
 </relationship_state>
+
+Evidence Type Layer:
+<evidence_type_summary>
+{evidence_type}
+</evidence_type_summary>
 
 Memory Summary Layer:
 <memory_summary>

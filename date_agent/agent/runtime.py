@@ -1258,6 +1258,7 @@ class AgentRuntime:
             relationship_state_summary=self._relationship_state_summary(
                 active_target.id
             ),
+            evidence_type_summary=self._evidence_type_summary(active_target.id),
             recent_events=[
                 self._evidence_event_text(evidence) for evidence in recent_evidence
             ],
@@ -1493,6 +1494,7 @@ class AgentRuntime:
             target_summary=self._target_summary(target),
             memory_summary=self._target_memory_summary(target.id),
             relationship_state_summary=self._relationship_state_summary(target.id),
+            evidence_type_summary=self._evidence_type_summary(target.id),
             recent_events=[
                 self._evidence_event_text(evidence) for evidence in recent_evidence
             ],
@@ -2822,6 +2824,9 @@ class AgentRuntime:
                         target_summary=self._target_summary(active_target),
                         memory_summary=self._target_memory_summary(active_target.id),
                         relationship_state_summary=self._relationship_state_summary(
+                            active_target.id
+                        ),
+                        evidence_type_summary=self._evidence_type_summary(
                             active_target.id
                         ),
                         recent_events=[
@@ -4204,6 +4209,14 @@ class AgentRuntime:
             "提醒：不要把你的焦虑、猜测或求助当成她的投入；它们只说明你需要策略或补证据。"
         )
         return lines
+
+    def _evidence_type_summary(self, target_id: str) -> str | None:
+        lines = self._status_evidence_type_lines(
+            self.repo.list_evidence_for_target(target_id)
+        )
+        if not lines:
+            return None
+        return "\n".join(lines)
 
     def _status_offline_scene_context_lines(
         self,

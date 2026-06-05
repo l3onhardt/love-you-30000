@@ -6789,6 +6789,38 @@ def test_runtime_advice_prompt_includes_missing_post_review_followup_state(conn)
     assert "下一条优先补：见面后她有没有继续回应" in prompt
 
 
+def test_runtime_advice_prompt_includes_user_side_evidence_type_layer(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    review = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content="We had coffee, and I have not heard from her after it.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Coffee happened, but there is no post-date reply yet.",
+        evidence_ids=[review.id],
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她约后还没回，我怎么回",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(telegram_user_id=123, text="我现在怎么回比较稳")
+
+    prompt = llm.prompts[0]
+    assert "Evidence Type Layer" in prompt
+    assert "用户求助/主观判断：1 条" in prompt
+    assert "女方直接互动：1 条" in prompt
+    assert "不要把你的焦虑、猜测或求助当成她的投入" in prompt
+
+
 def test_runtime_refreshes_memory_summary_and_injects_it_into_later_prompt(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
