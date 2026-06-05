@@ -614,6 +614,16 @@ class AgentRuntime:
         ]
         return feedback_lines[:3]
 
+    def _status_memory_summary_lines(self, target_id: str) -> list[str]:
+        summary = self._target_memory_summary(target_id)
+        if not summary:
+            return []
+        return [
+            self._compact_text(line)
+            for line in summary.splitlines()
+            if line.strip()
+        ][:5]
+
     def _handle_target_status(self, telegram_user_id: int) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
@@ -654,6 +664,10 @@ class AgentRuntime:
             lines,
             self._status_judgment_basis(active_target, profile),
         )
+        memory_summary_lines = self._status_memory_summary_lines(active_target.id)
+        if memory_summary_lines:
+            lines.extend(["", "长期记忆摘要"])
+            self._append_list(lines, memory_summary_lines)
         status_lines = [
             "",
             "投入建议："
