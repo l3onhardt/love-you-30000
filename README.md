@@ -77,7 +77,9 @@ python -m date_agent --config config.yaml
 - When the target baseline is complete, the bot explicitly marks it ready and
   opens the next turn for opener, strategy, or reply drafting. Later advice
   prompts use the completed target profile and target timeline.
-- `/use <alias>` to switch active targets.
+- `/use <alias>` to switch active targets and immediately echo the selected
+  target's stage, profile maturity, current strategy, next missing context, and
+  quick links back to `/brief` and `/status`.
 - `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, `/undo`, and `/help` for
   target archive management. `/targets` shows each target's current stage and
   compact profile maturity so thin archives are visible before asking for advice.
@@ -325,6 +327,8 @@ She replied: "haha, you are kind of funny." How should I answer?
 9. Verify the bot replies with facts, inferences, risk reminders, a current goal,
    a strategy, a recommended draft, alternatives, and observation points.
 10. Send `/new target-b`, add different context, then switch with `/use target-a`.
+    Verify the switch response echoes target A's stage, profile maturity,
+    current strategy, and the next context gap instead of only saying it switched.
 11. Send another advice request for target A. The prompt and advice for target A
    should not include target B's history.
 12. Send `/targets`, `/profile`, `/status`, and `/timeline` to inspect stored target context.

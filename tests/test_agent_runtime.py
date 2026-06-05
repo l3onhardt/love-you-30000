@@ -4168,6 +4168,66 @@ def test_runtime_use_initializes_unknown_user_and_sets_active(conn):
     assert repo.get_active_target(123) == target
 
 
+def test_runtime_use_returns_context_confirmation_for_active_target(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    old_target = repo.create_target(alias="old-target", source="telegram")
+    target = repo.create_target(alias="target-a", source="offline")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            relationship_stage=RelationshipStage.WARMING.value,
+            relationship_context={
+                "how_met": "offline through a shared circle",
+            },
+            interest_signals=[],
+            hesitation_signals=[],
+            preferences={},
+            boundaries_and_taboo=[],
+            match_assessment={},
+            current_strategy="Keep the next move grounded and calm.",
+        ),
+    )
+    repo.set_active_target(123, old_target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/use target-a")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "已切换到对象：target-a" in response
+    assert "阶段：warming" in response
+    assert "档案：信息很薄" in response
+    assert "当前策略：Keep the next move grounded and calm." in response
+    assert "下一条最该补：到目前发生了什么" in response
+    assert "/brief" in response
+    assert "/status" in response
+    active_target = repo.get_active_target(123)
+    assert active_target is not None
+    assert active_target.id == target.id
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_use_missing_returns_message_without_changing_active(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

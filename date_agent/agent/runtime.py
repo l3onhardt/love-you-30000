@@ -709,7 +709,18 @@ class AgentRuntime:
             return f"没找到对象：{alias}。你可以先用 /new {alias} 建档。"
 
         self.repo.set_active_target(telegram_user_id, target.id)
-        return f"已切换到对象：{target.alias}"
+        profile = self.repo.get_target_profile(target.id)
+        lines = [
+            f"已切换到对象：{target.alias}",
+            f"阶段：{target.relationship_stage.value}",
+            "档案：" + self._target_profile_maturity_label(target, profile),
+            f"当前策略：{target.current_strategy or '暂未设置'}",
+        ]
+        next_context_lines = self._target_profile_next_context_lines(target, profile)
+        if next_context_lines:
+            lines.append(next_context_lines[0])
+        lines.append("快速查看：/brief；完整状态：/status")
+        return "\n".join(lines)
 
     def _handle_target_list(self, telegram_user_id: int) -> str:
         targets = self.repo.list_targets()
