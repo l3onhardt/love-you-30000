@@ -4650,6 +4650,72 @@ def test_runtime_targets_marks_recent_feedback_self_control_risk(conn):
     assert llm.feedback_prompts == []
 
 
+def test_runtime_targets_marks_targets_with_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="offline")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_a.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She likes warm playful banter."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_b.id,
+        content="Other target rolling summary must stay out of the list body.",
+        covered_event_ids=[2],
+    )
+    repo.set_active_target(123, target_b.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/targets")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+    assert (
+        "- target-a | 来源：telegram | 阶段：unknown | "
+        "档案：信息很薄 | 记忆：有摘要"
+    ) in response
+    assert (
+        "- target-b（当前） | 来源：offline | 阶段：unknown | "
+        "档案：信息很薄 | 记忆：有摘要"
+    ) in response
+    assert "She likes warm playful banter" not in response
+    assert "Other target rolling summary" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_targets_empty_state(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

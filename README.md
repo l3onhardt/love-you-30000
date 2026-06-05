@@ -86,9 +86,9 @@ python -m date_agent --config config.yaml
 - `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, `/undo`, and `/help` for
   target archive management. `/targets` shows each target's current stage and
   compact profile maturity so thin archives are visible before asking for
-  advice, plus a pending `/feedback` marker when a target's latest advice has no
-  outcome yet and a compact self-control marker when recent feedback surfaced a
-  user-side risk.
+  advice, marks targets with a rolling memory summary, plus a pending
+  `/feedback` marker when a target's latest advice has no outcome yet and a
+  compact self-control marker when recent feedback surfaced a user-side risk.
 - `/me` for user onboarding: stores a natural self-introduction, extracts a
   structured user profile, keeps the raw intro as evidence, and uses the profile
   in later advice prompts. `/me` also shows profile maturity, missing user

@@ -755,6 +755,8 @@ class AgentRuntime:
                 f"阶段：{target.relationship_stage.value}",
                 f"档案：{maturity}",
             ]
+            if self._target_memory_summary(target.id):
+                parts.append("记忆：有摘要")
             latest_advice = self.repo.get_latest_advice_for_target(target.id)
             if latest_advice is not None and not latest_advice.outcome_summary:
                 parts.append("学习：待 /feedback")
