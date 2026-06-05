@@ -619,10 +619,29 @@ class AgentRuntime:
         if not summary:
             return []
         return [
-            self._compact_text(line)
+            self._format_status_memory_summary_line(line)
             for line in summary.splitlines()
             if line.strip()
         ][:5]
+
+    def _format_status_memory_summary_line(self, line: str) -> str:
+        line = self._compact_text(line)
+        if line.startswith("Rolling target summary for "):
+            alias = line.removeprefix("Rolling target summary for ").rstrip(".")
+            return f"对象：{alias}"
+        prefix_labels = {
+            "Stage: ": "阶段记忆：",
+            "Current strategy: ": "记忆策略：",
+            "Profile: ": "档案摘要：",
+            "Interest signals: ": "兴趣信号：",
+            "Hesitation signals: ": "犹豫信号：",
+            "Risk summary: ": "风险摘要：",
+            "Recent events: ": "近期事件：",
+        }
+        for prefix, label in prefix_labels.items():
+            if line.startswith(prefix):
+                return f"{label}{line.removeprefix(prefix)}"
+        return line
 
     def _handle_target_status(self, telegram_user_id: int) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)

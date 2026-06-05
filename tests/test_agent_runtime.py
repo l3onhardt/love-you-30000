@@ -3389,8 +3389,14 @@ def test_runtime_status_shows_active_target_memory_summary_only(conn):
     }
 
     assert "长期记忆摘要" in response
+    assert "对象：target-a" in response
+    assert "档案摘要：She likes warm playful banter." in response
+    assert "近期事件：user_feedback: She laughed and kept the thread open." in response
     assert "She likes warm playful banter." in response
     assert "She laughed and kept the thread open." in response
+    assert "Rolling target summary" not in response
+    assert "Profile:" not in response
+    assert "Recent events:" not in response
     assert "Other target rolling summary" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
