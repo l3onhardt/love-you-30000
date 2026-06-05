@@ -590,6 +590,11 @@ class AgentRuntime:
             lines,
             self._recent_feedback_learning_lines(active_target.id),
         )
+        lines.extend(["", "最近建议成效"])
+        self._append_list(
+            lines,
+            self._latest_advice_outcome_lines(active_target.id),
+        )
         lines.extend(
             [
                 "",
@@ -613,6 +618,28 @@ class AgentRuntime:
             if event.event_type == "user_feedback"
         ]
         return feedback_lines[:3]
+
+    def _latest_advice_outcome_lines(self, target_id: str) -> list[str]:
+        advice = self.repo.get_latest_advice_for_target(target_id)
+        if advice is None:
+            return []
+        sent = "未知"
+        if advice.user_sent is True:
+            sent = "是"
+        elif advice.user_sent is False:
+            sent = "否"
+        lines = [
+            "建议策略：" + self._compact_text(advice.strategy),
+            "用户采用：" + (advice.user_selected_variant or "暂未回传"),
+            "已发送：" + sent,
+            "结果：" + (advice.outcome_summary or "暂无回传结果"),
+        ]
+        if advice.draft_natural:
+            lines.insert(
+                1,
+                "最近自然稿：" + self._compact_text(advice.draft_natural),
+            )
+        return lines
 
     def _status_memory_summary_lines(self, target_id: str) -> list[str]:
         summary = self._target_memory_summary(target_id)

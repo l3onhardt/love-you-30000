@@ -3158,6 +3158,73 @@ def test_runtime_profile_shows_recent_feedback_learning_for_active_target_only(c
     assert llm.prompts == []
 
 
+def test_runtime_profile_shows_latest_advice_outcome_for_active_target_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    trigger_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She asked if coffee next week works.",
+    )
+    trigger_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="Other target message.",
+    )
+    advice_a = _insert_advice(
+        conn,
+        target_id=target_a.id,
+        trigger_evidence_id=trigger_a.id,
+        strategy="Invite lightly.",
+        draft_natural="Coffee next week?",
+        created_at=2.0,
+    )
+    advice_b = _insert_advice(
+        conn,
+        target_id=target_b.id,
+        trigger_evidence_id=trigger_b.id,
+        strategy="Other target strategy must not leak.",
+        draft_natural="Other target draft.",
+        created_at=3.0,
+    )
+    conn.execute(
+        """
+        UPDATE advice_records
+        SET user_selected_variant = ?,
+            user_sent = ?,
+            outcome_summary = ?
+        WHERE id = ?
+        """,
+        ("natural", 1, "She laughed and kept the thread open.", advice_a),
+    )
+    conn.execute(
+        """
+        UPDATE advice_records
+        SET user_selected_variant = ?,
+            user_sent = ?,
+            outcome_summary = ?
+        WHERE id = ?
+        """,
+        ("progressive", 1, "Other target outcome must not leak.", advice_b),
+    )
+    conn.commit()
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/profile")
+
+    assert "最近建议成效" in response
+    assert "建议策略：Invite lightly." in response
+    assert "最近自然稿：Coffee next week?" in response
+    assert "用户采用：natural" in response
+    assert "已发送：是" in response
+    assert "结果：She laughed and kept the thread open." in response
+    assert "Other target" not in response
+    assert llm.prompts == []
+
+
 def test_runtime_profile_shows_structured_target_profile(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

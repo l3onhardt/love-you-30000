@@ -154,7 +154,8 @@ python -m date_agent --config config.yaml
   state from the structured profile: relationship context, preferences, match
   assessment, risk summary, open questions, current strategy, profile maturity,
   context gaps for deeper judgment, and recent target-scoped feedback learning
-  so strategy changes can be audited from the object file itself.
+  plus the latest advice outcome so strategy changes can be audited from the
+  object file itself.
 - `/status` gives a read-only relationship-state view for the active target:
   stage, evidence base, investment guidance, interest trend, match assessment,
   compatibility radar, risk summary, target boundaries/taboo to respect, real
@@ -375,9 +376,10 @@ The app currently uses the real OpenAI-compatible client:
   social platforms or infer a private identity automatically.
 - Long-term relationship context, preferences, and match assessment are surfaced
   in `/profile` and injected into later advice prompts. `/profile` now shows a
-  deterministic maturity level and missing context gaps, but this is still a
-  lightweight evidence-grounded summary, not a mature compatibility scoring
-  engine or psychological assessment.
+  deterministic maturity level, missing context gaps, and the latest advice
+  outcome when feedback exists, but this is still a lightweight
+  evidence-grounded summary, not a mature compatibility scoring engine or
+  psychological assessment.
 - `/status` is a deterministic read-only summary, not a model-generated
   compatibility score. Its recent evidence anchors, active-target rolling
   memory summary, and judgment-basis lines are a compact audit trail for the
