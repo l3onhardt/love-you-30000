@@ -577,38 +577,46 @@ class AgentRuntime:
         )
         insights = self.repo.list_recent_insights_for_target(active_target.id)
         advice_records = self.repo.list_recent_advice_for_target(active_target.id)
+        fit_text = (
+            self._format_collection(profile.match_assessment)
+            if profile.match_assessment
+            else "not enough evidence"
+        )
+        boundary_text = (
+            self._format_collection(profile.boundaries_and_taboo)
+            if profile.boundaries_and_taboo
+            else "not enough evidence"
+        )
+        strategy_text = active_target.current_strategy or "not set"
         lines = [
+            f"深度关系判断：{active_target.alias}",
             f"Deep relationship read: {active_target.alias}",
+            "读取类型：只读、基于证据、暂定",
             "Read type: read-only, evidence-grounded, provisional",
+            f"阶段：{active_target.relationship_stage.value}",
             f"Stage: {active_target.relationship_stage.value}",
-            "Fit: "
-            + (
-                self._format_collection(profile.match_assessment)
-                if profile.match_assessment
-                else "not enough evidence"
-            ),
+            "匹配评估：" + fit_text,
+            "Fit: " + fit_text,
+            "匹配雷达：" + self._compatibility_radar(profile),
             "Compatibility radar: " + self._compatibility_radar(profile),
+            "兴趣趋势：" + self._interest_trend(profile),
             "Interest trend: " + self._interest_trend(profile),
+            "投入建议：" + self._investment_guidance(active_target, profile),
             "Investment guidance: "
             + self._investment_guidance(active_target, profile),
-            "Boundaries / taboo: "
-            + (
-                self._format_collection(profile.boundaries_and_taboo)
-                if profile.boundaries_and_taboo
-                else "not enough evidence"
-            ),
+            "要尊重的边界：" + boundary_text,
+            "Boundaries / taboo: " + boundary_text,
+            f"风险：{profile.risk_summary or 'not enough evidence'}",
             f"Risk: {profile.risk_summary or 'not enough evidence'}",
-            (
-                "Current strategy: "
-                f"{active_target.current_strategy or 'not set'}"
-            ),
+            "当前策略：" + strategy_text,
+            "Current strategy: " + strategy_text,
         ]
         if user_profile is not None:
-            lines.extend(["", "User grounding"])
+            lines.extend(["", "用户基线", "User grounding"])
             self._append_list(lines, self._deep_report_user_grounding(user_profile))
             user_risk_lines = self._deep_report_user_risk_lines(user_profile)
             if user_risk_lines:
-                lines.extend(["", "User risk lens"])
+                lines.extend(["", "用户风险视角", "User risk lens"])
                 self._append_list(lines, user_risk_lines)
             self_control_reminder = self._deep_report_self_control_reminder(
                 user_profile,
@@ -618,7 +626,7 @@ class AgentRuntime:
             if self_control_reminder:
                 lines.extend(["", *self_control_reminder])
 
-        lines.extend(["", "Evidence anchors"])
+        lines.extend(["", "证据锚点", "Evidence anchors"])
         self._append_list(
             lines,
             self._status_evidence_anchors(
@@ -628,13 +636,16 @@ class AgentRuntime:
                 advice_records=advice_records,
             ),
         )
-        lines.extend(["", "Open questions"])
+        lines.extend(["", "开放问题", "Open questions"])
         open_question_lines = [
             str(question)
             for question in self._coerce_list(profile.open_questions)
         ]
         self._append_list(lines, open_question_lines)
-        lines.append("Next observation: " + self._deep_report_next_observation(profile))
+        next_observation = self._deep_report_next_observation(profile)
+        lines.append("下一步观察：" + next_observation)
+        lines.append("Next observation: " + next_observation)
+        lines.append("边界：把这次判断当成工作读法，不是诊断，也不是最终结论。")
         lines.append(
             "Boundary: treat this as a working read, not a diagnosis or final verdict."
         )
@@ -2252,16 +2263,26 @@ class AgentRuntime:
             target,
             target_profile,
         )
+        target_display_gaps = self._target_profile_display_context_gap_lines(
+            target,
+            target_profile,
+        )
         user_profile = self.repo.get_user_profile()
         user_gaps = (
             self._user_profile_gap_lines(user_profile)
             if user_profile is not None
             else self._all_user_profile_gap_lines()
         )
+        user_display_gaps = (
+            self._user_profile_display_gap_lines(user_profile)
+            if user_profile is not None
+            else self._all_user_profile_display_gap_lines()
+        )
         if not target_gaps and not user_gaps:
             return None
 
         lines = [
+            "上下文成熟度提醒",
             "Context maturity guard",
             "我先不急着做长期匹配、真实雷区或深度画像判断。",
             "现在证据还不够，硬判断很容易变成脑补。",
@@ -2270,14 +2291,19 @@ class AgentRuntime:
                 "or long-term fit judgments yet."
             ),
             "",
-            "Target context gaps",
+            "对象信息缺口",
         ]
+        self._append_list(lines, target_display_gaps)
+        lines.extend(["", "Target context gaps"])
         self._append_list(lines, target_gaps)
+        lines.extend(["", "你的画像缺口"])
+        self._append_list(lines, user_display_gaps)
         lines.extend(["", "User profile gaps"])
         self._append_list(lines, user_gaps)
         lines.extend(
             [
                 "",
+                "安全下一步：先把判断保持为暂定；补齐这些上下文后，再问我做深度判断。",
                 (
                     "Safe next step: keep the read provisional; add the missing "
                     "context, then ask again for a deeper judgment."
@@ -2295,6 +2321,9 @@ class AgentRuntime:
             f"{field}: {prompt}"
             for field, prompt in USER_PROFILE_GAP_PROMPTS.items()
         ]
+
+    def _all_user_profile_display_gap_lines(self) -> list[str]:
+        return list(USER_PROFILE_DISPLAY_GAP_PROMPTS.values())
 
     def _deep_report_user_grounding(self, profile: UserProfile) -> list[str]:
         grounding = []

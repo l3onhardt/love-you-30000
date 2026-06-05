@@ -350,13 +350,19 @@ def test_runtime_guards_deep_judgment_when_profiles_are_thin(conn):
         ]
     }
 
+    assert "上下文成熟度提醒" in response
     assert "Context maturity guard" in response
     assert "我先不急着做长期匹配、真实雷区或深度画像判断" in response
     assert "not enough grounded context for deep compatibility" in response
+    assert "对象信息缺口" in response
+    assert "你们怎么认识" in response
     assert "Target context gaps" in response
     assert "how_met: how you met her, beyond just the app or channel" in response
+    assert "你的画像缺口" in response
+    assert "基础信息：年龄、地区、工作或生活基线" in response
     assert "User profile gaps" in response
     assert "basic_facts: age/city/work or lifestyle baseline" in response
+    assert "安全下一步" in response
     assert "Safe next step: keep the read provisional" in response
     assert before_counts == after_counts
     assert llm.prompts == []
@@ -397,8 +403,13 @@ def test_runtime_guards_deep_judgment_during_target_profile_clarification(conn):
         ]
     }
 
+    assert "上下文成熟度提醒" in response
     assert "Context maturity guard" in response
+    assert "对象信息缺口" in response
+    assert "你们怎么认识" in response
     assert "Target context gaps" in response
+    assert "你的画像缺口" in response
+    assert "基础信息：年龄、地区、工作或生活基线" in response
     assert "User profile gaps" in response
     assert before_counts == after_counts
     assert llm.prompts == []
@@ -513,13 +524,19 @@ def test_runtime_deep_judgment_with_mature_profiles_is_read_only_report(conn):
         ]
     }
 
+    assert "深度关系判断：target-a" in response
     assert "Deep relationship read: target-a" in response
+    assert "读取类型：只读、基于证据、暂定" in response
     assert "Read type: read-only, evidence-grounded, provisional" in response
+    assert "阶段：warming" in response
     assert "Stage: warming" in response
+    assert "匹配雷达：promising but provisional" in response
     assert "Fit: fit: promising but unproven" in response
     assert "Compatibility radar: promising but provisional" in response
+    assert "要尊重的边界：avoid workplace gossip and pressure" in response
     assert "Boundaries / taboo: avoid workplace gossip and pressure" in response
     assert "Risk: Shared workplace context makes heavy pursuit risky." in response
+    assert "用户风险视角" in response
     assert "User risk lens" in response
     assert "patterns: over-explains when anxious" in response
     assert "watch risks: over-explains" in response
@@ -532,12 +549,14 @@ def test_runtime_deep_judgment_with_mature_profiles_is_read_only_report(conn):
         "因为她的敏感边界是 avoid workplace gossip and pressure"
         in response
     )
+    assert "证据锚点" in response
     assert "Evidence anchors" in response
     assert "event: date_review: Coffee break stayed warm and low pressure." in response
     assert (
         "insight: She is open to light contact, but work context adds caution."
         in response
     )
+    assert "下一步观察：Does she initiate outside work context?" in response
     assert "Next observation: Does she initiate outside work context?" in response
     assert "Other target" not in response
     assert before_counts == after_counts
@@ -844,7 +863,9 @@ def test_runtime_deep_read_uses_recent_feedback_risk_when_boundary_unknown(conn)
         text="她适不适合长期发展？",
     )
 
+    assert "深度关系判断：target-a" in response
     assert "Deep relationship read: target-a" in response
+    assert "要尊重的边界：not enough evidence" in response
     assert "Boundaries / taboo: not enough evidence" in response
     assert "自我克制提醒：这段关系里你最该控制的是 解释太多" in response
     assert "目标的敏感边界还不够明确" in response
