@@ -5042,8 +5042,19 @@ class AgentRuntime:
         target_id: str,
         interaction_events: list[InteractionEvent],
     ) -> str | None:
-        evidence_weight_lines = self._status_evidence_weight_lines(
+        return self._compact_evidence_weight_marker(
             evidence_items=self._recent_evidence(target_id),
+            interaction_events=interaction_events,
+        )
+
+    def _compact_evidence_weight_marker(
+        self,
+        *,
+        evidence_items: list[EvidenceItem],
+        interaction_events: list[InteractionEvent],
+    ) -> str | None:
+        evidence_weight_lines = self._status_evidence_weight_lines(
+            evidence_items=evidence_items,
             interaction_events=interaction_events,
         )
         if not evidence_weight_lines:
@@ -6381,11 +6392,18 @@ Rules:
             lines.append("投入信号层")
             lines.extend(investment_signal_lines)
         recent_evidence = self._recent_evidence(target.id)
+        interaction_events = self.repo.list_recent_interaction_events_for_target(
+            target.id
+        )
+        evidence_weight_marker = self._compact_evidence_weight_marker(
+            evidence_items=recent_evidence,
+            interaction_events=interaction_events,
+        )
+        if evidence_weight_marker is not None:
+            lines.append("本轮证据权重：" + evidence_weight_marker)
         evidence_type_marker = self._compact_evidence_type_marker(
             evidence_items=recent_evidence,
-            interaction_events=self.repo.list_recent_interaction_events_for_target(
-                target.id
-            ),
+            interaction_events=interaction_events,
         )
         if evidence_type_marker is not None:
             lines.append("本轮证据层：" + evidence_type_marker)
