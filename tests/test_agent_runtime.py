@@ -4514,6 +4514,45 @@ def test_runtime_targets_show_each_target_profile_maturity(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_targets_prompts_me_when_user_profile_missing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.create_target(alias="target-a", source="telegram")
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+            "user_profile",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/targets")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+            "user_profile",
+        ]
+    }
+    assert "对象列表" in response
+    assert "用户画像：未建立；用 /me 补一段自然自我介绍。" in response
+    assert "落地提醒：不能替你编身份、收入、状态或经历。" in response
+    assert "- target-a" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+
+
 def test_runtime_targets_marks_targets_with_pending_feedback(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
