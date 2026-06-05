@@ -327,6 +327,20 @@ def test_runtime_generates_advice_for_active_target(conn):
     assert "target-a" in llm.prompts[0]
 
 
+def test_runtime_advice_response_shows_memory_write_receipt(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="她回：哈哈")
+
+    assert "记忆写入：对象 target-a｜证据 1、建议 1、洞察 1、待反馈 1" in response
+    assert "target-b" not in response
+
+
 def test_runtime_advice_response_shows_user_advantage_grounding(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

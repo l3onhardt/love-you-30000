@@ -1791,6 +1791,13 @@ class AgentRuntime:
         return self._format_response(
             output,
             grounding_lines=self._advice_grounding_lines(active_target),
+            memory_receipt_lines=self._advice_memory_receipt_lines(
+                target=active_target,
+                evidence_count=1,
+                advice_count=1,
+                insight_count=len(write_result.insight_ids),
+                pending_feedback=output.memory_patch.pending_feedback,
+            ),
         )
 
     def _handle_date_prepare(self, *, telegram_user_id: int, text: str) -> str:
@@ -6549,6 +6556,7 @@ Rules:
         output: AgentOutput,
         *,
         grounding_lines: list[str] | None = None,
+        memory_receipt_lines: list[str] | None = None,
     ) -> str:
         lines: list[str] = []
         if grounding_lines:
@@ -6598,7 +6606,29 @@ Rules:
                 "- 可以用 /feedback <发生了什么>，我会把结果写进这个对象档案和你的语气学习里。"
             )
 
+        if memory_receipt_lines:
+            lines.append("")
+            lines.extend(memory_receipt_lines)
+
         return "\n".join(lines)
+
+    def _advice_memory_receipt_lines(
+        self,
+        *,
+        target: Target,
+        evidence_count: int,
+        advice_count: int,
+        insight_count: int,
+        pending_feedback: bool,
+    ) -> list[str]:
+        parts = [
+            f"证据 {evidence_count}",
+            f"建议 {advice_count}",
+            f"洞察 {insight_count}",
+        ]
+        if pending_feedback:
+            parts.append("待反馈 1")
+        return [f"记忆写入：对象 {target.alias}｜{'、'.join(parts)}"]
 
     def _format_feedback_response(
         self,
