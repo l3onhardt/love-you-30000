@@ -2972,6 +2972,60 @@ def test_runtime_target_profile_clarification_reasks_with_offline_context_hint(c
     assert second_llm.prompts == []
 
 
+def test_runtime_target_profile_clarification_reasks_with_online_profile_hint(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    first_runtime, _first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text="/new target-a")
+    target = repo.find_target_by_alias("target-a")
+    assert target is not None
+    second_runtime, second_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "User saw a public Douyin profile but knows little so far.",
+            "identity": {"source": "public Douyin profile"},
+            "relationship_context": {
+                "how_met": "saw her public profile on Douyin",
+                "channel": "online",
+            },
+            "interest_signals": [],
+            "hesitation_signals": [],
+            "preferences": {},
+            "boundaries_and_taboo": [],
+            "risk_summary": "Public profile evidence is thin.",
+            "open_questions": ["Has there been any direct chat?"],
+            "current_strategy": None,
+        },
+    )
+
+    response = second_runtime.handle_text(
+        telegram_user_id=123,
+        text="我在抖音刷到她，她主页有咖啡照片，但还没私聊过。",
+    )
+
+    assert "对象背景已保存" in response
+    assert "还需要补几件事" in response
+    assert "线上主页补充" in response
+    assert "是否已经私聊过" in response
+    assert "主页/评论区线索来自哪里" in response
+    assert "评论区互动是不是她本人回复" in response
+    assert "公开资料不要当成亲密信号" in response
+    action = repo.get_latest_open_pending_action(
+        action_type="target_profile_clarification",
+        target_id=target.id,
+    )
+    assert action is not None
+    assert action.payload["missing_fields"] == [
+        "what_happened_so_far",
+        "known_interests",
+        "boundaries_or_sensitive_context",
+        "desired_next_step",
+    ]
+    assert _table_count(conn, "advice_records") == 0
+    assert len(second_llm.target_profile_prompts) == 1
+    assert second_llm.prompts == []
+
+
 def test_runtime_target_profile_clarification_second_followup_merges_pending_context(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

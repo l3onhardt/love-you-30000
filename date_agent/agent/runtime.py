@@ -1766,7 +1766,29 @@ class AgentRuntime:
             "现实",
         )
         if not any(marker in context_text for marker in offline_markers):
-            return []
+            online_markers = (
+                "online",
+                "public profile",
+                "profile",
+                "social",
+                "douyin",
+                "xiaohongshu",
+                "comment",
+                "主页",
+                "抖音",
+                "小红书",
+                "评论区",
+                "线上",
+            )
+            if not any(marker in context_text for marker in online_markers):
+                return []
+            return [
+                (
+                    "线上主页补充：最好说清楚是否已经私聊过、"
+                    "主页/评论区线索来自哪里、评论区互动是不是她本人回复，"
+                    "以及公开资料不要当成亲密信号。"
+                )
+            ]
         return [
             (
                 "现实认识补充：最好说清楚你们见过几次、每次是什么场景、"

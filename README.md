@@ -57,7 +57,10 @@ python -m date_agent --config config.yaml
   raw context stays in the target timeline and the clarification remains open
   with concrete follow-up questions. Offline/coworker/shared-circle profiles
   get an extra reality-context hint asking for how many times you have met, the
-  setting, shared-circle boundaries, and her offline initiative level.
+  setting, shared-circle boundaries, and her offline initiative level. Online
+  public-profile contexts get a separate hint asking whether you have direct
+  chat yet, where profile/comment clues came from, whether comment replies are
+  actually from her, and a reminder not to treat public material as intimacy.
 - Later clarification follow-ups are merged with the existing target profile,
   the pending missing-field list, and previous target timeline evidence, so the
   bot can complete the same isolated profile across multiple turns.
@@ -379,8 +382,9 @@ The app currently uses the real OpenAI-compatible client:
   and can trigger immediate advice, while richer screenshot parsing is still
   basic.
 - Target-profile follow-up prompts can add a small scene-specific hint for
-  offline, coworker, or shared-circle contexts, but this is still deterministic
-  keyword/context matching rather than a full adaptive interview engine.
+  offline/coworker/shared-circle contexts or online public-profile/comment
+  contexts, but this is still deterministic keyword/context matching rather
+  than a full adaptive interview engine.
 - New-target clarification is a lightweight first-pass intake, not a full
   adaptive target questionnaire. When extraction is skipped, fails, or leaves
   key baseline fields empty, the raw context is preserved and the pending
