@@ -2817,6 +2817,9 @@ class AgentRuntime:
                         user_advantage_summary=self._user_advantage_summary(),
                         target_summary=self._target_summary(active_target),
                         memory_summary=self._target_memory_summary(active_target.id),
+                        relationship_state_summary=self._relationship_state_summary(
+                            active_target.id
+                        ),
                         recent_events=[
                             self._evidence_event_text(evidence)
                             for evidence in recent_evidence

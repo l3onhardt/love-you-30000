@@ -2600,6 +2600,46 @@ def test_runtime_attachment_vision_generates_advice_from_screenshot(conn, tmp_pa
     assert "She replied with humor." in llm.prompts[0]
 
 
+def test_runtime_attachment_advice_prompt_includes_post_review_state(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    review = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content="We had coffee and she asked whether next week works.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Coffee stayed warm; she asked whether next week works.",
+        evidence_ids=[review.id],
+    )
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "chat.jpg"
+    local_path.write_bytes(b"fake image bytes")
+    runtime, llm = _runtime(
+        conn,
+        attachment_vision_overrides={},
+        target_profile_overrides={},
+    )
+
+    runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="Chat screenshot.",
+    )
+
+    prompt = llm.prompts[0]
+    assert "Relationship State Layer" in prompt
+    assert "最近复盘：Coffee stayed warm; she asked whether next week works." in prompt
+    assert "约后延续：还没有看到复盘后的新直接互动证据。" in prompt
+
+
 def test_runtime_attachment_after_pending_advice_records_feedback(conn, tmp_path):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
