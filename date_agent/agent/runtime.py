@@ -2785,17 +2785,11 @@ class AgentRuntime:
         if feedback is None:
             return vision_context
 
-        lines = [
-            "即时反馈学习（来自上一条建议结果）：",
-            f"- 结果：{feedback.outcome_summary}",
-            f"- 兴趣变化：{feedback.target_interest_delta}",
-        ]
-        if feedback.target_strategy_adjustment is not None:
-            lines.append(f"- 策略更新：{feedback.target_strategy_adjustment}")
-        if feedback.voice_notes:
-            lines.append("- 语气学习：" + self._format_collection(feedback.voice_notes))
-        if feedback.user_voice_sample is not None:
-            lines.append(f"- 用户真实语气样本：{feedback.user_voice_sample}")
+        lines = self._feedback_learning_block(
+            feedback,
+            title="即时反馈学习（来自上一条建议结果）：",
+            strategy_label="策略更新",
+        ).splitlines()
         lines.extend(["", "截图内容：", vision_context])
         return "\n".join(lines)
 
@@ -4349,7 +4343,43 @@ Rules:
             lines.append(f"策略更新：{feedback.target_strategy_adjustment}")
         if feedback.voice_notes:
             lines.append("语气学习：" + self._format_collection(feedback.voice_notes))
+        lines.append("")
+        lines.append(self._feedback_learning_block(feedback))
         return "\n".join(lines)
+
+    def _feedback_learning_block(
+        self,
+        feedback: FeedbackOutput,
+        *,
+        title: str = "本次反馈学到的调整",
+        strategy_label: str = "策略调整",
+    ) -> str:
+        lines = [title]
+        lines.extend(
+            self._feedback_learning_lines(
+                feedback,
+                strategy_label=strategy_label,
+            )
+        )
+        return "\n".join(lines)
+
+    def _feedback_learning_lines(
+        self,
+        feedback: FeedbackOutput,
+        *,
+        strategy_label: str,
+    ) -> list[str]:
+        lines = [
+            f"- 结果：{feedback.outcome_summary}",
+            f"- 兴趣变化：{feedback.target_interest_delta}",
+        ]
+        if feedback.target_strategy_adjustment is not None:
+            lines.append(f"- {strategy_label}：{feedback.target_strategy_adjustment}")
+        if feedback.voice_notes:
+            lines.append("- 语气学习：" + self._format_collection(feedback.voice_notes))
+        if feedback.user_voice_sample is not None:
+            lines.append(f"- 用户真实语气样本：{feedback.user_voice_sample}")
+        return lines
 
     def _feedback_event_summary(self, feedback: FeedbackOutput) -> str:
         parts = [

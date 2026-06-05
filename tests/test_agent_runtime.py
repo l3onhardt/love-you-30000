@@ -1786,6 +1786,12 @@ def test_runtime_feedback_updates_latest_advice_without_creating_new_advice(conn
     assert "兴趣变化：increased" in response
     assert "策略更新：Keep the next reply light." in response
     assert "语气学习：The natural draft fit the user's voice." in response
+    assert "本次反馈学到的调整" in response
+    assert "- 结果：She replied with a laugh and kept the thread open." in response
+    assert "- 兴趣变化：increased" in response
+    assert "- 策略调整：Keep the next reply light." in response
+    assert "- 语气学习：The natural draft fit the user's voice." in response
+    assert "- 用户真实语气样本：That line felt like me." in response
     assert _table_count(conn, "advice_records") == 1
     advice_row = conn.execute(
         """
