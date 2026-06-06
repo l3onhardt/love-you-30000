@@ -7422,6 +7422,40 @@ def test_runtime_target_creation_alias_followup_accepts_natural_call_her_alias(c
     assert len(second_llm.target_profile_prompts) == 1
 
 
+def test_runtime_target_creation_alias_followup_accepts_alias_is_phrase(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    original_text = "我在抖音看到一个女生，她主页有咖啡和周末集市，我想认识一下。"
+    first_runtime, _first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text=original_text)
+    second_runtime, second_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "User saw her public Douyin profile.",
+            "relationship_context": {
+                "how_met": "saw her Douyin profile",
+                "conversation_status": "no direct chat yet",
+            },
+            "preferences": {"topics": ["coffee", "weekend markets"]},
+            "interest_signals": [],
+            "hesitation_signals": ["no direct chat yet"],
+            "relationship_stage": RelationshipStage.DISCOVERED.value,
+            "current_strategy": "Use one public clue as a low-pressure opener.",
+        },
+    )
+
+    response = second_runtime.handle_text(
+        telegram_user_id=123,
+        text="代号是抖音咖啡女生",
+    )
+
+    assert "已创建并切换到对象：抖音咖啡女生" in response
+    assert repo.find_target_by_alias("抖音咖啡女生") is not None
+    assert repo.find_target_by_alias("是抖音咖啡女生") is None
+    assert second_llm.prompts == []
+    assert len(second_llm.target_profile_prompts) == 1
+
+
 def test_runtime_target_creation_alias_followup_accepts_new_command_alias(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

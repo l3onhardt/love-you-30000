@@ -3730,6 +3730,7 @@ class AgentRuntime:
             if alias.startswith(prefix):
                 alias = alias.removeprefix(prefix).strip(" ：:，,")
                 break
+        alias = alias.removeprefix("是").strip(" ：:，,")
         return alias
 
     def _handle_target_profile_clarification_followup(
