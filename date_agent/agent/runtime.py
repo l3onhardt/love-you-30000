@@ -7083,6 +7083,12 @@ Rules:
         ):
             lines.extend(self._brief_user_profile_lines(user_profile))
         if user_profile is not None:
+            user_profile_evidence_count = self.repo.count_user_profile_evidence()
+            if user_profile_evidence_count > 0:
+                lines.append(
+                    "用户画像来源：画像证据 "
+                    f"{user_profile_evidence_count} 条"
+                )
             if user_profile.strengths:
                 lines.append(
                     "可用优势：" + self._format_collection(user_profile.strengths)
