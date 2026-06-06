@@ -113,6 +113,7 @@ Evidence Type Layer:
 </evidence_type_summary>
 
 Memory Summary Layer:
+Use <memory_summary> as compact prior context, not as a new evidence ref.
 <memory_summary>
 {memory}
 </memory_summary>

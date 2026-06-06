@@ -82,6 +82,10 @@ def test_context_includes_memory_summary_layer():
     )
 
     assert "Memory Summary Layer" in prompt
+    assert (
+        "Use <memory_summary> as compact prior context, not as a new evidence ref."
+        in prompt
+    )
     assert "<memory_summary>" in prompt
     assert "warm chat, slow replies" in prompt
 
