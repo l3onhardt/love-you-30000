@@ -15099,6 +15099,50 @@ def test_runtime_date_review_profile_update_moves_single_meeting_conclusions_to_
     )
 
 
+def test_runtime_date_review_profile_update_keeps_post_date_continuity_signals(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "They had coffee and she confirmed a next plan afterward.",
+            "relationship_context": {
+                "last_meeting": "coffee lasted two hours",
+                "post_date_continuity": "she replied after meeting and confirmed next week",
+            },
+            "interest_signals": [
+                "见面后她主动回复并确认下周三，说明复盘后有真实延续。",
+            ],
+            "hesitation_signals": [],
+            "match_assessment": {
+                "fit": "有积极延续，但仍需继续观察长期匹配。",
+            },
+            "risk_summary": "有约后延续，可以更积极但仍不要过度推进。",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "帮我复盘今天见面，我们单独喝咖啡两个小时。"
+            "见面后她主动回复我，说下周三晚上可以，还问我想去哪家店。"
+        ),
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == [
+        "见面后她主动回复并确认下周三，说明复盘后有真实延续。"
+    ]
+    assert profile.hesitation_signals == []
+    assert profile.match_assessment == {
+        "fit": "有积极延续，但仍需继续观察长期匹配。"
+    }
+    assert profile.risk_summary == "有约后延续，可以更积极但仍不要过度推进。"
+
+
 def test_runtime_target_profile_update_moves_public_profile_interest_to_hesitation(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -8285,6 +8285,8 @@ class AgentRuntime:
         recent_evidence: list[EvidenceItem],
         current_input: str,
     ) -> bool:
+        if self._current_input_has_post_offline_review_continuity(current_input):
+            return True
         signal_text = " ".join(
             [
                 current_input,
