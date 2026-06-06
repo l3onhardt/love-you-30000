@@ -2560,6 +2560,14 @@ class AgentRuntime:
             lines.extend(["", "线下复盘延续边界", "Offline review continuity"])
             self._append_list(lines, offline_review_continuity_lines)
 
+        conflict_repair_lines = self._deep_report_conflict_repair_lines(
+            interaction_events=interaction_events,
+            evidence_items=evidence_items,
+        )
+        if conflict_repair_lines:
+            lines.extend(["", "冲突修复状态", "Conflict repair state"])
+            self._append_list(lines, conflict_repair_lines)
+
         lines.extend(["", "证据锚点", "Evidence anchors"])
         self._append_list(
             lines,
@@ -2805,6 +2813,59 @@ class AgentRuntime:
                 evidence_items=evidence_items,
             )
         )
+        return lines
+
+    def _deep_report_conflict_repair_lines(
+        self,
+        *,
+        interaction_events: list[InteractionEvent],
+        evidence_items: list[EvidenceItem],
+    ) -> list[str]:
+        repair_event = next(
+            (
+                event
+                for event in interaction_events
+                if event.event_type == "conflict_repair"
+            ),
+            None,
+        )
+        if repair_event is None:
+            return []
+
+        lines = ["修复事件：" + self._compact_text(repair_event.summary)]
+        post_repair_text = "\n".join(
+            self._post_event_direct_interaction_texts(
+                event=repair_event,
+                interaction_events=interaction_events,
+                evidence_items=evidence_items,
+            )
+        ).lower()
+        if self._has_concrete_alternative_time_signal(post_repair_text) or any(
+            marker in post_repair_text
+            for marker in (
+                "talk tomorrow",
+                "talk later",
+                "we can talk",
+                "愿意聊",
+                "可以聊",
+                "明天聊",
+                "再聊",
+            )
+        ):
+            lines.extend(
+                [
+                    "修复后延续：对方愿意继续沟通或给出具体沟通窗口。",
+                    "这只能说明修复有窗口，不是升温或推进关系的证据。",
+                    "下一步：继续低压、承认影响、不要把修复当作暧昧升级机会。",
+                ]
+            )
+        else:
+            lines.extend(
+                [
+                    "修复后延续：还没有看到修复后的新直接沟通窗口。",
+                    "下一步：先停止追问，给对方空间；不要用连环解释换回应。",
+                ]
+            )
         return lines
 
     def _brief_judgment_confidence_marker(
@@ -8387,19 +8448,34 @@ class AgentRuntime:
         interaction_events: list[InteractionEvent],
         evidence_items: list[EvidenceItem],
     ) -> list[str]:
+        return self._post_event_direct_interaction_texts(
+            event=event,
+            interaction_events=interaction_events,
+            evidence_items=evidence_items,
+            excluded_event_type="date_review",
+        )
+
+    def _post_event_direct_interaction_texts(
+        self,
+        *,
+        event: InteractionEvent,
+        interaction_events: list[InteractionEvent],
+        evidence_items: list[EvidenceItem],
+        excluded_event_type: str | None = None,
+    ) -> list[str]:
         texts: list[str] = []
         if event.evidence_ids:
-            review_evidence_cutoff = max(event.evidence_ids)
+            evidence_cutoff = max(event.evidence_ids)
             texts.extend(
                 self._evidence_signal_text(evidence)
                 for evidence in evidence_items
-                if evidence.id > review_evidence_cutoff
+                if evidence.id > evidence_cutoff
                 and evidence.id not in event.evidence_ids
                 and self._is_direct_interaction_evidence(evidence)
-                and evidence.source_type != "date_review"
+                and evidence.source_type != excluded_event_type
             )
 
-        review_index = next(
+        event_index = next(
             (
                 index
                 for index, item in enumerate(interaction_events)
@@ -8407,12 +8483,12 @@ class AgentRuntime:
             ),
             None,
         )
-        if review_index is not None:
+        if event_index is not None:
             texts.extend(
                 item.summary
-                for item in interaction_events[:review_index]
+                for item in interaction_events[:event_index]
                 if self._is_direct_interaction_event(item)
-                and item.event_type != "date_review"
+                and item.event_type != excluded_event_type
             )
         return [text for text in texts if text.strip()]
 

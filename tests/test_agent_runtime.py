@@ -2770,6 +2770,110 @@ def test_runtime_deep_report_downgrades_repeated_offline_with_vague_latest_defer
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_deep_report_marks_conflict_repair_continuity_without_escalation(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, live in Shenzhen, and want a serious relationship.",
+        structured_profile=user_profile_payload(),
+    )
+    target = repo.create_target(alias="repair-target", source="telegram")
+    other_target = repo.create_target(alias="other-target", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They are repairing after a misunderstanding.",
+            relationship_stage=RelationshipStage.REPAIRING.value,
+            relationship_context={
+                "how_met": "offline colleague",
+                "current_status": "repairing after missed reply tension",
+                "sensitive_context": "shared workplace",
+            },
+            interest_signals=[],
+            hesitation_signals=["she was upset after a missed reply"],
+            boundaries_and_taboo=["avoid repeated pressure while repairing"],
+            match_assessment={"fit": "unknown until repair stabilizes"},
+            risk_summary="Repair needs lower pressure, not pursuit escalation.",
+            open_questions=["Whether she can talk calmly after the apology"],
+            current_strategy="Acknowledge once, give room, and watch if she reopens.",
+        ),
+    )
+    repo.update_target_profile(
+        other_target.id,
+        structured_profile=target_profile_payload(
+            summary="Other target repair context must not leak.",
+            relationship_stage=RelationshipStage.REPAIRING.value,
+            relationship_context={"current_status": "other repair"},
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    repair = repo.add_evidence(
+        target_id=target.id,
+        source_type="conflict_repair",
+        raw_content=(
+            "She was upset because I missed her messages. I apologized once "
+            "and told her I would give her space."
+        ),
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="conflict_repair",
+        summary="Missed reply caused tension; user sent one low-pressure apology.",
+        evidence_ids=[repair.id],
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="After the apology she replied: we can talk tomorrow.",
+    )
+    other_repair = repo.add_evidence(
+        target_id=other_target.id,
+        source_type="conflict_repair",
+        raw_content="Other target repair evidence must not leak.",
+    )
+    repo.add_interaction_event(
+        target_id=other_target.id,
+        event_type="conflict_repair",
+        summary="Other target repair event must not leak.",
+        evidence_ids=[other_repair.id],
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她适不适合长期发展？匹配程度怎么样？",
+    )
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "深度关系判断：repair-target" in response
+    assert "冲突修复状态" in response
+    assert (
+        "修复事件：Missed reply caused tension; user sent one low-pressure apology."
+        in response
+    )
+    assert "修复后延续：对方愿意继续沟通或给出具体沟通窗口。" in response
+    assert "这只能说明修复有窗口，不是升温或推进关系的证据。" in response
+    assert "下一步：继续低压、承认影响、不要把修复当作暧昧升级机会。" in response
+    assert "Other target" not in response
+    assert "other-target" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_deep_report_shows_user_constraints_and_real_advantages(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
