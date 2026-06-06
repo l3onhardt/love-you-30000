@@ -1808,6 +1808,25 @@ def test_runtime_deep_judgment_with_mature_profiles_is_read_only_report(conn):
         ),
     )
     repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She likes warm playful banter.\n"
+            "Recent events: date_review: Coffee stayed warm and easy.\n"
+            "Risk summary: Keep workplace pace light."
+        ),
+        covered_event_ids=[1, 2],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=other_target.id,
+        content="Other target rolling summary must not leak.",
+        covered_event_ids=[3],
+    )
     evidence = repo.add_evidence(
         target_id=target.id,
         source_type="chat_text",
@@ -1922,6 +1941,10 @@ def test_runtime_deep_judgment_with_mature_profiles_is_read_only_report(conn):
     assert "Invite without pressure." in response
     assert "Lunch sometime this week?" in response
     assert "She laughed and asked which day works." in response
+    assert "长期记忆摘要" in response
+    assert "档案摘要：She likes warm playful banter." in response
+    assert "近期事件：date_review: Coffee stayed warm and easy." in response
+    assert "风险摘要：Keep workplace pace light." in response
     assert "下一步观察：Does she initiate outside work context?" in response
     assert "Next observation: Does she initiate outside work context?" in response
     assert "Other target" not in response

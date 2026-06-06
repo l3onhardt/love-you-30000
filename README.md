@@ -121,9 +121,10 @@ python -m date_agent --config config.yaml
 - Once both user and target profiles have enough baseline context, those same
   deep-context questions return a read-only relationship report with stage,
   fit, evidence anchors, target risk, user risk patterns, boundaries, open
-  questions, latest advice outcome when present, a self-control reminder that
-  combines the user's risk pattern with the target's sensitive boundary, and
-  the next observation, instead of writing a new advice record.
+  questions, target rolling memory summary, latest advice outcome when present,
+  a self-control reminder that combines the user's risk pattern with the
+  target's sensitive boundary, and the next observation, instead of writing a
+  new advice record.
 - Advice generation has lightweight draft-style guardrails that reject obvious
   generic AI romantic copy, dramatic soul-language, high-value persona scripts,
   and chase-style pickup jargon before memory is written.

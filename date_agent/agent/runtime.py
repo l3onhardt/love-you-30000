@@ -1814,6 +1814,10 @@ class AgentRuntime:
         if latest_advice_outcome_lines:
             lines.extend(["", "最近建议成效", "Latest advice outcome"])
             self._append_list(lines, latest_advice_outcome_lines)
+        memory_summary_lines = self._status_memory_summary_lines(active_target.id)
+        if memory_summary_lines:
+            lines.extend(["", "长期记忆摘要"])
+            self._append_list(lines, memory_summary_lines)
         lines.extend(["", "开放问题", "Open questions"])
         open_question_lines = [
             str(question)
