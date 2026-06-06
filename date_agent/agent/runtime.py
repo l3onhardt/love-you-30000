@@ -7604,9 +7604,39 @@ class AgentRuntime:
                 extracted,
                 allowed_evidence_refs=allowed_evidence_refs,
             )
-            return extracted.model_dump()
+            return self._calibrated_target_profile_update(extracted.model_dump())
         except Exception:
             return None
+
+    def _calibrated_target_profile_update(
+        self,
+        profile_update: dict[str, object],
+    ) -> dict[str, object]:
+        interest_signals = self._coerce_list(profile_update.get("interest_signals"))
+        hesitation_signals = self._coerce_list(
+            profile_update.get("hesitation_signals")
+        )
+        calibrated_interest: list[str] = []
+        calibrated_hesitation = list(hesitation_signals)
+
+        for signal in interest_signals:
+            if self._has_resource_request_signal(signal.lower()):
+                resource_boundary = f"资源/帮忙边界：{signal}"
+                if resource_boundary not in calibrated_hesitation:
+                    calibrated_hesitation.append(resource_boundary)
+            else:
+                calibrated_interest.append(signal)
+
+        if (
+            calibrated_interest == interest_signals
+            and calibrated_hesitation == hesitation_signals
+        ):
+            return profile_update
+
+        calibrated = dict(profile_update)
+        calibrated["interest_signals"] = calibrated_interest
+        calibrated["hesitation_signals"] = calibrated_hesitation
+        return calibrated
 
     def _target_profile_prompt_snapshot(self, profile: TargetProfile) -> str:
         if not any(
