@@ -2090,10 +2090,33 @@ class AgentRuntime:
             "状态：待补充",
             "缺口：" + "；".join(details[:2]),
         ]
+        example = self._context_pending_action_example(pending_action.action_type)
+        if example is not None:
+            fields.append(f"示例：{example}")
         if action_hint is not None:
             fields.append(f"下一步：{action_hint}")
         fields.append("边界：只读查看，不会写入新记忆")
         return f"- {label}：" + "；".join(fields)
+
+    def _context_pending_action_example(self, action_type: str) -> str | None:
+        examples = {
+            USER_PROFILE_CLARIFICATION_ACTION: (
+                "/me 我在深圳，做后端，平时偏慢热"
+            ),
+            TARGET_PROFILE_CLARIFICATION_ACTION: (
+                "她是我同事，见过 3 次，目前只聊过工作"
+            ),
+            DATE_PREPARE_CLARIFICATION_ACTION: (
+                "周六下午咖啡，刚认识两周，她喜欢安静"
+            ),
+            DATE_REVIEW_CLARIFICATION_ACTION: (
+                "见面 1 小时，她主动问了我的周末"
+            ),
+            VIDEO_CAPTION_FOLLOWUP_ACTION: (
+                "只描述视频可见内容、字幕、评论和她的回应"
+            ),
+        }
+        return examples.get(action_type)
 
     def _strip_leading_bullet(self, value: str) -> str:
         return value.lstrip("- ").strip()
@@ -2127,6 +2150,7 @@ class AgentRuntime:
             fields.append("资料：" + "；".join(details))
         fields.extend(
             [
+                "示例：给她一个你能识别的代号，比如 咖啡女生，不要写真名",
                 "下一步：直接回复代号可完成建档",
                 "取消：/cancel 可取消这个草稿",
                 "边界：只读查看，不会写入新记忆",

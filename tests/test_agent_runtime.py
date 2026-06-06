@@ -13662,11 +13662,13 @@ def test_runtime_context_panel_shows_pending_context_without_writing(conn):
     assert "用户画像：状态：待补充" in response
     assert "缺口：真实优势：后续建议要放大的优点" in response
     assert "现实限制：时间、金钱、生活方式、距离或精力限制" in response
+    assert "示例：/me 我在深圳，做后端，平时偏慢热" in response
     assert "下一步：用 /me <补充信息> 继续补画像" in response
     assert "边界：只读查看，不会写入新记忆" in response
     assert "对象档案：状态：待补充" in response
     assert "缺口：你们怎么认识的，不只是在哪个平台看到她" in response
     assert "你希望下一步做什么：破冰、延续聊天、邀约、观察还是先停一停" in response
+    assert "示例：她是我同事，见过 3 次，目前只聊过工作" in response
     assert "下一步：直接回复这些事实，我会合并进当前对象档案" in response
     assert "Other target pending context must not leak." not in response
     assert before_counts == after_counts
@@ -13716,12 +13718,15 @@ def test_runtime_context_panel_shows_event_pending_actions_without_writing(conn)
     after_counts = {table: _table_count(conn, table) for table in before_counts}
     assert "约会准备：状态：待补充" in response
     assert "缺口：补充时间地点、关系阶段、她的偏好或雷区、你的目标" in response
+    assert "示例：周六下午咖啡，刚认识两周，她喜欢安静" in response
     assert "下一步：直接回复这些细节，我会合并到这次约会准备里" in response
     assert "约会复盘：状态：待补充" in response
     assert "缺口：补充见面过程、她的反应、你的感受和下一步困惑" in response
+    assert "示例：见面 1 小时，她主动问了我的周末" in response
     assert "下一步：直接回复这些细节，我会合并到这次复盘里" in response
     assert "视频说明：状态：待补充" in response
     assert "缺口：补充可见文字、评论、她的回应或关键场景" in response
+    assert "示例：只描述视频可见内容、字幕、评论和她的回应" in response
     assert "下一步：直接回复视频里的可见文字、评论或关键场景" in response
     assert "边界：只读查看，不会写入新记忆" in response
     assert "Other target" not in response
@@ -13772,6 +13777,7 @@ def test_runtime_context_panel_shows_pending_target_creation_without_leaking_pay
     assert "待补充" in response
     assert "新对象建档：状态：等待对象代号" in response
     assert "资料：已有文字背景；已有图片；已有附件附注" in response
+    assert "示例：给她一个你能识别的代号，比如 咖啡女生，不要写真名" in response
     assert "下一步：直接回复代号可完成建档" in response
     assert "取消：/cancel 可取消这个草稿" in response
     assert "边界：只读查看，不会写入新记忆" in response
