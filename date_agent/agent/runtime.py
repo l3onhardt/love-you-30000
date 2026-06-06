@@ -7981,6 +7981,15 @@ class AgentRuntime:
                 "Relationship context: "
                 + self._format_collection(profile.relationship_context)
             )
+            if self._is_offline_relationship_context(profile.relationship_context):
+                lines.append(
+                    "Offline/shared-circle boundary: workplace or shared-circle "
+                    "politeness is not attraction evidence."
+                )
+                lines.append(
+                    "Look for her active continuation, private contact, or clear "
+                    "arrangements before escalating."
+                )
         if profile.communication_style:
             lines.append(
                 "Communication style: "

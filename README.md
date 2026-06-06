@@ -625,6 +625,10 @@ The app currently uses the real OpenAI-compatible client:
   diagnosis of the user or the target.
 - `/status` can show target boundaries/taboo from the active target profile,
   but it does not infer hidden red lines that have not been evidenced yet.
+- Offline/coworker/shared-circle boundaries are also injected into later advice
+  prompts as calibration context, so ordinary workplace or shared-circle
+  politeness is not treated as attraction evidence before active continuation,
+  private contact, or clear arrangements.
 - `/status` can also show stored user strengths as advantages to lean on, but
   it does not score attraction capital or turn those strengths into a fake
   persona. When the user has declined financial details, `/status` also keeps

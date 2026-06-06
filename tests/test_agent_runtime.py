@@ -14365,6 +14365,44 @@ def test_runtime_advice_prompt_includes_long_term_target_relationship_state(conn
     assert "Open questions: Whether she prefers weekday or weekend dates" in prompt
 
 
+def test_runtime_advice_prompt_includes_coworker_politeness_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They are coworkers with light but early rapport.",
+            relationship_context={
+                "how_met": "coworkers",
+                "channel": "offline",
+                "sensitive_context": "coworker context",
+            },
+            interest_signals=[],
+            hesitation_signals=[],
+            boundaries_and_taboo=["avoid workplace pressure"],
+            current_strategy="Keep shared-circle pressure low.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(telegram_user_id=123, text="她今天在办公室跟我打招呼，我怎么接？")
+
+    prompt = llm.prompts[0]
+    assert "Relationship context: how_met: coworkers" in prompt
+    assert (
+        "Offline/shared-circle boundary: workplace or shared-circle politeness "
+        "is not attraction evidence"
+        in prompt
+    )
+    assert (
+        "Look for her active continuation, private contact, or clear arrangements "
+        "before escalating."
+        in prompt
+    )
+
+
 def test_runtime_advice_prompt_includes_missing_post_review_followup_state(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
