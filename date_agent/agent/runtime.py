@@ -2087,8 +2087,9 @@ class AgentRuntime:
         if not details:
             details = [fallback]
         if action_hint is not None:
-            details = details[:3]
+            details = details[:2]
             details.append(action_hint)
+        details.append("只读查看，不会写入新记忆")
         return f"- {label}：" + "；".join(details[:4])
 
     def _strip_leading_bullet(self, value: str) -> str:
@@ -2120,6 +2121,7 @@ class AgentRuntime:
                 details.append("已有附件附注")
         details.append("直接回复代号可完成建档")
         details.append("/cancel 可取消这个草稿")
+        details.append("只读查看，不会写入新记忆")
         return "- 新对象建档：" + "；".join(details)
 
     def _context_target_creation_pending_attachment_label(

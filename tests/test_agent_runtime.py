@@ -13662,6 +13662,7 @@ def test_runtime_context_panel_shows_pending_context_without_writing(conn):
     assert "用户画像：真实优势：后续建议要放大的优点" in response
     assert "现实限制：时间、金钱、生活方式、距离或精力限制" in response
     assert "用 /me <补充信息> 继续补画像" in response
+    assert "只读查看，不会写入新记忆" in response
     assert "对象档案：你们怎么认识的，不只是在哪个平台看到她" in response
     assert "你希望下一步做什么：破冰、延续聊天、邀约、观察还是先停一停" in response
     assert "直接回复这些事实，我会合并进当前对象档案" in response
@@ -13766,6 +13767,7 @@ def test_runtime_context_panel_shows_pending_target_creation_without_leaking_pay
     assert "新对象建档：等待对象代号；已有文字背景；已有图片；已有附件附注" in response
     assert "直接回复代号可完成建档" in response
     assert "/cancel 可取消这个草稿" in response
+    assert "只读查看，不会写入新记忆" in response
     assert "当前对象：未选择" in response
     assert original_text not in response
     assert str(attachment_path) not in response
