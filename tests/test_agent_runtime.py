@@ -17367,6 +17367,9 @@ def test_runtime_me_without_profile_returns_onboarding_prompt(conn):
     assert "收入" in response
     assert "优势" in response
     assert "边界" in response
+    assert "别人夸过你" in response
+    assert "稳定做成过什么" in response
+    assert "朋友或同事关系里通常承担什么角色" in response
     assert "可以像这样说" in response
     assert "我29岁，在深圳做工程师" in response
     assert "慢热" in response
