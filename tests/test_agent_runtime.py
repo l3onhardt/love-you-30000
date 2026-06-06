@@ -755,6 +755,11 @@ def test_runtime_advice_prompt_includes_active_context_audit_only(conn):
     assert "target_scope: active target only" in prompt
     assert "evidence_layer:" in prompt
     assert "evidence_weight:" in prompt
+    assert "judgment_confidence: moderate" in prompt
+    assert (
+        "judgment_confidence_boundary: deterministic direct/offline evidence "
+        "maturity label; not a compatibility verdict"
+    ) in prompt
     assert "memory_summary: present" in prompt
     assert "memory_coverage_events: 2" in prompt
     assert (

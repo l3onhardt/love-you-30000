@@ -111,9 +111,10 @@ python -m date_agent --config config.yaml
   next draft can be calibrated from what the user actually sent and how she
   responded, instead of treating every turn as fresh context.
 - Advice prompt context audits mark whether a same-target profile-update audit
-  exists and label it as original evidence anchors only, not a new
-  `evidence_ref`, so the model sees the context layer without recursively
-  treating derived audit text as fresh proof.
+  exists, include a deterministic judgment-confidence label, and label profile
+  update anchors as original evidence anchors only, not a new `evidence_ref`, so
+  the model sees the context layer without recursively treating derived audit
+  text as fresh proof or treating confidence as a compatibility verdict.
 - Ordinary chat advice, screenshot advice, date preparation/review, and
   conflict-repair replies include a small grounded "本轮立足点" section when
   stored user strengths, user boundaries, or target boundaries are available,

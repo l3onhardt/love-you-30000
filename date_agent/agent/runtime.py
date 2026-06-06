@@ -4926,6 +4926,10 @@ class AgentRuntime:
             evidence_items=recent_evidence,
             interaction_events=interaction_events,
         )
+        judgment_confidence = self._prompt_judgment_confidence_label(
+            evidence_items=recent_evidence,
+            interaction_events=interaction_events,
+        )
         user_profile = self.repo.get_user_profile()
         user_voice_sample_status = (
             "present"
@@ -4976,6 +4980,12 @@ class AgentRuntime:
                 f"task: {task}",
                 f"evidence_layer: {evidence_layer or 'none'}",
                 f"evidence_weight: {evidence_weight or 'none'}",
+                f"judgment_confidence: {judgment_confidence}",
+                (
+                    "judgment_confidence_boundary: deterministic "
+                    "direct/offline evidence maturity label; not a "
+                    "compatibility verdict"
+                ),
                 "evidence_type_summary: "
                 + (
                     "present"
@@ -5030,6 +5040,19 @@ class AgentRuntime:
                 "guardrail: do not use memory from inactive targets",
             ]
         )
+
+    def _prompt_judgment_confidence_label(
+        self,
+        *,
+        evidence_items: list[EvidenceItem],
+        interaction_events: list[InteractionEvent],
+    ) -> str:
+        if self._has_direct_deep_report_evidence(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        ):
+            return "moderate"
+        return "provisional"
 
     def _prompt_feedback_loop_status(
         self,
