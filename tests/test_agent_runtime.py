@@ -8812,6 +8812,53 @@ def test_runtime_brief_status_is_concise_and_read_only(conn):
     assert _table_count(conn, "memory_transactions") == 0
 
 
+def test_runtime_brief_status_shows_resource_request_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="The chat includes a concrete request for money.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=[],
+            hesitation_signals=["asks for money before reciprocal context is clear"],
+            current_strategy="Keep boundaries clear and do not solve with money.",
+        ),
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她说最近缺钱，问我能不能先转她 500，还没有回应我的邀约。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "状态速览：target-a" in response
+    assert "资源/帮忙请求：1 条" in response
+    assert "资源/帮忙请求不是亲密或投入证据" in response
+    assert "不要用钱、礼物或帮忙去换关系推进" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_brief_status_shows_target_profile_source_coverage(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

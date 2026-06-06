@@ -1281,6 +1281,12 @@ class AgentRuntime:
             "投入信号：" + self._brief_investment_signal_line(signal_summary),
             "下一步：" + self._next_status_move(active_target, profile),
         ]
+        if signal_summary.resource_count:
+            lines.append(
+                "资源边界：资源/帮忙请求不是亲密或投入证据；"
+                "先看她是否也投入时间、回应和具体安排；"
+                "不要用钱、礼物或帮忙去换关系推进。"
+            )
         evidence_weight_lines = self._status_evidence_weight_lines(
             evidence_items=evidence_items,
             interaction_events=interaction_events,
