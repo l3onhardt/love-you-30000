@@ -14013,6 +14013,35 @@ def test_runtime_target_profile_update_moves_resource_interest_to_hesitation(con
     ]
 
 
+def test_runtime_target_profile_update_moves_no_reply_interest_to_hesitation(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "interest_signals": [
+                "她还没回我，这说明她在等我继续推进。",
+            ],
+            "hesitation_signals": [],
+            "risk_summary": "未回复需要降压。",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="补充档案：我昨天发了一句轻松邀约，她还没回我，也没有给替代时间。",
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == []
+    assert profile.hesitation_signals == [
+        "回复边界：她还没回我，这说明她在等我继续推进。"
+    ]
+
+
 def test_runtime_advice_prompt_includes_public_profile_evidence_type_layer(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

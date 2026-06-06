@@ -7624,6 +7624,10 @@ class AgentRuntime:
                 resource_boundary = f"资源/帮忙边界：{signal}"
                 if resource_boundary not in calibrated_hesitation:
                     calibrated_hesitation.append(resource_boundary)
+            elif self._has_no_reply_signal(signal.lower()):
+                reply_boundary = f"回复边界：{signal}"
+                if reply_boundary not in calibrated_hesitation:
+                    calibrated_hesitation.append(reply_boundary)
             else:
                 calibrated_interest.append(signal)
 

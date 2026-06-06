@@ -316,7 +316,9 @@ python -m date_agent --config config.yaml
   memory transaction that created them.
 - Target-profile updates are also calibrated before durable writes: if the model
   puts a resource/help request into `interest_signals`, the runtime removes it
-  from interest and records it as a `资源/帮忙边界` hesitation signal instead.
+  from interest and records it as a `资源/帮忙边界` hesitation signal instead; if
+  it puts a no-reply outcome into `interest_signals`, the runtime records it as
+  a `回复边界` hesitation signal instead.
 - Structured target-profile extraction can update the target's relationship
   stage with a bounded enum such as `warming`, `dated`, `conflict`, or
   `repairing`; `/targets` and `/profile` show that stage, `/targets` also shows
