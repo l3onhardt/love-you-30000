@@ -2840,7 +2840,9 @@ class AgentRuntime:
                 evidence_items=evidence_items,
             )
         ).lower()
-        if self._has_explicit_rejection_signal(post_repair_text):
+        if self._has_explicit_rejection_signal(
+            post_repair_text
+        ) or self._has_relationship_communication_boundary_signal(post_repair_text):
             lines.extend(
                 [
                     "修复后边界：对方已经给出明确拒绝或关系边界。",
@@ -8219,6 +8221,32 @@ class AgentRuntime:
             "just friends",
             "only friends",
             "leave me alone",
+        )
+        return any(marker in text for marker in markers)
+
+    def _has_relationship_communication_boundary_signal(self, text: str) -> bool:
+        markers = (
+            "只聊工作",
+            "只谈工作",
+            "只说工作",
+            "只聊项目",
+            "只谈项目",
+            "不聊私人",
+            "不聊私事",
+            "不聊感情",
+            "别聊私人",
+            "别聊私事",
+            "别聊感情",
+            "不要聊私人",
+            "不要聊私事",
+            "不要聊感情",
+            "keep it professional",
+            "only about work",
+            "work only",
+            "no personal talk",
+            "don't talk about personal",
+            "do not talk about personal",
+            "do not discuss personal",
         )
         return any(marker in text for marker in markers)
 

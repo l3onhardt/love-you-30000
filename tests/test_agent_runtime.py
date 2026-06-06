@@ -2974,6 +2974,83 @@ def test_runtime_deep_report_marks_conflict_repair_rejection_boundary(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_deep_report_marks_conflict_repair_work_only_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, live in Shenzhen, and want a serious relationship.",
+        structured_profile=user_profile_payload(),
+    )
+    target = repo.create_target(alias="work-only-repair", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They are coworkers after an uncomfortable repair attempt.",
+            relationship_stage=RelationshipStage.REPAIRING.value,
+            relationship_context={
+                "how_met": "offline colleague",
+                "current_status": "repair attempt in shared workplace",
+                "sensitive_context": "shared workplace",
+            },
+            interest_signals=[],
+            hesitation_signals=["she limited future communication to work"],
+            boundaries_and_taboo=["keep communication professional"],
+            match_assessment={"fit": "closed unless she later reopens personally"},
+            risk_summary="Do not treat work communication as a repair window.",
+            open_questions=["None unless she reopens personal communication clearly"],
+            current_strategy="Respect the professional boundary and stop pursuing.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    repair = repo.add_evidence(
+        target_id=target.id,
+        source_type="conflict_repair",
+        raw_content="I apologized after over-explaining the conflict.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="conflict_repair",
+        summary="User apologized after over-explaining the conflict.",
+        evidence_ids=[repair.id],
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content=(
+            "After the apology she replied: 以后只聊工作，不聊私人。"
+            "We can talk tomorrow about the project."
+        ),
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她适不适合长期发展？匹配程度怎么样？",
+    )
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "深度关系判断：work-only-repair" in response
+    assert "冲突修复状态" in response
+    assert "修复后边界：对方已经给出明确拒绝或关系边界。" in response
+    assert "下一步：停止解释、追问和修复式推进；尊重边界，不再追加消息。" in response
+    assert "这不是修复窗口，也不是升温证据。" in response
+    assert "修复后延续：对方愿意继续沟通或给出具体沟通窗口。" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_deep_report_shows_user_constraints_and_real_advantages(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
