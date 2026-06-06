@@ -16041,6 +16041,41 @@ def test_runtime_context_prefix_without_payload_does_not_write(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_context_prefix_without_separator_does_not_write(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.create_pending_action(
+        action_type="target_profile_clarification",
+        payload={"target_id": target.id, "missing_fields": ["how_met"]},
+    )
+    runtime, llm = _runtime(conn, target_profile_overrides={})
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "insights",
+            "pending_actions",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="补对象")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "补对象：后面还需要加具体内容" in response
+    assert "例如：补对象：她是我同事，见过 3 次" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_context_prefix_routes_date_prepare_followup(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

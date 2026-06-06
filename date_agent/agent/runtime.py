@@ -2152,6 +2152,8 @@ class AgentRuntime:
     ) -> tuple[str, str, bool] | None:
         normalized = text.strip()
         for action_type, prefix in CONTEXT_PENDING_REPLY_PREFIXES.items():
+            if normalized == prefix:
+                return action_type, "", True
             for separator in ("：", ":"):
                 marker = prefix + separator
                 if normalized.startswith(marker):
