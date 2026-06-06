@@ -12820,11 +12820,37 @@ def test_runtime_context_panel_shows_pending_target_creation_without_leaking_pay
         for table in before_counts
     }
     assert "待补充" in response
-    assert "新对象建档：等待对象代号；已有文字背景；已有附件；已有附件附注" in response
+    assert "新对象建档：等待对象代号；已有文字背景；已有图片；已有附件附注" in response
     assert "当前对象：未选择" in response
     assert original_text not in response
     assert str(attachment_path) not in response
     assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_context_panel_labels_pending_target_creation_video(conn, tmp_path):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    attachment_path = tmp_path / "douyin.mp4"
+    repo.create_pending_action(
+        action_type="target_creation_clarification",
+        payload={
+            "pending_attachment": {
+                "message_type": "telegram_video",
+                "attachment_path": str(attachment_path),
+                "caption": None,
+            },
+        },
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    assert "新对象建档：等待对象代号；已有视频" in response
+    assert "已有图片" not in response
+    assert str(attachment_path) not in response
     assert llm.prompts == []
     assert llm.user_profile_prompts == []
     assert llm.target_profile_prompts == []

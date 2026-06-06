@@ -63,7 +63,9 @@ python -m date_agent --config config.yaml
   evidence. If you send both the initial text background and a video before
   choosing the alias, the bot saves them together as the new target's initial
   context without asking you to repeat video/comment notes already present in
-  the text.
+  the text. The read-only `/context` panel also labels pending media as image,
+  video, or attachment so you can see what is waiting without leaking paths or
+  raw payload text.
 - Target-profile clarification follow-ups are stored as target-scoped evidence
   and update the structured target profile without creating an advice record.
   Successful extraction now echoes a compact `本次提炼到的对象线索` block, including

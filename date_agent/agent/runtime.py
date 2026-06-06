@@ -1820,10 +1820,25 @@ class AgentRuntime:
             pending_action.payload
         )
         if pending_attachment is not None:
-            details.append("已有附件")
+            details.append(
+                self._context_target_creation_pending_attachment_label(
+                    pending_attachment
+                )
+            )
             if pending_attachment.get("caption"):
                 details.append("已有附件附注")
         return "- 新对象建档：" + "；".join(details)
+
+    def _context_target_creation_pending_attachment_label(
+        self,
+        pending_attachment: dict[str, object],
+    ) -> str:
+        message_type = str(pending_attachment.get("message_type") or "").strip()
+        if message_type == "telegram_video":
+            return "已有视频"
+        if message_type == "telegram_photo":
+            return "已有图片"
+        return "已有附件"
 
     def _status_stage_suggestion(
         self,
