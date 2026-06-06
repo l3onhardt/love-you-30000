@@ -7004,6 +7004,11 @@ Rules:
         memory_summary_line = self._advice_memory_summary_line(target.id)
         if memory_summary_line is not None:
             lines.append(memory_summary_line)
+        lines.extend(
+            self._status_self_control_watch_lines(
+                self.repo.list_recent_interaction_events_for_target(target.id)
+            )
+        )
         feedback_advice = pending_feedback_advice
         if feedback_advice is None and use_current_pending_feedback:
             feedback_advice = self._latest_pending_feedback_advice(target.id)
