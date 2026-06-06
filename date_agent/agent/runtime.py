@@ -755,13 +755,22 @@ class AgentRuntime:
         pending_attachment = self._pending_attachment_from_payload(
             pending_action.payload
         )
+        pending_video_text_context = (
+            self._pending_video_has_initial_text_context(
+                original_text=original_text,
+                pending_attachment=pending_attachment,
+            )
+        )
         followup_sections: list[str] = []
+        if pending_video_text_context:
+            followup_sections.append("已把文字背景和视频一起作为初始上下文。")
         if pending_attachment is not None:
             attachment_response = self.handle_attachment(
                 telegram_user_id=telegram_user_id,
                 message_type=pending_attachment["message_type"],
                 attachment_path=pending_attachment["attachment_path"],
                 caption=pending_attachment["caption"],
+                suppress_video_caption_followup=pending_video_text_context,
             )
             followup_sections.append(
                 "\n".join(
@@ -845,6 +854,35 @@ class AgentRuntime:
             "attachment_path": attachment_path,
             "caption": str(caption) if caption is not None else None,
         }
+
+    def _pending_video_has_initial_text_context(
+        self,
+        *,
+        original_text: str,
+        pending_attachment: dict[str, str | None] | None,
+    ) -> bool:
+        if pending_attachment is None:
+            return False
+        if pending_attachment["message_type"] != "telegram_video":
+            return False
+        return self._text_mentions_video_or_comment_context(original_text)
+
+    def _text_mentions_video_or_comment_context(self, text: str) -> bool:
+        normalized = text.strip().lower()
+        if len(normalized) < 12:
+            return False
+        markers = [
+            "视频",
+            "评论区",
+            "评论",
+            "弹幕",
+            "video",
+            "clip",
+            "reel",
+            "comment",
+            "caption",
+        ]
+        return any(marker in normalized for marker in markers)
 
     def _handle_target_switch(self, *, telegram_user_id: int, alias: str) -> str:
         target = self.repo.find_target_by_alias(alias)
@@ -4563,6 +4601,7 @@ class AgentRuntime:
         message_type: str,
         attachment_path: str,
         caption: str | None = None,
+        suppress_video_caption_followup: bool = False,
     ) -> str:
         self.repo.upsert_telegram_user(telegram_user_id, allowed=True)
         active_target = self.repo.get_active_target(telegram_user_id)
@@ -4774,7 +4813,7 @@ class AgentRuntime:
                 )
             elif self._should_open_video_caption_followup(
                 message_type=message_type,
-            ):
+            ) and not suppress_video_caption_followup:
                 self._open_video_caption_followup(
                     target=active_target,
                     message_type=message_type,
@@ -4851,6 +4890,7 @@ class AgentRuntime:
                 self._attachment_saved_without_vision_response(
                     message_type=message_type,
                     attachment_path=attachment_path,
+                    context_already_provided=suppress_video_caption_followup,
                 )
             ]
             response_parts.append(f"对象：{active_target.alias}")
@@ -5068,8 +5108,15 @@ class AgentRuntime:
         *,
         message_type: str,
         attachment_path: str,
+        context_already_provided: bool = False,
     ) -> str:
         if message_type == "telegram_video":
+            if context_already_provided:
+                return (
+                    "视频已保存到当前对象时间线；视频暂不做视觉识别。\n"
+                    "视频边界：我不会自动猜视频内容。"
+                    "视频/评论线索只能用来找话题和避雷，不能当成她对你的投入。"
+                )
             return (
                 "视频已保存到当前对象时间线；视频暂不做视觉识别。"
                 "你可以补一句视频里她说了什么、评论区重点，或你想用它判断什么。\n"

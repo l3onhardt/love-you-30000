@@ -5393,6 +5393,83 @@ def test_runtime_target_creation_alias_followup_processes_pending_text_and_attac
     assert len(second_llm.prompts) == 1
 
 
+def test_runtime_target_creation_alias_followup_processes_pending_text_and_video_as_initial_context(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    original_text = (
+        "我在抖音看到一个女生，她视频里说喜欢咖啡，评论区她回复别人说"
+        "最近想轻松聊天，我想认识一下。"
+    )
+    local_path = tmp_path / "douyin-coffee.mp4"
+    first_runtime, first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text=original_text)
+    first_runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_video",
+        attachment_path=str(local_path),
+        caption=None,
+    )
+    pending = repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    )
+    assert pending is not None
+    assert pending.payload["original_text"] == original_text
+    assert pending.payload["pending_attachment"]["message_type"] == "telegram_video"
+    second_runtime, second_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "User saw her Douyin video and public comment clues.",
+            "relationship_context": {
+                "how_met": "saw her Douyin video",
+                "conversation_status": "no direct chat yet",
+            },
+            "preferences": {"topics": ["coffee", "easy chat"]},
+            "interest_signals": [],
+            "hesitation_signals": ["no direct chat yet"],
+            "boundaries_and_taboo": ["do not treat public clues as investment"],
+            "match_assessment": {"desired_next_step": "try one low-pressure opener"},
+            "risk_summary": "Public video and comments are opener material only.",
+            "open_questions": ["Has she replied to the user directly?"],
+            "relationship_stage": RelationshipStage.DISCOVERED.value,
+            "current_strategy": "Use the coffee clue without over-reading it.",
+        },
+    )
+
+    response = second_runtime.handle_text(
+        telegram_user_id=123,
+        text="抖音咖啡女生",
+    )
+
+    assert "已把文字背景和视频一起作为初始上下文" in response
+    assert "已把刚才那个视频作为这个对象的初始证据处理" in response
+    assert "已把你刚才这段作为这个对象的初始背景处理" in response
+    assert "补一句视频里她说了什么" not in response
+    target = repo.find_target_by_alias("抖音咖啡女生")
+    assert target is not None
+    evidence = repo.list_evidence_for_target(target.id)
+    assert [item.source_type for item in evidence] == [
+        "telegram_video",
+        "target_profile_clarification",
+    ]
+    assert evidence[0].attachment_path == str(local_path)
+    assert evidence[1].raw_content == original_text
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="video_caption_followup",
+            target_id=target.id,
+        )
+        is None
+    )
+    assert first_llm.prompts == []
+    assert first_llm.attachment_vision_prompts == []
+    assert second_llm.attachment_vision_prompts == []
+    assert len(second_llm.target_profile_prompts) == 1
+    assert second_llm.prompts == []
+
+
 def test_runtime_attachment_saves_target_scoped_evidence_and_undoes(conn, tmp_path):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
