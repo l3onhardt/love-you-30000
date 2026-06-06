@@ -1317,6 +1317,11 @@ class AgentRuntime:
                 lines.append("用户画像：" + line)
             else:
                 lines.append(line)
+        if user_profile is not None:
+            lines.append(
+                "用户画像来源：画像证据 "
+                f"{self.repo.count_user_profile_evidence()} 条"
+            )
         if user_profile is not None and user_profile.boundaries:
             lines.append(
                 "你的边界：" + self._format_collection(user_profile.boundaries)

@@ -916,6 +916,7 @@ def test_save_user_profile_intro_appends_to_existing_profile(conn):
         "I am a quiet engineer.",
         "I prefer direct but warm coaching.",
     ]
+    assert repo.count_user_profile_evidence() == 2
 
 
 def test_save_user_profile_intro_persists_structured_profile_fields(conn):

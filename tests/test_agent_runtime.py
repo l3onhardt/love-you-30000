@@ -8705,6 +8705,7 @@ def test_runtime_context_panel_shows_user_voice_layer_without_writing(conn):
         table: _table_count(conn, table)
         for table in before_counts
     }
+    assert "用户画像来源：画像证据 1 条" in response
     assert "用户语气层" in response
     assert "要保留的说话感觉：哈哈行，那我收着点。" in response
     assert "语气笔记：Short, lightly self-deprecating replies fit." in response

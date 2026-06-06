@@ -1150,6 +1150,12 @@ class Repository:
             return None
         return {column: row[column] for column in USER_PROFILE_SNAPSHOT_COLUMNS}
 
+    def count_user_profile_evidence(self) -> int:
+        row = self.conn.execute(
+            "SELECT COUNT(*) AS count FROM user_profile_evidence"
+        ).fetchone()
+        return int(row["count"])
+
     def save_user_profile_intro(
         self,
         raw_intro: str,
