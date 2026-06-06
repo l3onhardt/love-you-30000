@@ -1367,6 +1367,11 @@ class AgentRuntime:
                 ),
             ]
         )
+        acknowledged_unknown_line = (
+            self._target_profile_acknowledged_unknown_grounding_line(profile)
+        )
+        if acknowledged_unknown_line is not None:
+            lines.append(acknowledged_unknown_line)
         lines.extend(
             self._context_audit_lines(
                 target=active_target,

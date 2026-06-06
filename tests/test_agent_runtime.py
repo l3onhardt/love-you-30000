@@ -9433,6 +9433,53 @@ def test_runtime_context_panel_shows_target_profile_depth_guardrail_without_writ
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_context_panel_shows_acknowledged_unknowns_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            relationship_context={
+                "how_met": "Douyin public profile",
+                "what_happened_so_far": "no direct chat yet",
+                "boundaries": "暂未发现明确边界/雷区",
+            },
+            preferences={"known_interests_status": "兴趣暂时不知道"},
+            boundaries_and_taboo=[],
+            match_assessment={"desired_next_step": "send a low-pressure opener"},
+            current_strategy="Use public context lightly and wait for real replies.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "上下文面板" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "暂未知：兴趣暂时不知道；暂未发现明确边界/雷区" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_context_panel_shows_context_audit_without_writing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
