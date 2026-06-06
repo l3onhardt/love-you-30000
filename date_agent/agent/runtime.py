@@ -6733,6 +6733,11 @@ Rules:
                     "保留语气："
                     + self._format_collection(user_profile.communication_style)
                 )
+            if user_profile.voice_samples:
+                lines.append(
+                    "语气样本："
+                    + self._compact_text(str(user_profile.voice_samples[-1]))
+                )
             if user_profile.constraints:
                 lines.append(
                     "现实限制：" + self._format_collection(user_profile.constraints)

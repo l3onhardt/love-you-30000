@@ -371,6 +371,30 @@ def test_runtime_advice_response_shows_user_advantage_grounding(conn):
     assert len(llm.prompts) == 1
 
 
+def test_runtime_advice_response_shows_user_voice_sample_grounding(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "哈哈行，那我收着点。",
+        structured_profile=user_profile_payload(
+            communication_style=["Short, lightly self-deprecating replies fit."],
+            strengths=["steady"],
+            boundaries=["no fake wealth or status"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="她回：哈哈")
+
+    assert "本轮立足点" in response
+    assert "保留语气：Short, lightly self-deprecating replies fit." in response
+    assert "语气样本：哈哈行，那我收着点。" in response
+    assert "推荐发法" in response
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_advice_response_shows_thin_user_profile_grounding(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
