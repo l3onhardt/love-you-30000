@@ -3133,6 +3133,12 @@ class AgentRuntime:
         if investment_signal_lines:
             lines.extend(["", "投入信号层"])
             self._append_list(lines, investment_signal_lines)
+        relationship_boundary_timeline_lines = (
+            self._deep_report_relationship_boundary_timeline_lines(evidence_items)
+        )
+        if relationship_boundary_timeline_lines:
+            lines.extend(["", "关系边界时间线"])
+            self._append_list(lines, relationship_boundary_timeline_lines)
         lines.extend(["", "近期事件"])
         self._append_list(
             lines,

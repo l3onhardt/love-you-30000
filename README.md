@@ -410,7 +410,9 @@ python -m date_agent --config config.yaml
   `/timeline` shows recent profile-update anchors, deep-context reports show the
   latest same-target update anchors for high-risk fit reads, resource/help
   request anchors carry an explicit reminder that they are not intimacy or
-  investment evidence, and `/undo` removes those audit rows together with the
+  investment evidence, and reopened relationship-boundary timelines are shown
+  beside raw target evidence so later private windows are not overread as stable
+  attraction. `/undo` removes those audit rows together with the
   memory transaction that created them.
 - Target-profile updates are also calibrated before durable writes: if the model
   puts a resource/help request into `interest_signals`, the runtime removes it
@@ -529,6 +531,9 @@ She replied: "haha, you are kind of funny." How should I answer?
    latest advice still needs feedback, deterministic judgment-confidence
    boundary, recent target-profile update anchors, and a derived-context boundary
    reminder when target rolling memory is shown beside raw timeline evidence.
+   It also shows reopened relationship-boundary timelines beside raw evidence,
+   so a work-only/private-topic boundary followed by later target-initiated
+   personal windows remains visible without being treated as a long-term fit verdict.
    `/status` summarizes whether to observe, invest lightly, repair, or pause
    using the active target's stored evidence and profile only, and includes
    recent evidence anchors, judgment-basis lines, recent feedback trend when
