@@ -2087,6 +2087,15 @@ def test_runtime_deep_judgment_with_mature_profiles_is_read_only_report(conn):
     assert "Deep relationship read: target-a" in response
     assert "读取类型：只读、基于证据、暂定" in response
     assert "Read type: read-only, evidence-grounded, provisional" in response
+    assert (
+        "判断置信度：中等；已有女方直接互动/线下复盘，"
+        "但长期匹配仍要随新回复和现实相处更新。"
+    ) in response
+    assert (
+        "Judgment confidence: moderate; there is direct interaction or an "
+        "offline review, but long-term fit still needs later replies and "
+        "real-world time together."
+    ) in response
     assert "阶段：warming" in response
     assert "Stage: warming" in response
     assert "匹配雷达：promising but provisional" in response
@@ -2132,6 +2141,73 @@ def test_runtime_deep_judgment_with_mature_profiles_is_read_only_report(conn):
     assert "下一步观察：Does she initiate outside work context?" in response
     assert "Next observation: Does she initiate outside work context?" in response
     assert "Other target" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_deep_read_marks_confidence_provisional_without_direct_evidence(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, live in Shenzhen, and want a serious relationship.",
+        structured_profile=user_profile_payload(),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have baseline context but no direct reply evidence yet.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            relationship_context={
+                "how_met": "offline colleague",
+                "current_status": "light warm context from shared setting",
+                "sensitive_context": "shared workplace, avoid gossip pressure",
+            },
+            interest_signals=["she seems relaxed in shared settings"],
+            hesitation_signals=["no one-on-one direct reply evidence yet"],
+            preferences={"topics": ["coffee", "novels"], "pace": "slow"},
+            boundaries_and_taboo=["avoid workplace gossip and pressure"],
+            match_assessment={
+                "fit": "possible but not verified",
+                "desired_next_step": "wait for direct interaction",
+            },
+            risk_summary="No direct interaction evidence yet.",
+            open_questions=["How does she respond to him directly?"],
+            current_strategy="Collect direct reply evidence first.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她适不适合长期发展？匹配程度怎么样？",
+    )
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "深度关系判断：target-a" in response
+    assert (
+        "判断置信度：暂定；当前缺少她对你本人的直接互动证据，"
+        "不能把档案字段当成长期匹配结论。"
+    ) in response
+    assert (
+        "Judgment confidence: provisional; there is not enough direct "
+        "interaction from her to treat profile fields as a long-term fit verdict."
+    ) in response
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.target_profile_prompts == []

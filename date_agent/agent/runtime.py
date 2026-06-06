@@ -1819,6 +1819,16 @@ class AgentRuntime:
             f"Deep relationship read: {active_target.alias}",
             "读取类型：只读、基于证据、暂定",
             "Read type: read-only, evidence-grounded, provisional",
+            "判断置信度："
+            + self._deep_report_confidence_label(
+                evidence_items=evidence_items,
+                interaction_events=interaction_events,
+            ),
+            "Judgment confidence: "
+            + self._deep_report_confidence_label_en(
+                evidence_items=evidence_items,
+                interaction_events=interaction_events,
+            ),
             f"阶段：{active_target.relationship_stage.value}",
             f"Stage: {active_target.relationship_stage.value}",
             "匹配评估：" + fit_text,
@@ -1915,6 +1925,60 @@ class AgentRuntime:
             "Boundary: treat this as a working read, not a diagnosis or final verdict."
         )
         return "\n".join(lines)
+
+    def _deep_report_confidence_label(
+        self,
+        *,
+        evidence_items: list[EvidenceItem],
+        interaction_events: list[InteractionEvent],
+    ) -> str:
+        if not self._has_direct_deep_report_evidence(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        ):
+            return (
+                "暂定；当前缺少她对你本人的直接互动证据，"
+                "不能把档案字段当成长期匹配结论。"
+            )
+        return (
+            "中等；已有女方直接互动/线下复盘，"
+            "但长期匹配仍要随新回复和现实相处更新。"
+        )
+
+    def _deep_report_confidence_label_en(
+        self,
+        *,
+        evidence_items: list[EvidenceItem],
+        interaction_events: list[InteractionEvent],
+    ) -> str:
+        if not self._has_direct_deep_report_evidence(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        ):
+            return (
+                "provisional; there is not enough direct interaction from her "
+                "to treat profile fields as a long-term fit verdict."
+            )
+        return (
+            "moderate; there is direct interaction or an offline review, but "
+            "long-term fit still needs later replies and real-world time together."
+        )
+
+    def _has_direct_deep_report_evidence(
+        self,
+        *,
+        evidence_items: list[EvidenceItem],
+        interaction_events: list[InteractionEvent],
+    ) -> bool:
+        return any(
+            self._is_direct_interaction_evidence(evidence)
+            and not self._is_user_side_context_evidence(evidence)
+            and not self._is_public_profile_evidence(evidence)
+            for evidence in evidence_items
+        ) or any(
+            self._is_direct_interaction_event(event)
+            for event in interaction_events
+        )
 
     def _handle_target_timeline(self, telegram_user_id: int) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
