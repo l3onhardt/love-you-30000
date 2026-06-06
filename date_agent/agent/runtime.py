@@ -3103,6 +3103,11 @@ class AgentRuntime:
         rejection_guard = self._explicit_rejection_advice_guard(
             active_target,
             recent_evidence,
+            current_input=(
+                text
+                if self._should_guard_current_rejection_advice_request(text)
+                else None
+            ),
         )
         if rejection_guard is not None:
             return rejection_guard
@@ -5116,13 +5121,16 @@ class AgentRuntime:
         target_reply_markers = [
             "她回",
             "她回复",
+            "她刚说",
             "她说",
             "她发",
             "她问",
             "她答",
             "对方回",
+            "对方刚说",
             "对方说",
             "女生回",
+            "女生刚说",
             "女生说",
             "girl replied",
             "she replied",
@@ -6940,26 +6948,37 @@ class AgentRuntime:
         self,
         target: Target,
         recent_evidence: list[EvidenceItem],
+        *,
+        current_input: str | None = None,
     ) -> str | None:
-        latest_direct_evidence = next(
+        evidence_items = recent_evidence
+        if current_input is not None:
+            evidence_items = self._evidence_items_with_current_chat_text(
+                target_id=target.id,
+                recent_evidence=recent_evidence,
+                text=current_input,
+            )
+        latest_rejection_evidence = next(
             (
                 evidence
-                for evidence in reversed(recent_evidence)
+                for evidence in reversed(evidence_items)
                 if self._is_direct_interaction_evidence(evidence)
                 and not self._is_user_side_context_evidence(evidence)
                 and not self._is_public_profile_evidence(evidence)
+                and self._has_explicit_rejection_signal(
+                    self._evidence_signal_text(evidence)
+                )
             ),
             None,
         )
-        if latest_direct_evidence is None:
-            return None
-        if not self._has_explicit_rejection_signal(
-            self._evidence_signal_text(latest_direct_evidence)
-        ):
+        if latest_rejection_evidence is None:
             return None
 
         lines: list[str] = []
-        grounding_lines = self._advice_grounding_lines(target)
+        grounding_lines = self._advice_grounding_lines(
+            target,
+            investment_evidence_items=evidence_items,
+        )
         if grounding_lines:
             lines.append("本轮立足点")
             self._append_list(lines, grounding_lines)
@@ -7075,6 +7094,33 @@ class AgentRuntime:
         return any(marker in normalized for marker in resource_markers) and any(
             marker in normalized for marker in decision_markers
         )
+
+    def _should_guard_current_rejection_advice_request(self, text: str) -> bool:
+        normalized = text.lower()
+        if not self._has_explicit_rejection_signal(normalized):
+            return False
+        advice_markers = (
+            "挽回",
+            "追回",
+            "继续追",
+            "继续推进",
+            "还要追",
+            "还有机会",
+            "怎么办",
+            "怎么做",
+            "怎么回",
+            "怎么接",
+            "要不要继续",
+            "该不该继续",
+            "能不能继续",
+            "should i keep",
+            "continue pursuing",
+            "keep pursuing",
+            "win her back",
+            "what should i do",
+            "how should i reply",
+        )
+        return any(marker in normalized for marker in advice_markers)
 
     def _investment_signal_lines(
         self,
@@ -9899,6 +9945,7 @@ Rules:
         use_current_pending_feedback: bool = True,
         trigger_evidence: EvidenceItem | None = None,
         feedback_loop_status: str | None = None,
+        investment_evidence_items: list[EvidenceItem] | None = None,
     ) -> list[str]:
         lines: list[str] = []
         user_profile = self.repo.get_user_profile()
@@ -10028,8 +10075,10 @@ Rules:
         )
         if pending_feedback_line is not None:
             lines.append(pending_feedback_line)
+        if investment_evidence_items is None:
+            investment_evidence_items = self._recent_evidence(target.id)
         investment_signal_lines = self._investment_signal_lines(
-            self._recent_evidence(target.id)
+            investment_evidence_items
         )
         if investment_signal_lines:
             lines.append("投入信号层")

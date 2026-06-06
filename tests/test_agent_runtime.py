@@ -6743,6 +6743,39 @@ def test_runtime_advice_guard_stops_after_explicit_rejection_boundary(conn):
     assert _table_count(conn, "advice_records") == 0
 
 
+def test_runtime_advice_guard_stops_when_current_input_contains_rejection(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她刚说我们只是朋友，不想发展，我还能怎么挽回？",
+    )
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "边界提醒" in response
+    assert "明确拒绝/边界：1 条" in response
+    assert "不建议再挽回、追问或继续推进" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_attachment_vision_failure_keeps_attachment_evidence(conn, tmp_path):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
