@@ -2181,7 +2181,9 @@ class AgentRuntime:
                 return self._missing_context_pending_reply_prefix_message(
                     prefix_action_type
                 )
-            return self._handle_user_profile_update(text)
+            return self._handle_user_profile_update(
+                self._strip_context_profile_nested_me_command(text)
+            )
 
         if prefix_action_type == TARGET_PROFILE_CLARIFICATION_ACTION:
             pending = self._active_target_pending_profile_clarification(
@@ -2279,6 +2281,12 @@ class AgentRuntime:
                 "可以先发视频或截图，再补充可见文字、评论和关键场景。"
             )
         return "当前没有对应的待补充项。可以用 /context 查看正在等待什么。"
+
+    def _strip_context_profile_nested_me_command(self, text: str) -> str:
+        normalized = text.strip()
+        if normalized.startswith("/me") and normalized[3].isspace():
+            return normalized[3:].strip()
+        return text
 
     def _strip_leading_bullet(self, value: str) -> str:
         return value.lstrip("- ").strip()
