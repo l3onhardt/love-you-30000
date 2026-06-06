@@ -577,6 +577,7 @@ def test_runtime_advice_response_shows_active_target_memory_grounding_only(conn)
 
     assert "本轮立足点" in response
     assert "长期记忆：" in response
+    assert "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。" in response
     assert "档案摘要：She likes warm playful banter." in response
     assert "近期事件：date_review: Coffee stayed warm and easy." in response
     assert "Profile:" not in response

@@ -7764,6 +7764,7 @@ Rules:
             )
         )
         if memory_summary_line is not None:
+            lines.append(self._derived_context_boundary_line())
             lines.append(memory_summary_line)
         lines.extend(self._status_self_control_watch_lines(interaction_events))
         pending_feedback_line = self._advice_pending_feedback_grounding_line(
