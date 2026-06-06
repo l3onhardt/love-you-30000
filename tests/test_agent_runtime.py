@@ -14089,6 +14089,40 @@ def test_runtime_advice_prompt_includes_structured_user_profile(conn):
     assert "Boundaries: no fake wealth or status" in llm.prompts[0]
 
 
+def test_runtime_advice_prompt_respects_declined_income_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work as an engineer, but income is private for now.",
+        structured_profile=user_profile_payload(
+            basic_facts={"city": "Shenzhen", "work": "engineer"},
+            strengths=["steady"],
+            constraints=["busy weekdays"],
+            boundaries=["收入范围先不说"],
+            missing_fields=[],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(telegram_user_id=123, text="She replied haha.")
+
+    prompt = llm.prompts[0]
+    assert "User Advantage Layer" in prompt
+    assert "Use strengths: steady" in prompt
+    assert "Boundaries: 收入范围先不说" in prompt
+    assert (
+        "Do not invent charm, wealth, status, confidence, or experiences"
+        in prompt
+    )
+    assert (
+        "Do not use undisclosed income, assets, spending power, or status "
+        "as attraction material"
+        in prompt
+    )
+
+
 def test_runtime_advice_prompt_includes_long_term_target_relationship_state(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -8531,6 +8531,11 @@ Natural draft: {latest_advice.draft_natural or ""}
             lines.append(
                 "Respect boundaries: " + self._format_collection(profile.boundaries)
             )
+        if self._has_undisclosed_financial_boundary(profile.boundaries):
+            lines.append(
+                "Do not use undisclosed income, assets, spending power, or status "
+                "as attraction material."
+            )
         if profile.voice_samples:
             lines.append(
                 "Voice samples: " + self._format_collection(profile.voice_samples[-3:])
@@ -8542,6 +8547,40 @@ Natural draft: {latest_advice.draft_natural or ""}
             "not like a generic AI script."
         )
         return "\n".join(lines)
+
+    def _has_undisclosed_financial_boundary(self, boundaries: list[str]) -> bool:
+        boundary_text = "\n".join(str(boundary).lower() for boundary in boundaries)
+        return any(
+            marker in boundary_text
+            for marker in (
+                "income",
+                "salary",
+                "assets",
+                "spending power",
+                "financial",
+                "wealth",
+                "收入",
+                "薪资",
+                "工资",
+                "资产",
+                "消费能力",
+                "经济",
+            )
+        ) and any(
+            marker in boundary_text
+            for marker in (
+                "private",
+                "undisclosed",
+                "declined",
+                "prefer not",
+                "rather not",
+                "先不说",
+                "不想说",
+                "暂时不说",
+                "不透露",
+                "保密",
+            )
+        )
 
     def _format_user_profile_for_context(self, profile: UserProfile) -> str:
         lines = [profile.summary]
