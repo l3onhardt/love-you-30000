@@ -3980,6 +3980,44 @@ def test_runtime_feedback_prompt_includes_post_review_state(conn):
     assert "不要把你的焦虑、猜测或求助当成她的投入" in prompt
 
 
+def test_runtime_feedback_prompt_evidence_type_counts_current_feedback(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她回复哈哈，但还没给具体时间。",
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她还没回，我怎么回？",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Wait for a concrete reply before pushing.",
+        draft_natural="那我先不催，你方便了再说。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn, feedback_overrides={})
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She has not replied yet.",
+    )
+
+    prompt = llm.feedback_prompts[0]
+    assert "Evidence Type Layer" in prompt
+    assert "证据来源细分" in prompt
+    assert "建议反馈结果：1 条" in prompt
+    assert "用户主观求助/猜测：1 条" in prompt
+    assert "current_feedback" in prompt
+    assert "timeline_event_" not in prompt
+
+
 def test_runtime_feedback_prompt_includes_resource_request_confidence_boundary(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

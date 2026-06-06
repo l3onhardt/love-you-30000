@@ -659,6 +659,9 @@ The app currently uses the real OpenAI-compatible client:
   investment-signal/resource boundary, so resource/help requests are treated as
   pacing and reciprocity context rather than intimacy, investment, or
   compatibility proof.
+- Feedback analysis evidence-type summaries include the current `/feedback`
+  text as a `user_feedback` source, so outcome review and voice learning stay
+  visible as feedback evidence rather than hidden context or new timeline refs.
 - Feedback interest deltas can append conservative interest or hesitation
   signals to the active target profile. These signals are undoable and should be
   treated as one piece of evidence, not a definitive change in relationship

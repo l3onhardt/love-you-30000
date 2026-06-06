@@ -6889,6 +6889,23 @@ class AgentRuntime:
             ),
         )
 
+    def _evidence_type_summary_with_current_feedback_text(
+        self,
+        *,
+        target_id: str,
+        text: str,
+    ) -> str | None:
+        return self._join_evidence_context_lines(
+            evidence_items=self._evidence_items_with_current_feedback_text(
+                target_id=target_id,
+                recent_evidence=self.repo.list_evidence_for_target(target_id),
+                text=text,
+            ),
+            interaction_events=self.repo.list_recent_interaction_events_for_target(
+                target_id
+            ),
+        )
+
     def _evidence_type_summary_with_current_attachment(
         self,
         *,
@@ -7925,7 +7942,10 @@ Memory Summary Layer:
 
 Evidence Type Layer:
 <evidence_type_summary>
-{self._evidence_type_summary(target.id) or "No evidence type summary yet."}
+{self._evidence_type_summary_with_current_feedback_text(
+    target_id=target.id,
+    text=feedback_text,
+) or "No evidence type summary yet."}
 </evidence_type_summary>
 
 Judgment Confidence Layer:
