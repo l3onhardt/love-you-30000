@@ -5924,6 +5924,10 @@ def test_runtime_targets_marks_targets_with_pending_feedback(conn):
     assert "target-b（当前） | 来源：offline" in response
     assert (
         "target-b（当前） | 来源：offline | 阶段：unknown | "
+        "档案：信息很薄 | 补：你们怎么认识的，不只是在哪个平台看到她 | 学习：已反馈"
+    ) in response
+    assert (
+        "target-b（当前） | 来源：offline | 阶段：unknown | "
         "档案：信息很薄 | 补：你们怎么认识的，不只是在哪个平台看到她 | 学习：待 /feedback"
     ) not in response
     assert before_counts == after_counts
