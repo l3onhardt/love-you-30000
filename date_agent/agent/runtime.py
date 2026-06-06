@@ -1789,6 +1789,11 @@ class AgentRuntime:
             lines.extend(["", "证据类型分层", "Evidence type layer"])
             self._append_list(lines, evidence_type_lines)
 
+        investment_signal_lines = self._investment_signal_lines(evidence_items)
+        if investment_signal_lines:
+            lines.extend(["", "投入信号层", "Investment signal layer"])
+            self._append_list(lines, investment_signal_lines)
+
         lines.extend(["", "证据锚点", "Evidence anchors"])
         self._append_list(
             lines,
