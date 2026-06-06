@@ -2108,6 +2108,8 @@ class AgentRuntime:
             )
             if any(attachment.get("caption") for attachment in pending_attachments):
                 details.append("已有附件附注")
+        details.append("直接回复代号可完成建档")
+        details.append("/cancel 可取消这个草稿")
         return "- 新对象建档：" + "；".join(details)
 
     def _context_target_creation_pending_attachment_label(

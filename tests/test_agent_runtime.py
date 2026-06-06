@@ -13711,6 +13711,8 @@ def test_runtime_context_panel_shows_pending_target_creation_without_leaking_pay
     }
     assert "待补充" in response
     assert "新对象建档：等待对象代号；已有文字背景；已有图片；已有附件附注" in response
+    assert "直接回复代号可完成建档" in response
+    assert "/cancel 可取消这个草稿" in response
     assert "当前对象：未选择" in response
     assert original_text not in response
     assert str(attachment_path) not in response
