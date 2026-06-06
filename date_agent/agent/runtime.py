@@ -1159,6 +1159,13 @@ class AgentRuntime:
         active_id = active_target.id if active_target is not None else None
         lines = ["对象列表"]
         lines.extend(self._brief_user_profile_lines(user_profile))
+        pending_target_creation = self._pending_target_creation_clarification()
+        if pending_target_creation is not None:
+            lines.append(
+                self._pending_target_creation_switch_reminder(
+                    pending_target_creation
+                )
+            )
         target_lines: list[str] = []
         has_derived_context_marker = False
         for target in targets:
