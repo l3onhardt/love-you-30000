@@ -1148,9 +1148,13 @@ class AgentRuntime:
                 "深度约束："
                 + self._display_target_profile_depth_guardrail(target_profile_depth)
             ),
-            "",
-            "证据锚点",
         ]
+        acknowledged_unknown_line = (
+            self._target_profile_acknowledged_unknown_grounding_line(profile)
+        )
+        if acknowledged_unknown_line is not None:
+            lines.append(acknowledged_unknown_line)
+        lines.extend(["", "证据锚点"])
         self._append_list(
             lines,
             self._status_display_evidence_anchors(
