@@ -4664,6 +4664,9 @@ class AgentRuntime:
             and latest_advice.outcome_evidence_id is not None
             else "absent"
         )
+        latest_advice_outcome = self._prompt_latest_advice_outcome_status(
+            latest_advice
+        )
         feedback_loop_status = self._prompt_feedback_loop_status(latest_advice)
         memory_summary_record = self._target_memory_summary_record(target.id)
         memory_coverage_events = (
@@ -4702,6 +4705,7 @@ class AgentRuntime:
                 f"pending_feedback: {pending_feedback_status}",
                 f"advice_evidence_chain: {advice_evidence_chain}",
                 f"outcome_evidence_chain: {outcome_evidence_chain}",
+                f"latest_advice_outcome: {latest_advice_outcome}",
                 f"feedback_loop: {feedback_loop_status}",
                 f"target_profile_recent_evidence_count: {len(recent_evidence)}",
                 f"target_profile_recent_insight_count: {len(recent_insights)}",
@@ -4732,6 +4736,19 @@ class AgentRuntime:
         if latest_advice.outcome_evidence_id is not None:
             return "closed"
         return "open"
+
+    def _prompt_latest_advice_outcome_status(
+        self,
+        latest_advice: AdviceRecord | None,
+    ) -> str:
+        if latest_advice is None:
+            return "none"
+        if (
+            latest_advice.outcome_summary
+            or latest_advice.outcome_evidence_id is not None
+        ):
+            return "present"
+        return "pending"
 
     def _display_feedback_loop_status(self, status: str) -> str:
         return {
