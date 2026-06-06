@@ -12983,6 +12983,9 @@ def test_runtime_status_prompts_user_profile_gaps_when_profile_is_thin(conn):
     assert "基础信息" in response
     assert "恋爱目标" in response
     assert "真实优势" in response
+    assert "别人夸过你什么" in response
+    assert "稳定做成过什么" in response
+    assert "朋友或同事关系里通常承担什么角色" in response
     assert "不能替你编优势、生活方式、限制或恋爱目标" in response
     assert before_counts == after_counts
     assert llm.prompts == []

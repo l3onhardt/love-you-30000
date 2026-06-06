@@ -9781,13 +9781,16 @@ class AgentRuntime:
         missing_fields = self._user_profile_display_gap_lines(user_profile)
         if len(missing_fields) < 4:
             return []
-        return [
+        lines = [
             "用户画像补充：/me 里还可以补：" + "；".join(missing_fields[:4]) + "。",
             (
                 "落地提醒：这些不补，我会更保守；"
                 "不能替你编优势、生活方式、限制或恋爱目标。"
             ),
         ]
+        if self._user_profile_missing_fields_include_strengths(missing_fields):
+            lines.append(self._user_profile_strength_evidence_hint())
+        return lines
 
     def _target_event_summary(self, output: AgentOutput, fallback: str) -> str:
         for fact in output.facts:
