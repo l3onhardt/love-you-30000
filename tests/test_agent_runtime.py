@@ -9604,6 +9604,10 @@ def test_runtime_timeline_shows_recent_active_target_history_only(conn):
     assert "A target insight." in response
     assert "A target strategy." in response
     assert "A natural draft." in response
+    assert (
+        "策略：A target strategy.；草稿：A natural draft.；依据：A target message."
+        in response
+    )
     assert "信心 0.64" in response
     assert "B target message." not in response
     assert "B target insight." not in response

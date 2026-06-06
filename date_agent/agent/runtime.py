@@ -1679,6 +1679,12 @@ class AgentRuntime:
                 if advice.draft_natural
                 else "暂无草稿"
             ),
+            "依据："
+            + self._compact_text(
+                self._evidence_event_text(
+                    self.repo.get_evidence(advice.trigger_evidence_id)
+                )
+            ),
             "采用：" + (advice.user_selected_variant or "暂未回传"),
             "已发送：" + sent,
             "结果：" + (advice.outcome_summary or "暂无回传结果"),
