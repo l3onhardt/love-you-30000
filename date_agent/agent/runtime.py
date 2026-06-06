@@ -819,6 +819,19 @@ class AgentRuntime:
         ]
         user_profile = self.repo.get_user_profile()
         lines.extend(self._brief_user_profile_lines(user_profile))
+        investment_signal_summary = self._investment_signal_summary(
+            self._recent_evidence(target.id)
+        )
+        if investment_signal_summary.has_signals:
+            lines.append(
+                "投入信号："
+                + self._brief_investment_signal_line(investment_signal_summary)
+            )
+        if investment_signal_summary.resource_count:
+            lines.append(
+                "资源边界：资源/帮忙请求不是亲密或投入证据；"
+                "不要用钱、礼物或帮忙去换关系推进。"
+            )
         next_context_lines = self._target_profile_next_context_lines(target, profile)
         if next_context_lines:
             lines.append(next_context_lines[0])
