@@ -1896,6 +1896,12 @@ class AgentRuntime:
         self._append_list(
             lines, [self._evidence_event_text(item) for item in evidence_items]
         )
+        profile_update_lines = self._timeline_target_profile_update_lines(
+            active_target.id
+        )
+        if profile_update_lines:
+            lines.extend(["", "画像更新"])
+            self._append_list(lines, profile_update_lines)
         evidence_type_lines = self._status_evidence_type_lines(evidence_items)
         if evidence_type_lines:
             lines.extend(["", "证据类型分层"])
@@ -1945,6 +1951,26 @@ class AgentRuntime:
             [self._timeline_advice_text(record) for record in advice_records],
         )
         return "\n".join(lines)
+
+    def _timeline_target_profile_update_lines(self, target_id: str) -> list[str]:
+        updates = self.repo.list_recent_target_profile_updates_for_target(target_id)
+        lines: list[str] = []
+        for update in updates:
+            evidence_parts: list[str] = []
+            for evidence_id in update.evidence_ids[:2]:
+                evidence = self.repo.get_evidence(evidence_id)
+                evidence_parts.append(
+                    f"{evidence.source_type}｜"
+                    + self._compact_text(self._evidence_event_text(evidence))
+                )
+            if evidence_parts:
+                lines.append(
+                    f"任务：{update.task}；依据："
+                    + "；".join(evidence_parts)
+                )
+            else:
+                lines.append(f"任务：{update.task}；依据：暂无可显示证据")
+        return lines
 
     def _timeline_advice_text(self, advice: AdviceRecord) -> str:
         sent = "未知"

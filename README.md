@@ -284,8 +284,9 @@ python -m date_agent --config config.yaml
   basis, while rolling memory and advice outcomes are calibration context only.
 - Target-profile update audits are persisted in `target_profile_updates` with
   the model's evidence refs mapped to same-target evidence ids; `/profile` shows
-  the latest update anchors, and `/undo` removes those audit rows together with
-  the memory transaction that created them.
+  the latest update anchors, `/timeline` shows recent profile-update anchors,
+  and `/undo` removes those audit rows together with the memory transaction that
+  created them.
 - Structured target-profile extraction can update the target's relationship
   stage with a bounded enum such as `warming`, `dated`, `conflict`, or
   `repairing`; `/targets` and `/profile` show that stage, `/targets` also shows
@@ -380,8 +381,9 @@ She replied: "haha, you are kind of funny." How should I answer?
    learning, target rolling memory summary, and latest advice outcome.
    `/timeline` includes recent advice records with selected variant, send
    status, outcome when feedback exists, a pending-feedback marker when the
-   latest advice still needs feedback, and a derived-context boundary reminder
-   when target rolling memory is shown beside raw timeline evidence.
+   latest advice still needs feedback, recent target-profile update anchors, and
+   a derived-context boundary reminder when target rolling memory is shown beside
+   raw timeline evidence.
    `/status` summarizes whether to observe, invest lightly, repair, or pause
    using the active target's stored evidence and profile only, and includes
    recent evidence anchors, judgment-basis lines, recent feedback trend when

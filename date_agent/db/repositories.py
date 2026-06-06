@@ -1185,6 +1185,24 @@ class Repository:
             return None
         return _target_profile_update_from_row(row)
 
+    def list_recent_target_profile_updates_for_target(
+        self,
+        target_id: str,
+        *,
+        limit: int = 3,
+    ) -> list[TargetProfileUpdate]:
+        rows = self.conn.execute(
+            """
+            SELECT id, target_id, task, evidence_refs_json, evidence_ids_json
+            FROM target_profile_updates
+            WHERE target_id = ?
+            ORDER BY created_at DESC, id DESC
+            LIMIT ?
+            """,
+            (target_id, limit),
+        ).fetchall()
+        return [_target_profile_update_from_row(row) for row in rows]
+
     def get_user_profile(
         self, profile_id: str = DEFAULT_USER_PROFILE_ID
     ) -> UserProfile | None:

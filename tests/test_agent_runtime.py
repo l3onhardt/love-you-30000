@@ -11812,6 +11812,55 @@ def test_runtime_timeline_shows_advice_outcome_for_active_target_only(conn):
     assert llm.prompts == []
 
 
+def test_runtime_timeline_shows_target_profile_update_audit_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target_b.id)
+    other_runtime, _other_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "Other target profile update.",
+            "relationship_context": {
+                "conversation_status": "other target context",
+            },
+            "evidence_refs": ["current_input"],
+        },
+    )
+    other_runtime.handle_text(
+        telegram_user_id=123,
+        text="Other target profile evidence must not leak into target-a timeline.",
+    )
+    repo.set_active_target(123, target_a.id)
+    update_runtime, _update_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "She replies warmly but slowly.",
+            "relationship_context": {
+                "conversation_status": "warm but slow replies",
+            },
+            "interest_signals": ["replied with humor"],
+            "hesitation_signals": ["slow response"],
+            "evidence_refs": ["current_input"],
+        },
+    )
+    current_text = "She replied haha but usually takes half a day to answer."
+    update_runtime.handle_text(telegram_user_id=123, text=current_text)
+    timeline_runtime, llm = _runtime(conn)
+
+    response = timeline_runtime.handle_text(telegram_user_id=123, text="/timeline")
+
+    assert "时间线：target-a" in response
+    assert "画像更新" in response
+    assert "任务：" in response
+    assert "依据：chat_text" in response
+    assert current_text in response
+    assert "Other target profile evidence" not in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_timeline_shows_active_target_memory_summary_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
