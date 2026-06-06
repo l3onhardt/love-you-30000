@@ -18410,6 +18410,45 @@ def test_runtime_target_profile_prompt_includes_timing_only_boundary(conn):
     assert "主动延续：1 条" not in prompt
 
 
+def test_runtime_target_profile_prompt_includes_reopened_boundary_timeline(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她之前说以后只聊工作，不聊私人。",
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="后来她主动问我：周末要不要一起喝咖啡？",
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="第二天她又主动问我：下班后要不要一起吃饭？",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn, target_profile_overrides={})
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她今天又主动问我周末咖啡想去哪家店，我怎么回？",
+    )
+
+    prompt = llm.target_profile_prompts[0]
+    assert "Relationship Boundary Timeline Layer" in prompt
+    assert "<relationship_boundary_timeline>" in prompt
+    assert "边界后重开：对方后来主动打开了私人互动窗口。" in prompt
+    assert "重开后连续延续：已有 2 条边界后的私人主动延续证据。" in prompt
+    assert (
+        "Use <relationship_boundary_timeline> as derived calibration context, "
+        "not as a new evidence ref."
+    ) in prompt
+    assert "evidence_refs may only use current_input or timeline_event_N" in prompt
+
+
 def test_runtime_target_profile_update_moves_resource_interest_to_hesitation(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

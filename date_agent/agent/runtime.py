@@ -10189,18 +10189,17 @@ class AgentRuntime:
         pending_context = self._pending_target_profile_clarification_context(
             pending_clarification
         )
-        investment_signal_summary = "\n".join(
-            self._investment_signal_lines_with_current_chat_text(
-                target_id=target.id,
-                recent_evidence=recent_evidence,
-                text=current_input,
-            )
-        ) or "No investment signal summary yet."
         confidence_evidence = self._evidence_items_with_current_chat_text(
             target_id=target.id,
             recent_evidence=recent_evidence,
             text=current_input,
         )
+        investment_signal_summary = "\n".join(
+            self._investment_signal_lines(confidence_evidence)
+        ) or "No investment signal summary yet."
+        relationship_boundary_timeline = "\n".join(
+            self._deep_report_relationship_boundary_timeline_lines(confidence_evidence)
+        ) or "No reopened relationship boundary timeline yet."
         judgment_confidence = self._prompt_judgment_confidence_label(
             evidence_items=self._judgment_confidence_evidence_items(
                 target.id,
@@ -10221,6 +10220,7 @@ Rules:
 - Use <latest_advice_outcome> to calibrate profile updates, not as a new evidence ref.
 - Use <evidence_type_summary> as context for evidence weight.
 - Use <investment_signal_summary> as context for pacing and reciprocity, not as a new evidence ref.
+- Use <relationship_boundary_timeline> as derived calibration context, not as a new evidence ref.
 - Use <judgment_confidence> as a deterministic maturity label, not as a compatibility verdict.
 - Pending clarification details are focus notes, not evidence.
 - Do not infer private facts, diagnosis, wealth, or intentions beyond evidence.
@@ -10284,6 +10284,11 @@ Investment Signal Layer:
 <investment_signal_summary>
 {investment_signal_summary}
 </investment_signal_summary>
+
+Relationship Boundary Timeline Layer:
+<relationship_boundary_timeline>
+{relationship_boundary_timeline}
+</relationship_boundary_timeline>
 
 <timeline>
 {timeline}
