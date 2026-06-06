@@ -6985,6 +6985,53 @@ def test_runtime_targets_marks_targets_with_profile_update_audit(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_targets_marks_resource_confidence_without_leaking_evidence(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="offline")
+    repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="她说最近缺钱，问我能不能先转她 500，还没有回应我的邀约。",
+    )
+    repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="She replied directly and suggested coffee next week.",
+    )
+    repo.set_active_target(123, target_b.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/targets")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "target-a | 来源：telegram" in response
+    assert "资源：1 条，别换推进" in response
+    assert "判断：谨慎" in response
+    assert "target-b（当前） | 来源：offline" in response
+    assert "target-b（当前） | 来源：offline | 阶段：unknown | 档案：信息很薄 | 判断：谨慎" not in response
+    assert "先转她 500" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_targets_prompts_me_when_user_profile_missing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

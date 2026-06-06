@@ -931,6 +931,13 @@ class AgentRuntime:
                 parts.append(f"自控：{recent_feedback_risk}")
             if evidence_type_marker is not None:
                 parts.append(f"层：{evidence_type_marker}")
+            parts.append(
+                "判断："
+                + self._target_list_judgment_confidence_marker(
+                    target.id,
+                    interaction_events,
+                )
+            )
             target_lines.append(
                 " | ".join(parts)
             )
@@ -6578,6 +6585,25 @@ class AgentRuntime:
         if not resource_count:
             return None
         return f"{resource_count} 条，别换推进"
+
+    def _target_list_judgment_confidence_marker(
+        self,
+        target_id: str,
+        interaction_events: list[InteractionEvent],
+    ) -> str:
+        evidence_items = self._judgment_confidence_evidence_items(
+            target_id,
+            self._recent_evidence(target_id),
+        )
+        label = self._prompt_judgment_confidence_label(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        )
+        return {
+            "cautious": "谨慎",
+            "moderate": "中等",
+            "provisional": "暂定",
+        }[label]
 
     def _compact_evidence_weight_marker(
         self,
