@@ -994,6 +994,10 @@ class AgentRuntime:
         if evidence_weight_lines:
             lines.extend(["", "证据权重提醒"])
             self._append_list(lines, evidence_weight_lines)
+        memory_summary_lines = self._status_memory_summary_lines(active_target.id)
+        if memory_summary_lines:
+            lines.extend(["", "长期记忆摘要"])
+            self._append_list(lines, memory_summary_lines)
         lines.extend(["", "还缺的背景"])
         self._append_list(
             lines,

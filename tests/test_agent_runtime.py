@@ -6865,6 +6865,60 @@ def test_runtime_profile_shows_active_target_profile_source_coverage(conn):
     assert llm.prompts == []
 
 
+def test_runtime_profile_shows_active_target_memory_summary_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She likes warm playful banter.\n"
+            "Recent events: date_review: Coffee stayed warm and easy.\n"
+            "Risk summary: Keep workplace pace light."
+        ),
+        covered_event_ids=[1, 2],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=other_target.id,
+        content="Other target rolling summary must not leak.",
+        covered_event_ids=[3],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_summaries",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/profile")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "长期记忆摘要" in response
+    assert "档案摘要：She likes warm playful banter." in response
+    assert "近期事件：date_review: Coffee stayed warm and easy." in response
+    assert "风险摘要：Keep workplace pace light." in response
+    assert "Other target rolling summary" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_profile_shows_resource_request_investment_boundary(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

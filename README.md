@@ -219,10 +219,11 @@ python -m date_agent --config config.yaml
   state from the structured profile: relationship context, preferences, match
   assessment, risk summary, open questions, current strategy, profile maturity,
   context gaps for deeper judgment, the next context facts to add with
-  scene-specific hints, and recent target-scoped feedback learning plus the
-  latest advice outcome so strategy changes can be audited from the object file
-  itself; when the latest advice has no outcome yet, `/profile` asks the user
-  to close the loop with `/feedback`.
+  scene-specific hints, target rolling memory summary, and recent
+  target-scoped feedback learning plus the latest advice outcome so strategy
+  changes can be audited from the object file itself; when the latest advice
+  has no outcome yet, `/profile` asks the user to close the loop with
+  `/feedback`.
 - `/status` gives a read-only relationship-state view for the active target:
   stage, evidence base, investment guidance, interest trend, match assessment,
   compatibility radar, risk summary, target boundaries/taboo to respect, real
@@ -347,9 +348,10 @@ She replied: "haha, you are kind of funny." How should I answer?
    `/profile` includes the structured target profile after the first active
    target message, including relationship context, preferences, match
    assessment, risks, open questions, current strategy, recent feedback
-   learning, and latest advice outcome. `/timeline` includes recent advice
-   records with selected variant, send status, outcome when feedback exists,
-   and a pending-feedback marker when the latest advice still needs feedback.
+   learning, target rolling memory summary, and latest advice outcome.
+   `/timeline` includes recent advice records with selected variant, send
+   status, outcome when feedback exists, and a pending-feedback marker when the
+   latest advice still needs feedback.
    `/status` summarizes whether to observe, invest lightly, repair, or pause
    using the active target's stored evidence and profile only, and includes
    recent evidence anchors, judgment-basis lines, recent feedback trend when
@@ -491,11 +493,11 @@ The app currently uses the real OpenAI-compatible client:
 - Long-term relationship context, preferences, and match assessment are surfaced
   in `/profile` and injected into later advice prompts. `/profile` now shows a
   deterministic maturity level, missing context gaps, next facts to add for a
-  thin target file, and the latest advice outcome when feedback exists. If the
-  latest advice is still missing feedback, it reminds the user to report what
-  was sent, how long she took to reply, and what happened, but this is still a
-  lightweight evidence-grounded summary, not a mature compatibility scoring
-  engine or psychological assessment.
+  thin target file, target rolling memory summary, and the latest advice
+  outcome when feedback exists. If the latest advice is still missing feedback,
+  it reminds the user to report what was sent, how long she took to reply, and
+  what happened, but this is still a lightweight evidence-grounded summary, not
+  a mature compatibility scoring engine or psychological assessment.
 - `/status` is a deterministic read-only summary, not a model-generated
   compatibility score. Its recent evidence anchors, active-target rolling
   memory summary, judgment-basis lines, thin-target `下一条最该补` prompt,
