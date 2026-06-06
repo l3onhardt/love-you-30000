@@ -7083,9 +7083,19 @@ class AgentRuntime:
         current_reply_timing_count = (
             1 if self._has_reply_timing_only_signal(normalized) else 0
         )
+        current_public_profile_count = (
+            1 if self._looks_like_public_profile_context_text(text) else 0
+        )
+        shared_circle_politeness = self._has_shared_circle_politeness_interest_read(
+            target,
+            text,
+        )
         recent_direct_texts = self._direct_investment_signal_texts(recent_evidence)
         recent_light_social_texts = self._light_social_signal_texts(recent_evidence)
         recent_reply_timing_texts = self._reply_timing_signal_texts(recent_evidence)
+        recent_public_profile_count = sum(
+            1 for item in recent_evidence if self._is_public_profile_evidence(item)
+        )
         recent_no_reply_count = sum(
             1 for item in recent_direct_texts if self._has_no_reply_signal(item)
         )
@@ -7118,20 +7128,36 @@ class AgentRuntime:
         )
         light_social_count = current_light_social_count + recent_light_social_count
         reply_timing_count = current_reply_timing_count + recent_reply_timing_count
+        public_profile_count = (
+            current_public_profile_count + recent_public_profile_count
+        )
         if (
             not no_reply_count
             and not no_alternative_count
             and not polite_low_info_count
             and not light_social_count
             and not reply_timing_count
+            and not public_profile_count
+            and not shared_circle_politeness
         ):
             return None
 
+        investment_evidence_items = self._evidence_items_with_current_chat_text(
+            target_id=target.id,
+            recent_evidence=recent_evidence,
+            text=text,
+        )
         lines: list[str] = []
         grounding_lines = self._advice_grounding_lines(
             target,
-            investment_evidence_items=recent_evidence,
+            investment_evidence_items=investment_evidence_items,
         )
+        for line in self._current_read_only_evidence_marker_lines(
+            target_id=target.id,
+            evidence_items=investment_evidence_items,
+        ):
+            if line not in grounding_lines:
+                grounding_lines.append(line)
         if grounding_lines:
             lines.append("本轮立足点")
             self._append_list(lines, grounding_lines)
@@ -7163,6 +7189,17 @@ class AgentRuntime:
                 "秒回、深夜回复或回复很快只能作为时机线索，"
                 "不能单独当成她对你本人的投入或升温。"
             )
+        if public_profile_count:
+            lines.append(f"公开资料线索：{public_profile_count} 条")
+            lines.append(
+                "公开资料只适合找话题和避雷，不能替代她对你的实际投入。"
+            )
+        if shared_circle_politeness:
+            lines.append("共同圈子礼貌互动：1 条")
+            lines.append(
+                "职场/共同圈子里的礼貌互动不等于好感；先看她是否主动延续、"
+                "主动创造私下接触或给出明确安排。"
+            )
         lines.append("这些是真实互动信号，权重大于公开资料和主观猜测。")
         lines.append("")
 
@@ -7183,6 +7220,8 @@ class AgentRuntime:
             or polite_low_info_count
             or light_social_count
             or reply_timing_count
+            or public_profile_count
+            or shared_circle_politeness
         ):
             lines.append("")
         if no_alternative_count:
@@ -7200,7 +7239,11 @@ class AgentRuntime:
                 ]
             )
         if no_alternative_count and (
-            polite_low_info_count or light_social_count or reply_timing_count
+            polite_low_info_count
+            or light_social_count
+            or reply_timing_count
+            or public_profile_count
+            or shared_circle_politeness
         ):
             lines.append("")
         if polite_low_info_count:
@@ -7215,7 +7258,12 @@ class AgentRuntime:
                     "- 如果她仍然只给低信息回应，就继续降压，不追加证明和追问。",
                 ]
             )
-        if polite_low_info_count and (light_social_count or reply_timing_count):
+        if polite_low_info_count and (
+            light_social_count
+            or reply_timing_count
+            or public_profile_count
+            or shared_circle_politeness
+        ):
             lines.append("")
         if light_social_count:
             lines.extend(
@@ -7229,7 +7277,9 @@ class AgentRuntime:
                     "- 之后只看她是否愿意私聊、延续话题、反问你，或落到具体互动。",
                 ]
             )
-        if light_social_count and reply_timing_count:
+        if light_social_count and (
+            reply_timing_count or public_profile_count or shared_circle_politeness
+        ):
             lines.append("")
         if reply_timing_count:
             lines.extend(
@@ -7243,7 +7293,88 @@ class AgentRuntime:
                     "- 如果内容仍然薄，策略上按低信息回应处理，保持轻、短、好接。",
                 ]
             )
+        if reply_timing_count and (public_profile_count or shared_circle_politeness):
+            lines.append("")
+        if public_profile_count:
+            lines.extend(
+                [
+                    "公开资料边界提醒",
+                    "- 公开资料不是兴趣升温证据；主页、视频、简介和评论区先用于找话题和避雷。",
+                    "- 现在还缺她对你本人的直接回应，不要把共同爱好包装成她对你有好感。",
+                    "",
+                    "下一步",
+                    "- 可以围绕一个具体公开线索低压力开场，但不要提“是不是喜欢我”。",
+                    "- 真正判断投入，要看她是否愿意私聊、延续话题、反问你或给出具体安排。",
+                ]
+            )
+        if public_profile_count and shared_circle_politeness:
+            lines.append("")
+        if shared_circle_politeness:
+            lines.extend(
+                [
+                    "共同圈子边界提醒",
+                    "- 职场/共同圈子里的礼貌互动不等于好感，尤其不要在工作或共同圈子里施压。",
+                    "- 先保护自然相处和边界；不要因为一次打招呼、寒暄或礼貌照顾就加码推进。",
+                    "",
+                    "下一步",
+                    "- 正常、简短、友好地接住；把互动留在舒服范围内。",
+                    "- 之后只看她是否主动延续、主动创造私下接触，或给出明确安排。",
+                ]
+            )
         return "\n".join(lines)
+
+    def _current_read_only_evidence_marker_lines(
+        self,
+        *,
+        target_id: str,
+        evidence_items: list[EvidenceItem],
+    ) -> list[str]:
+        interaction_events = self.repo.list_recent_interaction_events_for_target(
+            target_id
+        )
+        lines: list[str] = []
+        evidence_weight_marker = self._compact_evidence_weight_marker(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        )
+        if evidence_weight_marker is not None:
+            lines.append("本轮证据权重：" + evidence_weight_marker)
+        evidence_type_marker = self._compact_evidence_type_marker(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        )
+        if evidence_type_marker is not None:
+            lines.append("本轮证据层：" + evidence_type_marker)
+        return lines
+
+    def _has_shared_circle_politeness_interest_read(
+        self,
+        target: Target,
+        text: str,
+    ) -> bool:
+        profile = self.repo.get_target_profile(target.id)
+        if not self._is_offline_relationship_context(profile.relationship_context):
+            return False
+        normalized = text.lower()
+        politeness_markers = (
+            "打招呼",
+            "寒暄",
+            "办公室",
+            "工作",
+            "照顾我",
+            "帮我",
+            "对我笑",
+            "礼貌",
+            "客气",
+            "同事",
+            "共同圈子",
+            "greeted me",
+            "small talk",
+            "polite",
+            "workplace",
+            "office",
+        )
+        return any(marker in normalized for marker in politeness_markers)
 
     def _is_resource_payment_advice_request(self, text: str) -> bool:
         normalized = text.lower()
@@ -7342,7 +7473,6 @@ class AgentRuntime:
             "how should i reply",
         )
         escalation_or_interest_markers = (
-            "是不是",
             "是不是说明",
             "是不是代表",
             "在等我",

@@ -773,6 +773,7 @@ def test_runtime_advice_response_shows_compact_public_evidence_weight(conn):
     assert "本轮证据权重：公开多/直聊少" in response
     assert "本轮证据层：公开/主观" in response
     assert "推荐发法" in response
+    assert "公开资料边界提醒" not in response
     assert len(llm.prompts) == 1
 
 
@@ -14740,6 +14741,87 @@ def test_runtime_advice_guard_stops_reply_timing_as_interest(conn):
     assert "回复时机边界提醒" in response
     assert "回复时机信号：1 条" in response
     assert "秒回/深夜回复不是兴趣升温证据" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_advice_guard_stops_public_profile_as_interest(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她主页写喜欢咖啡和徒步，是不是说明她对我有好感？我怎么回",
+    )
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "公开资料边界提醒" in response
+    assert "公开资料线索：1 条" in response
+    assert "公开资料不是兴趣升温证据" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_advice_guard_stops_shared_circle_politeness_as_interest(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They are coworkers with light but early rapport.",
+            relationship_context={
+                "how_met": "coworkers",
+                "channel": "offline",
+                "sensitive_context": "coworker context",
+            },
+            interest_signals=[],
+            hesitation_signals=[],
+            boundaries_and_taboo=["avoid workplace pressure"],
+            current_strategy="Keep shared-circle pressure low.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她今天在办公室主动跟我打招呼，是不是对我有好感？我怎么回",
+    )
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "共同圈子边界提醒" in response
+    assert "职场/共同圈子里的礼貌互动不等于好感" in response
+    assert "不要在工作或共同圈子里施压" in response
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.target_profile_prompts == []
