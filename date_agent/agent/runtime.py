@@ -3260,10 +3260,15 @@ class AgentRuntime:
                 lines.extend(["", "已记录暂未知信息"])
                 self._append_list(lines, acknowledged_unknown_notes)
             lines.extend(["", "证据边界"])
-            self._append_list(
-                lines,
-                self._target_profile_update_evidence_boundary_lines(),
-            )
+            boundary_lines = self._target_profile_update_evidence_boundary_lines()
+            if self._looks_like_public_profile_context_text(text):
+                boundary_lines = [
+                    *boundary_lines,
+                    *self._target_event_profile_boundary_lines(
+                        "attachment_caption_ingest"
+                    ),
+                ]
+            self._append_list(lines, boundary_lines)
 
         if target_profile_update is not None and missing_fields:
             lines.extend(

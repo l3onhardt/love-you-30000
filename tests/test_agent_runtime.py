@@ -6667,6 +6667,53 @@ def test_runtime_target_creation_alias_followup_creates_target_and_saves_origina
     assert _table_count(conn, "user_profile") == 0
 
 
+def test_runtime_target_creation_alias_followup_shows_public_profile_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    original_text = (
+        "我在抖音看到一个女生，她主页里有咖啡和周末集市，"
+        "我们还没有聊过，我想认识一下。"
+    )
+    first_runtime, _first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text=original_text)
+    second_runtime, second_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "User saw her public Douyin profile and has not chatted yet.",
+            "identity": {"source": "Douyin public profile"},
+            "relationship_context": {
+                "how_met": "saw her public profile on Douyin",
+                "channel": "online",
+                "conversation_status": "no direct chat yet",
+                "sensitive_context": "none known",
+            },
+            "interest_signals": ["public profile mentions coffee and weekend markets"],
+            "hesitation_signals": ["no direct chat yet"],
+            "preferences": {"topics": ["coffee", "weekend markets"]},
+            "boundaries_and_taboo": ["no known sensitive context"],
+            "match_assessment": {"desired_next_step": "open lightly from coffee"},
+            "risk_summary": "Public profile clues are not direct investment.",
+            "open_questions": [],
+            "relationship_stage": RelationshipStage.DISCOVERED.value,
+            "current_strategy": "Use a low-pressure opener grounded in public clues.",
+        },
+    )
+
+    response = second_runtime.handle_text(
+        telegram_user_id=123,
+        text="抖音咖啡女生",
+    )
+
+    assert "已创建并切换到对象：抖音咖啡女生" in response
+    assert "已把你刚才这段作为这个对象的初始背景处理" in response
+    assert "证据边界" in response
+    assert "公开资料只适合找话题和避雷，不能替代她对你的实际投入" in response
+    assert "先把主页、视频、评论区当低压开场素材" in response
+    assert len(second_llm.target_profile_prompts) == 1
+    assert original_text in second_llm.target_profile_prompts[0]
+    assert second_llm.prompts == []
+
+
 def test_runtime_target_profile_clarification_keeps_newly_met_context_on_active_target(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
