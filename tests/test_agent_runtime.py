@@ -14110,6 +14110,44 @@ def test_runtime_target_profile_update_moves_public_profile_interest_to_hesitati
     ]
 
 
+def test_runtime_profile_marks_text_public_profile_clues_as_public_evidence(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "They saw each other through a Douyin public profile.",
+            "relationship_context": {
+                "how_met": "saw her public profile on Douyin",
+                "conversation_status": "no direct chat yet",
+            },
+            "interest_signals": [
+                "public profile mentions coffee and hiking",
+            ],
+            "hesitation_signals": [],
+            "preferences": {"topics": ["coffee", "hiking"]},
+            "risk_summary": "Public profile clues are not direct interest.",
+            "evidence_refs": ["current_input"],
+        },
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "补充档案：我在抖音刷到她，还没有直接聊天。"
+            "她公开主页提到咖啡和徒步，我想自然开场。"
+        ),
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="/profile")
+
+    assert "公开资料线索：1 条" in response
+    assert "女方直接互动：0 条" in response
+    assert "公开资料/评论区/视频：1 条" in response
+    assert "公开资料只适合找话题和避雷，不能替代她对你的实际投入" in response
+
+
 def test_runtime_target_profile_update_keeps_interest_when_direct_reply_exists(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

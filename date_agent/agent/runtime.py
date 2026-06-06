@@ -7150,12 +7150,22 @@ class AgentRuntime:
         return evidence.source_type in {
             "telegram_video",
             "video_caption_followup",
-        }
+        } or (
+            evidence.source_type in {"chat_text", TARGET_PROFILE_CLARIFICATION_ACTION}
+            and self._looks_like_public_profile_context_text(
+                evidence.raw_content or evidence.caption or ""
+            )
+            and not self._looks_like_current_direct_reply_context(
+                evidence.raw_content or evidence.caption or ""
+            )
+        )
 
     def _is_direct_interaction_evidence(self, evidence: EvidenceItem) -> bool:
         source_kind = self._evidence_source_kind(evidence)
         if source_kind == "chat_screenshot":
             return True
+        if self._is_public_profile_evidence(evidence):
+            return False
         if evidence.source_type == "chat_text":
             return not self._is_user_side_context_text(
                 evidence.raw_content or evidence.caption or ""
@@ -7207,6 +7217,8 @@ class AgentRuntime:
     def _is_user_side_context_evidence(self, evidence: EvidenceItem) -> bool:
         if evidence.source_type != "chat_text":
             return False
+        if self._is_public_profile_evidence(evidence):
+            return True
         return self._is_user_side_context_text(
             evidence.raw_content or evidence.caption or ""
         )
