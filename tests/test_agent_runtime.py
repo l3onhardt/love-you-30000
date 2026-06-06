@@ -5154,6 +5154,59 @@ def test_runtime_target_profile_clarification_reasks_for_missing_baseline_contex
     assert second_llm.prompts == []
 
 
+def test_runtime_target_profile_clarification_accepts_acknowledged_unknowns(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    first_runtime, _first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text="/new target-a")
+    target = repo.find_target_by_alias("target-a")
+    assert target is not None
+    second_runtime, second_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "User saw her public profile and has not chatted yet.",
+            "identity": {"source": "Douyin"},
+            "relationship_context": {
+                "how_met": "Douyin public profile",
+                "what_happened_so_far": "no direct chat yet",
+            },
+            "interest_signals": [],
+            "hesitation_signals": [],
+            "preferences": {},
+            "boundaries_and_taboo": [],
+            "match_assessment": {"desired_next_step": "send a low-pressure opener"},
+            "current_strategy": "Use public context lightly and wait for real replies.",
+        },
+    )
+
+    response = second_runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "我是在抖音刷到她的，还没聊过；她喜欢什么暂时不知道，"
+            "目前也没发现明确雷区。下一步想低压力开场。"
+        ),
+    )
+
+    assert "对象背景已保存" in response
+    assert "已记录暂未知信息" in response
+    assert "兴趣暂时不知道" in response
+    assert "暂未发现明确边界/雷区" in response
+    assert "还缺的对象信息" not in response
+    assert "基础档案够用了" in response
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="target_profile_clarification",
+            target_id=target.id,
+        )
+        is None
+    )
+    profile = repo.get_target_profile(target.id)
+    assert profile.preferences["known_interests_status"] == "兴趣暂时不知道"
+    assert profile.relationship_context["boundaries"] == "暂未发现明确边界/雷区"
+    assert len(second_llm.target_profile_prompts) == 1
+    assert second_llm.prompts == []
+
+
 def test_runtime_target_profile_clarification_reasks_with_offline_context_hint(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

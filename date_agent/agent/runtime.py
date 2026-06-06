@@ -67,6 +67,38 @@ TARGET_PROFILE_BASELINE_FIELD_DISPLAY_PROMPTS = {
     "boundaries_or_sensitive_context": "- 有没有边界、雷区或敏感背景；如果没有也可以直接说没有",
     "desired_next_step": "- 你希望下一步做什么：破冰、延续聊天、邀约、观察还是先停一停",
 }
+TARGET_PROFILE_UNKNOWN_MARKERS = (
+    "不知道",
+    "不清楚",
+    "不了解",
+    "还没了解",
+    "暂时不了解",
+    "暂时没有",
+    "目前没有",
+    "没发现",
+    "没有发现",
+    "没看到",
+    "没有看到",
+    "没听说",
+    "没有听说",
+    "no idea",
+    "don't know",
+    "do not know",
+    "not sure",
+    "unknown",
+)
+TARGET_PROFILE_ACKNOWLEDGED_UNKNOWN_FIELDS = (
+    (
+        "known_interests",
+        ("兴趣", "喜欢", "爱好", "主页线索", "interest", "preference", "profile clue"),
+        "兴趣暂时不知道",
+    ),
+    (
+        "boundaries_or_sensitive_context",
+        ("边界", "雷区", "敏感", "共同圈子", "同事", "异地", "boundary", "taboo", "sensitive"),
+        "暂未发现明确边界/雷区",
+    ),
+)
 USER_PROFILE_GAP_PROMPTS = {
     "basic_facts": "age/city/work or lifestyle baseline",
     "dating_goals": "what kind of relationship or dating outcome you want",
@@ -2679,9 +2711,25 @@ class AgentRuntime:
             allowed_evidence_refs=allowed_evidence_refs,
             pending_clarification=pending_action.payload,
         )
+        acknowledged_unknown_notes: list[str] = []
         missing_fields = self._target_profile_missing_baseline_fields(
             target_profile_update
         )
+        if target_profile_update is not None:
+            acknowledged_unknown_notes = (
+                self._acknowledged_unknown_target_profile_notes(
+                    text,
+                    missing_fields,
+                )
+            )
+            if acknowledged_unknown_notes:
+                self._apply_acknowledged_unknown_target_profile_notes(
+                    target_profile_update,
+                    acknowledged_unknown_notes,
+                )
+                missing_fields = self._target_profile_missing_baseline_fields(
+                    target_profile_update
+                )
 
         with MemoryTransaction(
             self.conn,
@@ -2748,6 +2796,9 @@ class AgentRuntime:
             if clue_lines:
                 lines.extend(["", "本次提炼到的对象线索"])
                 self._append_list(lines, clue_lines)
+            if acknowledged_unknown_notes:
+                lines.extend(["", "已记录暂未知信息"])
+                self._append_list(lines, acknowledged_unknown_notes)
 
         if target_profile_update is not None and missing_fields:
             lines.extend(
@@ -2927,6 +2978,39 @@ class AgentRuntime:
         ) and not self._has_meaningful_value(match_assessment.get("desired_next_step")):
             missing.append("desired_next_step")
         return missing
+
+    def _acknowledged_unknown_target_profile_notes(
+        self,
+        text: str,
+        missing_fields: list[str],
+    ) -> list[str]:
+        notes: list[str] = []
+        normalized = text.lower()
+        if not any(marker in normalized for marker in TARGET_PROFILE_UNKNOWN_MARKERS):
+            return notes
+
+        for field, markers, note in TARGET_PROFILE_ACKNOWLEDGED_UNKNOWN_FIELDS:
+            if field not in missing_fields:
+                continue
+            if any(marker in normalized for marker in markers):
+                notes.append(note)
+        return notes
+
+    def _apply_acknowledged_unknown_target_profile_notes(
+        self,
+        profile: dict[str, object],
+        notes: list[str],
+    ) -> None:
+        if "兴趣暂时不知道" in notes:
+            preferences = self._coerce_mapping(profile.get("preferences"))
+            preferences["known_interests_status"] = "兴趣暂时不知道"
+            profile["preferences"] = preferences
+        if "暂未发现明确边界/雷区" in notes:
+            relationship_context = self._coerce_mapping(
+                profile.get("relationship_context")
+            )
+            relationship_context["boundaries"] = "暂未发现明确边界/雷区"
+            profile["relationship_context"] = relationship_context
 
     def _target_profile_dict(
         self,
