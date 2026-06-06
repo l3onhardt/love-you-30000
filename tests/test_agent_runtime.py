@@ -15013,6 +15013,58 @@ def test_runtime_target_profile_update_moves_rejection_interest_to_hesitation(co
     ]
 
 
+def test_runtime_date_review_profile_update_moves_single_meeting_conclusions_to_hesitation(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "They had one warm offline coffee meeting.",
+            "relationship_context": {"last_meeting": "coffee lasted two hours"},
+            "interest_signals": [
+                "她一直笑并说下次再约，说明她已经稳定被我吸引。",
+            ],
+            "hesitation_signals": [],
+            "boundaries_and_taboo": [
+                "她的隐藏雷区是不能接受慢热的人。",
+            ],
+            "match_assessment": {
+                "fit": "高度适合长期发展",
+                "long_term_fit": "stable",
+            },
+            "risk_summary": "一次线下见面足以判断长期匹配。",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "帮我复盘今天见面，我们单独喝咖啡两个小时，她一直笑，"
+            "聊到工作和周末安排，最后说下次可以再约。"
+        ),
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.relationship_context == {"last_meeting": "coffee lasted two hours"}
+    assert profile.interest_signals == []
+    assert profile.hesitation_signals == [
+        "单次见面边界：她一直笑并说下次再约，说明她已经稳定被我吸引。"
+    ]
+    assert profile.boundaries_and_taboo == []
+    assert profile.match_assessment == {
+        "fit": "暂定：单次线下复盘不能支撑长期匹配结论，先看约后延续。"
+    }
+    assert profile.risk_summary == (
+        "一次线下见面是有效互动证据，但还不能判断稳定吸引、隐藏雷区或长期匹配；"
+        "先观察约后是否继续回应、主动延展或确认具体下一步。"
+    )
+
+
 def test_runtime_target_profile_update_moves_public_profile_interest_to_hesitation(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

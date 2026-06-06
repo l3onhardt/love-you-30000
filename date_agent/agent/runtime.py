@@ -8100,6 +8100,7 @@ class AgentRuntime:
             )
             return self._calibrated_target_profile_update(
                 extracted.model_dump(),
+                task=task,
                 recent_evidence=recent_evidence,
                 current_input=current_input,
             )
@@ -8110,6 +8111,7 @@ class AgentRuntime:
         self,
         profile_update: dict[str, object],
         *,
+        task: str = "",
         recent_evidence: list[EvidenceItem] | None = None,
         current_input: str = "",
     ) -> dict[str, object]:
@@ -8120,6 +8122,12 @@ class AgentRuntime:
         calibrated_interest: list[str] = []
         calibrated_hesitation = list(hesitation_signals)
         guard_public_profile_interest = self._should_guard_public_profile_interest(
+            recent_evidence=recent_evidence or [],
+            current_input=current_input,
+        )
+
+        guard_single_date_conclusion = self._should_guard_single_date_conclusion(
+            task=task,
             recent_evidence=recent_evidence or [],
             current_input=current_input,
         )
@@ -8160,19 +8168,175 @@ class AgentRuntime:
                 public_boundary = f"公开资料边界：{signal}"
                 if public_boundary not in calibrated_hesitation:
                     calibrated_hesitation.append(public_boundary)
+            elif guard_single_date_conclusion and self._has_single_date_deep_conclusion(
+                signal
+            ):
+                single_date_boundary = f"单次见面边界：{signal}"
+                if single_date_boundary not in calibrated_hesitation:
+                    calibrated_hesitation.append(single_date_boundary)
             else:
                 calibrated_interest.append(signal)
 
+        calibrated_match = self._calibrated_single_date_match_assessment(
+            profile_update,
+            guard_single_date_conclusion,
+        )
+        calibrated_boundaries = self._calibrated_single_date_boundaries(
+            profile_update,
+            guard_single_date_conclusion,
+        )
+        calibrated_risk = self._calibrated_single_date_risk_summary(
+            profile_update,
+            guard_single_date_conclusion,
+        )
         if (
             calibrated_interest == interest_signals
             and calibrated_hesitation == hesitation_signals
+            and calibrated_boundaries == profile_update.get("boundaries_and_taboo")
+            and calibrated_match == profile_update.get("match_assessment")
+            and calibrated_risk == profile_update.get("risk_summary")
         ):
             return profile_update
 
         calibrated = dict(profile_update)
         calibrated["interest_signals"] = calibrated_interest
         calibrated["hesitation_signals"] = calibrated_hesitation
+        if calibrated_boundaries != profile_update.get("boundaries_and_taboo"):
+            calibrated["boundaries_and_taboo"] = calibrated_boundaries
+        if calibrated_match != profile_update.get("match_assessment"):
+            calibrated["match_assessment"] = calibrated_match
+        if calibrated_risk != profile_update.get("risk_summary"):
+            calibrated["risk_summary"] = calibrated_risk
         return calibrated
+
+    def _should_guard_single_date_conclusion(
+        self,
+        *,
+        task: str,
+        recent_evidence: list[EvidenceItem],
+        current_input: str,
+    ) -> bool:
+        if task != "date_review":
+            return False
+        if self._has_post_date_continuity_after_review(
+            recent_evidence=recent_evidence,
+            current_input=current_input,
+        ):
+            return False
+        return True
+
+    def _has_post_date_continuity_after_review(
+        self,
+        *,
+        recent_evidence: list[EvidenceItem],
+        current_input: str,
+    ) -> bool:
+        signal_text = " ".join(
+            [
+                current_input,
+                *[
+                    self._evidence_signal_text(evidence)
+                    for evidence in recent_evidence
+                    if evidence.source_type != "date_review"
+                ],
+            ]
+        )
+        normalized = signal_text.lower()
+        markers = (
+            "约后她回复",
+            "约后回复",
+            "见面后她回复",
+            "见面后回复",
+            "后来她主动",
+            "之后她主动",
+            "她主动约",
+            "她主动问",
+            "她确认了",
+            "确认下次",
+            "具体下次",
+            "post-date reply",
+            "replied after the date",
+            "initiated after",
+            "confirmed the next",
+        )
+        return any(marker in normalized for marker in markers)
+
+    def _has_single_date_deep_conclusion(self, value: object) -> bool:
+        text = self._format_collection(value).lower()
+        if not text.strip():
+            return False
+        markers = (
+            "稳定被我吸引",
+            "稳定吸引",
+            "明显被我吸引",
+            "深度吸引",
+            "高度适合",
+            "长期匹配",
+            "长期发展",
+            "长期适合",
+            "隐藏雷区",
+            "真正雷区",
+            "真实雷区",
+            "stable attraction",
+            "stable attracted",
+            "long-term fit",
+            "long term fit",
+            "high compatibility",
+            "deep compatibility",
+            "hidden taboo",
+            "dealbreaker",
+        )
+        return any(marker in text for marker in markers)
+
+    def _calibrated_single_date_match_assessment(
+        self,
+        profile_update: dict[str, object],
+        guard_single_date_conclusion: bool,
+    ) -> dict[str, object]:
+        match_assessment = self._coerce_mapping(profile_update.get("match_assessment"))
+        if not guard_single_date_conclusion:
+            return match_assessment
+        if not self._has_single_date_deep_conclusion(match_assessment):
+            return match_assessment
+        return {
+            "fit": "暂定：单次线下复盘不能支撑长期匹配结论，先看约后延续。"
+        }
+
+    def _calibrated_single_date_boundaries(
+        self,
+        profile_update: dict[str, object],
+        guard_single_date_conclusion: bool,
+    ) -> list[str]:
+        boundaries = self._coerce_list(profile_update.get("boundaries_and_taboo"))
+        if not guard_single_date_conclusion:
+            return boundaries
+        return [
+            boundary
+            for boundary in boundaries
+            if not self._has_single_date_deep_conclusion(boundary)
+        ]
+
+    def _calibrated_single_date_risk_summary(
+        self,
+        profile_update: dict[str, object],
+        guard_single_date_conclusion: bool,
+    ) -> str:
+        risk_summary = str(profile_update.get("risk_summary") or "")
+        if not guard_single_date_conclusion:
+            return risk_summary
+        if not self._has_single_date_deep_conclusion(
+            {
+                "risk_summary": risk_summary,
+                "match_assessment": profile_update.get("match_assessment"),
+                "boundaries_and_taboo": profile_update.get("boundaries_and_taboo"),
+                "interest_signals": profile_update.get("interest_signals"),
+            }
+        ):
+            return risk_summary
+        return (
+            "一次线下见面是有效互动证据，但还不能判断稳定吸引、隐藏雷区或长期匹配；"
+            "先观察约后是否继续回应、主动延展或确认具体下一步。"
+        )
 
     def _should_guard_public_profile_interest(
         self,
