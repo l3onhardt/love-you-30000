@@ -311,8 +311,10 @@ python -m date_agent --config config.yaml
   before updating the object file. That layer includes reminders that
   resource/help requests, polite low-information replies, vague deferrals, and
   light social actions such as likes/follows/profile views are not durable
-  interest escalation evidence. Ordinary feedback refreshes that summary too,
-  and `/undo` can revert created or updated summaries.
+  interest escalation evidence, and that reply timing alone such as instant or
+  late-night replies needs content/reciprocity before it can support escalation.
+  Ordinary feedback refreshes that summary too, and `/undo` can revert created
+  or updated summaries.
 - When a visible reply reports a target-profile update, it also shows a compact
   evidence boundary: current input and same-target timeline are the profile
   basis, while rolling memory and advice outcomes are calibration context only.

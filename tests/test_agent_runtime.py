@@ -4425,6 +4425,39 @@ def test_runtime_feedback_prompt_includes_light_social_boundary(conn):
     assert "主动延续：1 条" not in prompt
 
 
+def test_runtime_feedback_prompt_includes_timing_only_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她这次回得很快，但没有反问，也没有继续接话题。",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Do not overread reply speed; observe content and reciprocity.",
+        draft_natural="哈哈，收到。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn, feedback_overrides={})
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She replied very quickly late at night.",
+    )
+
+    prompt = llm.feedback_prompts[0]
+    assert "Investment Signal Layer" in prompt
+    assert "投入信号层" in prompt
+    assert "回复时机信号：1 条" in prompt
+    assert "秒回、深夜回复或回复很快只能作为时机线索" in prompt
+    assert "不能单独当成她对你本人的投入或升温" in prompt
+    assert "主动延续：1 条" not in prompt
+
+
 def test_runtime_feedback_prompt_includes_active_target_memory_summary_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -14285,6 +14318,27 @@ def test_runtime_target_profile_prompt_includes_light_social_boundary(conn):
     assert "轻社交动作：1 条" in prompt
     assert "点赞、关注、收藏或看主页只能作为触达线索" in prompt
     assert "还不能当成她对你本人的投入或升温" in prompt
+    assert "主动延续：1 条" not in prompt
+
+
+def test_runtime_target_profile_prompt_includes_timing_only_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn, target_profile_overrides={})
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="补充档案：她刚刚秒回我，但没有反问，也没有继续接话题。",
+    )
+
+    prompt = llm.target_profile_prompts[0]
+    assert "Investment Signal Layer" in prompt
+    assert "投入信号层" in prompt
+    assert "回复时机信号：1 条" in prompt
+    assert "秒回、深夜回复或回复很快只能作为时机线索" in prompt
+    assert "不能单独当成她对你本人的投入或升温" in prompt
     assert "主动延续：1 条" not in prompt
 
 

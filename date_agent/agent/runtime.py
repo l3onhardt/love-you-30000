@@ -163,6 +163,7 @@ class InvestmentSignalSummary:
     resource_count: int = 0
     polite_low_info_count: int = 0
     light_social_count: int = 0
+    reply_timing_count: int = 0
     no_alternative_count: int = 0
     rejection_count: int = 0
     suggested_stage: RelationshipStage | None = None
@@ -177,6 +178,7 @@ class InvestmentSignalSummary:
                 self.resource_count,
                 self.polite_low_info_count,
                 self.light_social_count,
+                self.reply_timing_count,
                 self.no_alternative_count,
                 self.rejection_count,
             )
@@ -207,6 +209,12 @@ class InvestmentSignalSummary:
             lines.append(
                 "点赞、关注、收藏或看主页只能作为触达线索，"
                 "还不能当成她对你本人的投入或升温。"
+            )
+        if self.reply_timing_count:
+            lines.append(f"回复时机信号：{self.reply_timing_count} 条")
+            lines.append(
+                "秒回、深夜回复或回复很快只能作为时机线索，"
+                "不能单独当成她对你本人的投入或升温。"
             )
         if self.resource_count:
             lines.append(f"资源/帮忙请求：{self.resource_count} 条")
@@ -6355,7 +6363,8 @@ class AgentRuntime:
     ) -> InvestmentSignalSummary:
         direct_evidence_texts = self._direct_investment_signal_texts(evidence_items)
         light_social_texts = self._light_social_signal_texts(evidence_items)
-        if not direct_evidence_texts and not light_social_texts:
+        reply_timing_texts = self._reply_timing_signal_texts(evidence_items)
+        if not direct_evidence_texts and not light_social_texts and not reply_timing_texts:
             return InvestmentSignalSummary()
 
         initiative_count = sum(
@@ -6390,6 +6399,11 @@ class AgentRuntime:
             for text in light_social_texts
             if self._has_light_social_action_signal(text)
         )
+        reply_timing_count = sum(
+            1
+            for text in reply_timing_texts
+            if self._has_reply_timing_only_signal(text)
+        )
         no_alternative_count = sum(
             1
             for text in direct_evidence_texts
@@ -6414,6 +6428,7 @@ class AgentRuntime:
             resource_count=resource_count,
             polite_low_info_count=polite_low_info_count,
             light_social_count=light_social_count,
+            reply_timing_count=reply_timing_count,
             no_alternative_count=no_alternative_count,
             rejection_count=rejection_count,
             suggested_stage=suggested_stage,
@@ -6444,6 +6459,19 @@ class AgentRuntime:
             if self._has_light_social_action_signal(text)
         ]
 
+    def _reply_timing_signal_texts(
+        self,
+        evidence_items: list[EvidenceItem],
+    ) -> list[str]:
+        return [
+            text
+            for text in (
+                self._evidence_signal_text(evidence)
+                for evidence in evidence_items
+            )
+            if self._has_reply_timing_only_signal(text)
+        ]
+
     def _investment_signal_suggested_stage(
         self,
         *,
@@ -6469,6 +6497,22 @@ class AgentRuntime:
         ).lower()
 
     def _has_initiative_signal(self, text: str) -> bool:
+        negative_markers = (
+            "没有反问",
+            "没反问",
+            "没有继续",
+            "没继续",
+            "没有延续",
+            "没延续",
+            "没有主动",
+            "没主动",
+            "did not ask",
+            "didn't ask",
+            "did not continue",
+            "didn't continue",
+        )
+        if any(marker in text for marker in negative_markers):
+            return False
         markers = (
             "主动",
             "问我",
