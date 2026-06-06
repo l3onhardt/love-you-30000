@@ -6141,12 +6141,17 @@ class AgentRuntime:
         latest = advice_records[0]
         if latest.outcome_summary:
             return []
-        return [
+        lines = [
             (
                 "学习闭环：最近建议还没有回传结果。"
                 "用 /feedback 告诉我她怎么回、多久回、你实际发了哪版。"
             )
         ]
+        pending_detail = "待反馈建议：策略：" + self._compact_text(latest.strategy)
+        if latest.draft_natural:
+            pending_detail += "；自然稿：" + self._compact_text(latest.draft_natural)
+        lines.append(pending_detail)
+        return lines
 
     def _status_recent_feedback_trend_lines(
         self,
