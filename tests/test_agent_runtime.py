@@ -10406,6 +10406,7 @@ def test_runtime_context_panel_shows_context_audit_without_writing(conn):
     assert "上下文审计" in response
     assert "对象范围：仅当前对象 target-a" in response
     assert "prompt 层：证据/长期记忆/待反馈/自控/语气" in response
+    assert "派生上下文边界：长期记忆/最近建议成效只用于校准，不作为新证据引用" in response
     assert "证据链：建议=有；结果=有" in response
     assert "近期反馈趋势" in response
     assert "最近结果：She smiled and kept the thread open." in response

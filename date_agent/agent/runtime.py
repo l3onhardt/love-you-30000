@@ -1491,6 +1491,7 @@ class AgentRuntime:
             "上下文审计",
             f"对象范围：仅当前对象 {target.alias}",
             "prompt 层：证据/长期记忆/待反馈/自控/语气",
+            "派生上下文边界：长期记忆/最近建议成效只用于校准，不作为新证据引用",
             f"证据链：建议={advice_chain}；结果={outcome_chain}",
             "写入：只读，不写记忆",
         ]
