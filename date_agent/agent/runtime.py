@@ -153,6 +153,13 @@ USER_PROFILE_DECLINABLE_FIELD_MARKERS = (
         "工作信息先不说",
     ),
 )
+USER_PROFILE_DECLINED_FIELD_IMPACT_LINES = {
+    "收入范围先不说": "收入范围先不说：我不会用消费能力、资产、身份地位或高成本安排来做人设或推进关系。",
+    "学历先不说": "学历先不说：我不会用学历、学校或头衔类信息包装你，也不会写需要这些背景承接的开场。",
+    "年龄先不说": "年龄先不说：我会避免用年龄差、人生阶段或阅历人设来推进关系。",
+    "地区先不说": "地区先不说：我不会假设你的城市、距离、通勤或可约会场景。",
+    "工作信息先不说": "工作信息先不说：我不会用职业、公司、职位或工作状态来做人设，也不会建议你假装更忙或更成功。",
+}
 
 
 @dataclass(frozen=True)
@@ -2400,6 +2407,11 @@ class AgentRuntime:
                     "这部分不必硬答；后续建议会更保守，也不会替你编收入、学历、生活条件或身份。",
                 ]
             )
+            declined_impact_lines = self._declined_user_profile_field_impact_lines(
+                declined_field_notes
+            )
+            if declined_impact_lines:
+                self._append_list(lines, declined_impact_lines)
         if self._looks_like_strength_discovery_need(intro):
             lines.extend(["", self._strength_discovery_prompt()])
         return "\n".join(lines)
@@ -9163,6 +9175,16 @@ Rules:
                     notes.append(note)
                     seen.add(note)
         return notes
+
+    def _declined_user_profile_field_impact_lines(
+        self,
+        declined_field_notes: list[str],
+    ) -> list[str]:
+        return [
+            USER_PROFILE_DECLINED_FIELD_IMPACT_LINES[note]
+            for note in declined_field_notes
+            if note in USER_PROFILE_DECLINED_FIELD_IMPACT_LINES
+        ]
 
     def _filter_declined_user_profile_fields(
         self,

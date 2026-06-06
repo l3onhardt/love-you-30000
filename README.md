@@ -176,6 +176,10 @@ python -m date_agent --config config.yaml
   Missing education/work or income/lifestyle baseline prompts explain that
   these fields are for grounding real-life openings, date plans, and resource
   boundaries, not for boasting or inventing status.
+  If the user explicitly declines sensitive fields such as income, education,
+  age, city, or work, the bot stores that as a boundary and explains how future
+  advice will stay more conservative instead of using undisclosed status,
+  spending power, credentials, location, or job details as persona material.
 - If the user says they do not know their strengths or feels they have no charm,
   `/me` adds a strength-discovery prompt that asks for concrete facts such as
   past compliments, stable achievements, and the user's usual role with friends

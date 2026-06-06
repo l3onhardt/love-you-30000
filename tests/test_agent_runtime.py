@@ -14291,6 +14291,10 @@ def test_runtime_me_respects_declined_sensitive_profile_field(conn):
 
     assert "已记住你的边界" in response
     assert "收入范围先不说" in response
+    assert (
+        "收入范围先不说：我不会用消费能力、资产、身份地位或高成本安排来做人设或推进关系。"
+        in response
+    )
     assert "建议会更保守" in response
     assert "还缺一点关键信息" not in response
     assert (
@@ -14302,6 +14306,48 @@ def test_runtime_me_respects_declined_sensitive_profile_field(conn):
     profile = repo.get_user_profile()
     assert profile is not None
     assert "收入范围先不说" in profile.boundaries
+    assert len(llm.user_profile_prompts) == 1
+
+
+def test_runtime_me_explains_declined_education_and_work_boundaries(conn):
+    repo = Repository(conn)
+    runtime, llm = _runtime(
+        conn,
+        user_profile_overrides={
+            "basic_facts": {"city": "Shenzhen"},
+            "constraints": ["busy weekdays"],
+            "boundaries": [],
+            "missing_fields": ["education", "work"],
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/me 我在深圳，学历和工作暂时不想说，想慢慢认识认真关系。",
+    )
+
+    assert "已记住你的边界" in response
+    assert "学历先不说" in response
+    assert "工作信息先不说" in response
+    assert (
+        "学历先不说：我不会用学历、学校或头衔类信息包装你，也不会写需要这些背景承接的开场。"
+        in response
+    )
+    assert (
+        "工作信息先不说：我不会用职业、公司、职位或工作状态来做人设，也不会建议你假装更忙或更成功。"
+        in response
+    )
+    assert "还缺一点关键信息" not in response
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="user_profile_clarification"
+        )
+        is None
+    )
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert "学历先不说" in profile.boundaries
+    assert "工作信息先不说" in profile.boundaries
     assert len(llm.user_profile_prompts) == 1
 
 
