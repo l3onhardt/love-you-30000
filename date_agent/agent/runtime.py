@@ -459,6 +459,20 @@ class AgentRuntime:
             "evidence_ingest",
             "target_create",
         }:
+            if (
+                intent.name == "evidence_ingest"
+                and self._looks_like_pending_target_creation_supplemental_text(text)
+            ):
+                text_count = self._save_pending_target_creation_text(
+                    pending_target_creation,
+                    text,
+                )
+                return self._message_with_user_profile_grounding(
+                    self._target_creation_text_pending_receipt(text_count)
+                    + "\n"
+                    + self._target_creation_clarification_prompt(),
+                    include_onboarding_hint=True,
+                )
             alias = (
                 intent.args["alias"]
                 if intent.name == "target_create"
@@ -760,6 +774,38 @@ class AgentRuntime:
     ) -> str:
         return f"当前已收 {attachment_count} 份待建档资料；直接回复代号后我会一起放进新对象档案。"
 
+    def _save_pending_target_creation_text(
+        self,
+        pending_action: PendingAction,
+        text: str,
+    ) -> int:
+        pending_snapshot = self.repo.get_pending_action_snapshot(pending_action.id)
+        pending_payload = dict(pending_action.payload)
+        pending_texts = self._pending_texts_from_payload(pending_payload)
+        pending_texts.append(text.strip())
+        pending_payload["pending_texts"] = pending_texts
+        with MemoryTransaction(
+            self.conn,
+            transaction_type=TARGET_CREATION_CLARIFICATION_ACTION,
+        ) as transaction:
+            self.repo.update_pending_action_payload(
+                pending_action.id,
+                pending_payload,
+                commit=False,
+            )
+            transaction.record_updated(
+                "pending_actions",
+                pending_action.id,
+                pending_snapshot,
+            )
+        return len(pending_texts)
+
+    def _target_creation_text_pending_receipt(
+        self,
+        text_count: int,
+    ) -> str:
+        return f"已收 {text_count} 段待建档文字背景；直接回复代号后我会一起放进新对象档案。"
+
     def _handle_target_creation_alias_followup(
         self,
         *,
@@ -796,7 +842,9 @@ class AgentRuntime:
                 pending_snapshot,
             )
 
-        original_text = str(pending_action.payload.get("original_text") or "").strip()
+        original_text = self._combined_pending_target_creation_text(
+            pending_action.payload
+        )
         pending_attachments = self._pending_attachments_from_payload(
             pending_action.payload
         )
@@ -883,6 +931,35 @@ class AgentRuntime:
             include_onboarding_hint=True,
         )
 
+    def _pending_texts_from_payload(
+        self,
+        payload: dict[str, object],
+    ) -> list[str]:
+        pending_texts = payload.get("pending_texts")
+        if not isinstance(pending_texts, list):
+            return []
+        return [
+            str(text).strip()
+            for text in pending_texts
+            if str(text).strip()
+        ]
+
+    def _combined_pending_target_creation_text(
+        self,
+        payload: dict[str, object],
+    ) -> str:
+        original_text = str(payload.get("original_text") or "").strip()
+        pending_texts = self._pending_texts_from_payload(payload)
+        parts = [text for text in [original_text, *pending_texts] if text]
+        if not parts:
+            return ""
+        if len(parts) == 1:
+            return parts[0]
+        return "\n\n".join(
+            f"待建档文字背景 {index}: {part}"
+            for index, part in enumerate(parts, start=1)
+        )
+
     def _pending_attachments_from_payload(
         self,
         payload: dict[str, object],
@@ -939,6 +1016,36 @@ class AgentRuntime:
         ):
             return False
         return self._text_mentions_video_or_comment_context(original_text)
+
+    def _looks_like_pending_target_creation_supplemental_text(
+        self,
+        text: str,
+    ) -> bool:
+        stripped = text.strip()
+        if len(stripped) < 18:
+            return False
+        normalized = stripped.lower()
+        markers = [
+            "补充",
+            "主页",
+            "简介",
+            "评论区",
+            "评论",
+            "视频",
+            "照片",
+            "截图",
+            "线索",
+            "她说",
+            "她回复",
+            "她喜欢",
+            "profile",
+            "comment",
+            "video",
+            "caption",
+            "screenshot",
+            "notes",
+        ]
+        return any(marker in normalized for marker in markers)
 
     def _text_mentions_video_or_comment_context(self, text: str) -> bool:
         normalized = text.strip().lower()
@@ -1889,6 +1996,11 @@ class AgentRuntime:
         original_text = str(pending_action.payload.get("original_text") or "").strip()
         if original_text:
             details.append("已有文字背景")
+        pending_text_count = len(
+            self._pending_texts_from_payload(pending_action.payload)
+        )
+        if pending_text_count:
+            details.append(f"已有文字补充 {pending_text_count} 段")
         pending_attachments = self._pending_attachments_from_payload(
             pending_action.payload
         )

@@ -7100,6 +7100,68 @@ def test_runtime_target_creation_alias_followup_creates_target_and_saves_origina
     assert _table_count(conn, "user_profile") == 0
 
 
+def test_runtime_pending_target_creation_collects_supplemental_text_before_alias(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    original_text = "我在抖音看到一个女生，她主页有咖啡和周末集市，我想认识一下。"
+    supplemental_text = (
+        "补充一下：她评论区回复别人说最近喜欢轻松聊天，"
+        "主页简介还写了周末会去咖啡市集。"
+    )
+    first_runtime, first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text=original_text)
+
+    supplement_response = first_runtime.handle_text(
+        telegram_user_id=123,
+        text=supplemental_text,
+    )
+
+    assert "已收 1 段待建档文字背景" in supplement_response
+    assert "给她一个代号" in supplement_response
+    assert repo.list_targets() == []
+    pending = repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    )
+    assert pending is not None
+    assert pending.payload["original_text"] == original_text
+    assert pending.payload["pending_texts"] == [supplemental_text]
+    second_runtime, second_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "User saw her public Douyin profile and comment clues.",
+            "relationship_context": {
+                "how_met": "saw her Douyin profile and comments",
+                "conversation_status": "no direct chat yet",
+            },
+            "preferences": {"topics": ["coffee", "weekend markets", "easy chat"]},
+            "interest_signals": [],
+            "hesitation_signals": ["no direct chat yet"],
+            "relationship_stage": RelationshipStage.DISCOVERED.value,
+            "current_strategy": "Use one public clue as a low-pressure opener.",
+        },
+    )
+
+    response = second_runtime.handle_text(
+        telegram_user_id=123,
+        text="抖音咖啡女生",
+    )
+
+    assert "已创建并切换到对象：抖音咖啡女生" in response
+    assert "已把你刚才这段作为这个对象的初始背景处理" in response
+    target = repo.find_target_by_alias("抖音咖啡女生")
+    assert target is not None
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 1
+    assert evidence[0].source_type == "target_profile_clarification"
+    assert original_text in evidence[0].raw_content
+    assert supplemental_text in evidence[0].raw_content
+    assert original_text in second_llm.target_profile_prompts[0]
+    assert supplemental_text in second_llm.target_profile_prompts[0]
+    assert first_llm.prompts == []
+    assert second_llm.prompts == []
+    assert len(second_llm.target_profile_prompts) == 1
+
+
 def test_runtime_target_creation_alias_followup_accepts_natural_call_her_alias(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -13108,6 +13170,30 @@ def test_runtime_context_panel_shows_pending_target_creation_without_leaking_pay
     assert original_text not in response
     assert str(attachment_path) not in response
     assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_context_panel_counts_pending_target_creation_text_supplements(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    original_text = "我在抖音看到一个女生，她主页有咖啡线索，我想认识一下。"
+    supplemental_text = "补充一下：她评论区回复别人说最近喜欢轻松聊天。"
+    repo.create_pending_action(
+        action_type="target_creation_clarification",
+        payload={
+            "original_text": original_text,
+            "pending_texts": [supplemental_text],
+        },
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    assert "新对象建档：等待对象代号；已有文字背景；已有文字补充 1 段" in response
+    assert original_text not in response
+    assert supplemental_text not in response
     assert llm.prompts == []
     assert llm.user_profile_prompts == []
     assert llm.target_profile_prompts == []

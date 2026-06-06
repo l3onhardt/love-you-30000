@@ -77,7 +77,10 @@ python -m date_agent --config config.yaml
   pending media is labeled as multiple media types instead of pretending every
   item is the last attachment's type. If the initial text already describes a
   pending video or its comments, the bot does not ask for duplicate video notes
-  even when that video is not the last pending attachment.
+  even when that video is not the last pending attachment. Longer supplemental
+  text sent while waiting for an alias is kept as pending target background
+  instead of being misread as the alias, and `/context` shows the number of
+  supplemental text blocks without leaking their contents.
 - Target-profile clarification follow-ups are stored as target-scoped evidence
   and update the structured target profile without creating an advice record.
   Successful extraction now echoes a compact `本次提炼到的对象线索` block, including
