@@ -239,6 +239,9 @@ python -m date_agent --config config.yaml
   from a single review, runtime calibration downgrades them before persistence.
   The Telegram reply also shows the single-meeting boundary in the review
   evidence block so the user sees why post-date continuity is the next signal.
+  Later advice prompts can treat the current message as prompt-only post-date
+  continuity when the user says she replied, initiated, or confirmed a concrete
+  next step after the meeting.
 - Thin date-review requests are held as pending actions and the bot asks for
   a few concrete follow-up details before generating advice. The follow-up is
   merged into the original review, and `/undo` can reopen that pending review.

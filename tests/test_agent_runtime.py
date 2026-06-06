@@ -14493,6 +14493,38 @@ def test_runtime_advice_prompt_includes_missing_post_review_followup_state(conn)
     assert "下一条优先补：见面后她有没有继续回应" in prompt
 
 
+def test_runtime_advice_prompt_uses_current_input_as_post_review_continuity(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    review = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content="We had coffee and she asked whether next week works.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Coffee stayed warm; she asked whether next week works.",
+        evidence_ids=[review.id],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="见面后她主动回复我，说下周三晚上可以，还问我想去哪家店，我怎么回？",
+    )
+
+    prompt = llm.prompts[0]
+    assert "Relationship State Layer" in prompt
+    assert "最近复盘：Coffee stayed warm; she asked whether next week works." in prompt
+    assert "约后延续：本轮输入提供了复盘后的新直接互动证据。" in prompt
+    assert "观察点：她是否继续回应你、是否主动延展、是否愿意把下一次安排落到具体时间地点。" in prompt
+    assert "约后延续：还没有看到复盘后的新直接互动证据。" not in prompt
+    assert "下一条优先补：见面后她有没有继续回应" not in prompt
+
+
 def test_runtime_advice_prompt_includes_direct_chat_investment_signal_layer(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

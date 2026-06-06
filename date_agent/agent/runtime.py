@@ -2523,7 +2523,8 @@ class AgentRuntime:
         allowed_evidence_refs.add("current_input")
         memory_summary = self._target_memory_summary(active_target.id)
         relationship_state_summary = self._relationship_state_summary(
-            active_target.id
+            active_target.id,
+            current_input=text,
         )
         evidence_type_summary = self._evidence_type_summary_with_current_chat_text(
             target_id=active_target.id,
@@ -6206,6 +6207,7 @@ class AgentRuntime:
         *,
         interaction_events: list[InteractionEvent],
         evidence_items: list[EvidenceItem],
+        current_input: str | None = None,
     ) -> list[str]:
         event = next(
             (
@@ -6236,12 +6238,18 @@ class AgentRuntime:
                 event=event,
                 interaction_events=interaction_events,
                 evidence_items=evidence_items,
+                current_input=current_input,
             )
         )
         lines.append("复盘提醒：这是真实线下互动证据，但仍不要把单次见面当成长期结论。")
         return lines
 
-    def _relationship_state_summary(self, target_id: str) -> str | None:
+    def _relationship_state_summary(
+        self,
+        target_id: str,
+        *,
+        current_input: str | None = None,
+    ) -> str | None:
         interaction_events = self.repo.list_recent_interaction_events_for_target(
             target_id
         )
@@ -6249,6 +6257,7 @@ class AgentRuntime:
         lines = self._status_recent_offline_review_lines(
             interaction_events=interaction_events,
             evidence_items=evidence_items,
+            current_input=current_input,
         )
         investment_signal_summary = self._investment_signal_summary(evidence_items)
         if investment_signal_summary.suggested_stage is not None:
@@ -6977,7 +6986,15 @@ class AgentRuntime:
         event: InteractionEvent,
         interaction_events: list[InteractionEvent],
         evidence_items: list[EvidenceItem],
+        current_input: str | None = None,
     ) -> list[str]:
+        if current_input and self._current_input_has_post_offline_review_continuity(
+            current_input
+        ):
+            return [
+                "约后延续：本轮输入提供了复盘后的新直接互动证据。",
+                "观察点：她是否继续回应你、是否主动延展、是否愿意把下一次安排落到具体时间地点。",
+            ]
         if not self._has_post_offline_review_direct_interaction(
             event=event,
             interaction_events=interaction_events,
@@ -6992,6 +7009,38 @@ class AgentRuntime:
             "约后延续：复盘后已经有新的直接互动证据，判断要看见面后的延续质量。",
             "观察点：她是否继续回应你、是否主动延展、是否愿意把下一次安排落到具体时间地点。",
         ]
+
+    def _current_input_has_post_offline_review_continuity(self, text: str) -> bool:
+        normalized = text.lower()
+        post_review_markers = (
+            "见面后",
+            "约后",
+            "复盘后",
+            "after the date",
+            "after meeting",
+            "post-date",
+        )
+        direct_continuity_markers = (
+            "她主动回复",
+            "她回复",
+            "她回",
+            "她主动问",
+            "她问",
+            "她确认",
+            "确认下次",
+            "下周",
+            "下次",
+            "具体时间",
+            "replied",
+            "responded",
+            "initiated",
+            "confirmed",
+            "next week",
+            "next time",
+        )
+        return any(marker in normalized for marker in post_review_markers) and any(
+            marker in normalized for marker in direct_continuity_markers
+        )
 
     def _has_post_offline_review_direct_interaction(
         self,
