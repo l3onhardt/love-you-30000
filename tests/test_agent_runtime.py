@@ -7186,6 +7186,42 @@ def test_runtime_pending_target_creation_collects_offline_supplement_before_alia
     assert pending.payload["pending_texts"] == [supplemental_text]
 
 
+def test_runtime_pending_target_creation_appends_second_discovery_request(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    original_text = "我在抖音看到一个女生，她主页有咖啡和周末集市，我想认识一下。"
+    supplemental_text = "我在小红书看到她也发过咖啡探店，评论区回复别人说周末会去市集。"
+    attachment_path = tmp_path / "douyin-profile.png"
+    first_runtime, _first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text=original_text)
+    first_runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(attachment_path),
+        caption="profile screenshot",
+    )
+
+    supplement_response = first_runtime.handle_text(
+        telegram_user_id=123,
+        text=supplemental_text,
+    )
+
+    assert "已收 1 段待建档文字背景" in supplement_response
+    assert repo.list_targets() == []
+    pending = repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    )
+    assert pending is not None
+    assert pending.payload["original_text"] == original_text
+    assert pending.payload["pending_texts"] == [supplemental_text]
+    assert pending.payload["pending_attachment"]["attachment_path"] == str(
+        attachment_path
+    )
+
+
 def test_runtime_target_creation_alias_followup_accepts_natural_call_her_alias(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -7223,6 +7259,40 @@ def test_runtime_target_creation_alias_followup_accepts_natural_call_her_alias(c
     assert len(evidence) == 1
     assert evidence[0].raw_content == original_text
     assert first_llm.prompts == []
+    assert second_llm.prompts == []
+    assert len(second_llm.target_profile_prompts) == 1
+
+
+def test_runtime_target_creation_alias_followup_accepts_new_command_alias(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    original_text = "我在抖音看到一个女生，她主页有咖啡和周末集市，我想认识一下。"
+    first_runtime, _first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text=original_text)
+    second_runtime, second_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "User saw her public Douyin profile.",
+            "relationship_context": {
+                "how_met": "saw her Douyin profile",
+                "conversation_status": "no direct chat yet",
+            },
+            "preferences": {"topics": ["coffee", "weekend markets"]},
+            "interest_signals": [],
+            "hesitation_signals": ["no direct chat yet"],
+            "relationship_stage": RelationshipStage.DISCOVERED.value,
+            "current_strategy": "Use one public clue as a low-pressure opener.",
+        },
+    )
+
+    response = second_runtime.handle_text(
+        telegram_user_id=123,
+        text="/new 抖音咖啡女生",
+    )
+
+    assert "已创建并切换到对象：抖音咖啡女生" in response
+    assert "已收 1 段待建档文字背景" not in response
+    assert repo.find_target_by_alias("抖音咖啡女生") is not None
     assert second_llm.prompts == []
     assert len(second_llm.target_profile_prompts) == 1
 

@@ -83,7 +83,9 @@ python -m date_agent --config config.yaml
   supplemental text blocks without leaking their contents. Offline/real-life
   supplements such as coworker context, how many times you have met, WeChat
   status, and desired pace are also collected before the alias instead of being
-  turned into accidental long target names.
+  turned into accidental long target names. If another natural discovery line
+  arrives while the alias is still pending, it is appended to the pending
+  background instead of replacing the earlier text or dropping pending media.
 - Target-profile clarification follow-ups are stored as target-scoped evidence
   and update the structured target profile without creating an advice record.
   Successful extraction now echoes a compact `本次提炼到的对象线索` block, including

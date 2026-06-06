@@ -448,17 +448,22 @@ class AgentRuntime:
                 text=text,
                 pending_action=pending_target_profile_for_create_request,
             )
-        if intent.name == "target_create_request":
-            if (
-                active_target is None
-                or self._target_creation_request_is_explicit_for_active_target(text)
-            ):
-                return self._handle_target_creation_request(text)
-            intent = Intent("evidence_ingest")
         if pending_target_creation is not None and intent.name in {
             "evidence_ingest",
+            "target_create_request",
             "target_create",
         }:
+            if intent.name == "target_create_request":
+                text_count = self._save_pending_target_creation_text(
+                    pending_target_creation,
+                    text,
+                )
+                return self._message_with_user_profile_grounding(
+                    self._target_creation_text_pending_receipt(text_count)
+                    + "\n"
+                    + self._target_creation_clarification_prompt(),
+                    include_onboarding_hint=True,
+                )
             alias = (
                 intent.args["alias"]
                 if intent.name == "target_create"
@@ -484,6 +489,13 @@ class AgentRuntime:
                 alias=alias,
                 pending_action=pending_target_creation,
             )
+        if intent.name == "target_create_request":
+            if (
+                active_target is None
+                or self._target_creation_request_is_explicit_for_active_target(text)
+            ):
+                return self._handle_target_creation_request(text)
+            intent = Intent("evidence_ingest")
         if intent.name == "target_create":
             return self._handle_target_create(
                 telegram_user_id=telegram_user_id,
