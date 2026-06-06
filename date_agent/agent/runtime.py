@@ -4906,13 +4906,23 @@ class AgentRuntime:
         self,
         interaction_events: list[InteractionEvent],
     ) -> str | None:
+        watch = self._recent_feedback_self_control_watch(interaction_events)
+        if watch is None:
+            return None
+        risk, _source_event = watch
+        return risk
+
+    def _recent_feedback_self_control_watch(
+        self,
+        interaction_events: list[InteractionEvent],
+    ) -> tuple[str, str] | None:
         for event in interaction_events:
             if event.event_type != "user_feedback":
                 continue
             normalized = event.summary.lower()
             for risk, _note, markers in RECENT_FEEDBACK_SELF_CONTROL_RISKS:
                 if any(marker in normalized for marker in markers):
-                    return risk
+                    return risk, event.summary
         return None
 
     def _prompt_self_control_watch_summary(
@@ -6185,15 +6195,17 @@ class AgentRuntime:
         self,
         interaction_events: list[InteractionEvent],
     ) -> list[str]:
-        recent_feedback_risk = self._recent_feedback_self_control_risk(
+        watch = self._recent_feedback_self_control_watch(
             interaction_events
         )
-        if recent_feedback_risk is None:
+        if watch is None:
             return []
+        recent_feedback_risk, source_event = watch
         return [
             "自控提醒："
             + self._recent_feedback_risk_note(recent_feedback_risk),
             f"近期自控风险：{recent_feedback_risk}",
+            f"自控依据：{self._compact_text(source_event)}",
         ]
 
     def _status_feedback_loop_lines(

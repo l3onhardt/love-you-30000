@@ -7709,6 +7709,10 @@ def test_runtime_status_shows_recent_feedback_self_control_watch(conn):
         in response
     )
     assert "近期自控风险：推进太快" in response
+    assert (
+        "自控依据：The user pushed too fast and she said it felt pressured."
+        in response
+    )
     assert "Other target" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
