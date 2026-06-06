@@ -3190,7 +3190,7 @@ class AgentRuntime:
 
     def _target_creation_alias_from_text(self, text: str) -> str:
         alias = text.strip()
-        for prefix in ("代号", "叫她", "叫", "就叫", "名字"):
+        for prefix in ("就叫她", "就叫", "代号", "叫她", "叫", "名字"):
             if alias.startswith(prefix):
                 alias = alias.removeprefix(prefix).strip(" ：:，,")
                 break
