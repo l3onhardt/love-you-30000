@@ -13672,6 +13672,57 @@ def test_runtime_context_panel_shows_pending_context_without_writing(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_context_panel_shows_event_pending_actions_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    for action_type in [
+        "date_prepare_clarification",
+        "date_review_clarification",
+        "video_caption_followup",
+    ]:
+        repo.create_pending_action(
+            action_type=action_type,
+            payload={"target_id": target.id, "original_text": f"{action_type} thin"},
+        )
+        repo.create_pending_action(
+            action_type=action_type,
+            payload={
+                "target_id": other_target.id,
+                "original_text": f"Other target {action_type} must not leak.",
+            },
+        )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "约会准备：补充时间地点、关系阶段、她的偏好或雷区、你的目标" in response
+    assert "直接回复这些细节，我会合并到这次约会准备里" in response
+    assert "约会复盘：补充见面过程、她的反应、你的感受和下一步困惑" in response
+    assert "直接回复这些细节，我会合并到这次复盘里" in response
+    assert "视频说明：补充可见文字、评论、她的回应或关键场景" in response
+    assert "直接回复视频里的可见文字、评论或关键场景" in response
+    assert "Other target" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_context_panel_shows_pending_target_creation_without_leaking_payload(
     conn,
     tmp_path,

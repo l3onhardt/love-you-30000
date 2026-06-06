@@ -2028,21 +2028,21 @@ class AgentRuntime:
                     "约会准备",
                     {},
                     "补充时间地点、关系阶段、她的偏好或雷区、你的目标",
-                    None,
+                    "直接回复这些细节，我会合并到这次约会准备里",
                 ),
                 (
                     DATE_REVIEW_CLARIFICATION_ACTION,
                     "约会复盘",
                     {},
                     "补充见面过程、她的反应、你的感受和下一步困惑",
-                    None,
+                    "直接回复这些细节，我会合并到这次复盘里",
                 ),
                 (
                     VIDEO_CAPTION_FOLLOWUP_ACTION,
                     "视频说明",
                     {},
                     "补充可见文字、评论、她的回应或关键场景；我不会自动猜视频内容",
-                    None,
+                    "直接回复视频里的可见文字、评论或关键场景",
                 ),
             ]:
                 pending = self.repo.get_latest_open_pending_action(
