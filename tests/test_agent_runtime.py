@@ -3252,6 +3252,8 @@ def test_runtime_date_review_creates_event_advice_and_target_profile_update(conn
     assert "证据边界" in response
     assert "画像依据：当前输入和同对象时间线。" in response
     assert "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。" in response
+    assert "单次见面边界：这是真实线下互动证据，但不能直接当成长期匹配、隐藏雷区或稳定吸引结论。" in response
+    assert "约后延续：先观察她见面后是否继续回应、主动延展或确认具体下一步。" in response
     evidence_rows = conn.execute(
         "SELECT id, target_id, source_type, raw_content FROM evidence_items"
     ).fetchall()

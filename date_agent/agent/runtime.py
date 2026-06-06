@@ -3718,6 +3718,11 @@ class AgentRuntime:
         return lines
 
     def _target_event_profile_boundary_lines(self, task: str) -> list[str]:
+        if task == "date_review":
+            return [
+                "单次见面边界：这是真实线下互动证据，但不能直接当成长期匹配、隐藏雷区或稳定吸引结论。",
+                "约后延续：先观察她见面后是否继续回应、主动延展或确认具体下一步。",
+            ]
         if task not in {
             "video_caption_ingest",
             VIDEO_CAPTION_FOLLOWUP_ACTION,

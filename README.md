@@ -237,6 +237,8 @@ python -m date_agent --config config.yaml
   questions without upgrading attraction or fit too early. If extraction still
   tries to write stable attraction, hidden-taboo, or long-term-fit conclusions
   from a single review, runtime calibration downgrades them before persistence.
+  The Telegram reply also shows the single-meeting boundary in the review
+  evidence block so the user sees why post-date continuity is the next signal.
 - Thin date-review requests are held as pending actions and the bot asks for
   a few concrete follow-up details before generating advice. The follow-up is
   merged into the original review, and `/undo` can reopen that pending review.
