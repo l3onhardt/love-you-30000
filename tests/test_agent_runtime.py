@@ -1293,6 +1293,37 @@ def test_runtime_advice_response_shows_closed_feedback_loop_grounding(conn):
     assert len(llm.prompts) == 1
 
 
+def test_runtime_advice_response_surfaces_acknowledged_unknown_target_context(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            relationship_context={
+                "how_met": "Douyin public profile",
+                "what_happened_so_far": "no direct chat yet",
+                "boundaries": "暂未发现明确边界/雷区",
+            },
+            preferences={"known_interests_status": "兴趣暂时不知道"},
+            boundaries_and_taboo=[],
+            match_assessment={"desired_next_step": "send a low-pressure opener"},
+            current_strategy="Use public context lightly and wait for real replies.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="How should I open the conversation?",
+    )
+
+    assert "本轮立足点" in response
+    assert "暂未知：兴趣暂时不知道；暂未发现明确边界/雷区" in response
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_advice_response_shows_pending_feedback_grounding_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

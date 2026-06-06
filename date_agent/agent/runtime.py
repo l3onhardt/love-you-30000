@@ -7497,6 +7497,11 @@ Rules:
         )
         if target_profile_depth_guardrail is not None:
             lines.append(target_profile_depth_guardrail)
+        acknowledged_unknown_line = (
+            self._target_profile_acknowledged_unknown_grounding_line(target_profile)
+        )
+        if acknowledged_unknown_line is not None:
+            lines.append(acknowledged_unknown_line)
         recent_evidence = self._recent_evidence(target.id)
         recent_insights = self.repo.list_recent_insights_for_target(target.id)
         lines.append(
@@ -7575,6 +7580,28 @@ Rules:
         if depth == "ready_for_strategy":
             return "策略判断可用：对象档案基础背景齐了；长期判断仍要随新证据更新。"
         return None
+
+    def _target_profile_acknowledged_unknown_grounding_line(
+        self,
+        profile: TargetProfile,
+    ) -> str | None:
+        notes: list[str] = []
+        preferences = self._coerce_mapping(profile.preferences)
+        known_interests_status = preferences.get("known_interests_status")
+        if self._has_meaningful_value(known_interests_status):
+            notes.append(str(known_interests_status))
+
+        relationship_context = self._coerce_mapping(profile.relationship_context)
+        boundaries_status = relationship_context.get("boundaries")
+        if (
+            self._has_meaningful_value(boundaries_status)
+            and str(boundaries_status).startswith("暂未")
+        ):
+            notes.append(str(boundaries_status))
+
+        if not notes:
+            return None
+        return "暂未知：" + "；".join(notes)
 
     def _advice_context_audit_grounding_line(
         self,
