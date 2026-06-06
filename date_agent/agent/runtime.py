@@ -2550,6 +2550,16 @@ class AgentRuntime:
             lines.extend(["", "投入信号层", "Investment signal layer"])
             self._append_list(lines, investment_signal_lines)
 
+        single_offline_review_boundary_lines = (
+            self._deep_report_single_offline_review_boundary_lines(
+                interaction_events=interaction_events,
+                evidence_items=evidence_items,
+            )
+        )
+        if single_offline_review_boundary_lines:
+            lines.extend(["", "单次线下判断边界", "Single offline review boundary"])
+            self._append_list(lines, single_offline_review_boundary_lines)
+
         lines.extend(["", "证据锚点", "Evidence anchors"])
         self._append_list(
             lines,
@@ -2619,6 +2629,43 @@ class AgentRuntime:
             "中等；已有女方直接互动/线下复盘，"
             "但长期匹配仍要随新回复和现实相处更新。"
         )
+
+    def _deep_report_single_offline_review_boundary_lines(
+        self,
+        *,
+        interaction_events: list[InteractionEvent],
+        evidence_items: list[EvidenceItem],
+    ) -> list[str]:
+        date_review_events = [
+            event for event in interaction_events if event.event_type == "date_review"
+        ]
+        if len(date_review_events) != 1:
+            return []
+
+        event = date_review_events[0]
+        if self._has_post_offline_review_direct_interaction(
+            event=event,
+            interaction_events=interaction_events,
+            evidence_items=evidence_items,
+        ):
+            return []
+
+        return [
+            (
+                "单次见面边界：这是真实线下互动证据，但不能直接当成长期匹配、"
+                "隐藏雷区或稳定吸引结论。"
+            ),
+            (
+                "Single meeting boundary: this is real offline interaction "
+                "evidence, but not proof of long-term fit, hidden taboo, or "
+                "stable attraction."
+            ),
+            *self._status_post_offline_review_followup_lines(
+                event=event,
+                interaction_events=interaction_events,
+                evidence_items=evidence_items,
+            ),
+        ]
 
     def _brief_judgment_confidence_marker(
         self,

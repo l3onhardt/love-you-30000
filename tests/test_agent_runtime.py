@@ -2252,6 +2252,81 @@ def test_runtime_deep_judgment_with_mature_profiles_is_read_only_report(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_deep_report_marks_single_offline_review_boundary_without_post_date_continuity(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, live in Shenzhen, and want a serious relationship.",
+        structured_profile=user_profile_payload(),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They had one warm offline coffee meeting.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            relationship_context={
+                "how_met": "offline colleague",
+                "current_status": "one coffee meeting happened",
+                "last_meeting": "coffee after work",
+                "solo_interaction": "yes",
+                "sensitive_context": "shared workplace",
+            },
+            interest_signals=["she laughed during coffee"],
+            hesitation_signals=[],
+            boundaries_and_taboo=["avoid workplace pressure"],
+            match_assessment={"fit": "promising but unproven"},
+            risk_summary="Still early; no post-date continuity yet.",
+            open_questions=["Whether she continues after the meeting"],
+            current_strategy="Wait for post-meeting continuity before escalating.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    review = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content=(
+            "We had coffee after work and she laughed, but I have not heard "
+            "from her after it."
+        ),
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Coffee was warm but still a single meeting.",
+        evidence_ids=[review.id],
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她适不适合长期发展？匹配程度怎么样？",
+    )
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "深度关系判断：target-a" in response
+    assert "单次见面边界" in response
+    assert "不能直接当成长期匹配、隐藏雷区或稳定吸引结论" in response
+    assert "约后延续：还没有看到复盘后的新直接互动证据" in response
+    assert "复盘后已经有新的直接互动证据" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_deep_report_shows_user_constraints_and_real_advantages(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
