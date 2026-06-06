@@ -1358,6 +1358,16 @@ class AgentRuntime:
         )
         if evidence_type_marker is not None:
             lines.append("证据层：" + evidence_type_marker)
+        lines.append(
+            "判断置信度："
+            + self._brief_judgment_confidence_marker(
+                evidence_items=self._judgment_confidence_evidence_items(
+                    active_target.id,
+                    evidence_items,
+                ),
+                interaction_events=interaction_events,
+            )
+        )
         lines.extend(self._brief_target_profile_lines(active_target, profile))
         lines.append(
             "对象档案来源："
@@ -1965,6 +1975,21 @@ class AgentRuntime:
             "中等；已有女方直接互动/线下复盘，"
             "但长期匹配仍要随新回复和现实相处更新。"
         )
+
+    def _brief_judgment_confidence_marker(
+        self,
+        *,
+        evidence_items: list[EvidenceItem],
+        interaction_events: list[InteractionEvent],
+    ) -> str:
+        if self._has_resource_request_evidence(evidence_items):
+            return "谨慎；资源/帮忙请求不能当投入证据"
+        if not self._has_direct_deep_report_evidence(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        ):
+            return "暂定；缺少她对你的直接互动证据"
+        return "中等；长期匹配仍要随新证据更新"
 
     def _deep_report_confidence_label_en(
         self,

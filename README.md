@@ -268,15 +268,15 @@ python -m date_agent --config config.yaml
   reminders when the user profile is missing or very thin.
 - `/brief` gives a Telegram-friendly read-only state snapshot for the active
   target: current stage, suggested stage, compact investment signals, next move,
-  compact target-profile maturity with the most important missing context when
-  thin plus a direct-reply hint for filling the file, the latest profile-update
-  evidence anchor when present, compact user-profile grounding such as missing
-  `/me` context or usable real strengths, the active target rolling memory
-  summary plus a derived-context boundary reminder when present, pending
-  `/feedback` reminders when the latest advice has no outcome yet or recent
-  feedback trends when completed outcomes exist, recent self-control reminders
-  learned from feedback, current strategy when present, and a pointer back to
-  `/status` for the full report.
+  compact judgment-confidence marker, compact target-profile maturity with the
+  most important missing context when thin plus a direct-reply hint for filling
+  the file, the latest profile-update evidence anchor when present, compact
+  user-profile grounding such as missing `/me` context or usable real strengths,
+  the active target rolling memory summary plus a derived-context boundary
+  reminder when present, pending `/feedback` reminders when the latest advice
+  has no outcome yet or recent feedback trends when completed outcomes exist,
+  recent self-control reminders learned from feedback, current strategy when
+  present, and a pointer back to `/status` for the full report.
 - `/context` gives a read-only audit panel for the active target's prompt
   layers: user grounding, target maturity, evidence type and weight, investment
   signals, deterministic judgment-confidence label, profile-update anchors,

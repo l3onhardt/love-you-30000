@@ -10134,6 +10134,7 @@ def test_runtime_brief_status_shows_resource_request_boundary(conn):
         for table in before_counts
     }
     assert "状态速览：target-a" in response
+    assert "判断置信度：谨慎；资源/帮忙请求不能当投入证据" in response
     assert "资源/帮忙请求：1 条" in response
     assert "资源/帮忙请求不是亲密或投入证据" in response
     assert "不要用钱、礼物或帮忙去换关系推进" in response
