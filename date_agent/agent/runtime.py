@@ -886,6 +886,9 @@ class AgentRuntime:
                 target.id,
                 interaction_events,
             )
+            resource_marker = self._target_list_resource_marker(target.id)
+            if resource_marker is not None:
+                parts.append(f"资源：{resource_marker}")
             if self._target_memory_summary(target.id):
                 parts.append("记忆：有摘要")
             latest_advice = self.repo.get_latest_advice_for_target(target.id)
@@ -6050,6 +6053,14 @@ class AgentRuntime:
             evidence_items=self._recent_evidence(target_id),
             interaction_events=interaction_events,
         )
+
+    def _target_list_resource_marker(self, target_id: str) -> str | None:
+        resource_count = self._investment_signal_summary(
+            self._recent_evidence(target_id)
+        ).resource_count
+        if not resource_count:
+            return None
+        return f"{resource_count} 条，别换推进"
 
     def _compact_evidence_weight_marker(
         self,
