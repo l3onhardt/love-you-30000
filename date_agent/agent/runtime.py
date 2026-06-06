@@ -83,6 +83,44 @@ USER_PROFILE_DISPLAY_GAP_PROMPTS = {
     "constraints": "现实限制：时间、金钱、生活方式、距离或精力限制",
     "boundaries": "边界：不能越过、不能伪装的线",
 }
+USER_PROFILE_DECLINE_MARKERS = (
+    "不想说",
+    "先不说",
+    "暂时不说",
+    "不方便说",
+    "不愿意说",
+    "不透露",
+    "不想透露",
+    "保密",
+    "不回答",
+    "prefer not to say",
+    "rather not say",
+    "do not want to share",
+    "don't want to share",
+    "not comfortable sharing",
+)
+USER_PROFILE_DECLINABLE_FIELD_MARKERS = (
+    (
+        ("income", "money", "salary", "收入", "薪资", "工资", "年薪"),
+        "收入范围先不说",
+    ),
+    (
+        ("education", "school", "degree", "学历", "学校", "毕业院校"),
+        "学历先不说",
+    ),
+    (
+        ("age", "年龄"),
+        "年龄先不说",
+    ),
+    (
+        ("city", "region", "location", "地区", "城市", "所在地"),
+        "地区先不说",
+    ),
+    (
+        ("work", "job", "company", "工作", "职业", "公司"),
+        "工作信息先不说",
+    ),
+)
 
 
 @dataclass(frozen=True)
@@ -1870,8 +1908,22 @@ class AgentRuntime:
             validate_user_profile_output(extracted)
             structured_profile = extracted.model_dump()
             missing_fields = list(extracted.missing_fields)
+            declined_field_notes = self._declined_user_profile_field_notes(
+                intro,
+                missing_fields,
+            )
+            if declined_field_notes:
+                missing_fields = self._filter_declined_user_profile_fields(
+                    intro,
+                    missing_fields,
+                )
+                self._add_user_profile_boundary_notes(
+                    structured_profile,
+                    declined_field_notes,
+                )
         except Exception as exc:
             extraction_error = exc
+            declined_field_notes = []
 
         pending_clarification = self._open_user_profile_clarification()
         pending_snapshot = (
@@ -1937,6 +1989,16 @@ class AgentRuntime:
         )
         if missing_fields:
             lines.extend(["", self._user_profile_clarification_prompt(missing_fields)])
+        if declined_field_notes:
+            lines.extend(
+                [
+                    "",
+                    "已记住你的边界："
+                    + "；".join(declined_field_notes)
+                    + "。",
+                    "这部分不必硬答；后续建议会更保守，也不会替你编收入、学历、生活条件或身份。",
+                ]
+            )
         if self._looks_like_strength_discovery_need(intro):
             lines.extend(["", self._strength_discovery_prompt()])
         return "\n".join(lines)
@@ -7202,6 +7264,75 @@ Rules:
                 explanations.append(explanation)
                 seen.add(explanation)
         return explanations
+
+    def _declined_user_profile_field_notes(
+        self,
+        intro: str,
+        missing_fields: list[str],
+    ) -> list[str]:
+        notes: list[str] = []
+        seen: set[str] = set()
+        for field in missing_fields:
+            for markers, note in USER_PROFILE_DECLINABLE_FIELD_MARKERS:
+                if note in seen:
+                    continue
+                if self._user_profile_field_is_declined(
+                    intro,
+                    field,
+                    field_markers=markers,
+                ):
+                    notes.append(note)
+                    seen.add(note)
+        return notes
+
+    def _filter_declined_user_profile_fields(
+        self,
+        intro: str,
+        missing_fields: list[str],
+    ) -> list[str]:
+        filtered: list[str] = []
+        for field in missing_fields:
+            if any(
+                self._user_profile_field_is_declined(
+                    intro,
+                    field,
+                    field_markers=markers,
+                )
+                for markers, _note in USER_PROFILE_DECLINABLE_FIELD_MARKERS
+            ):
+                continue
+            filtered.append(field)
+        return filtered
+
+    def _user_profile_field_is_declined(
+        self,
+        intro: str,
+        missing_field: str,
+        *,
+        field_markers: tuple[str, ...],
+    ) -> bool:
+        normalized_intro = intro.lower()
+        if not any(marker in normalized_intro for marker in USER_PROFILE_DECLINE_MARKERS):
+            return False
+        normalized_field = missing_field.lower()
+        return any(marker in normalized_field for marker in field_markers) and any(
+            marker in normalized_intro for marker in field_markers
+        )
+
+    def _add_user_profile_boundary_notes(
+        self,
+        structured_profile: dict[str, object],
+        notes: list[str],
+    ) -> None:
+        boundaries = [
+            str(item).strip()
+            for item in self._coerce_list(structured_profile.get("boundaries"))
+            if str(item).strip()
+        ]
+        for note in notes:
+            if note not in boundaries:
+                boundaries.append(note)
+        structured_profile["boundaries"] = boundaries
 
     def _looks_like_strength_discovery_need(self, text: str) -> bool:
         normalized = text.lower()

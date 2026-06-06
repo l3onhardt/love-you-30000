@@ -11094,6 +11094,39 @@ def test_runtime_me_clarification_explains_why_core_user_gaps_matter(conn):
     assert "现实限制：时间、金钱、生活方式和距离会决定推进节奏，先说清楚能避免建议脱离现实" in response
 
 
+def test_runtime_me_respects_declined_sensitive_profile_field(conn):
+    repo = Repository(conn)
+    runtime, llm = _runtime(
+        conn,
+        user_profile_overrides={
+            "basic_facts": {"city": "Shenzhen", "work": "engineer"},
+            "constraints": ["busy weekdays"],
+            "boundaries": [],
+            "missing_fields": ["income range"],
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/me 我在深圳做工程师，收入暂时不想说，平时工作日比较忙。",
+    )
+
+    assert "已记住你的边界" in response
+    assert "收入范围先不说" in response
+    assert "建议会更保守" in response
+    assert "还缺一点关键信息" not in response
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="user_profile_clarification"
+        )
+        is None
+    )
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert "收入范围先不说" in profile.boundaries
+    assert len(llm.user_profile_prompts) == 1
+
+
 def test_runtime_me_guides_strength_discovery_when_user_does_not_know_advantages(conn):
     runtime, _llm = _runtime(
         conn,
