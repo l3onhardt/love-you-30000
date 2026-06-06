@@ -7077,7 +7077,15 @@ class AgentRuntime:
         current_polite_low_info_count = (
             1 if self._has_polite_low_information_signal(normalized) else 0
         )
+        current_light_social_count = (
+            1 if self._has_light_social_action_signal(normalized) else 0
+        )
+        current_reply_timing_count = (
+            1 if self._has_reply_timing_only_signal(normalized) else 0
+        )
         recent_direct_texts = self._direct_investment_signal_texts(recent_evidence)
+        recent_light_social_texts = self._light_social_signal_texts(recent_evidence)
+        recent_reply_timing_texts = self._reply_timing_signal_texts(recent_evidence)
         recent_no_reply_count = sum(
             1 for item in recent_direct_texts if self._has_no_reply_signal(item)
         )
@@ -7091,6 +7099,16 @@ class AgentRuntime:
             for item in recent_direct_texts
             if self._has_polite_low_information_signal(item)
         )
+        recent_light_social_count = sum(
+            1
+            for item in recent_light_social_texts
+            if self._has_light_social_action_signal(item)
+        )
+        recent_reply_timing_count = sum(
+            1
+            for item in recent_reply_timing_texts
+            if self._has_reply_timing_only_signal(item)
+        )
         no_reply_count = current_no_reply_count + recent_no_reply_count
         no_alternative_count = (
             current_no_alternative_count + recent_no_alternative_count
@@ -7098,7 +7116,15 @@ class AgentRuntime:
         polite_low_info_count = (
             current_polite_low_info_count + recent_polite_low_info_count
         )
-        if not no_reply_count and not no_alternative_count and not polite_low_info_count:
+        light_social_count = current_light_social_count + recent_light_social_count
+        reply_timing_count = current_reply_timing_count + recent_reply_timing_count
+        if (
+            not no_reply_count
+            and not no_alternative_count
+            and not polite_low_info_count
+            and not light_social_count
+            and not reply_timing_count
+        ):
             return None
 
         lines: list[str] = []
@@ -7125,6 +7151,18 @@ class AgentRuntime:
         if polite_low_info_count:
             lines.append(f"礼貌/低信息回应：{polite_low_info_count} 条")
             lines.append("这说明她有回应，但还不能当成主动投入或升温。")
+        if light_social_count:
+            lines.append(f"轻社交动作：{light_social_count} 条")
+            lines.append(
+                "点赞、关注、收藏或看主页只能作为触达线索，"
+                "还不能当成她对你本人的投入或升温。"
+            )
+        if reply_timing_count:
+            lines.append(f"回复时机信号：{reply_timing_count} 条")
+            lines.append(
+                "秒回、深夜回复或回复很快只能作为时机线索，"
+                "不能单独当成她对你本人的投入或升温。"
+            )
         lines.append("这些是真实互动信号，权重大于公开资料和主观猜测。")
         lines.append("")
 
@@ -7140,7 +7178,12 @@ class AgentRuntime:
                     "- 如果已经隔了一段时间，只发低压力、可不回的轻量收束，不把它包装成推进。",
                 ]
             )
-        if no_reply_count and (no_alternative_count or polite_low_info_count):
+        if no_reply_count and (
+            no_alternative_count
+            or polite_low_info_count
+            or light_social_count
+            or reply_timing_count
+        ):
             lines.append("")
         if no_alternative_count:
             lines.extend(
@@ -7156,7 +7199,9 @@ class AgentRuntime:
                     "- 发完就收住，不连续追问具体时间；下一轮只根据她是否主动补安排来判断。",
                 ]
             )
-        if no_alternative_count and polite_low_info_count:
+        if no_alternative_count and (
+            polite_low_info_count or light_social_count or reply_timing_count
+        ):
             lines.append("")
         if polite_low_info_count:
             lines.extend(
@@ -7168,6 +7213,34 @@ class AgentRuntime:
                     "下一步",
                     "- 发一句好接、可轻松结束的话，看她是否主动延续、反问或补具体内容。",
                     "- 如果她仍然只给低信息回应，就继续降压，不追加证明和追问。",
+                ]
+            )
+        if polite_low_info_count and (light_social_count or reply_timing_count):
+            lines.append("")
+        if light_social_count:
+            lines.extend(
+                [
+                    "轻社交边界提醒",
+                    "- 点赞/关注/看主页不是兴趣升温证据；它更适合作为低压力触达线索。",
+                    "- 不要把公开或半公开动作直接解释成她对你本人有强好感。",
+                    "",
+                    "下一步",
+                    "- 如果要开场，用她公开内容里的具体点轻轻接一下，不提“你是不是对我有意思”。",
+                    "- 之后只看她是否愿意私聊、延续话题、反问你，或落到具体互动。",
+                ]
+            )
+        if light_social_count and reply_timing_count:
+            lines.append("")
+        if reply_timing_count:
+            lines.extend(
+                [
+                    "回复时机边界提醒",
+                    "- 秒回/深夜回复不是兴趣升温证据；回复速度只能说明当下时机，不代表稳定好感。",
+                    "- 继续看她回复内容里有没有主动延续、反问、具体安排或真实投入。",
+                    "",
+                    "下一步",
+                    "- 正常接话即可，别因为回复快就突然加压、表白或连续推进。",
+                    "- 如果内容仍然薄，策略上按低信息回应处理，保持轻、短、好接。",
                 ]
             )
         return "\n".join(lines)
