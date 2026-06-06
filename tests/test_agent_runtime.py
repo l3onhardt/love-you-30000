@@ -2327,6 +2327,122 @@ def test_runtime_deep_report_marks_single_offline_review_boundary_without_post_d
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_deep_report_marks_post_review_continuity_quality(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, live in Shenzhen, and want a serious relationship.",
+        structured_profile=user_profile_payload(),
+    )
+    plain_target = repo.create_target(alias="plain-continuity", source="telegram")
+    concrete_target = repo.create_target(
+        alias="concrete-continuity",
+        source="telegram",
+    )
+    for target in (plain_target, concrete_target):
+        repo.update_target_profile(
+            target.id,
+            structured_profile=target_profile_payload(
+                summary="They had one warm offline coffee meeting.",
+                relationship_stage=RelationshipStage.WARMING.value,
+                relationship_context={
+                    "how_met": "offline colleague",
+                    "current_status": "one coffee meeting happened",
+                    "last_meeting": "coffee after work",
+                    "solo_interaction": "yes",
+                    "sensitive_context": "shared workplace",
+                },
+                interest_signals=["she laughed during coffee"],
+                boundaries_and_taboo=["avoid workplace pressure"],
+                match_assessment={"fit": "promising but unproven"},
+                risk_summary="Still early; post-date continuity quality matters.",
+                open_questions=["Whether she continues after the meeting"],
+                current_strategy="Wait for post-meeting continuity before escalating.",
+            ),
+        )
+
+    plain_review = repo.add_evidence(
+        target_id=plain_target.id,
+        source_type="date_review",
+        raw_content="We had coffee after work and the conversation felt warm.",
+    )
+    repo.add_interaction_event(
+        target_id=plain_target.id,
+        event_type="date_review",
+        summary="Coffee was warm but still a single meeting.",
+        evidence_ids=[plain_review.id],
+    )
+    repo.add_evidence(
+        target_id=plain_target.id,
+        source_type="chat_text",
+        raw_content="After coffee she replied: haha, thanks.",
+    )
+    concrete_review = repo.add_evidence(
+        target_id=concrete_target.id,
+        source_type="date_review",
+        raw_content="We had coffee after work and she asked about my weekend.",
+    )
+    repo.add_interaction_event(
+        target_id=concrete_target.id,
+        event_type="date_review",
+        summary="Coffee was warm; she asked about the weekend.",
+        evidence_ids=[concrete_review.id],
+    )
+    repo.add_evidence(
+        target_id=concrete_target.id,
+        source_type="chat_text",
+        raw_content="After the coffee she replied: next week also works.",
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+        ]
+    }
+
+    repo.set_active_target(123, plain_target.id)
+    plain_response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她适不适合长期发展？匹配程度怎么样？",
+    )
+    repo.set_active_target(123, concrete_target.id)
+    concrete_response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她适不适合长期发展？匹配程度怎么样？",
+    )
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "深度关系判断：plain-continuity" in plain_response
+    assert "约后延续：复盘后已经有新的直接互动证据" in plain_response
+    assert (
+        "推进边界：有约后回应不等于稳定吸引；除非她主动延展或给出具体安排，先保持低压观察。"
+        in plain_response
+    )
+    assert "行动建议：可以更积极但仍低压" not in plain_response
+    assert "单次见面边界" not in plain_response
+    assert "深度关系判断：concrete-continuity" in concrete_response
+    assert "约后延续：复盘后已经有新的直接互动证据" in concrete_response
+    assert (
+        "行动建议：可以更积极但仍低压，围绕她确认的时间/话题把下一次安排落到具体时间地点。"
+        in concrete_response
+    )
+    assert (
+        "边界：这仍不是稳定吸引或长期匹配结论，不要连环追问或突然加码。"
+        in concrete_response
+    )
+    assert "推进边界：有约后回应不等于稳定吸引" not in concrete_response
+    assert "单次见面边界" not in concrete_response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_deep_report_shows_user_constraints_and_real_advantages(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
