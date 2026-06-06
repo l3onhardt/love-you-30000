@@ -5499,6 +5499,53 @@ def test_runtime_new_initializes_unknown_user_and_sets_active(conn):
     assert _table_count(conn, "targets") == 1
 
 
+def test_runtime_new_existing_target_shows_resource_boundary_on_switch(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    old_target = repo.create_target(alias="old-target", source="telegram")
+    target = repo.create_target(alias="target-a", source="offline")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她说最近项目有点急，问我能不能帮她写方案，还没有回应我的邀约。",
+    )
+    repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="Other target asked for money and must not leak.",
+    )
+    repo.set_active_target(123, old_target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/new target-a")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "对象已存在，已切换到对象：target-a" in response
+    assert "投入信号：资源/帮忙请求：1 条" in response
+    assert "资源边界：资源/帮忙请求不是亲密或投入证据" in response
+    assert "不要用钱、礼物或帮忙去换关系推进" in response
+    assert "Other target asked for money" not in response
+    assert repo.get_active_target(123) == target
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_use_initializes_unknown_user_and_sets_active(conn):
     repo = Repository(conn)
     target = repo.create_target(alias="target-a", source="telegram")

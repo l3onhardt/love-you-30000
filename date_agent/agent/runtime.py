@@ -585,7 +585,14 @@ class AgentRuntime:
             target = self.repo.find_target_by_alias(alias)
             if target is None:
                 raise
-            message = f"对象已存在，已切换到对象：{target.alias}"
+            switch_response = self._handle_target_switch(
+                telegram_user_id=telegram_user_id,
+                alias=target.alias,
+            )
+            switch_lines = switch_response.splitlines()
+            if switch_lines:
+                switch_lines[0] = f"对象已存在，已切换到对象：{target.alias}"
+            return "\n".join(switch_lines)
 
         self.repo.set_active_target(telegram_user_id, target.id)
         if created:
