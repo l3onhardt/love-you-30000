@@ -7619,6 +7619,59 @@ def test_runtime_advice_guard_stops_when_current_input_contains_work_only_bounda
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_advice_allows_after_boundary_when_target_reopens_personal_thread(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她之前说以后只聊工作，不聊私人。",
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="后来她主动问我：周末要不要一起喝咖啡？",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        drafts={
+            "safe": "可以，周末找个你方便的时间。",
+            "natural": "可以啊，周末哪天你比较轻松？",
+            "progressive": "那我们周末见。",
+        },
+    )
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她又主动约我喝咖啡了，我怎么自然继续？",
+    )
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "边界提醒" not in response
+    assert "可以啊，周末哪天你比较轻松？" in response
+    assert after_counts["evidence_items"] == before_counts["evidence_items"] + 1
+    assert after_counts["advice_records"] == before_counts["advice_records"] + 1
+    assert after_counts["insights"] == before_counts["insights"] + 1
+    assert after_counts["memory_transactions"] == before_counts["memory_transactions"] + 1
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_attachment_vision_failure_keeps_attachment_evidence(conn, tmp_path):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

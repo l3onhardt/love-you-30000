@@ -7286,6 +7286,19 @@ class AgentRuntime:
         )
         if latest_rejection_evidence is None:
             return None
+        if (
+            self._has_relationship_communication_boundary_signal(
+                self._evidence_signal_text(latest_rejection_evidence).lower()
+            )
+            and not self._has_explicit_rejection_signal(
+                self._evidence_signal_text(latest_rejection_evidence).lower()
+            )
+            and self._has_post_boundary_personal_reopen_signal(
+                evidence_items,
+                boundary_evidence=latest_rejection_evidence,
+            )
+        ):
+            return None
 
         lines: list[str] = []
         grounding_lines = self._advice_grounding_lines(
@@ -7768,6 +7781,44 @@ class AgentRuntime:
         return self._has_explicit_rejection_signal(
             text
         ) or self._has_relationship_communication_boundary_signal(text)
+
+    def _has_post_boundary_personal_reopen_signal(
+        self,
+        evidence_items: list[EvidenceItem],
+        *,
+        boundary_evidence: EvidenceItem,
+    ) -> bool:
+        return any(
+            evidence.id > boundary_evidence.id
+            and self._is_direct_interaction_evidence(evidence)
+            and not self._is_user_side_context_evidence(evidence)
+            and not self._is_public_profile_evidence(evidence)
+            and self._has_personal_reopen_signal(self._evidence_signal_text(evidence))
+            for evidence in evidence_items
+        )
+
+    def _has_personal_reopen_signal(self, text: str) -> bool:
+        if self._has_explicit_rejection_or_boundary_signal(text):
+            return False
+        personal_markers = (
+            "喝咖啡",
+            "吃饭",
+            "看电影",
+            "散步",
+            "周末",
+            "下班",
+            "一起出去",
+            "coffee",
+            "dinner",
+            "movie",
+            "walk",
+            "weekend",
+            "after work",
+            "hang out",
+        )
+        return self._has_initiative_signal(text) and any(
+            marker in text for marker in personal_markers
+        )
 
     def _is_interest_escalation_advice_request(self, text: str) -> bool:
         normalized = text.lower()
