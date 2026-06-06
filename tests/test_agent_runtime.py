@@ -327,6 +327,56 @@ def test_runtime_generates_advice_for_active_target(conn):
     assert "target-a" in llm.prompts[0]
 
 
+def test_runtime_active_target_does_not_open_new_target_for_third_person_discovery_text(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    text = "她今天说刷到一个女生的视频，我们聊到了咖啡。"
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "给她一个代号" not in response
+    assert "推荐发法" in response
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="target_creation_clarification"
+        )
+        is None
+    )
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 1
+    assert evidence[0].source_type == "chat_text"
+    assert evidence[0].raw_content == text
+    assert len(repo.list_targets()) == 1
+    assert _table_count(conn, "advice_records") == 1
+    assert len(llm.prompts) == 1
+    assert text in llm.prompts[0]
+
+
+def test_runtime_active_target_allows_explicit_natural_new_target_request(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    text = "我在抖音看到一个女生，她主页有咖啡和周末集市，我想认识一下。"
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "给她一个代号" in response
+    pending = repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    )
+    assert pending is not None
+    assert pending.payload["original_text"] == text
+    assert repo.get_active_target(123) == target
+    assert len(repo.list_evidence_for_target(target.id)) == 0
+    assert _table_count(conn, "advice_records") == 0
+    assert llm.prompts == []
+
+
 def test_runtime_advice_response_shows_memory_write_receipt(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

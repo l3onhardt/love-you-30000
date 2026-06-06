@@ -9,7 +9,7 @@ from date_agent.agent.attachment_vision_output import (
 )
 from date_agent.agent.context import ContextBuilder
 from date_agent.agent.feedback_output import FeedbackOutput, validate_feedback_output
-from date_agent.agent.intent import IntentRouter
+from date_agent.agent.intent import Intent, IntentRouter
 from date_agent.agent.memory_writer import MemoryWriter
 from date_agent.agent.output import AgentOutput
 from date_agent.agent.target_profile_output import validate_target_profile_output
@@ -434,6 +434,7 @@ class AgentRuntime:
         self.repo.upsert_telegram_user(telegram_user_id, allowed=True)
         intent = self.router.route(text)
 
+        active_target = self.repo.get_active_target(telegram_user_id)
         pending_target_creation = self._pending_target_creation_clarification()
         pending_target_profile_for_create_request = (
             self._active_target_pending_profile_clarification(telegram_user_id)
@@ -448,7 +449,12 @@ class AgentRuntime:
                 pending_action=pending_target_profile_for_create_request,
             )
         if intent.name == "target_create_request":
-            return self._handle_target_creation_request(text)
+            if (
+                active_target is None
+                or self._target_creation_request_is_explicit_for_active_target(text)
+            ):
+                return self._handle_target_creation_request(text)
+            intent = Intent("evidence_ingest")
         if pending_target_creation is not None and intent.name in {
             "evidence_ingest",
             "target_create",
@@ -670,6 +676,28 @@ class AgentRuntime:
             self._target_creation_clarification_prompt(),
             include_onboarding_hint=True,
         )
+
+    def _target_creation_request_is_explicit_for_active_target(
+        self,
+        text: str,
+    ) -> bool:
+        markers = [
+            "帮我建档",
+            "给她建档",
+            "建个档",
+            "新对象",
+            "添加对象",
+            "新增对象",
+            "认识一下",
+            "想认识",
+            "想加她",
+            "想找她",
+            "new target",
+            "create target",
+            "add target",
+        ]
+        normalized = text.lower()
+        return any(marker in normalized for marker in markers)
 
     def _save_pending_target_creation_attachment(
         self,
