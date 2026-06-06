@@ -9426,6 +9426,67 @@ def test_runtime_status_warns_when_public_profile_evidence_lacks_direct_interact
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_status_keeps_public_only_interest_trend_provisional(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She has public profile clues but no direct chat yet.",
+            relationship_context={
+                "how_met": "saw her public Douyin profile",
+                "conversation_status": "no direct chat yet",
+            },
+            preferences={"topics": ["coffee", "travel"]},
+            interest_signals=[
+                "public profile mentions coffee",
+                "warm replies to other people's comments",
+            ],
+            hesitation_signals=[],
+            match_assessment={"desired_next_step": "open lightly"},
+            risk_summary="Public clues are not proof of interest in the user.",
+            current_strategy="Use one grounded low-pressure opener.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    social_profile = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (social_profile): coffee.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=social_profile.id,
+        target_id=target.id,
+        raw_content=social_profile.raw_content or "",
+        extracted_facts={"source_kind": "social_profile"},
+        agent_observations=[],
+    )
+    comment_thread = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (comment_thread): relaxed chat.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=comment_thread.id,
+        target_id=target.id,
+        raw_content=comment_thread.raw_content or "",
+        extracted_facts={"source_kind": "comment_thread"},
+        agent_observations=[],
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "公开资料线索较多，但直接互动证据还少" in response
+    assert "兴趣趋势：公开资料不能判断升温（2 vs 0）" in response
+    assert "投入建议：先观察：公开资料只能用于开场和避雷，先等她对你本人的回应。" in response
+    assert "匹配雷达：公开资料不足以判断适配度，先补她对你本人的真实回应。" in response
+    assert "兴趣趋势：兴趣信号多于犹豫信号" not in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_status_shows_evidence_shift_when_direct_interaction_exists(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -267,7 +267,10 @@ python -m date_agent --config config.yaml
   boundary reminder when compressed memory is shown, the single next fact most
   worth adding plus broader next context facts when the target profile is still
   thin, and `/me` grounding reminders when the user profile is missing or very
-  thin.
+  thin. If the only apparent interest comes from public-profile, video, or
+  comment clues without direct interaction from her, `/status` keeps investment
+  guidance, interest trend, and compatibility radar provisional instead of
+  treating stored profile fields as relationship progress.
 - `/brief` gives a Telegram-friendly read-only state snapshot for the active
   target: current stage, suggested stage, compact investment signals, next move,
   compact judgment-confidence marker, compact target-profile maturity with the

@@ -1302,15 +1302,30 @@ class AgentRuntime:
             "建议状态："
             + self._status_stage_suggestion(active_target, evidence_items),
             "投入建议："
-            + self._status_investment_guidance(active_target, profile),
-            "兴趣趋势：" + self._status_interest_trend(profile),
+            + self._status_investment_guidance(
+                active_target,
+                profile,
+                evidence_items=evidence_items,
+                interaction_events=interaction_events,
+            ),
+            "兴趣趋势："
+            + self._status_interest_trend(
+                profile,
+                evidence_items=evidence_items,
+                interaction_events=interaction_events,
+            ),
             "匹配评估："
             + (
                 self._format_collection(profile.match_assessment)
                 if profile.match_assessment
                 else "证据还不够"
             ),
-            "匹配雷达：" + self._status_compatibility_radar(profile),
+            "匹配雷达："
+            + self._status_compatibility_radar(
+                profile,
+                evidence_items=evidence_items,
+                interaction_events=interaction_events,
+            ),
             f"风险摘要：{profile.risk_summary or '证据还不够'}",
         ]
         status_lines.extend(self._status_target_boundary_lines(profile))
@@ -5318,7 +5333,12 @@ class AgentRuntime:
         return "\n".join(lines)
 
     def _status_investment_guidance(
-        self, target: Target, profile: TargetProfile
+        self,
+        target: Target,
+        profile: TargetProfile,
+        *,
+        evidence_items: list[EvidenceItem] | None = None,
+        interaction_events: list[InteractionEvent] | None = None,
     ) -> str:
         interest_count = len(profile.interest_signals)
         hesitation_count = len(profile.hesitation_signals)
@@ -5327,6 +5347,12 @@ class AgentRuntime:
             return "低投入：停止推进，等她出现更清楚的双向能量。"
         if stage in {RelationshipStage.CONFLICT, RelationshipStage.REPAIRING}:
             return "先修复：降低压力，承认影响，不把冲突当作升级关系的机会。"
+        if self._has_public_only_profile_interest_context(
+            profile,
+            evidence_items=evidence_items or [],
+            interaction_events=interaction_events or [],
+        ):
+            return "先观察：公开资料只能用于开场和避雷，先等她对你本人的回应。"
         if interest_count < hesitation_count:
             return "低投入：先收集更清楚的信号，再投入更多情绪、时间或金钱。"
         if stage in {
@@ -5340,9 +5366,21 @@ class AgentRuntime:
             return "关系维护：优先稳定、修复和共同预期，不追求新鲜感。"
         return "先观察：证据还薄，动作小一点，看她是否也投入回来。"
 
-    def _status_interest_trend(self, profile: TargetProfile) -> str:
+    def _status_interest_trend(
+        self,
+        profile: TargetProfile,
+        *,
+        evidence_items: list[EvidenceItem] | None = None,
+        interaction_events: list[InteractionEvent] | None = None,
+    ) -> str:
         interest_count = len(profile.interest_signals)
         hesitation_count = len(profile.hesitation_signals)
+        if self._has_public_only_profile_interest_context(
+            profile,
+            evidence_items=evidence_items or [],
+            interaction_events=interaction_events or [],
+        ):
+            return f"公开资料不能判断升温（{interest_count} vs {hesitation_count}）"
         if interest_count > hesitation_count:
             return f"兴趣信号多于犹豫信号（{interest_count} vs {hesitation_count}）"
         if hesitation_count > interest_count:
@@ -5351,9 +5389,21 @@ class AgentRuntime:
             return "证据还不够（0 vs 0）"
         return f"信号混合或持平（{interest_count} vs {hesitation_count}）"
 
-    def _status_compatibility_radar(self, profile: TargetProfile) -> str:
+    def _status_compatibility_radar(
+        self,
+        profile: TargetProfile,
+        *,
+        evidence_items: list[EvidenceItem] | None = None,
+        interaction_events: list[InteractionEvent] | None = None,
+    ) -> str:
         interest_count = len(profile.interest_signals)
         hesitation_count = len(profile.hesitation_signals)
+        if self._has_public_only_profile_interest_context(
+            profile,
+            evidence_items=evidence_items or [],
+            interaction_events=interaction_events or [],
+        ):
+            return "公开资料不足以判断适配度，先补她对你本人的真实回应。"
         if not profile.match_assessment and interest_count == 0 and hesitation_count == 0:
             return "未知：证据还不够，暂时不能判断适配度。"
         if hesitation_count > interest_count:
@@ -5366,6 +5416,26 @@ class AgentRuntime:
         if profile.match_assessment:
             return "混合：有一些适配证据，但信号仍然持平，先不要过度解读。"
         return "薄但有动静：有信号可以观察，但还不足以支撑更大投入。"
+
+    def _has_public_only_profile_interest_context(
+        self,
+        profile: TargetProfile,
+        *,
+        evidence_items: list[EvidenceItem],
+        interaction_events: list[InteractionEvent],
+    ) -> bool:
+        if not profile.interest_signals:
+            return False
+        has_public_evidence = any(
+            self._is_public_profile_evidence(evidence)
+            for evidence in evidence_items
+        )
+        if not has_public_evidence:
+            return False
+        return not self._has_direct_deep_report_evidence(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        )
 
     def _investment_guidance(
         self, target: Target, profile: TargetProfile
