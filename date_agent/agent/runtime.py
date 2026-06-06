@@ -845,6 +845,7 @@ class AgentRuntime:
         memory_summary_lines = self._status_memory_summary_lines(target.id)
         if memory_summary_lines:
             lines.append("长期记忆摘要")
+            lines.append(self._derived_context_boundary_line())
             lines.extend(memory_summary_lines)
         advice_records = self.repo.list_recent_advice_for_target(target.id)
         lines.extend(
