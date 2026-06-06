@@ -1822,6 +1822,10 @@ class AgentRuntime:
         if evidence_weight_lines:
             lines.extend(["", "证据权重提醒"])
             self._append_list(lines, evidence_weight_lines)
+        investment_signal_lines = self._investment_signal_lines(evidence_items)
+        if investment_signal_lines:
+            lines.extend(["", "投入信号层"])
+            self._append_list(lines, investment_signal_lines)
         lines.extend(["", "近期事件"])
         self._append_list(
             lines,
