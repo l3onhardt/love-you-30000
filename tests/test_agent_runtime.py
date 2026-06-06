@@ -12375,6 +12375,7 @@ def test_runtime_help_lists_available_commands(conn):
         assert command in response
     assert "上下文审计" in response
     assert "资源/帮忙边界" in response
+    assert "时间线、投入信号" in response
     assert "不写新记忆" in response
     assert "反馈闭环" in response
     assert "帮我建档" in response
