@@ -21,6 +21,7 @@ from date_agent.domain.models import (
     EvidenceItem,
     Insight,
     InteractionEvent,
+    MemorySummary,
     PendingAction,
     Target,
     TargetProfile,
@@ -962,14 +963,18 @@ class AgentRuntime:
         return lines
 
     def _status_memory_summary_lines(self, target_id: str) -> list[str]:
-        summary = self._target_memory_summary(target_id)
-        if not summary:
+        summary = self._target_memory_summary_record(target_id)
+        if summary is None or not summary.content:
             return []
-        return [
+        lines = [
             self._format_status_memory_summary_line(line)
-            for line in summary.splitlines()
+            for line in summary.content.splitlines()
             if line.strip()
         ][:5]
+        lines.append(
+            f"记忆来源：覆盖事件 {len(summary.covered_event_ids)} 条"
+        )
+        return lines
 
     def _advice_memory_summary_line(self, target_id: str) -> str | None:
         summary = self._target_memory_summary(target_id)
@@ -4235,14 +4240,20 @@ class AgentRuntime:
         return text
 
     def _target_memory_summary(self, target_id: str) -> str | None:
-        summary = self.repo.get_latest_memory_summary(
+        summary = self._target_memory_summary_record(target_id)
+        if summary is None:
+            return None
+        return summary.content
+
+    def _target_memory_summary_record(
+        self,
+        target_id: str,
+    ) -> MemorySummary | None:
+        return self.repo.get_latest_memory_summary(
             summary_type=TARGET_MEMORY_SUMMARY_TYPE,
             subject_type="target",
             subject_id=target_id,
         )
-        if summary is None:
-            return None
-        return summary.content
 
     def _prompt_context_audit_summary(
         self,

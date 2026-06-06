@@ -8553,6 +8553,7 @@ def test_runtime_context_panel_shows_active_memory_layers_without_writing(conn):
     assert "证据层：直聊" in response
     assert "学习闭环：最近建议还没有回传结果。" in response
     assert "长期记忆摘要" in response
+    assert "记忆来源：覆盖事件 1 条" in response
     assert "档案摘要：She likes warm playful banter." in response
     assert "Other target context must not leak." not in response
     assert before_counts == after_counts
