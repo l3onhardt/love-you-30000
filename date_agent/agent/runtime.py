@@ -7167,6 +7167,7 @@ Rules:
 - Active target alias: {target.alias}
 - Task: {task}
 - Use only <timeline> and <current_evidence ref="current_input">.
+- Use <memory_summary> as compact prior context, not as a new evidence ref.
 - Use <evidence_type_summary> as context for evidence weight.
 - Pending clarification details are focus notes, not evidence.
 - Do not infer private facts, diagnosis, wealth, or intentions beyond evidence.
@@ -7317,6 +7318,7 @@ Analyze the user's feedback after the last dating advice.
 Rules:
 - Active target alias: {target.alias}
 - Use <relationship_state> as context for pacing and uncertainty.
+- Use <memory_summary> as compact prior context, not as a new evidence ref.
 - Use <evidence_type_summary> as context for evidence weight.
 - Use only current_feedback and last_advice as evidence_refs.
 - Treat the feedback as outcome tracking and voice learning, not as proof of deep intent.

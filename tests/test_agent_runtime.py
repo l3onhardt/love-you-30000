@@ -2498,6 +2498,10 @@ def test_runtime_target_profile_prompt_includes_active_target_memory_summary_onl
 
     prompt = llm.target_profile_prompts[0]
     assert "Memory Summary Layer" in prompt
+    assert (
+        "Use <memory_summary> as compact prior context, not as a new evidence ref."
+        in prompt
+    )
     assert "<memory_summary>" in prompt
     assert "She warms up after low-pressure humor." in prompt
     assert "target-a memory stayed playful." in prompt
@@ -3422,6 +3426,10 @@ def test_runtime_feedback_prompt_includes_active_target_memory_summary_only(conn
 
     prompt = llm.feedback_prompts[0]
     assert "Memory Summary Layer" in prompt
+    assert (
+        "Use <memory_summary> as compact prior context, not as a new evidence ref."
+        in prompt
+    )
     assert "<memory_summary>" in prompt
     assert "She warms up after low-pressure humor." in prompt
     assert "target-a feedback stayed playful." in prompt
