@@ -2168,7 +2168,9 @@ class AgentRuntime:
     ) -> str | None:
         if prefix_action_type == USER_PROFILE_CLARIFICATION_ACTION:
             if self._open_user_profile_clarification() is None:
-                return None
+                return self._missing_context_pending_reply_prefix_message(
+                    prefix_action_type
+                )
             return self._handle_user_profile_update(text)
 
         if prefix_action_type == TARGET_PROFILE_CLARIFICATION_ACTION:
@@ -2176,7 +2178,9 @@ class AgentRuntime:
                 telegram_user_id
             )
             if pending is None:
-                return None
+                return self._missing_context_pending_reply_prefix_message(
+                    prefix_action_type
+                )
             return self._handle_target_profile_clarification_followup(
                 telegram_user_id=telegram_user_id,
                 text=text,
@@ -2186,7 +2190,9 @@ class AgentRuntime:
         if prefix_action_type == DATE_PREPARE_CLARIFICATION_ACTION:
             pending = self._active_target_pending_date_prepare(telegram_user_id)
             if pending is None:
-                return None
+                return self._missing_context_pending_reply_prefix_message(
+                    prefix_action_type
+                )
             return self._handle_date_prepare_followup(
                 telegram_user_id=telegram_user_id,
                 text=text,
@@ -2196,7 +2202,9 @@ class AgentRuntime:
         if prefix_action_type == DATE_REVIEW_CLARIFICATION_ACTION:
             pending = self._active_target_pending_date_review(telegram_user_id)
             if pending is None:
-                return None
+                return self._missing_context_pending_reply_prefix_message(
+                    prefix_action_type
+                )
             return self._handle_date_review_followup(
                 telegram_user_id=telegram_user_id,
                 text=text,
@@ -2208,7 +2216,9 @@ class AgentRuntime:
                 telegram_user_id
             )
             if pending is None:
-                return None
+                return self._missing_context_pending_reply_prefix_message(
+                    prefix_action_type
+                )
             return self._handle_video_caption_followup(
                 telegram_user_id=telegram_user_id,
                 text=text,
@@ -2216,6 +2226,37 @@ class AgentRuntime:
             )
 
         return None
+
+    def _missing_context_pending_reply_prefix_message(
+        self,
+        action_type: str,
+    ) -> str:
+        if action_type == USER_PROFILE_CLARIFICATION_ACTION:
+            return (
+                "当前没有待补充的用户画像。\n"
+                "可以先用 /me <你的自然自我介绍> 更新画像。"
+            )
+        if action_type == TARGET_PROFILE_CLARIFICATION_ACTION:
+            return (
+                "当前没有待补充的对象档案。\n"
+                "可以先用 /profile 查看对象档案，或直接发她的新事实。"
+            )
+        if action_type == DATE_PREPARE_CLARIFICATION_ACTION:
+            return (
+                "当前没有待补充的约会准备。\n"
+                "可以先发：帮我准备明天约会。"
+            )
+        if action_type == DATE_REVIEW_CLARIFICATION_ACTION:
+            return (
+                "当前没有待补充的约会复盘。\n"
+                "可以先发：帮我复盘今天见面。"
+            )
+        if action_type == VIDEO_CAPTION_FOLLOWUP_ACTION:
+            return (
+                "当前没有待补充的视频说明。\n"
+                "可以先发视频或截图，再补充可见文字、评论和关键场景。"
+            )
+        return "当前没有对应的待补充项。可以用 /context 查看正在等待什么。"
 
     def _strip_leading_bullet(self, value: str) -> str:
         return value.lstrip("- ").strip()

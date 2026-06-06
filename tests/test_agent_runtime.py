@@ -15972,6 +15972,40 @@ def test_runtime_context_prefix_routes_target_profile_followup(conn):
     )
 
 
+def test_runtime_context_prefix_without_pending_action_does_not_write(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "insights",
+            "pending_actions",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="补约会：周六下午咖啡，她喜欢安静，我想准备一下。",
+    )
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "当前没有待补充的约会准备" in response
+    assert "可以先发：帮我准备明天约会" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_keeps_profile_clarification_open_when_followup_extraction_fails(conn):
     repo = Repository(conn)
     first_runtime, _llm = _runtime(
