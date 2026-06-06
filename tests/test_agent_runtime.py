@@ -582,6 +582,20 @@ def test_runtime_advice_prompt_includes_active_context_audit_only(conn):
         source_type="chat_text",
         raw_content="B audit history must not leak.",
     )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_a.id,
+        content="Profile: She likes short warm banter.",
+        covered_event_ids=[1, 2],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_b.id,
+        content="Other target memory must not leak.",
+        covered_event_ids=[3, 4, 5],
+    )
     repo.set_active_target(123, target_a.id)
     runtime, llm = _runtime(conn)
 
@@ -598,6 +612,8 @@ def test_runtime_advice_prompt_includes_active_context_audit_only(conn):
     assert "target_scope: active target only" in prompt
     assert "evidence_layer:" in prompt
     assert "evidence_weight:" in prompt
+    assert "memory_summary: present" in prompt
+    assert "memory_coverage_events: 2" in prompt
     assert "pending_feedback: none" in prompt
     assert "user_voice_sample: present" in prompt
     assert "target-b" not in prompt

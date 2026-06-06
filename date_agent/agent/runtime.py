@@ -4288,6 +4288,12 @@ class AgentRuntime:
             if self._latest_pending_feedback_advice(target.id) is not None
             else "none"
         )
+        memory_summary_record = self._target_memory_summary_record(target.id)
+        memory_coverage_events = (
+            len(memory_summary_record.covered_event_ids)
+            if memory_summary_record is not None
+            else 0
+        )
         return "\n".join(
             [
                 f"active_target_alias: {target.alias}",
@@ -4308,6 +4314,7 @@ class AgentRuntime:
                     if memory_summary and memory_summary.strip()
                     else "absent"
                 ),
+                f"memory_coverage_events: {memory_coverage_events}",
                 "relationship_state: "
                 + (
                     "present"
