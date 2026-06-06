@@ -1245,6 +1245,10 @@ class AgentRuntime:
         )
         advice_records = self.repo.list_recent_advice_for_target(active_target.id)
         insights = self.repo.list_recent_insights_for_target(active_target.id)
+        target_profile_depth = self._target_profile_depth_level(
+            active_target,
+            profile,
+        )
         lines.extend(
             [
                 f"当前对象：{active_target.alias}",
@@ -1255,6 +1259,11 @@ class AgentRuntime:
                 ),
                 "对象档案来源："
                 f"最近证据 {len(evidence_items)} 条；判断 {len(insights)} 条",
+                f"对象档案深度：{target_profile_depth}",
+                "深度约束："
+                + self._display_target_profile_depth_guardrail(
+                    target_profile_depth
+                ),
             ]
         )
         lines.extend(
@@ -4390,6 +4399,13 @@ class AgentRuntime:
                 "before deep claims"
             )
         return "strategy use allowed; keep long-term claims updated with new evidence"
+
+    def _display_target_profile_depth_guardrail(self, depth: str) -> str:
+        if depth == "thin":
+            return "避免长期匹配、隐藏雷区或深度画像判断"
+        if depth == "partial":
+            return "谨慎使用已有画像；深度判断前先补缺失背景"
+        return "可用于策略；长期判断仍要随新证据更新"
 
     def _refresh_target_memory_summary(
         self,
