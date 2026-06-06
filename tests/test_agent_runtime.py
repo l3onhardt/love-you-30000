@@ -8493,6 +8493,36 @@ def test_runtime_brief_status_shows_target_profile_source_coverage(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_brief_status_shows_target_profile_depth_guardrail(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "对象档案深度：thin" in response
+    assert "深度约束：避免长期匹配、隐藏雷区或深度画像判断" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_brief_status_shows_thin_target_profile_maturity(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
