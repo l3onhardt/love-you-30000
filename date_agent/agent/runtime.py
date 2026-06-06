@@ -2072,6 +2072,9 @@ class AgentRuntime:
         pending_feedback_advice = self._latest_pending_feedback_advice(
             active_target.id
         )
+        feedback_loop_status = self._prompt_feedback_loop_status(
+            self.repo.get_latest_advice_for_target(active_target.id)
+        )
         interaction_events = self.repo.list_recent_interaction_events_for_target(
             active_target.id
         )
@@ -2176,6 +2179,7 @@ class AgentRuntime:
                 pending_feedback_advice=pending_feedback_advice,
                 use_current_pending_feedback=False,
                 trigger_evidence=evidence,
+                feedback_loop_status=feedback_loop_status,
             ),
             memory_receipt_lines=self._advice_memory_receipt_lines(
                 target=active_target,
@@ -2343,6 +2347,9 @@ class AgentRuntime:
         relationship_state_summary = self._relationship_state_summary(target.id)
         evidence_type_summary = self._evidence_type_summary(target.id)
         pending_feedback_advice = self._latest_pending_feedback_advice(target.id)
+        feedback_loop_status = self._prompt_feedback_loop_status(
+            self.repo.get_latest_advice_for_target(target.id)
+        )
         interaction_events = self.repo.list_recent_interaction_events_for_target(
             target.id
         )
@@ -2463,6 +2470,7 @@ class AgentRuntime:
                     pending_feedback_advice=pending_feedback_advice,
                     use_current_pending_feedback=False,
                     trigger_evidence=evidence,
+                    feedback_loop_status=feedback_loop_status,
                 ),
                 memory_receipt_lines=self._advice_memory_receipt_lines(
                     target=target,
@@ -3739,6 +3747,9 @@ class AgentRuntime:
         pending_feedback_advice = self._latest_pending_feedback_advice(
             active_target.id
         )
+        feedback_loop_status = self._prompt_feedback_loop_status(
+            self.repo.get_latest_advice_for_target(active_target.id)
+        )
         interaction_events = self.repo.list_recent_interaction_events_for_target(
             active_target.id
         )
@@ -4015,6 +4026,11 @@ class AgentRuntime:
             if advice_error is not None:
                 response_parts.append("建议生成这一轮跳过了。")
             return "\n\n".join(response_parts)
+        advice_feedback_loop_status = (
+            "closed"
+            if feedback_output is not None and feedback_advice is not None
+            else feedback_loop_status
+        )
         response_parts.append(
             self._format_response(
                 advice_output,
@@ -4025,6 +4041,7 @@ class AgentRuntime:
                     ),
                     use_current_pending_feedback=False,
                     trigger_evidence=self.repo.get_evidence(evidence.id),
+                    feedback_loop_status=advice_feedback_loop_status,
                 ),
                 memory_receipt_lines=memory_receipt_lines,
             )
@@ -4448,6 +4465,13 @@ class AgentRuntime:
         if latest_advice.outcome_evidence_id is not None:
             return "closed"
         return "open"
+
+    def _display_feedback_loop_status(self, status: str) -> str:
+        return {
+            "none": "无",
+            "open": "待反馈",
+            "closed": "已反馈",
+        }.get(status, status)
 
     def _prompt_target_profile_depth_guardrail(self, depth: str) -> str:
         if depth == "thin":
@@ -7198,6 +7222,7 @@ Rules:
         pending_feedback_advice: AdviceRecord | None = None,
         use_current_pending_feedback: bool = True,
         trigger_evidence: EvidenceItem | None = None,
+        feedback_loop_status: str | None = None,
     ) -> list[str]:
         lines: list[str] = []
         user_profile = self.repo.get_user_profile()
@@ -7273,6 +7298,10 @@ Rules:
         feedback_advice = pending_feedback_advice
         if feedback_advice is None and use_current_pending_feedback:
             feedback_advice = self._latest_pending_feedback_advice(target.id)
+        if feedback_loop_status is None:
+            feedback_loop_status = self._prompt_feedback_loop_status(
+                self.repo.get_latest_advice_for_target(target.id)
+            )
         interaction_events = self.repo.list_recent_interaction_events_for_target(
             target.id
         )
@@ -7280,6 +7309,7 @@ Rules:
             self._advice_context_audit_grounding_line(
                 target=target,
                 pending_feedback_advice=feedback_advice,
+                feedback_loop_status=feedback_loop_status,
                 memory_summary_line=memory_summary_line,
                 interaction_events=interaction_events,
             )
@@ -7332,6 +7362,7 @@ Rules:
         *,
         target: Target,
         pending_feedback_advice: AdviceRecord | None,
+        feedback_loop_status: str,
         memory_summary_line: str | None,
         interaction_events: list[InteractionEvent],
     ) -> str:
@@ -7348,6 +7379,7 @@ Rules:
         return (
             f"上下文审计：当前对象 {target.alias}；"
             f"待反馈={pending_feedback_status}；"
+            f"闭环={self._display_feedback_loop_status(feedback_loop_status)}；"
             f"自控={self_control_status}；"
             f"长期记忆={memory_status}"
         )

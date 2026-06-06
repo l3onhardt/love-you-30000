@@ -1229,7 +1229,63 @@ def test_runtime_advice_response_shows_context_audit_grounding_only(conn):
 
     assert "本轮立足点" in response
     assert (
-        "上下文审计：当前对象 target-a；待反馈=有；自控=有；长期记忆=有"
+        "上下文审计：当前对象 target-a；待反馈=有；闭环=待反馈；自控=有；长期记忆=有"
+        in response
+    )
+    assert "target-b" not in response
+    assert "Other target" not in response
+    assert len(llm.prompts) == 1
+
+
+def test_runtime_advice_response_shows_closed_feedback_loop_grounding(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    trigger_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She asked whether we can try coffee this weekend.",
+    )
+    outcome_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="user_feedback",
+        raw_content="She accepted the coffee plan.",
+    )
+    trigger_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="Other target pending trigger must not leak.",
+    )
+    advice_a = _insert_advice(
+        conn,
+        target_id=target_a.id,
+        trigger_evidence_id=trigger_a.id,
+        strategy="Offer one specific coffee window.",
+        draft_natural="Saturday afternoon coffee works for me.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target_b.id,
+        trigger_evidence_id=trigger_b.id,
+        strategy="Other pending strategy must not leak.",
+        draft_natural="Other pending draft must not leak.",
+    )
+    conn.execute(
+        "UPDATE advice_records SET outcome_evidence_id = ? WHERE id = ?",
+        (outcome_a.id, advice_a),
+    )
+    conn.commit()
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="Need a fresh suggestion for the weekend chat.",
+    )
+
+    assert (
+        "上下文审计：当前对象 target-a；待反馈=无；闭环=已反馈；自控=无；长期记忆=有"
         in response
     )
     assert "target-b" not in response
