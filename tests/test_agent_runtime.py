@@ -6806,6 +6806,8 @@ def test_runtime_target_profile_clarification_reasks_with_offline_context_hint(c
     assert "见过几次" in response
     assert "同事/共同圈子边界" in response
     assert "线下互动里的主动程度" in response
+    assert "职场/共同圈子里的礼貌互动不等于好感" in response
+    assert "先看她是否主动延续、主动创造私下接触或给出明确安排" in response
     assert "你希望下一步" in response
     action = repo.get_latest_open_pending_action(
         action_type="target_profile_clarification",

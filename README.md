@@ -68,8 +68,10 @@ python -m date_agent --config config.yaml
   with concrete follow-up questions, a `还缺的对象信息` section, and a
   `下一条最该补` suggestion. Offline/coworker/shared-circle profiles get an extra
   reality-context hint asking for how many times you have met, the setting,
-  shared-circle boundaries, and her offline initiative level. Online
-  public-profile contexts get a separate hint asking whether you have direct chat
+  shared-circle boundaries, and her offline initiative level, plus a reminder
+  that workplace or shared-circle politeness is not attraction evidence unless
+  she actively extends, creates private contact, or gives a clear arrangement.
+  Online public-profile contexts get a separate hint asking whether you have direct chat
   yet, where profile/comment clues came from, whether comment replies are
   actually from her, and a reminder not to treat public material as intimacy.
 - Later clarification follow-ups are merged with the existing target profile,
