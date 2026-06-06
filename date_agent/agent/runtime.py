@@ -43,6 +43,13 @@ USER_PROFILE_CLARIFICATION_ACTION = "user_profile_clarification"
 TARGET_PROFILE_CLARIFICATION_ACTION = "target_profile_clarification"
 TARGET_CREATION_CLARIFICATION_ACTION = "target_creation_clarification"
 VIDEO_CAPTION_FOLLOWUP_ACTION = "video_caption_followup"
+CONTEXT_PENDING_REPLY_PREFIXES = {
+    USER_PROFILE_CLARIFICATION_ACTION: "补用户",
+    TARGET_PROFILE_CLARIFICATION_ACTION: "补对象",
+    DATE_PREPARE_CLARIFICATION_ACTION: "补约会",
+    DATE_REVIEW_CLARIFICATION_ACTION: "补复盘",
+    VIDEO_CAPTION_FOLLOWUP_ACTION: "补视频",
+}
 UNDO_TRANSACTION_TYPE_LABELS = {
     "attachment_ingest": "附件证据记忆",
     "evidence_ingest": "文字证据与建议记忆",
@@ -435,6 +442,15 @@ class AgentRuntime:
         intent = self.router.route(text)
 
         active_target = self.repo.get_active_target(telegram_user_id)
+        pending_prefix = self._context_pending_reply_prefix(text)
+        if pending_prefix is not None:
+            prefixed_response = self._handle_context_pending_reply_prefix(
+                telegram_user_id=telegram_user_id,
+                prefix_action_type=pending_prefix[0],
+                text=pending_prefix[1],
+            )
+            if prefixed_response is not None:
+                return prefixed_response
         pending_target_creation = self._pending_target_creation_clarification()
         pending_target_profile_for_create_request = (
             self._active_target_pending_profile_clarification(telegram_user_id)
@@ -2093,6 +2109,11 @@ class AgentRuntime:
         example = self._context_pending_action_example(pending_action.action_type)
         if example is not None:
             fields.append(f"示例：{example}")
+        reply_prefix = self._context_pending_action_reply_prefix(
+            pending_action.action_type
+        )
+        if reply_prefix is not None:
+            fields.append(f"回复前缀：{reply_prefix}")
         if action_hint is not None:
             fields.append(f"下一步：{action_hint}")
         fields.append("边界：只读查看，不会写入新记忆")
@@ -2117,6 +2138,84 @@ class AgentRuntime:
             ),
         }
         return examples.get(action_type)
+
+    def _context_pending_action_reply_prefix(self, action_type: str) -> str | None:
+        prefix = CONTEXT_PENDING_REPLY_PREFIXES.get(action_type)
+        if prefix is None:
+            return None
+        return prefix + "："
+
+    def _context_pending_reply_prefix(
+        self,
+        text: str,
+    ) -> tuple[str, str] | None:
+        normalized = text.strip()
+        for action_type, prefix in CONTEXT_PENDING_REPLY_PREFIXES.items():
+            for separator in ("：", ":"):
+                marker = prefix + separator
+                if normalized.startswith(marker):
+                    payload = normalized.removeprefix(marker).strip()
+                    if payload:
+                        return action_type, payload
+        return None
+
+    def _handle_context_pending_reply_prefix(
+        self,
+        *,
+        telegram_user_id: int,
+        prefix_action_type: str,
+        text: str,
+    ) -> str | None:
+        if prefix_action_type == USER_PROFILE_CLARIFICATION_ACTION:
+            if self._open_user_profile_clarification() is None:
+                return None
+            return self._handle_user_profile_update(text)
+
+        if prefix_action_type == TARGET_PROFILE_CLARIFICATION_ACTION:
+            pending = self._active_target_pending_profile_clarification(
+                telegram_user_id
+            )
+            if pending is None:
+                return None
+            return self._handle_target_profile_clarification_followup(
+                telegram_user_id=telegram_user_id,
+                text=text,
+                pending_action=pending,
+            )
+
+        if prefix_action_type == DATE_PREPARE_CLARIFICATION_ACTION:
+            pending = self._active_target_pending_date_prepare(telegram_user_id)
+            if pending is None:
+                return None
+            return self._handle_date_prepare_followup(
+                telegram_user_id=telegram_user_id,
+                text=text,
+                pending_action=pending,
+            )
+
+        if prefix_action_type == DATE_REVIEW_CLARIFICATION_ACTION:
+            pending = self._active_target_pending_date_review(telegram_user_id)
+            if pending is None:
+                return None
+            return self._handle_date_review_followup(
+                telegram_user_id=telegram_user_id,
+                text=text,
+                pending_action=pending,
+            )
+
+        if prefix_action_type == VIDEO_CAPTION_FOLLOWUP_ACTION:
+            pending = self._active_target_pending_video_caption_followup(
+                telegram_user_id
+            )
+            if pending is None:
+                return None
+            return self._handle_video_caption_followup(
+                telegram_user_id=telegram_user_id,
+                text=text,
+                pending_action=pending,
+            )
+
+        return None
 
     def _strip_leading_bullet(self, value: str) -> str:
         return value.lstrip("- ").strip()

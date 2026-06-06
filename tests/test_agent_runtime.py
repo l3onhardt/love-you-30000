@@ -13663,12 +13663,14 @@ def test_runtime_context_panel_shows_pending_context_without_writing(conn):
     assert "缺口：真实优势：后续建议要放大的优点" in response
     assert "现实限制：时间、金钱、生活方式、距离或精力限制" in response
     assert "示例：/me 我在深圳，做后端，平时偏慢热" in response
+    assert "回复前缀：补用户：" in response
     assert "下一步：用 /me <补充信息> 继续补画像" in response
     assert "边界：只读查看，不会写入新记忆" in response
     assert "对象档案：状态：待补充" in response
     assert "缺口：你们怎么认识的，不只是在哪个平台看到她" in response
     assert "你希望下一步做什么：破冰、延续聊天、邀约、观察还是先停一停" in response
     assert "示例：她是我同事，见过 3 次，目前只聊过工作" in response
+    assert "回复前缀：补对象：" in response
     assert "下一步：直接回复这些事实，我会合并进当前对象档案" in response
     assert "Other target pending context must not leak." not in response
     assert before_counts == after_counts
@@ -13719,14 +13721,17 @@ def test_runtime_context_panel_shows_event_pending_actions_without_writing(conn)
     assert "约会准备：状态：待补充" in response
     assert "缺口：补充时间地点、关系阶段、她的偏好或雷区、你的目标" in response
     assert "示例：周六下午咖啡，刚认识两周，她喜欢安静" in response
+    assert "回复前缀：补约会：" in response
     assert "下一步：直接回复这些细节，我会合并到这次约会准备里" in response
     assert "约会复盘：状态：待补充" in response
     assert "缺口：补充见面过程、她的反应、你的感受和下一步困惑" in response
     assert "示例：见面 1 小时，她主动问了我的周末" in response
+    assert "回复前缀：补复盘：" in response
     assert "下一步：直接回复这些细节，我会合并到这次复盘里" in response
     assert "视频说明：状态：待补充" in response
     assert "缺口：补充可见文字、评论、她的回应或关键场景" in response
     assert "示例：只描述视频可见内容、字幕、评论和她的回应" in response
+    assert "回复前缀：补视频：" in response
     assert "下一步：直接回复视频里的可见文字、评论或关键场景" in response
     assert "边界：只读查看，不会写入新记忆" in response
     assert "Other target" not in response
@@ -15872,6 +15877,99 @@ def test_runtime_plain_text_completes_pending_profile_clarification(conn):
     )
     assert len(second_llm.user_profile_prompts) == 1
     assert _table_count(conn, "evidence_items") == 0
+
+
+def test_runtime_context_prefix_routes_profile_followup_even_with_active_target(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.create_pending_action(
+        action_type="user_profile_clarification",
+        payload={"missing_fields": ["city"]},
+    )
+    repo.create_pending_action(
+        action_type="target_profile_clarification",
+        payload={"target_id": target.id, "missing_fields": ["how_met"]},
+    )
+    runtime, llm = _runtime(
+        conn,
+        user_profile_overrides={
+            "summary": "A Shenzhen backend engineer with a slower warm-up style.",
+            "basic_facts": {"city": "Shenzhen", "work": "backend engineer"},
+            "missing_fields": [],
+        },
+        target_profile_overrides={
+            "summary": "This should not be used for a user-profile follow-up.",
+            "relationship_stage": None,
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="补用户：我在深圳，做后端，平时偏慢热，周末喜欢安静一点。",
+    )
+
+    assert "已保存你的画像" in response
+    assert len(llm.user_profile_prompts) == 1
+    assert llm.target_profile_prompts == []
+    assert _table_count(conn, "evidence_items") == 0
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="user_profile_clarification"
+        )
+        is None
+    )
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="target_profile_clarification",
+            target_id=target.id,
+        )
+        is not None
+    )
+
+
+def test_runtime_context_prefix_routes_target_profile_followup(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.create_pending_action(
+        action_type="user_profile_clarification",
+        payload={"missing_fields": ["city"]},
+    )
+    repo.create_pending_action(
+        action_type="target_profile_clarification",
+        payload={"target_id": target.id, "missing_fields": ["how_met"]},
+    )
+    runtime, llm = _runtime(
+        conn,
+        user_profile_overrides={
+            "summary": "This should not be used for a target-profile follow-up.",
+            "missing_fields": [],
+        },
+        target_profile_overrides={
+            "summary": "She is a colleague the user has met three times.",
+            "relationship_context": {"how_met": "colleague"},
+            "relationship_stage": None,
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="补对象：她是我同事，见过 3 次，目前只聊过工作。",
+    )
+
+    assert "对象背景已保存" in response
+    assert len(llm.target_profile_prompts) == 1
+    assert llm.user_profile_prompts == []
+    assert _table_count(conn, "evidence_items") == 1
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="user_profile_clarification"
+        )
+        is not None
+    )
 
 
 def test_runtime_keeps_profile_clarification_open_when_followup_extraction_fails(conn):
