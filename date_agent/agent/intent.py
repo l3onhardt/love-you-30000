@@ -130,6 +130,13 @@ def _looks_like_target_creation_request(text: str) -> bool:
         "认识了一个",
         "刷到一个女生",
         "刷到个女生",
+        "看到一个女生",
+        "看到个女生",
+        "看到一个女孩",
+        "看到个女孩",
+        "抖音看到",
+        "小红书看到",
+        "朋友圈看到",
     ]
     return any(marker in text for marker in chinese_markers)
 

@@ -54,10 +54,10 @@ python -m date_agent --config config.yaml
   `target_profile_clarification` pending action so the first follow-up can save
   baseline context such as how you met, online/offline status, what happened so
   far, interests, boundaries, sensitive context, and the desired next step.
-- Natural new-target requests such as `这是新认识的女生，帮我建档` open a
-  lightweight alias clarification. After you reply with a nickname or alias,
-  the bot creates the active target and processes the original message as that
-  target's first isolated profile context.
+- Natural new-target requests such as `这是新认识的女生，帮我建档` or `我在抖音看到一个女生`
+  open a lightweight alias clarification. After you reply with a nickname or
+  alias, the bot creates the active target and processes the original message as
+  that target's first isolated profile context.
 - Target-profile clarification follow-ups are stored as target-scoped evidence
   and update the structured target profile without creating an advice record.
   Successful extraction now echoes a compact `本次提炼到的对象线索` block, including

@@ -20,6 +20,14 @@ def test_routes_natural_target_creation_request():
     assert intent.name == "target_create_request"
 
 
+def test_routes_natural_douyin_discovery_as_target_creation_request():
+    router = IntentRouter()
+
+    intent = router.route("我在抖音看到一个女生，她好漂亮，我想认识一下")
+
+    assert intent.name == "target_create_request"
+
+
 def test_routes_use_target_command():
     router = IntentRouter()
 
