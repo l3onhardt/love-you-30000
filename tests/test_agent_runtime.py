@@ -2558,6 +2558,112 @@ def test_runtime_deep_report_marks_multiple_offline_reviews_as_stronger_but_prov
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_deep_report_downgrades_repeated_offline_with_polite_latest_continuity(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, live in Shenzhen, and want a serious relationship.",
+        structured_profile=user_profile_payload(),
+    )
+    target = repo.create_target(alias="cooling-offline", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They met twice, but the latest post-date reply is thin.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            relationship_context={
+                "how_met": "offline colleague",
+                "current_status": "two meetings happened",
+                "last_meeting": "lunch after work",
+                "solo_interaction": "yes",
+                "sensitive_context": "shared workplace",
+            },
+            interest_signals=["she accepted earlier coffee"],
+            hesitation_signals=["latest post-date reply was polite and thin"],
+            boundaries_and_taboo=["avoid workplace pressure"],
+            match_assessment={"fit": "uncertain; watch latest continuity quality"},
+            risk_summary="Past warmth should not override the latest thin reply.",
+            open_questions=["Whether she reopens with concrete plans"],
+            current_strategy="Lower pressure and observe whether she reopens.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    first_review = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content="First coffee after work was warm and she asked about my weekend.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="First coffee stayed warm and low pressure.",
+        evidence_ids=[first_review.id],
+        event_time=1.0,
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="After first coffee she replied: next week also works.",
+    )
+    second_review = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content="Second lunch was okay, but she seemed a bit rushed near the end.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Second lunch happened but the energy was lower.",
+        evidence_ids=[second_review.id],
+        event_time=2.0,
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="After second lunch she replied: haha, thanks.",
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她适不适合长期发展？匹配程度怎么样？",
+    )
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "深度关系判断：cooling-offline" in response
+    assert (
+        "判断置信度：谨慎；已有多次线下互动，但最近约后延续偏礼貌/低信息，"
+        "不要用过去热度覆盖当前低投入。"
+    ) in response
+    assert (
+        "Judgment confidence: cautious; there are repeated offline interactions, "
+        "but the latest post-date continuity is polite or low-information, so "
+        "do not let past warmth override current low investment."
+    ) in response
+    assert "线下复盘延续边界" in response
+    assert "多次线下互动：已有 2 次线下复盘" in response
+    assert "最近约后延续偏低信息" in response
+    assert "先降压观察她是否重新主动延展或给出具体安排" in response
+    assert "行动建议：可以更积极但仍低压" not in response
+    assert "较高证据成熟度" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_deep_report_shows_user_constraints_and_real_advantages(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -2625,6 +2625,14 @@ class AgentRuntime:
                 "暂定；当前缺少她对你本人的直接互动证据，"
                 "不能把档案字段当成长期匹配结论。"
             )
+        if self._has_latest_offline_low_information_continuity(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        ):
+            return (
+                "谨慎；已有多次线下互动，但最近约后延续偏礼貌/低信息，"
+                "不要用过去热度覆盖当前低投入。"
+            )
         if self._has_mature_offline_continuity_evidence(
             evidence_items=evidence_items,
             interaction_events=interaction_events,
@@ -2636,6 +2644,47 @@ class AgentRuntime:
         return (
             "中等；已有女方直接互动/线下复盘，"
             "但长期匹配仍要随新回复和现实相处更新。"
+        )
+
+    def _latest_offline_review_continuity_texts(
+        self,
+        *,
+        evidence_items: list[EvidenceItem],
+        interaction_events: list[InteractionEvent],
+    ) -> list[str]:
+        date_review_events = [
+            event for event in interaction_events if event.event_type == "date_review"
+        ]
+        if not date_review_events:
+            return []
+        return self._post_offline_review_direct_interaction_texts(
+            event=date_review_events[0],
+            interaction_events=interaction_events,
+            evidence_items=evidence_items,
+        )
+
+    def _has_latest_offline_low_information_continuity(
+        self,
+        *,
+        evidence_items: list[EvidenceItem],
+        interaction_events: list[InteractionEvent],
+    ) -> bool:
+        date_review_count = sum(
+            1 for event in interaction_events if event.event_type == "date_review"
+        )
+        if date_review_count < 2:
+            return False
+
+        continuity_texts = self._latest_offline_review_continuity_texts(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        )
+        if not continuity_texts:
+            return False
+        continuity_text = "\n".join(continuity_texts).lower()
+        return (
+            self._has_feedback_polite_low_information_signal(continuity_text)
+            and not self._has_concrete_alternative_time_signal(continuity_text)
         )
 
     def _has_mature_offline_continuity_evidence(
@@ -2650,12 +2699,10 @@ class AgentRuntime:
         if len(date_review_events) < 2:
             return False
 
-        latest_review = date_review_events[0]
         continuity_text = "\n".join(
-            self._post_offline_review_direct_interaction_texts(
-                event=latest_review,
-                interaction_events=interaction_events,
+            self._latest_offline_review_continuity_texts(
                 evidence_items=evidence_items,
+                interaction_events=interaction_events,
             )
         ).lower()
         return self._has_concrete_alternative_time_signal(continuity_text)
@@ -2689,6 +2736,13 @@ class AgentRuntime:
                     ),
                 ]
             )
+            if self._has_latest_offline_low_information_continuity(
+                evidence_items=evidence_items,
+                interaction_events=interaction_events,
+            ):
+                lines.append(
+                    "最近约后延续偏低信息：先降压观察她是否重新主动延展或给出具体安排。"
+                )
         elif not self._has_post_offline_review_direct_interaction(
             event=event,
             interaction_events=interaction_events,
@@ -2730,6 +2784,11 @@ class AgentRuntime:
             interaction_events=interaction_events,
         ):
             return "暂定；缺少她对你的直接互动证据"
+        if self._has_latest_offline_low_information_continuity(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        ):
+            return "谨慎；最近约后延续偏低信息"
         if self._has_mature_offline_continuity_evidence(
             evidence_items=evidence_items,
             interaction_events=interaction_events,
@@ -2755,6 +2814,15 @@ class AgentRuntime:
             return (
                 "provisional; there is not enough direct interaction from her "
                 "to treat profile fields as a long-term fit verdict."
+            )
+        if self._has_latest_offline_low_information_continuity(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        ):
+            return (
+                "cautious; there are repeated offline interactions, but the "
+                "latest post-date continuity is polite or low-information, so "
+                "do not let past warmth override current low investment."
             )
         if self._has_mature_offline_continuity_evidence(
             evidence_items=evidence_items,
