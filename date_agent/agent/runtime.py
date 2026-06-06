@@ -11,7 +11,7 @@ from date_agent.agent.context import ContextBuilder
 from date_agent.agent.feedback_output import FeedbackOutput, validate_feedback_output
 from date_agent.agent.intent import Intent, IntentRouter
 from date_agent.agent.memory_writer import MemoryWriter
-from date_agent.agent.output import AgentOutput
+from date_agent.agent.output import AgentOutput, validate_agent_output
 from date_agent.agent.target_profile_output import validate_target_profile_output
 from date_agent.agent.user_profile_output import validate_user_profile_output
 from date_agent.db.repositories import DEFAULT_USER_PROFILE_ID, Repository
@@ -3610,6 +3610,11 @@ class AgentRuntime:
             task=task,
         )
         output = self.llm.complete(prompt)
+        validate_agent_output(
+            output,
+            target_resolved=True,
+            allowed_evidence_refs=allowed_evidence_refs,
+        )
         target_profile_update = self._extract_target_profile_update(
             target=active_target,
             recent_evidence=recent_evidence,
@@ -3947,6 +3952,11 @@ class AgentRuntime:
             task=task,
         )
         output = self.llm.complete(prompt)
+        validate_agent_output(
+            output,
+            target_resolved=True,
+            allowed_evidence_refs=allowed_evidence_refs,
+        )
         target_profile_update = self._extract_target_profile_update(
             target=target,
             recent_evidence=recent_evidence,

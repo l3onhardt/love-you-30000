@@ -123,6 +123,47 @@ def test_inference_requires_evidence():
         validate_agent_output(output, target_resolved=True)
 
 
+def test_fact_evidence_ref_must_be_allowed_when_refs_are_supplied():
+    output = AgentOutput.model_validate(
+        valid_output_payload(
+            facts=[
+                {
+                    "text": "She said next week is easier.",
+                    "evidence_ref": "latest_advice_outcome",
+                }
+            ]
+        )
+    )
+
+    with pytest.raises(ValueError, match="unsupported evidence refs"):
+        validate_agent_output(
+            output,
+            target_resolved=True,
+            allowed_evidence_refs={"current_input"},
+        )
+
+
+def test_inference_evidence_refs_must_be_allowed_when_refs_are_supplied():
+    output = AgentOutput.model_validate(
+        valid_output_payload(
+            inferences=[
+                {
+                    "claim": "The derived context proves interest.",
+                    "confidence": 0.66,
+                    "evidence_refs": ["relationship_boundary_timeline"],
+                }
+            ]
+        )
+    )
+
+    with pytest.raises(ValueError, match="unsupported evidence refs"):
+        validate_agent_output(
+            output,
+            target_resolved=True,
+            allowed_evidence_refs={"current_input"},
+        )
+
+
 @pytest.mark.parametrize("confidence", [-0.01, 1.01])
 def test_confidence_must_be_between_zero_and_one(confidence):
     with pytest.raises(ValidationError):

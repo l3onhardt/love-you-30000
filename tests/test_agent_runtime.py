@@ -19989,7 +19989,7 @@ def test_runtime_llm_failure_does_not_leave_partial_evidence(conn):
     assert conn.in_transaction is False
 
 
-def test_runtime_writer_failure_rolls_back_current_evidence(conn):
+def test_runtime_output_validation_rejects_unknown_refs_before_current_evidence(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
     target = repo.create_target(alias="target-a", source="telegram")
@@ -20005,7 +20005,32 @@ def test_runtime_writer_failure_rolls_back_current_evidence(conn):
         ],
     )
 
-    with pytest.raises(ValueError, match="Unknown evidence ref"):
+    with pytest.raises(ValueError, match="unsupported evidence refs"):
+        runtime.handle_text(telegram_user_id=123, text="她回：哈哈")
+
+    assert _table_count(conn, "evidence_items") == 0
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "insights") == 0
+    assert conn.in_transaction is False
+
+
+def test_runtime_output_validation_rejects_derived_refs_before_current_evidence(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        inferences=[
+            {
+                "claim": "The latest advice outcome proves renewed interest.",
+                "confidence": 0.5,
+                "evidence_refs": ["latest_advice_outcome"],
+            }
+        ],
+    )
+
+    with pytest.raises(ValueError, match="unsupported evidence refs"):
         runtime.handle_text(telegram_user_id=123, text="她回：哈哈")
 
     assert _table_count(conn, "evidence_items") == 0

@@ -49,9 +49,30 @@ class AgentOutput(StrictOutputModel):
     memory_patch: MemoryPatch
 
 
-def validate_agent_output(output: AgentOutput, *, target_resolved: bool) -> None:
+def validate_agent_output(
+    output: AgentOutput,
+    *,
+    target_resolved: bool,
+    allowed_evidence_refs: set[str] | None = None,
+) -> None:
     validate_dating_safety(_agent_output_safety_texts(output))
     validate_draft_style(_agent_output_safety_texts(output))
+    if allowed_evidence_refs is not None:
+        used_refs = {
+            fact.evidence_ref
+            for fact in output.facts
+        }
+        used_refs.update(
+            ref
+            for inference in output.inferences
+            for ref in inference.evidence_refs
+        )
+        unsupported_refs = sorted(used_refs - allowed_evidence_refs)
+        if unsupported_refs:
+            raise ValueError(
+                "Agent output used unsupported evidence refs: "
+                + ", ".join(unsupported_refs)
+            )
     for inference in output.inferences:
         if not inference.evidence_refs:
             raise ValueError("Inference requires at least one evidence reference")
