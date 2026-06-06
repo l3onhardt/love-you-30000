@@ -114,8 +114,9 @@ python -m date_agent --config config.yaml
   boundary reminder when present, pending feedback reminder, and recent
   self-control reminders learned from feedback, plus quick links back to
   `/brief` and `/status`. If a new-object alias clarification is still open,
-  `/use` also shows a compact pending-build reminder so later attachments do not
-  surprise the user by going into the pending new-object draft first.
+  `/use`, `/brief`, and `/status` also show a compact pending-build reminder so
+  later attachments do not surprise the user by going into the pending
+  new-object draft first.
 - `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, `/undo`, and `/help` for
   target archive management. `/targets` includes compact user-profile grounding,
   shows each target's current stage, compact profile maturity, and next missing
@@ -125,8 +126,8 @@ python -m date_agent --config config.yaml
   memory summary or completed learning marker is present, plus a pending
   `/feedback` marker when a target's latest advice has no outcome yet and a
   compact self-control marker when recent feedback surfaced a user-side risk.
-  It also surfaces the same pending new-object draft reminder as `/use` when an
-  alias clarification is still open.
+  It also surfaces the same pending new-object draft reminder as `/use`,
+  `/brief`, and `/status` when an alias clarification is still open.
 - `/me` for user onboarding: stores a natural self-introduction, extracts a
   structured user profile, keeps the raw intro as evidence, and uses the profile
   in later advice prompts. `/me` also shows profile maturity, missing user

@@ -1117,13 +1117,7 @@ class AgentRuntime:
                 "资源边界：资源/帮忙请求不是亲密或投入证据；"
                 "不要用钱、礼物或帮忙去换关系推进。"
             )
-        pending_target_creation = self._pending_target_creation_clarification()
-        if pending_target_creation is not None:
-            lines.append(
-                self._pending_target_creation_switch_reminder(
-                    pending_target_creation
-                )
-            )
+        self._append_pending_target_creation_reminder(lines)
         next_context_lines = self._target_profile_next_context_lines(target, profile)
         if next_context_lines:
             lines.append(next_context_lines[0])
@@ -1159,13 +1153,7 @@ class AgentRuntime:
         active_id = active_target.id if active_target is not None else None
         lines = ["对象列表"]
         lines.extend(self._brief_user_profile_lines(user_profile))
-        pending_target_creation = self._pending_target_creation_clarification()
-        if pending_target_creation is not None:
-            lines.append(
-                self._pending_target_creation_switch_reminder(
-                    pending_target_creation
-                )
-            )
+        self._append_pending_target_creation_reminder(lines)
         target_lines: list[str] = []
         has_derived_context_marker = False
         for target in targets:
@@ -1538,6 +1526,7 @@ class AgentRuntime:
         )
         if acknowledged_unknown_line is not None:
             lines.append(acknowledged_unknown_line)
+        self._append_pending_target_creation_reminder(lines)
         lines.extend(["", "证据锚点"])
         self._append_list(
             lines,
@@ -1684,6 +1673,7 @@ class AgentRuntime:
             "投入信号：" + self._brief_investment_signal_line(signal_summary),
             "下一步：" + self._next_status_move(active_target, profile),
         ]
+        self._append_pending_target_creation_reminder(lines)
         if signal_summary.resource_count:
             lines.append(
                 "资源边界：资源/帮忙请求不是亲密或投入证据；"
@@ -1763,6 +1753,16 @@ class AgentRuntime:
             lines.append("当前策略：" + active_target.current_strategy)
         lines.append("完整状态：/status")
         return "\n".join(lines)
+
+    def _append_pending_target_creation_reminder(self, lines: list[str]) -> None:
+        pending_target_creation = self._pending_target_creation_clarification()
+        if pending_target_creation is None:
+            return
+        lines.append(
+            self._pending_target_creation_switch_reminder(
+                pending_target_creation
+            )
+        )
 
     def _handle_context_panel(self, telegram_user_id: int) -> str:
         user_profile = self.repo.get_user_profile()

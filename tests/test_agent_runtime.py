@@ -10175,6 +10175,48 @@ def test_runtime_status_summarizes_investment_and_next_move(conn):
     assert llm.prompts == []
 
 
+def test_runtime_status_reminds_open_pending_target_creation(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.create_pending_action(
+        action_type="target_creation_clarification",
+        payload={
+            "original_text": "我在抖音看到一个女生，她主页有咖啡线索，我想认识一下。",
+            "pending_texts": ["补充一下：她评论区说周末会去市集。"],
+        },
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "关系状态：target-a" in response
+    assert "待建档提醒：还有一个新对象草稿在等代号" in response
+    assert "已有文字背景；已有文字补充 1 段" in response
+    assert "附件会先进入这个待建档草稿" in response
+    assert "抖音看到" not in response
+    assert "评论区说" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_status_shows_active_target_memory_summary_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -12020,6 +12062,48 @@ def test_runtime_brief_status_is_concise_and_read_only(conn):
     assert llm.prompts == []
     assert _table_count(conn, "advice_records") == 0
     assert _table_count(conn, "memory_transactions") == 0
+
+
+def test_runtime_brief_reminds_open_pending_target_creation(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.create_pending_action(
+        action_type="target_creation_clarification",
+        payload={
+            "original_text": "我在抖音看到一个女生，她主页有咖啡线索，我想认识一下。",
+            "pending_texts": ["补充一下：她评论区说周末会去市集。"],
+        },
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "状态速览：target-a" in response
+    assert "待建档提醒：还有一个新对象草稿在等代号" in response
+    assert "已有文字背景；已有文字补充 1 段" in response
+    assert "附件会先进入这个待建档草稿" in response
+    assert "抖音看到" not in response
+    assert "评论区说" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
 
 
 def test_runtime_brief_status_shows_resource_request_boundary(conn):
