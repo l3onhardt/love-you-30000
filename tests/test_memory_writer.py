@@ -374,6 +374,32 @@ def test_memory_writer_rejects_unknown_fact_evidence_ref_and_rolls_back(
     assert conn.in_transaction is False
 
 
+def test_memory_writer_rejects_derived_context_fact_ref_even_if_mapped(
+    target_with_evidence,
+):
+    conn, target, evidence = target_with_evidence
+    payload = valid_output_payload()
+    payload["facts"][0]["evidence_ref"] = "relationship_boundary_timeline"
+    output = AgentOutput.model_validate(payload)
+
+    with pytest.raises(ValueError, match="derived context"):
+        MemoryWriter(conn).write_advice(
+            target_id=target.id,
+            trigger_evidence_id=evidence.id,
+            output=output,
+            evidence_ref_map={"relationship_boundary_timeline": evidence.id},
+        )
+
+    row = conn.execute(
+        "SELECT extracted_facts_json FROM evidence_items WHERE id = ?",
+        (evidence.id,),
+    ).fetchone()
+    assert json.loads(row["extracted_facts_json"]) == []
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "insights") == 0
+    assert conn.in_transaction is False
+
+
 def test_memory_writer_rejects_fact_ref_mapped_to_another_target(
     target_with_evidence,
 ):
@@ -415,6 +441,32 @@ def test_memory_writer_rejects_unknown_evidence_ref_and_rolls_back(
             target_id=target.id, trigger_evidence_id=evidence.id, output=output
         )
 
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "insights") == 0
+    assert conn.in_transaction is False
+
+
+def test_memory_writer_rejects_derived_context_inference_ref_even_if_mapped(
+    target_with_evidence,
+):
+    conn, target, evidence = target_with_evidence
+    payload = valid_output_payload()
+    payload["inferences"][0]["evidence_refs"] = ["relationship_boundary_timeline"]
+    output = AgentOutput.model_validate(payload)
+
+    with pytest.raises(ValueError, match="derived context"):
+        MemoryWriter(conn).write_advice(
+            target_id=target.id,
+            trigger_evidence_id=evidence.id,
+            output=output,
+            evidence_ref_map={"relationship_boundary_timeline": evidence.id},
+        )
+
+    row = conn.execute(
+        "SELECT extracted_facts_json FROM evidence_items WHERE id = ?",
+        (evidence.id,),
+    ).fetchone()
+    assert json.loads(row["extracted_facts_json"]) == []
     assert _table_count(conn, "advice_records") == 0
     assert _table_count(conn, "insights") == 0
     assert conn.in_transaction is False

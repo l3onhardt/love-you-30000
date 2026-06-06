@@ -6,6 +6,13 @@ from dataclasses import dataclass
 from date_agent.agent.output import AgentOutput, validate_agent_output
 
 
+DERIVED_CONTEXT_REFS = frozenset(
+    {
+        "relationship_boundary_timeline",
+    }
+)
+
+
 @dataclass(frozen=True)
 class MemoryWriteResult:
     insight_ids: list[int]
@@ -267,6 +274,8 @@ class MemoryWriter:
     def _resolve_evidence_ref(
         self, ref: str, evidence_ref_map: dict[str, int]
     ) -> int:
+        if ref in DERIVED_CONTEXT_REFS:
+            raise ValueError(f"derived context ref is not an evidence ref: {ref}")
         if ref in evidence_ref_map:
             evidence_id = evidence_ref_map[ref]
             if isinstance(evidence_id, bool) or not isinstance(evidence_id, int):
