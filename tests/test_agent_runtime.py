@@ -3916,6 +3916,52 @@ def test_runtime_feedback_downgrades_resource_request_interest_increase(conn):
     assert "interest_delta=uncertain" in events[0].summary
 
 
+def test_runtime_feedback_downgrades_no_reply_interest_increase(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她回复哈哈，但没有继续接下一个话题。",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Send one low-pressure reply and wait.",
+        draft_natural="那我先不打扰，你方便了再说。",
+    )
+    runtime, _llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": "She has not replied yet.",
+            "target_interest_delta": "increased",
+            "target_strategy_adjustment": "Wait instead of double texting.",
+            "voice_notes": [],
+            "user_voice_sample": None,
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She has not replied yet.",
+    )
+
+    assert "兴趣变化：uncertain" in response
+    assert "兴趣变化：increased" not in response
+    assert "回复边界：" in response
+    assert "未回复不是兴趣升温证据" in response
+    assert "不要连续追加消息" in response
+    target_profile = repo.get_target_profile(target.id)
+    assert target_profile.interest_signals == []
+    assert target_profile.hesitation_signals == []
+    events = repo.list_recent_interaction_events_for_target(target.id)
+    assert events[0].event_type == "user_feedback"
+    assert "interest_delta=uncertain" in events[0].summary
+
+
 def test_runtime_feedback_response_shows_active_target_alias(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
