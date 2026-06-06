@@ -4191,6 +4191,10 @@ class AgentRuntime:
         if not (
             self._has_resource_request_signal(signal_text)
             or self._has_no_reply_signal(signal_text)
+            or self._has_no_alternative_time_boundary_signal(
+                feedback_text,
+                feedback.outcome_summary,
+            )
             or self._has_feedback_polite_low_information_signal(
                 feedback_text,
                 feedback.outcome_summary,
@@ -6475,6 +6479,10 @@ class AgentRuntime:
             "没给替代时间",
             "没有给替代时间",
             "没有替代时间",
+            "没给具体时间",
+            "没有给具体时间",
+            "没有具体时间",
+            "没具体时间",
             "没给别的时间",
             "没有给别的时间",
             "没有说别的时间",
@@ -6488,6 +6496,77 @@ class AgentRuntime:
             "did not suggest another",
         )
         return any(marker in text for marker in markers)
+
+    def _has_vague_deferral_signal(self, text: str) -> bool:
+        markers = (
+            "下次吧",
+            "下回吧",
+            "改天吧",
+            "再说吧",
+            "之后再说",
+            "以后再说",
+            "最近忙",
+            "这周不行",
+            "这次不行",
+            "maybe next time",
+            "some other time",
+            "next time",
+            "another time",
+            "later",
+            "busy lately",
+            "too busy",
+        )
+        return any(marker in text for marker in markers)
+
+    def _has_concrete_alternative_time_signal(self, text: str) -> bool:
+        if self._has_no_alternative_signal(text):
+            return False
+        markers = (
+            "下周",
+            "明天",
+            "后天",
+            "今晚",
+            "明晚",
+            "周一",
+            "周二",
+            "周三",
+            "周四",
+            "周五",
+            "周六",
+            "周日",
+            "星期一",
+            "星期二",
+            "星期三",
+            "星期四",
+            "星期五",
+            "星期六",
+            "星期日",
+            "具体时间",
+            "next week",
+            "tomorrow",
+            "tonight",
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+            "sunday",
+            "specific time",
+            "suggested another",
+            "proposed another",
+        )
+        return any(marker in text for marker in markers)
+
+    def _has_no_alternative_time_boundary_signal(self, *texts: str) -> bool:
+        combined = "\n".join(text for text in texts if text).lower()
+        if not combined:
+            return False
+        if self._has_concrete_alternative_time_signal(combined):
+            return False
+        return self._has_no_alternative_signal(
+            combined
+        ) or self._has_vague_deferral_signal(combined)
 
     def _has_explicit_rejection_signal(self, text: str) -> bool:
         markers = (
@@ -7754,6 +7833,13 @@ class AgentRuntime:
                 reply_boundary = f"回复边界：{signal}"
                 if reply_boundary not in calibrated_hesitation:
                     calibrated_hesitation.append(reply_boundary)
+            elif self._has_no_alternative_time_boundary_signal(
+                signal,
+                current_input,
+            ):
+                no_alternative_boundary = f"无替代时间边界：{signal}"
+                if no_alternative_boundary not in calibrated_hesitation:
+                    calibrated_hesitation.append(no_alternative_boundary)
             elif self._has_feedback_polite_low_information_signal(signal):
                 polite_boundary = f"礼貌边界：{signal}"
                 if polite_boundary not in calibrated_hesitation:
@@ -8854,6 +8940,12 @@ Rules:
         )
         if reply_boundary is not None:
             lines.append(reply_boundary)
+        no_alternative_boundary = self._feedback_no_alternative_boundary_line(
+            feedback=feedback,
+            feedback_evidence=feedback_evidence,
+        )
+        if no_alternative_boundary is not None:
+            lines.append(no_alternative_boundary)
         rejection_boundary = self._feedback_rejection_boundary_line(
             feedback=feedback,
             feedback_evidence=feedback_evidence,
@@ -8930,6 +9022,29 @@ Rules:
         return (
             "回复边界：未回复不是兴趣升温证据；"
             "先降压，不要连续追加消息。"
+        )
+
+    def _feedback_no_alternative_boundary_line(
+        self,
+        *,
+        feedback: FeedbackOutput,
+        feedback_evidence: EvidenceItem | None,
+    ) -> str | None:
+        texts = [feedback.outcome_summary]
+        if feedback_evidence is not None:
+            texts.extend(
+                text
+                for text in (
+                    feedback_evidence.raw_content,
+                    feedback_evidence.caption,
+                )
+                if text
+            )
+        if not self._has_no_alternative_time_boundary_signal(*texts):
+            return None
+        return (
+            "无替代时间边界：模糊改期/下次吧不是兴趣升温证据；"
+            "先降压，等她给出具体时间或主动延续。"
         )
 
     def _feedback_rejection_boundary_line(

@@ -329,7 +329,9 @@ python -m date_agent --config config.yaml
   friend-only boundary into `interest_signals`, the runtime records it as a
   `拒绝边界` hesitation signal instead; if it puts a polite low-information reply
   into `interest_signals`, the runtime records it as a `礼貌边界` hesitation
-  signal instead; if public-profile, video, or comment clues are present without
+  signal instead; if it treats a vague deferral without a concrete alternative
+  time as interest, the runtime records it as a `无替代时间边界` hesitation signal
+  instead; if public-profile, video, or comment clues are present without
   direct interaction from her, public clues can stay as preferences/topics but
   any mistaken `interest_signals` are recorded as a `公开资料边界` hesitation signal
   instead.

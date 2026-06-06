@@ -4008,6 +4008,57 @@ def test_runtime_feedback_downgrades_polite_low_info_interest_increase(conn):
     assert "interest_delta=uncertain" in events[0].summary
 
 
+def test_runtime_feedback_downgrades_no_alternative_interest_increase(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="我约她周末喝咖啡，她说最近忙。",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Do not chase the vague deferral; wait for concrete initiative.",
+        draft_natural="没事，你先忙。之后有空再说。",
+    )
+    runtime, _llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": (
+                "She said maybe next time but did not suggest another time."
+            ),
+            "target_interest_delta": "increased",
+            "target_strategy_adjustment": "Stay low pressure and avoid pushing.",
+            "voice_notes": [],
+            "user_voice_sample": None,
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "/feedback I sent natural. She said maybe next time but did not "
+            "suggest another time."
+        ),
+    )
+
+    assert "兴趣变化：uncertain" in response
+    assert "兴趣变化：increased" not in response
+    assert "无替代时间边界：" in response
+    assert "模糊改期/下次吧不是兴趣升温证据" in response
+    assert "等她给出具体时间或主动延续" in response
+    target_profile = repo.get_target_profile(target.id)
+    assert target_profile.interest_signals == []
+    assert target_profile.hesitation_signals == []
+    events = repo.list_recent_interaction_events_for_target(target.id)
+    assert events[0].event_type == "user_feedback"
+    assert "interest_delta=uncertain" in events[0].summary
+
+
 def test_runtime_feedback_downgrades_rejection_interest_increase(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -14175,6 +14226,35 @@ def test_runtime_target_profile_update_moves_polite_low_info_interest_to_hesitat
     assert profile.interest_signals == []
     assert profile.hesitation_signals == [
         "礼貌边界：她回哈哈，这说明她对我明显升温。"
+    ]
+
+
+def test_runtime_target_profile_update_moves_no_alternative_interest_to_hesitation(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "interest_signals": [
+                "她说下次吧，这说明她愿意保留机会。",
+            ],
+            "hesitation_signals": [],
+            "risk_summary": "模糊改期需要看后续是否落具体时间。",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="补充档案：我约她周末咖啡，她说下次吧，但没有给具体时间。",
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == []
+    assert profile.hesitation_signals == [
+        "无替代时间边界：她说下次吧，这说明她愿意保留机会。"
     ]
 
 
