@@ -7834,6 +7834,7 @@ def test_runtime_status_shows_active_target_memory_summary_only(conn):
     }
 
     assert "长期记忆摘要" in response
+    assert "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。" in response
     assert "对象：target-a" in response
     assert "档案摘要：She likes warm playful banter." in response
     assert "近期事件：user_feedback: She laughed and kept the thread open." in response
@@ -9878,6 +9879,7 @@ def test_runtime_brief_status_shows_active_target_memory_summary_only(conn):
         ]
     }
     assert "长期记忆摘要" in response
+    assert "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。" in response
     assert "对象：target-a" in response
     assert "档案摘要：She likes warm playful banter." in response
     assert "近期事件：user_feedback: She laughed and kept the thread open." in response

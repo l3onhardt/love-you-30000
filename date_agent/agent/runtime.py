@@ -1235,7 +1235,11 @@ class AgentRuntime:
             self._append_list(lines, next_context_lines)
         memory_summary_lines = self._status_memory_summary_lines(active_target.id)
         if memory_summary_lines:
-            lines.extend(["", "长期记忆摘要"])
+            lines.extend([
+                "",
+                "长期记忆摘要",
+                self._derived_context_boundary_line(),
+            ])
             self._append_list(lines, memory_summary_lines)
         feedback_trend_lines = self._status_recent_feedback_trend_lines(
             advice_records=advice_records,
@@ -1349,6 +1353,7 @@ class AgentRuntime:
         memory_summary_lines = self._status_memory_summary_lines(active_target.id)
         if memory_summary_lines:
             lines.append("长期记忆摘要")
+            lines.append(self._derived_context_boundary_line())
             lines.extend(memory_summary_lines)
         lines.extend(self._status_feedback_loop_lines(advice_records))
         feedback_trend_lines = self._status_recent_feedback_trend_lines(
@@ -1495,6 +1500,9 @@ class AgentRuntime:
             f"证据链：建议={advice_chain}；结果={outcome_chain}",
             "写入：只读，不写记忆",
         ]
+
+    def _derived_context_boundary_line(self) -> str:
+        return "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。"
 
     def _context_user_profile_lines(
         self,
