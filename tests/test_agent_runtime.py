@@ -10870,6 +10870,64 @@ def test_runtime_context_panel_shows_active_memory_layers_without_writing(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_context_panel_shows_deep_judgment_confidence_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have baseline context but no direct reply evidence yet.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            relationship_context={
+                "how_met": "offline colleague",
+                "current_status": "light warm context from shared setting",
+                "sensitive_context": "shared workplace, avoid gossip pressure",
+            },
+            interest_signals=["she seems relaxed in shared settings"],
+            hesitation_signals=["no one-on-one direct reply evidence yet"],
+            preferences={"topics": ["coffee", "novels"], "pace": "slow"},
+            boundaries_and_taboo=["avoid workplace gossip and pressure"],
+            match_assessment={
+                "fit": "possible but not verified",
+                "desired_next_step": "wait for direct interaction",
+            },
+            risk_summary="No direct interaction evidence yet.",
+            open_questions=["How does she respond to him directly?"],
+            current_strategy="Collect direct reply evidence first.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "上下文面板" in response
+    assert (
+        "判断置信度：暂定；当前缺少她对你本人的直接互动证据，"
+        "不能把档案字段当成长期匹配结论。"
+    ) in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_context_panel_shows_target_profile_source_coverage_without_writing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

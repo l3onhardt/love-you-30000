@@ -1479,6 +1479,13 @@ class AgentRuntime:
             interaction_events=interaction_events,
         )
         lines.append("证据层：" + (evidence_type_marker or "暂无"))
+        lines.append(
+            "判断置信度："
+            + self._deep_report_confidence_label(
+                evidence_items=evidence_items,
+                interaction_events=interaction_events,
+            )
+        )
         evidence_weight_marker = self._compact_evidence_weight_marker(
             evidence_items=evidence_items,
             interaction_events=interaction_events,
