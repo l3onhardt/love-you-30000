@@ -3323,6 +3323,38 @@ def test_runtime_date_review_prompt_warns_single_meeting_not_long_term_fit(conn)
     )
 
 
+def test_runtime_date_review_target_profile_prompt_warns_single_meeting_boundary(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "帮我复盘今天见面，我们单独喝咖啡两个小时，她一直笑，"
+            "聊到工作和周末安排，最后说下次可以再约。"
+        ),
+    )
+
+    prompt = llm.target_profile_prompts[0]
+    assert "date_review" in prompt
+    assert "Task Boundary Layer" in prompt
+    assert (
+        "Do not write one warm offline meeting as long-term compatibility, "
+        "hidden taboo, or stable attraction."
+        in prompt
+    )
+    assert (
+        "Profile updates may record concrete meeting facts and open questions; "
+        "wait for post-date continuity before upgrading attraction or fit."
+        in prompt
+    )
+
+
 def test_runtime_date_review_requires_active_target(conn):
     runtime, llm = _runtime(conn)
 

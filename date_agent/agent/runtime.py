@@ -2831,6 +2831,19 @@ class AgentRuntime:
             ]
         )
 
+    def _target_profile_task_boundary_summary(self, task: str) -> str | None:
+        if task != "date_review":
+            return None
+        return "\n".join(
+            [
+                "Do not write one warm offline meeting as long-term compatibility, "
+                "hidden taboo, or stable attraction.",
+                "Profile updates may record concrete meeting facts and open "
+                "questions; wait for post-date continuity before upgrading "
+                "attraction or fit.",
+            ]
+        )
+
     def _complete_target_event_advice(
         self,
         *,
@@ -8417,6 +8430,11 @@ Judgment Confidence Layer:
 judgment_confidence: {judgment_confidence}
 judgment_confidence_boundary: deterministic direct/offline evidence maturity label; not a compatibility verdict
 </judgment_confidence>
+
+Task Boundary Layer:
+<task_boundary>
+{self._target_profile_task_boundary_summary(task) or "No task-specific profile boundary."}
+</task_boundary>
 
 投入信号层
 Investment Signal Layer:

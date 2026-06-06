@@ -232,7 +232,9 @@ python -m date_agent --config config.yaml
   interest/hesitation signals, boundaries, and next-step direction.
   Date-review prompts also remind the model not to treat one warm offline
   meeting as long-term compatibility, hidden-taboo, or stable-attraction proof;
-  post-date continuity matters first.
+  post-date continuity matters first. Target-profile extraction gets the same
+  task-specific boundary, so it can record concrete meeting facts and open
+  questions without upgrading attraction or fit too early.
 - Thin date-review requests are held as pending actions and the bot asks for
   a few concrete follow-up details before generating advice. The follow-up is
   merged into the original review, and `/undo` can reopen that pending review.
