@@ -79,6 +79,15 @@ CREATE TABLE IF NOT EXISTS target_profile (
   updated_at REAL NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS target_profile_updates (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  target_id TEXT NOT NULL REFERENCES targets(id) ON DELETE CASCADE,
+  task TEXT NOT NULL,
+  evidence_refs_json TEXT NOT NULL DEFAULT '[]',
+  evidence_ids_json TEXT NOT NULL DEFAULT '[]',
+  created_at REAL NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS evidence_items (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   target_id TEXT REFERENCES targets(id) ON DELETE CASCADE,
@@ -164,6 +173,7 @@ CREATE TABLE IF NOT EXISTS memory_summaries (
 );
 
 CREATE INDEX IF NOT EXISTS idx_evidence_target_created ON evidence_items(target_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_target_profile_updates_target_created ON target_profile_updates(target_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_events_target_time ON interaction_events(target_id, event_time DESC);
 CREATE INDEX IF NOT EXISTS idx_insights_subject ON insights(subject_type, subject_id, status);
 CREATE INDEX IF NOT EXISTS idx_advice_target_created ON advice_records(target_id, created_at DESC);

@@ -7167,6 +7167,53 @@ def test_runtime_profile_shows_active_target_profile_source_coverage(conn):
     assert llm.prompts == []
 
 
+def test_runtime_profile_shows_latest_target_profile_update_evidence_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target_b.id)
+    other_runtime, _other_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "Other target profile update.",
+            "relationship_context": {
+                "conversation_status": "other target context",
+            },
+            "evidence_refs": ["current_input"],
+        },
+    )
+    other_runtime.handle_text(
+        telegram_user_id=123,
+        text="Other target evidence must not leak into target-a profile audit.",
+    )
+    repo.set_active_target(123, target_a.id)
+    update_runtime, _update_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "She replies warmly but slowly.",
+            "relationship_context": {
+                "conversation_status": "warm but slow replies",
+            },
+            "interest_signals": ["replied with humor"],
+            "hesitation_signals": ["slow response"],
+            "evidence_refs": ["current_input"],
+        },
+    )
+    current_text = "She replied haha but usually takes half a day to answer."
+    update_runtime.handle_text(telegram_user_id=123, text=current_text)
+    profile_runtime, llm = _runtime(conn)
+
+    response = profile_runtime.handle_text(telegram_user_id=123, text="/profile")
+
+    assert "最近画像依据" in response
+    assert "画像依据：chat_text" in response
+    assert current_text in response
+    assert "Other target evidence must not leak" not in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_profile_shows_active_target_memory_summary_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -13247,6 +13294,7 @@ def test_runtime_undo_reverts_latest_date_review_memory(conn):
     assert _table_count(conn, "interaction_events") == 1
     assert _table_count(conn, "advice_records") == 1
     assert _table_count(conn, "insights") == 1
+    assert _table_count(conn, "target_profile_updates") == 1
 
     response = runtime.handle_text(telegram_user_id=123, text="/undo")
 
@@ -13255,6 +13303,7 @@ def test_runtime_undo_reverts_latest_date_review_memory(conn):
     assert _table_count(conn, "interaction_events") == 0
     assert _table_count(conn, "advice_records") == 0
     assert _table_count(conn, "insights") == 0
+    assert _table_count(conn, "target_profile_updates") == 0
     profile = repo.get_target_profile(target.id)
     assert profile.summary == ""
     assert repo.get_target(target.id).relationship_stage is RelationshipStage.UNKNOWN

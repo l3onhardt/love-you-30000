@@ -14,6 +14,7 @@ from date_agent.domain.models import (
     PendingAction,
     Target,
     TargetProfile,
+    TargetProfileUpdate,
     UserProfile,
     UserProfileSaveResult,
 )
@@ -1107,6 +1108,83 @@ class Repository:
 
         return self.get_target_profile(target_id)
 
+    def add_target_profile_update(
+        self,
+        *,
+        target_id: str,
+        task: str,
+        evidence_refs: list[str],
+        evidence_ids: list[int],
+        commit: bool = True,
+    ) -> TargetProfileUpdate:
+        for evidence_id in evidence_ids:
+            self._require_evidence_for_target(
+                target_id=target_id,
+                evidence_id=evidence_id,
+                label="target profile update evidence",
+            )
+
+        now = time.time()
+        try:
+            cur = self.conn.execute(
+                """
+                INSERT INTO target_profile_updates(
+                  target_id,
+                  task,
+                  evidence_refs_json,
+                  evidence_ids_json,
+                  created_at
+                )
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    target_id,
+                    task,
+                    json.dumps(evidence_refs),
+                    json.dumps(evidence_ids),
+                    now,
+                ),
+            )
+            if commit:
+                self.conn.commit()
+        except Exception:
+            if commit:
+                self.conn.rollback()
+            raise
+
+        return self.get_target_profile_update(cur.lastrowid)
+
+    def get_target_profile_update(self, update_id: int) -> TargetProfileUpdate:
+        row = self.conn.execute(
+            """
+            SELECT id, target_id, task, evidence_refs_json, evidence_ids_json
+            FROM target_profile_updates
+            WHERE id = ?
+            """,
+            (update_id,),
+        ).fetchone()
+        if row is None:
+            raise KeyError(update_id)
+        return _target_profile_update_from_row(row)
+
+    def get_latest_target_profile_update_for_target(
+        self,
+        target_id: str,
+    ) -> TargetProfileUpdate | None:
+        row = self.conn.execute(
+            """
+            SELECT id, target_id, task, evidence_refs_json, evidence_ids_json
+            FROM target_profile_updates
+            WHERE target_id = ?
+            ORDER BY created_at DESC, id DESC
+            LIMIT 1
+            """,
+            (target_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        return _target_profile_update_from_row(row)
+
     def get_user_profile(
         self, profile_id: str = DEFAULT_USER_PROFILE_ID
     ) -> UserProfile | None:
@@ -1606,6 +1684,16 @@ def _target_profile_from_row(row: sqlite3.Row) -> TargetProfile:
         risk_summary=row["risk_summary"],
         open_questions=json.loads(row["open_questions_json"]),
         summary=row["summary"],
+    )
+
+
+def _target_profile_update_from_row(row: sqlite3.Row) -> TargetProfileUpdate:
+    return TargetProfileUpdate(
+        id=row["id"],
+        target_id=row["target_id"],
+        task=row["task"],
+        evidence_refs=json.loads(row["evidence_refs_json"]),
+        evidence_ids=json.loads(row["evidence_ids_json"]),
     )
 
 

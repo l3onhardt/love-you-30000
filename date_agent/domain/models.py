@@ -31,6 +31,15 @@ class TargetProfile:
 
 
 @dataclass(frozen=True)
+class TargetProfileUpdate:
+    id: int
+    target_id: str
+    task: str
+    evidence_refs: list[str]
+    evidence_ids: list[int]
+
+
+@dataclass(frozen=True)
 class EvidenceItem:
     id: int
     target_id: str | None

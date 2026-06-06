@@ -14,6 +14,7 @@ UNDO_TABLE_PRIMARY_KEYS = {
     "memory_summaries": "id",
     "pending_actions": "id",
     "target_profile": "target_id",
+    "target_profile_updates": "id",
     "targets": "id",
     "user_profile": "id",
     "user_profile_evidence": "id",

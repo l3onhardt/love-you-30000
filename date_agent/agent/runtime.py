@@ -982,6 +982,12 @@ class AgentRuntime:
             "对象档案来源："
             f"最近证据 {len(evidence_items)} 条；判断 {len(insights)} 条"
         )
+        profile_update_audit_lines = self._target_profile_update_audit_lines(
+            active_target.id
+        )
+        if profile_update_audit_lines:
+            lines.extend(["", "最近画像依据"])
+            self._append_list(lines, profile_update_audit_lines)
         lines.append(f"对象档案深度：{target_profile_depth}")
         lines.append(
             "深度约束："
@@ -2378,6 +2384,14 @@ class AgentRuntime:
                         active_target.id,
                         target_snapshot,
                     )
+                    self._record_target_profile_update_audit(
+                        transaction=transaction,
+                        target_id=active_target.id,
+                        task=task,
+                        target_profile_update=target_profile_update,
+                        evidence_ref_map=evidence_ref_map,
+                        current_evidence_id=evidence.id,
+                    )
                 self._refresh_target_memory_summary(
                     active_target.id,
                     transaction,
@@ -2670,6 +2684,14 @@ class AgentRuntime:
                     target_profile_snapshot,
                 )
                 transaction.record_updated("targets", target.id, target_snapshot)
+                self._record_target_profile_update_audit(
+                    transaction=transaction,
+                    target_id=target.id,
+                    task=task,
+                    target_profile_update=target_profile_update,
+                    evidence_ref_map=evidence_ref_map,
+                    current_evidence_id=evidence.id,
+                )
             self._refresh_target_memory_summary(target.id, transaction)
 
         response_parts = [response_prefix]
@@ -2882,6 +2904,14 @@ class AgentRuntime:
                     active_target.id,
                     target_snapshot,
                 )
+                self._record_target_profile_update_audit(
+                    transaction=transaction,
+                    target_id=active_target.id,
+                    task=TARGET_PROFILE_CLARIFICATION_ACTION,
+                    target_profile_update=target_profile_update,
+                    evidence_ref_map=self._evidence_ref_map(recent_evidence),
+                    current_evidence_id=evidence.id,
+                )
                 if missing_fields:
                     pending_payload = dict(pending_action.payload)
                     pending_payload["missing_fields"] = missing_fields
@@ -3042,6 +3072,14 @@ class AgentRuntime:
                     "targets",
                     active_target.id,
                     target_snapshot,
+                )
+                self._record_target_profile_update_audit(
+                    transaction=transaction,
+                    target_id=active_target.id,
+                    task=VIDEO_CAPTION_FOLLOWUP_ACTION,
+                    target_profile_update=target_profile_update,
+                    evidence_ref_map=evidence_ref_map,
+                    current_evidence_id=evidence.id,
                 )
             self._refresh_target_memory_summary(active_target.id, transaction)
 
@@ -3325,6 +3363,60 @@ class AgentRuntime:
             "画像依据：当前输入和同对象时间线。",
             "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。",
         ]
+
+    def _record_target_profile_update_audit(
+        self,
+        *,
+        transaction: MemoryTransaction,
+        target_id: str,
+        task: str,
+        target_profile_update: dict[str, object],
+        evidence_ref_map: dict[str, int],
+        current_evidence_id: int,
+    ) -> None:
+        evidence_refs = [
+            str(ref)
+            for ref in self._coerce_list(target_profile_update.get("evidence_refs"))
+            if str(ref).strip()
+        ]
+        if not evidence_refs:
+            return
+
+        evidence_ids: list[int] = []
+        for evidence_ref in evidence_refs:
+            evidence_id = (
+                current_evidence_id
+                if evidence_ref == "current_input"
+                else evidence_ref_map.get(evidence_ref)
+            )
+            if evidence_id is not None and evidence_id not in evidence_ids:
+                evidence_ids.append(evidence_id)
+        if not evidence_ids:
+            return
+
+        update = self.repo.add_target_profile_update(
+            target_id=target_id,
+            task=task,
+            evidence_refs=evidence_refs,
+            evidence_ids=evidence_ids,
+            commit=False,
+        )
+        transaction.record_created("target_profile_updates", update.id)
+
+    def _target_profile_update_audit_lines(self, target_id: str) -> list[str]:
+        update = self.repo.get_latest_target_profile_update_for_target(target_id)
+        if update is None:
+            return []
+
+        lines = [f"更新任务：{update.task}"]
+        for evidence_id in update.evidence_ids[:3]:
+            evidence = self.repo.get_evidence(evidence_id)
+            lines.append(
+                "画像依据："
+                f"{evidence.source_type}｜"
+                + self._compact_text(self._evidence_event_text(evidence))
+            )
+        return lines
 
     def _target_event_profile_boundary_lines(self, task: str) -> list[str]:
         if task not in {
@@ -4295,6 +4387,14 @@ class AgentRuntime:
                     "targets",
                     active_target.id,
                     target_snapshot,
+                )
+                self._record_target_profile_update_audit(
+                    transaction=transaction,
+                    target_id=active_target.id,
+                    task=caption_profile_task or "attachment_ingest",
+                    target_profile_update=target_profile_update,
+                    evidence_ref_map=evidence_ref_map,
+                    current_evidence_id=evidence.id,
                 )
             self._refresh_target_memory_summary(active_target.id, transaction)
 

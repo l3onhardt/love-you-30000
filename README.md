@@ -231,8 +231,11 @@ python -m date_agent --config config.yaml
   target-scoped feedback learning plus the latest advice outcome so strategy
   changes can be audited from the object file itself; when compressed memory or
   the latest advice outcome is shown, `/profile` also displays the
-  derived-context boundary reminder. When the latest advice has no outcome yet,
-  `/profile` asks the user to close the loop with `/feedback`.
+  derived-context boundary reminder. `/profile` also shows the latest
+  target-profile update evidence anchors from `target_profile_updates`, so the
+  user can see which original same-target evidence most recently changed the
+  object file. When the latest advice has no outcome yet, `/profile` asks the
+  user to close the loop with `/feedback`.
 - `/status` gives a read-only relationship-state view for the active target:
   stage, evidence base, investment guidance, interest trend, match assessment,
   compatibility radar, risk summary, target boundaries/taboo to respect, real
@@ -279,6 +282,10 @@ python -m date_agent --config config.yaml
 - When a visible reply reports a target-profile update, it also shows a compact
   evidence boundary: current input and same-target timeline are the profile
   basis, while rolling memory and advice outcomes are calibration context only.
+- Target-profile update audits are persisted in `target_profile_updates` with
+  the model's evidence refs mapped to same-target evidence ids; `/profile` shows
+  the latest update anchors, and `/undo` removes those audit rows together with
+  the memory transaction that created them.
 - Structured target-profile extraction can update the target's relationship
   stage with a bounded enum such as `warming`, `dated`, `conflict`, or
   `repairing`; `/targets` and `/profile` show that stage, `/targets` also shows

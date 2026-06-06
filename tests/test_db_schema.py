@@ -15,6 +15,7 @@ REQUIRED_TABLES = {
     "user_profile_evidence",
     "targets",
     "target_profile",
+    "target_profile_updates",
     "evidence_items",
     "interaction_events",
     "insights",
@@ -27,6 +28,7 @@ REQUIRED_TABLES = {
 
 REQUIRED_INDEXES = {
     "idx_evidence_target_created",
+    "idx_target_profile_updates_target_created",
     "idx_events_target_time",
     "idx_insights_subject",
     "idx_advice_target_created",
@@ -132,6 +134,12 @@ def test_declares_core_foreign_keys(conn):
         "targets",
         "id",
         "CASCADE",
+    ) in _foreign_key_specs(conn, "target_profile_updates")
+    assert (
+        "target_id",
+        "targets",
+        "id",
+        "CASCADE",
     ) in _foreign_key_specs(conn, "evidence_items")
     assert (
         "target_id",
@@ -146,6 +154,7 @@ def test_declares_core_indexes(conn):
 
     actual_indexes = (
         _index_names(conn, "evidence_items")
+        | _index_names(conn, "target_profile_updates")
         | _index_names(conn, "interaction_events")
         | _index_names(conn, "insights")
         | _index_names(conn, "advice_records")
