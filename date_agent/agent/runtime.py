@@ -2550,6 +2550,13 @@ class AgentRuntime:
             lines.extend(["", "投入信号层", "Investment signal layer"])
             self._append_list(lines, investment_signal_lines)
 
+        relationship_boundary_timeline_lines = (
+            self._deep_report_relationship_boundary_timeline_lines(evidence_items)
+        )
+        if relationship_boundary_timeline_lines:
+            lines.extend(["", "关系边界时间线", "Relationship boundary timeline"])
+            self._append_list(lines, relationship_boundary_timeline_lines)
+
         offline_review_continuity_lines = (
             self._deep_report_offline_review_continuity_lines(
                 interaction_events=interaction_events,
@@ -2878,6 +2885,45 @@ class AgentRuntime:
                 ]
             )
         return lines
+
+    def _deep_report_relationship_boundary_timeline_lines(
+        self,
+        evidence_items: list[EvidenceItem],
+    ) -> list[str]:
+        boundary_evidence = self._latest_relationship_boundary_evidence(evidence_items)
+        if boundary_evidence is None:
+            return []
+        if not self._has_post_boundary_personal_reopen_signal(
+            evidence_items,
+            boundary_evidence=boundary_evidence,
+        ):
+            return []
+        return [
+            "边界后重开：对方后来主动打开了私人互动窗口。",
+            "这说明旧边界后出现了新证据，但不是稳定吸引或长期匹配结论。",
+            "下一步：可以回应她主动打开的话题，但继续低压，不要突然加码。",
+        ]
+
+    def _latest_relationship_boundary_evidence(
+        self,
+        evidence_items: list[EvidenceItem],
+    ) -> EvidenceItem | None:
+        return next(
+            (
+                evidence
+                for evidence in reversed(evidence_items)
+                if self._is_direct_interaction_evidence(evidence)
+                and not self._is_user_side_context_evidence(evidence)
+                and not self._is_public_profile_evidence(evidence)
+                and self._has_relationship_communication_boundary_signal(
+                    self._evidence_signal_text(evidence)
+                )
+                and not self._has_explicit_rejection_signal(
+                    self._evidence_signal_text(evidence)
+                )
+            ),
+            None,
+        )
 
     def _brief_judgment_confidence_marker(
         self,
