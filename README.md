@@ -207,6 +207,10 @@ python -m date_agent --config config.yaml
 - Feedback voice learning is used in later advice prompts even when the user has
   not completed full `/me` onboarding, while still forbidding invented identity,
   strengths, status, lifestyle, or constraints.
+- If the user explicitly says a draft felt too AI, robotic, scripted, or unlike
+  them, feedback calibration deterministically adds a voice-learning note even
+  when the model omitted one, so later drafts avoid generic AI phrasing and stay
+  closer to the user's natural voice.
 - Natural-language date preparation for upcoming offline meetings: messages
   about preparing for a date are stored as target-scoped `date_prepare`
   evidence, recorded as interaction events, and turned into a grounded prep

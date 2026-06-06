@@ -4840,6 +4840,53 @@ def test_runtime_feedback_voice_learning_guides_later_advice_without_full_profil
     assert "No user profile yet" not in prompt
 
 
+def test_runtime_feedback_adds_ai_voice_boundary_when_model_misses_it(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied with a short laugh.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Reply lightly.",
+        draft_natural="You are such a radiant soul.",
+    )
+    runtime, llm = _runtime(
+        conn,
+        feedback_overrides={
+            "voice_notes": [],
+            "user_voice_sample": None,
+            "target_strategy_adjustment": None,
+        },
+        target_profile_overrides={},
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I did not send it. It sounded too AI, robotic, and unlike me.",
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied: haha, what should I say now?",
+    )
+
+    expected_note = (
+        "Avoid generic AI or robotic phrasing; keep drafts closer to "
+        "the user's natural voice."
+    )
+    assert "语气学习：" + expected_note in response
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert expected_note in profile.communication_style
+    assert expected_note in llm.prompts[0]
+
+
 def test_runtime_feedback_requires_active_target(conn):
     runtime, llm = _runtime(conn, feedback_overrides={})
 

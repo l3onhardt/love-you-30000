@@ -4199,6 +4199,10 @@ class AgentRuntime:
         *,
         feedback_text: str,
     ) -> FeedbackOutput:
+        feedback = self._calibrated_feedback_voice_learning(
+            feedback,
+            feedback_text=feedback_text,
+        )
         if feedback.target_interest_delta != "increased":
             return feedback
         signal_text = "\n".join([feedback_text, feedback.outcome_summary]).lower()
@@ -4220,6 +4224,55 @@ class AgentRuntime:
         ):
             return feedback
         return feedback.model_copy(update={"target_interest_delta": "uncertain"})
+
+    def _calibrated_feedback_voice_learning(
+        self,
+        feedback: FeedbackOutput,
+        *,
+        feedback_text: str,
+    ) -> FeedbackOutput:
+        if not self._has_ai_or_robotic_voice_complaint(feedback_text):
+            return feedback
+
+        note = (
+            "Avoid generic AI or robotic phrasing; keep drafts closer to "
+            "the user's natural voice."
+        )
+        if note in feedback.voice_notes:
+            return feedback
+        return feedback.model_copy(update={"voice_notes": [*feedback.voice_notes, note]})
+
+    def _has_ai_or_robotic_voice_complaint(self, text: str) -> bool:
+        normalized = text.lower()
+        return any(
+            marker in normalized
+            for marker in (
+                "too ai",
+                "ai-ish",
+                "ai like",
+                "sounds ai",
+                "sound ai",
+                "generic ai",
+                "robotic",
+                "robot",
+                "scripted",
+                "unlike me",
+                "not like me",
+                "doesn't sound like me",
+                "does not sound like me",
+                "不像我",
+                "不像我的语气",
+                "不像我说的",
+                "像机器人",
+                "机器人",
+                "ai味",
+                "ai 味",
+                "太ai",
+                "太 ai",
+                "太油",
+                "太戏剧化",
+            )
+        )
 
     def _record_feedback_memory(
         self,
