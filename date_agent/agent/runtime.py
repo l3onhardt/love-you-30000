@@ -3118,6 +3118,13 @@ class AgentRuntime:
         )
         if resource_guard is not None:
             return resource_guard
+        reply_boundary_guard = self._reply_boundary_advice_guard(
+            active_target,
+            recent_evidence,
+            text,
+        )
+        if reply_boundary_guard is not None:
+            return reply_boundary_guard
 
         evidence_ref_map = self._evidence_ref_map(recent_evidence)
         allowed_evidence_refs = set(evidence_ref_map)
@@ -7053,6 +7060,90 @@ class AgentRuntime:
         )
         return "\n".join(lines)
 
+    def _reply_boundary_advice_guard(
+        self,
+        target: Target,
+        recent_evidence: list[EvidenceItem],
+        text: str,
+    ) -> str | None:
+        if not self._is_weak_reply_boundary_advice_request(text):
+            return None
+
+        normalized = text.lower()
+        current_no_reply_count = 1 if self._has_no_reply_signal(normalized) else 0
+        current_no_alternative_count = (
+            1 if self._has_no_alternative_time_boundary_signal(normalized) else 0
+        )
+        recent_direct_texts = self._direct_investment_signal_texts(recent_evidence)
+        recent_no_reply_count = sum(
+            1 for item in recent_direct_texts if self._has_no_reply_signal(item)
+        )
+        recent_no_alternative_count = sum(
+            1
+            for item in recent_direct_texts
+            if self._has_no_alternative_time_boundary_signal(item)
+        )
+        no_reply_count = current_no_reply_count + recent_no_reply_count
+        no_alternative_count = (
+            current_no_alternative_count + recent_no_alternative_count
+        )
+        if not no_reply_count and not no_alternative_count:
+            return None
+
+        lines: list[str] = []
+        grounding_lines = self._advice_grounding_lines(
+            target,
+            investment_evidence_items=recent_evidence,
+        )
+        if grounding_lines:
+            lines.append("本轮立足点")
+            self._append_list(lines, grounding_lines)
+            lines.append("")
+
+        lines.append("投入信号层")
+        if no_alternative_count:
+            lines.append(f"无替代方案/未落具体安排：{no_alternative_count} 条")
+            lines.append(
+                "先把邀约压力降下来；下一步只做轻量延续或暂时停一停。"
+            )
+        if no_reply_count:
+            lines.append(f"回复降温/未回：{no_reply_count} 条")
+            lines.append(
+                "先降压，不要连续追加消息；等她给出更清楚的回应或替代方案。"
+            )
+        lines.append("这些是真实互动信号，权重大于公开资料和主观猜测。")
+        lines.append("")
+
+        if no_reply_count:
+            lines.extend(
+                [
+                    "回复边界提醒",
+                    "- 未回复不是兴趣升温证据，也不是她在等你继续推进。",
+                    "- 现在优先降压，不要连续追问、补解释或用更强表达换回应。",
+                    "",
+                    "下一步",
+                    "- 如果刚发过消息，先停一停；等她自然回应或出现新的真实上下文。",
+                    "- 如果已经隔了一段时间，只发低压力、可不回的轻量收束，不把它包装成推进。",
+                ]
+            )
+        if no_reply_count and no_alternative_count:
+            lines.append("")
+        if no_alternative_count:
+            lines.extend(
+                [
+                    "无替代时间边界提醒",
+                    "- 模糊改期/下次吧不是兴趣升温证据；没有具体替代时间时，不要把它当成机会承诺。",
+                    "- 先看她之后是否主动延续、给出时间地点，或对你的轻量收束有真实回应。",
+                    "",
+                    "可发送",
+                    "- 好，那你先忙，等你时间方便再说。",
+                    "",
+                    "后续动作",
+                    "- 发完就收住，不连续追问具体时间；下一轮只根据她是否主动补安排来判断。",
+                ]
+            )
+        return "\n".join(lines)
+
     def _is_resource_payment_advice_request(self, text: str) -> bool:
         normalized = text.lower()
         resource_markers = (
@@ -7134,6 +7225,53 @@ class AgentRuntime:
             "how should i reply",
         )
         return any(marker in normalized for marker in advice_markers)
+
+    def _is_weak_reply_boundary_advice_request(self, text: str) -> bool:
+        normalized = text.lower()
+        has_weak_reply_signal = self._has_no_reply_signal(
+            normalized
+        ) or self._has_no_alternative_time_boundary_signal(normalized)
+        if not has_weak_reply_signal:
+            return False
+
+        advice_markers = (
+            "怎么回",
+            "怎么接",
+            "怎么办",
+            "怎么做",
+            "要不要",
+            "该不该",
+            "能不能",
+            "should i",
+            "what should i do",
+            "how should i reply",
+        )
+        escalation_or_interest_markers = (
+            "是不是",
+            "是不是说明",
+            "是不是代表",
+            "在等我",
+            "考验我",
+            "还有机会",
+            "有机会",
+            "继续推进",
+            "继续追",
+            "还要追",
+            "升温",
+            "喜欢我",
+            "好感",
+            "投入",
+            "机会",
+            "sign of interest",
+            "likes me",
+            "opportunity",
+            "chance",
+            "keep pursuing",
+            "continue pursuing",
+        )
+        return any(marker in normalized for marker in advice_markers) and any(
+            marker in normalized for marker in escalation_or_interest_markers
+        )
 
     def _investment_signal_lines(
         self,
