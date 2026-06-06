@@ -4289,10 +4289,18 @@ class AgentRuntime:
             else "absent"
         )
         user_profile_evidence_count = self.repo.count_user_profile_evidence()
+        latest_advice = self.repo.get_latest_advice_for_target(target.id)
         pending_feedback_status = (
             "open"
             if self._latest_pending_feedback_advice(target.id) is not None
             else "none"
+        )
+        advice_evidence_chain = "present" if latest_advice is not None else "absent"
+        outcome_evidence_chain = (
+            "present"
+            if latest_advice is not None
+            and latest_advice.outcome_evidence_id is not None
+            else "absent"
         )
         memory_summary_record = self._target_memory_summary_record(target.id)
         memory_coverage_events = (
@@ -4329,6 +4337,8 @@ class AgentRuntime:
                     else "absent"
                 ),
                 f"pending_feedback: {pending_feedback_status}",
+                f"advice_evidence_chain: {advice_evidence_chain}",
+                f"outcome_evidence_chain: {outcome_evidence_chain}",
                 f"user_profile_evidence_count: {user_profile_evidence_count}",
                 f"user_voice_sample: {user_voice_sample_status}",
                 "self_control_watch: "

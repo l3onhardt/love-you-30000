@@ -643,6 +643,113 @@ def test_runtime_advice_prompt_includes_active_context_audit_only(conn):
     assert "B audit history must not leak." not in prompt
 
 
+def test_runtime_advice_prompt_context_audit_shows_active_evidence_chain(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    trigger_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She asked whether we can try coffee this weekend.",
+    )
+    outcome_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="user_feedback",
+        raw_content="She accepted the coffee plan.",
+    )
+    trigger_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="Other target advice trigger must not leak.",
+    )
+    advice_a = _insert_advice(
+        conn,
+        target_id=target_a.id,
+        trigger_evidence_id=trigger_a.id,
+        strategy="Offer one specific coffee window.",
+        draft_natural="周六下午咖啡可以，我刚好那会儿比较松。",
+    )
+    _insert_advice(
+        conn,
+        target_id=target_b.id,
+        trigger_evidence_id=trigger_b.id,
+        strategy="Other target advice chain must not leak.",
+        draft_natural="Other target draft must not leak.",
+    )
+    conn.execute(
+        "UPDATE advice_records SET outcome_evidence_id = ? WHERE id = ?",
+        (outcome_a.id, advice_a),
+    )
+    conn.commit()
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="Need a fresh suggestion for the weekend chat.",
+    )
+
+    prompt = llm.prompts[0]
+    assert "advice_evidence_chain: present" in prompt
+    assert "outcome_evidence_chain: present" in prompt
+    assert "target-b" not in prompt
+    assert "Other target advice chain must not leak." not in prompt
+
+
+def test_runtime_advice_prompt_context_audit_uses_active_outcome_chain_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    trigger_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She asked whether we can try coffee this weekend.",
+    )
+    trigger_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="Other target advice trigger must not leak.",
+    )
+    outcome_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="user_feedback",
+        raw_content="Other target outcome must not count.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target_a.id,
+        trigger_evidence_id=trigger_a.id,
+        strategy="Offer one specific coffee window.",
+        draft_natural="周六下午咖啡可以，我刚好那会儿比较松。",
+    )
+    advice_b = _insert_advice(
+        conn,
+        target_id=target_b.id,
+        trigger_evidence_id=trigger_b.id,
+        strategy="Other target advice chain must not leak.",
+        draft_natural="Other target draft must not leak.",
+    )
+    conn.execute(
+        "UPDATE advice_records SET outcome_evidence_id = ? WHERE id = ?",
+        (outcome_b.id, advice_b),
+    )
+    conn.commit()
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="Need a fresh suggestion for the weekend chat.",
+    )
+
+    prompt = llm.prompts[0]
+    assert "advice_evidence_chain: present" in prompt
+    assert "outcome_evidence_chain: absent" in prompt
+    assert "Other target outcome must not count." not in prompt
+
+
 def test_runtime_advice_prompt_includes_active_pending_feedback_layer_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
