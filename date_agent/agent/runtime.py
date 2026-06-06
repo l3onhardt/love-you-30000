@@ -5810,6 +5810,12 @@ class AgentRuntime:
             "礼物",
             "代付",
             "帮我付",
+            "帮她",
+            "帮忙",
+            "帮我处理",
+            "帮我做",
+            "帮我写",
+            "帮我修",
             "请客",
             "money",
             "borrow money",
@@ -5817,6 +5823,10 @@ class AgentRuntime:
             "gift",
             "pay for",
             "help me pay",
+            "help her",
+            "help me with",
+            "do me a favor",
+            "can you help me",
         )
         return any(marker in text for marker in markers)
 

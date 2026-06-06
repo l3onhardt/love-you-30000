@@ -10226,6 +10226,38 @@ def test_runtime_status_shows_resource_request_as_one_sided_signal(conn):
     assert llm.prompts == []
 
 
+def test_runtime_status_treats_help_request_as_resource_signal(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="The chat includes a concrete request for help.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=[],
+            hesitation_signals=["asks for help before reciprocal context is clear"],
+            current_strategy="Keep the help boundary separate from relationship pace.",
+        ),
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她说最近项目有点急，问我能不能帮她写方案，还没有回应我的邀约。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "投入信号层" in response
+    assert "资源/帮忙请求：1 条" in response
+    assert "主动延续：1 条" not in response
+    assert "这不是亲密或投入证据" in response
+    assert "不要用钱、礼物或帮忙去换关系推进" in response
+    assert llm.prompts == []
+
+
 def test_runtime_advice_guard_stops_resource_payment_as_progress(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
