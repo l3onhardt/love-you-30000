@@ -2181,9 +2181,14 @@ class AgentRuntime:
                 return self._missing_context_pending_reply_prefix_message(
                     prefix_action_type
                 )
-            return self._handle_user_profile_update(
+            user_profile_text, user_profile_missing_payload = (
                 self._strip_context_profile_nested_me_command(text)
             )
+            if user_profile_missing_payload:
+                return self._missing_context_pending_reply_prefix_payload_message(
+                    prefix_action_type
+                )
+            return self._handle_user_profile_update(user_profile_text)
 
         if prefix_action_type == TARGET_PROFILE_CLARIFICATION_ACTION:
             pending = self._active_target_pending_profile_clarification(
@@ -2282,11 +2287,14 @@ class AgentRuntime:
             )
         return "当前没有对应的待补充项。可以用 /context 查看正在等待什么。"
 
-    def _strip_context_profile_nested_me_command(self, text: str) -> str:
+    def _strip_context_profile_nested_me_command(self, text: str) -> tuple[str, bool]:
         normalized = text.strip()
+        if normalized == "/me":
+            return "", True
         if normalized.startswith("/me") and normalized[3].isspace():
-            return normalized[3:].strip()
-        return text
+            payload = normalized[3:].strip()
+            return payload, not payload
+        return text, False
 
     def _strip_leading_bullet(self, value: str) -> str:
         return value.lstrip("- ").strip()

@@ -15960,6 +15960,36 @@ def test_runtime_context_profile_prefix_strips_nested_me_command(conn):
     assert profile.voice_samples == ["我在深圳，做后端，平时偏慢热。"]
 
 
+def test_runtime_context_profile_prefix_with_empty_nested_me_does_not_write(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.create_pending_action(
+        action_type="user_profile_clarification",
+        payload={"missing_fields": ["city"]},
+    )
+    runtime, llm = _runtime(conn, user_profile_overrides={})
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "user_profile",
+            "user_profile_evidence",
+            "pending_actions",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="补用户：/me")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "补用户：后面还需要加具体内容" in response
+    assert "例如：补用户：/me 我在深圳，做后端，平时偏慢热" in response
+    assert before_counts == after_counts
+    assert llm.user_profile_prompts == []
+
+
 def test_runtime_context_prefix_routes_target_profile_followup(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
