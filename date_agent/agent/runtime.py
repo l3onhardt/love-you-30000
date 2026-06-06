@@ -965,6 +965,38 @@ class AgentRuntime:
             if line.strip()
         ][:5]
 
+    def _advice_memory_summary_line(self, target_id: str) -> str | None:
+        summary = self._target_memory_summary(target_id)
+        if not summary:
+            return None
+        memory_lines = [
+            self._format_status_memory_summary_line(line)
+            for line in summary.splitlines()
+            if line.strip()
+        ]
+        preferred_prefixes = (
+            "档案摘要：",
+            "近期事件：",
+            "兴趣信号：",
+            "犹豫信号：",
+            "风险摘要：",
+            "记忆策略：",
+            "阶段记忆：",
+        )
+        preferred_lines: list[str] = []
+        for prefix in preferred_prefixes:
+            preferred_lines.extend(
+                line
+                for line in memory_lines
+                if line.startswith(prefix) and line not in preferred_lines
+            )
+        display_lines = preferred_lines or [
+            line for line in memory_lines if not line.startswith("对象：")
+        ]
+        if not display_lines:
+            return None
+        return "长期记忆：" + "；".join(display_lines[:2])
+
     def _format_status_memory_summary_line(self, line: str) -> str:
         line = self._compact_text(line)
         if line.startswith("Rolling target summary for "):
@@ -6851,6 +6883,9 @@ Rules:
                 "要避开的边界/雷区："
                 + self._format_collection(target_profile.boundaries_and_taboo)
             )
+        memory_summary_line = self._advice_memory_summary_line(target.id)
+        if memory_summary_line is not None:
+            lines.append(memory_summary_line)
         investment_signal_lines = self._investment_signal_lines(
             self._recent_evidence(target.id)
         )

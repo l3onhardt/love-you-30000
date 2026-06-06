@@ -395,6 +395,54 @@ def test_runtime_advice_response_shows_user_voice_sample_grounding(conn):
     assert len(llm.prompts) == 1
 
 
+def test_runtime_advice_response_shows_active_target_memory_grounding_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She likes warm playful banter.",
+            current_strategy="Keep the next move light.",
+        ),
+    )
+    review = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content="Coffee chat stayed warm and easy.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Coffee stayed warm and easy.",
+        evidence_ids=[review.id],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=other_target.id,
+        content="Other target rolling summary must not leak.",
+        covered_event_ids=[3],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert "本轮立足点" in response
+    assert "长期记忆：" in response
+    assert "档案摘要：She likes warm playful banter." in response
+    assert "近期事件：date_review: Coffee stayed warm and easy." in response
+    assert "Profile:" not in response
+    assert "Recent events:" not in response
+    assert "Other target rolling summary" not in response
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_advice_response_shows_thin_user_profile_grounding(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
