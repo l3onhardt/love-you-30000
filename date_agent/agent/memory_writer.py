@@ -8,6 +8,10 @@ from date_agent.agent.output import AgentOutput, validate_agent_output
 
 DERIVED_CONTEXT_REFS = frozenset(
     {
+        "memory_summary",
+        "latest_advice_outcome",
+        "judgment_confidence",
+        "investment_signal_summary",
         "relationship_boundary_timeline",
     }
 )

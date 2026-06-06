@@ -472,6 +472,44 @@ def test_memory_writer_rejects_derived_context_inference_ref_even_if_mapped(
     assert conn.in_transaction is False
 
 
+@pytest.mark.parametrize(
+    "context_ref",
+    [
+        "memory_summary",
+        "latest_advice_outcome",
+        "judgment_confidence",
+        "investment_signal_summary",
+        "relationship_boundary_timeline",
+    ],
+)
+def test_memory_writer_rejects_known_derived_context_refs_even_if_mapped(
+    target_with_evidence,
+    context_ref,
+):
+    conn, target, evidence = target_with_evidence
+    payload = valid_output_payload()
+    payload["facts"][0]["evidence_ref"] = context_ref
+    payload["inferences"][0]["evidence_refs"] = [context_ref]
+    output = AgentOutput.model_validate(payload)
+
+    with pytest.raises(ValueError, match="derived context"):
+        MemoryWriter(conn).write_advice(
+            target_id=target.id,
+            trigger_evidence_id=evidence.id,
+            output=output,
+            evidence_ref_map={context_ref: evidence.id},
+        )
+
+    row = conn.execute(
+        "SELECT extracted_facts_json FROM evidence_items WHERE id = ?",
+        (evidence.id,),
+    ).fetchone()
+    assert json.loads(row["extracted_facts_json"]) == []
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "insights") == 0
+    assert conn.in_transaction is False
+
+
 def test_memory_writer_rejects_trigger_evidence_from_another_target(
     target_with_evidence,
 ):
