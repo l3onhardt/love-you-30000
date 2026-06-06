@@ -10401,6 +10401,9 @@ Rules:
         investment_signal_summary = "\n".join(
             self._investment_signal_lines(feedback_evidence)
         ) or "No investment signal summary yet."
+        relationship_boundary_timeline = "\n".join(
+            self._deep_report_relationship_boundary_timeline_lines(feedback_evidence)
+        ) or "No reopened relationship boundary timeline yet."
         judgment_confidence = self._prompt_judgment_confidence_label(
             evidence_items=self._judgment_confidence_evidence_items(
                 target.id,
@@ -10419,6 +10422,7 @@ Rules:
 - Use <memory_summary> as compact prior context, not as a new evidence ref.
 - Use <evidence_type_summary> as context for evidence weight.
 - Use <investment_signal_summary> as context for pacing and reciprocity, not as a new evidence ref.
+- Use <relationship_boundary_timeline> as derived calibration context, not as a new evidence ref.
 - Use <judgment_confidence> as a deterministic maturity label, not as a compatibility verdict.
 - Use only current_feedback and last_advice as evidence_refs.
 - Treat the feedback as outcome tracking and voice learning, not as proof of deep intent.
@@ -10473,6 +10477,11 @@ Investment Signal Layer:
 <investment_signal_summary>
 {investment_signal_summary}
 </investment_signal_summary>
+
+Relationship Boundary Timeline Layer:
+<relationship_boundary_timeline>
+{relationship_boundary_timeline}
+</relationship_boundary_timeline>
 
 <last_advice ref="last_advice">
 Strategy: {latest_advice.strategy}
