@@ -815,6 +815,27 @@ def test_runtime_advice_prompt_context_audit_shows_target_profile_source_coverag
     assert "Other target insight must not count." not in prompt
 
 
+def test_runtime_advice_prompt_context_audit_marks_thin_target_profile_depth(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    prompt = llm.prompts[0]
+    assert "target_profile_depth: thin" in prompt
+    assert (
+        "target_profile_depth_guardrail: avoid long-term fit, hidden taboo, "
+        "or deep profile claims"
+        in prompt
+    )
+
+
 def test_runtime_advice_prompt_includes_active_pending_feedback_layer_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

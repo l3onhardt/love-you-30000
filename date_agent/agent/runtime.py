@@ -2847,21 +2847,26 @@ class AgentRuntime:
         target: Target,
         profile: TargetProfile,
     ) -> str:
+        level = self._target_profile_depth_level(target, profile)
+        return {
+            "thin": "信息很薄",
+            "partial": "部分可用",
+            "ready_for_strategy": "可用于策略",
+        }[level]
+
+    def _target_profile_depth_level(
+        self,
+        target: Target,
+        profile: TargetProfile,
+    ) -> str:
         missing_fields = self._target_profile_missing_baseline_fields(
             self._target_profile_dict(target, profile)
         )
         if len(missing_fields) >= 3:
-            level = "thin"
-        elif missing_fields:
-            level = "partial"
-        else:
-            level = "ready for strategy"
-
-        return {
-            "thin": "信息很薄",
-            "partial": "部分可用",
-            "ready for strategy": "可用于策略",
-        }[level]
+            return "thin"
+        if missing_fields:
+            return "partial"
+        return "ready_for_strategy"
 
     def _target_profile_context_gap_lines(
         self,
@@ -4302,6 +4307,11 @@ class AgentRuntime:
         user_profile_evidence_count = self.repo.count_user_profile_evidence()
         latest_advice = self.repo.get_latest_advice_for_target(target.id)
         recent_insights = self.repo.list_recent_insights_for_target(target.id)
+        target_profile = self.repo.get_target_profile(target.id)
+        target_profile_depth = self._target_profile_depth_level(
+            target,
+            target_profile,
+        )
         pending_feedback_status = (
             "open"
             if self._latest_pending_feedback_advice(target.id) is not None
@@ -4353,6 +4363,13 @@ class AgentRuntime:
                 f"outcome_evidence_chain: {outcome_evidence_chain}",
                 f"target_profile_recent_evidence_count: {len(recent_evidence)}",
                 f"target_profile_recent_insight_count: {len(recent_insights)}",
+                f"target_profile_depth: {target_profile_depth}",
+                "target_profile_depth_guardrail: "
+                + (
+                    "avoid long-term fit, hidden taboo, or deep profile claims"
+                    if target_profile_depth == "thin"
+                    else "keep long-term claims updated with new evidence"
+                ),
                 f"user_profile_evidence_count: {user_profile_evidence_count}",
                 f"user_voice_sample: {user_voice_sample_status}",
                 "self_control_watch: "
