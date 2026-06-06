@@ -1117,6 +1117,13 @@ class AgentRuntime:
                 "资源边界：资源/帮忙请求不是亲密或投入证据；"
                 "不要用钱、礼物或帮忙去换关系推进。"
             )
+        pending_target_creation = self._pending_target_creation_clarification()
+        if pending_target_creation is not None:
+            lines.append(
+                self._pending_target_creation_switch_reminder(
+                    pending_target_creation
+                )
+            )
         next_context_lines = self._target_profile_next_context_lines(target, profile)
         if next_context_lines:
             lines.append(next_context_lines[0])
@@ -1223,6 +1230,18 @@ class AgentRuntime:
             lines.append(self._derived_context_boundary_line())
         lines.extend(target_lines)
         return "\n".join(lines)
+
+    def _pending_target_creation_switch_reminder(
+        self,
+        pending_action: PendingAction,
+    ) -> str:
+        pending_line = self._context_target_creation_pending_line(pending_action)
+        pending_summary = pending_line.removeprefix("- 新对象建档：")
+        return (
+            "待建档提醒：还有一个新对象草稿在等代号；"
+            + pending_summary
+            + "。直接回复代号可完成建档；附件会先进入这个待建档草稿。"
+        )
 
     def _handle_target_profile(self, telegram_user_id: int) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)

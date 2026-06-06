@@ -113,7 +113,9 @@ python -m date_agent --config config.yaml
   compact user-profile grounding, target memory summary with a derived-context
   boundary reminder when present, pending feedback reminder, and recent
   self-control reminders learned from feedback, plus quick links back to
-  `/brief` and `/status`.
+  `/brief` and `/status`. If a new-object alias clarification is still open,
+  `/use` also shows a compact pending-build reminder so later attachments do not
+  surprise the user by going into the pending new-object draft first.
 - `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, `/undo`, and `/help` for
   target archive management. `/targets` includes compact user-profile grounding,
   shows each target's current stage, compact profile maturity, and next missing
