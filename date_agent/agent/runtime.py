@@ -3527,6 +3527,8 @@ class AgentRuntime:
         feedback_response = self._format_feedback_response(
             feedback,
             target_alias=active_target.alias,
+            latest_advice=latest_advice,
+            feedback_evidence=feedback_evidence,
         )
         if self._feedback_requests_next_advice(text):
             next_advice = self._handle_advice_intent(
@@ -3992,6 +3994,8 @@ class AgentRuntime:
                 self._format_feedback_response(
                     feedback_output,
                     target_alias=active_target.alias,
+                    latest_advice=feedback_advice,
+                    feedback_evidence=self.repo.get_evidence(evidence.id),
                 )
             )
         if advice_output is None:
@@ -7430,6 +7434,8 @@ Rules:
         feedback: FeedbackOutput,
         *,
         target_alias: str | None = None,
+        latest_advice: AdviceRecord | None = None,
+        feedback_evidence: EvidenceItem | None = None,
     ) -> str:
         lines = [
             "反馈已保存。",
@@ -7444,11 +7450,39 @@ Rules:
         )
         if feedback.target_strategy_adjustment is not None:
             lines.append(f"策略更新：{feedback.target_strategy_adjustment}")
+        lines.extend(
+            self._feedback_evidence_chain_lines(
+                latest_advice=latest_advice,
+                feedback_evidence=feedback_evidence,
+            )
+        )
         if feedback.voice_notes:
             lines.append("语气学习：" + self._format_collection(feedback.voice_notes))
         lines.append("")
         lines.append(self._feedback_learning_block(feedback))
         return "\n".join(lines)
+
+    def _feedback_evidence_chain_lines(
+        self,
+        *,
+        latest_advice: AdviceRecord | None,
+        feedback_evidence: EvidenceItem | None,
+    ) -> list[str]:
+        lines: list[str] = []
+        if latest_advice is not None:
+            trigger_evidence = self.repo.get_evidence(
+                latest_advice.trigger_evidence_id
+            )
+            lines.append(
+                "原建议依据："
+                + self._compact_text(self._evidence_event_text(trigger_evidence))
+            )
+        if feedback_evidence is not None:
+            lines.append(
+                "本次反馈依据："
+                + self._compact_text(self._evidence_event_text(feedback_evidence))
+            )
+        return lines
 
     def _feedback_learning_block(
         self,

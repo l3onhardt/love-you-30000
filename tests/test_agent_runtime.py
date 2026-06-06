@@ -2864,6 +2864,11 @@ def test_runtime_feedback_updates_latest_advice_without_creating_new_advice(conn
     assert "结果：She replied with a laugh and kept the thread open." in response
     assert "兴趣变化：increased" in response
     assert "策略更新：Keep the next reply light." in response
+    assert "原建议依据：She replied haha." in response
+    assert (
+        "本次反馈依据：/feedback I sent natural. She laughed. That line felt like me."
+        in response
+    )
     assert "语气学习：The natural draft fit the user's voice." in response
     assert "本次反馈学到的调整" in response
     assert "- 结果：She replied with a laugh and kept the thread open." in response
@@ -4135,6 +4140,12 @@ def test_runtime_attachment_after_pending_advice_records_feedback(conn, tmp_path
 
     assert "图片已保存" in response
     assert "反馈已保存" in response
+    assert "原建议依据：She replied haha." in response
+    assert (
+        "本次反馈依据：Attachment vision summary (chat_screenshot): "
+        "A chat screenshot where she replies warmly with humor."
+        in response
+    )
     assert "推荐发法" in response
     evidence = repo.list_evidence_for_target(target.id)
     assert len(evidence) == 2
