@@ -10032,6 +10032,66 @@ def test_runtime_brief_status_shows_target_profile_source_coverage(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_brief_status_shows_latest_target_profile_update_audit_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    evidence_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She asked about my weekend and accepted a coffee break.",
+    )
+    evidence_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="Other target profile update evidence must not leak.",
+    )
+    repo.add_target_profile_update(
+        target_id=target_b.id,
+        task="ordinary_advice",
+        evidence_refs=["current_input"],
+        evidence_ids=[evidence_b.id],
+    )
+    repo.add_target_profile_update(
+        target_id=target_a.id,
+        task="ordinary_advice",
+        evidence_refs=["current_input"],
+        evidence_ids=[evidence_a.id],
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+            "target_profile_updates",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "状态速览：target-a" in response
+    assert (
+        "最近画像依据：chat_text｜"
+        "She asked about my weekend and accepted a coffee break."
+    ) in response
+    assert "Other target profile update evidence" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_brief_status_shows_target_profile_depth_guardrail(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

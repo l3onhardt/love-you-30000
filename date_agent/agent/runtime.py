@@ -1361,6 +1361,21 @@ class AgentRuntime:
             "对象档案来源："
             f"最近证据 {len(evidence_items)} 条；判断 {len(insights)} 条"
         )
+        profile_update_audit_lines = self._target_profile_update_audit_lines(
+            active_target.id
+        )
+        profile_update_anchor = next(
+            (
+                line
+                for line in profile_update_audit_lines
+                if line.startswith("画像依据：")
+            ),
+            None,
+        )
+        if profile_update_anchor is not None:
+            lines.append("最近" + profile_update_anchor)
+        elif profile_update_audit_lines:
+            lines.append("最近画像依据：有，见 /context")
         lines.append(f"对象档案深度：{target_profile_depth}")
         lines.append(
             "深度约束："
