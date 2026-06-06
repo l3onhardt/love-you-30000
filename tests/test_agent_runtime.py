@@ -16006,6 +16006,164 @@ def test_runtime_context_prefix_without_pending_action_does_not_write(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_context_prefix_routes_date_prepare_followup(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.create_pending_action(
+        action_type="date_prepare_clarification",
+        payload={"target_id": target.id, "original_text": "帮我准备明天约会"},
+    )
+    repo.create_pending_action(
+        action_type="date_review_clarification",
+        payload={"target_id": target.id, "original_text": "Other pending review."},
+    )
+    runtime, llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "The plan is low pressure coffee.",
+            "relationship_stage": "inviting",
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="补约会：周六下午咖啡，刚认识两周，她喜欢安静，我想稳一点。",
+    )
+
+    assert "约会准备已保存，已合并你补充的细节" in response
+    assert len(llm.prompts) == 1
+    assert "补约会" not in llm.prompts[0]
+    assert "周六下午咖啡" in llm.prompts[0]
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="date_prepare_clarification",
+            target_id=target.id,
+        )
+        is None
+    )
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="date_review_clarification",
+            target_id=target.id,
+        )
+        is not None
+    )
+    assert _table_count(conn, "interaction_events") == 1
+    event_row = conn.execute(
+        "SELECT event_type FROM interaction_events"
+    ).fetchone()
+    assert event_row["event_type"] == "date_prepare"
+
+
+def test_runtime_context_prefix_routes_date_review_followup(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.create_pending_action(
+        action_type="date_prepare_clarification",
+        payload={"target_id": target.id, "original_text": "Other pending prepare."},
+    )
+    repo.create_pending_action(
+        action_type="date_review_clarification",
+        payload={"target_id": target.id, "original_text": "帮我复盘今天见面"},
+    )
+    runtime, llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "They met offline once and the tone stayed warm.",
+            "relationship_stage": "dated",
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="补复盘：见面 1 小时，她主动问了我的周末，结束后还说下次再约。",
+    )
+
+    assert "约会复盘已保存，已合并你补充的细节" in response
+    assert len(llm.prompts) == 1
+    assert "补复盘" not in llm.prompts[0]
+    assert "主动问了我的周末" in llm.prompts[0]
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="date_review_clarification",
+            target_id=target.id,
+        )
+        is None
+    )
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="date_prepare_clarification",
+            target_id=target.id,
+        )
+        is not None
+    )
+    assert _table_count(conn, "interaction_events") == 1
+    event_row = conn.execute(
+        "SELECT event_type FROM interaction_events"
+    ).fetchone()
+    assert event_row["event_type"] == "date_review"
+
+
+def test_runtime_context_prefix_routes_video_followup(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.create_pending_action(
+        action_type="video_caption_followup",
+        payload={
+            "target_id": target.id,
+            "attachment_evidence_id": 42,
+            "caption": "",
+        },
+    )
+    repo.create_pending_action(
+        action_type="date_prepare_clarification",
+        payload={"target_id": target.id, "original_text": "Other pending prepare."},
+    )
+    runtime, llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "Her public video mentions coffee.",
+            "relationship_stage": None,
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="补视频：视频里她说喜欢咖啡，评论区回复别人说最近想轻松聊天。",
+    )
+
+    assert "视频补充说明已保存" in response
+    assert len(llm.target_profile_prompts) == 1
+    assert "补视频" not in llm.target_profile_prompts[0]
+    assert "视频里她说喜欢咖啡" in llm.target_profile_prompts[0]
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="video_caption_followup",
+            target_id=target.id,
+        )
+        is None
+    )
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="date_prepare_clarification",
+            target_id=target.id,
+        )
+        is not None
+    )
+    evidence_row = conn.execute(
+        "SELECT source_type, raw_content FROM evidence_items WHERE target_id = ?",
+        (target.id,),
+    ).fetchone()
+    assert evidence_row["source_type"] == "video_caption_followup"
+    assert "视频里她说喜欢咖啡" in evidence_row["raw_content"]
+
+
 def test_runtime_keeps_profile_clarification_open_when_followup_extraction_fails(conn):
     repo = Repository(conn)
     first_runtime, _llm = _runtime(
