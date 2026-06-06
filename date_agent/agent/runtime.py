@@ -7196,6 +7196,11 @@ Existing target profile:
 
 {pending_context}
 
+Memory Summary Layer:
+<memory_summary>
+{self._target_memory_summary(target.id) or "No target memory summary yet."}
+</memory_summary>
+
 Evidence Type Layer:
 <evidence_type_summary>
 {evidence_type_summary or self._evidence_type_summary_with_current_chat_text(

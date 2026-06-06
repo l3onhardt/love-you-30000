@@ -2464,6 +2464,46 @@ def test_runtime_updates_structured_target_profile_for_active_target(conn):
     assert "target-a" in llm.target_profile_prompts[0]
 
 
+def test_runtime_target_profile_prompt_includes_active_target_memory_summary_only(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_a.id,
+        content=(
+            "Profile: She warms up after low-pressure humor.\n"
+            "Recent events: target-a memory stayed playful."
+        ),
+        covered_event_ids=[1, 2],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_b.id,
+        content="Other target memory must not leak into profile extraction.",
+        covered_event_ids=[3],
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn, target_profile_overrides={})
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha but usually takes half a day to answer.",
+    )
+
+    prompt = llm.target_profile_prompts[0]
+    assert "Memory Summary Layer" in prompt
+    assert "<memory_summary>" in prompt
+    assert "She warms up after low-pressure humor." in prompt
+    assert "target-a memory stayed playful." in prompt
+    assert "Other target memory must not leak into profile extraction." not in prompt
+
+
 def test_runtime_target_profile_prompt_includes_public_evidence_type_layer(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
