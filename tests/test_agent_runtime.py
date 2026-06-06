@@ -5353,6 +5353,80 @@ def test_runtime_target_creation_alias_followup_processes_pending_attachment(
     assert len(second_llm.prompts) == 1
 
 
+def test_runtime_target_creation_alias_followup_processes_multiple_pending_attachments(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    original_text = "我在抖音看到一个女生，她主页和评论区都有咖啡线索，我想认识一下。"
+    first_path = tmp_path / "profile-notes.txt"
+    second_path = tmp_path / "comment-notes.txt"
+    first_runtime, first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text=original_text)
+    first_runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_document",
+        attachment_path=str(first_path),
+        caption="Profile notes.",
+    )
+    first_runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_document",
+        attachment_path=str(second_path),
+        caption="Comment notes.",
+    )
+    pending = repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    )
+    assert pending is not None
+    assert pending.payload["original_text"] == original_text
+    assert [
+        attachment["attachment_path"]
+        for attachment in pending.payload["pending_attachments"]
+    ] == [str(first_path), str(second_path)]
+    second_runtime, second_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "User saw her public profile and comment clues.",
+            "relationship_context": {
+                "how_met": "saw her Douyin profile and comments",
+                "conversation_status": "no direct chat yet",
+            },
+            "preferences": {"topics": ["coffee"]},
+            "interest_signals": [],
+            "hesitation_signals": ["no direct chat yet"],
+            "relationship_stage": RelationshipStage.DISCOVERED.value,
+            "current_strategy": "Use one public clue as a low-pressure opener.",
+        },
+    )
+
+    response = second_runtime.handle_text(
+        telegram_user_id=123,
+        text="抖音咖啡女生",
+    )
+
+    assert "已把刚才那个附件作为这个对象的初始证据处理" in response
+    target = repo.find_target_by_alias("抖音咖啡女生")
+    assert target is not None
+    evidence = repo.list_evidence_for_target(target.id)
+    assert [item.source_type for item in evidence] == [
+        "telegram_document",
+        "telegram_document",
+        "target_profile_clarification",
+    ]
+    assert [item.attachment_path for item in evidence[:2]] == [
+        str(first_path),
+        str(second_path),
+    ]
+    assert evidence[2].raw_content == original_text
+    assert first_llm.prompts == []
+    assert first_llm.attachment_vision_prompts == []
+    assert second_llm.prompts == []
+    assert second_llm.attachment_vision_prompts == []
+    assert len(second_llm.target_profile_prompts) == 1
+
+
 def test_runtime_target_creation_alias_followup_processes_pending_video_wording(
     conn,
     tmp_path,
@@ -12942,6 +13016,48 @@ def test_runtime_context_panel_labels_pending_target_creation_video(conn, tmp_pa
     assert "新对象建档：等待对象代号；已有视频" in response
     assert "已有图片" not in response
     assert str(attachment_path) not in response
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_context_panel_counts_multiple_pending_target_creation_attachments(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    first_path = tmp_path / "profile-notes.txt"
+    second_path = tmp_path / "comment-notes.txt"
+    repo.create_pending_action(
+        action_type="target_creation_clarification",
+        payload={
+            "pending_attachments": [
+                {
+                    "message_type": "telegram_document",
+                    "attachment_path": str(first_path),
+                    "caption": "profile notes",
+                },
+                {
+                    "message_type": "telegram_document",
+                    "attachment_path": str(second_path),
+                    "caption": "comment notes",
+                },
+            ],
+            "pending_attachment": {
+                "message_type": "telegram_document",
+                "attachment_path": str(second_path),
+                "caption": "comment notes",
+            },
+        },
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    assert "新对象建档：等待对象代号；已有附件 2 份；已有附件附注" in response
+    assert str(first_path) not in response
+    assert str(second_path) not in response
     assert llm.prompts == []
     assert llm.user_profile_prompts == []
     assert llm.target_profile_prompts == []

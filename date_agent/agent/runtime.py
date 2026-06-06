@@ -719,15 +719,25 @@ class AgentRuntime:
             ) as transaction:
                 pending = self.repo.create_pending_action(
                     action_type=TARGET_CREATION_CLARIFICATION_ACTION,
-                    payload={"pending_attachment": pending_attachment},
+                    payload={
+                        "pending_attachment": pending_attachment,
+                        "pending_attachments": [pending_attachment],
+                    },
                     commit=False,
                 )
                 transaction.record_created("pending_actions", pending.id)
             return
 
         pending_snapshot = self.repo.get_pending_action_snapshot(existing.id)
+        existing_attachments = self._pending_attachments_from_payload(
+            existing.payload
+        )
         pending_payload = dict(existing.payload)
         pending_payload["pending_attachment"] = pending_attachment
+        pending_payload["pending_attachments"] = [
+            *existing_attachments,
+            pending_attachment,
+        ]
         with MemoryTransaction(
             self.conn,
             transaction_type=TARGET_CREATION_CLARIFICATION_ACTION,
@@ -780,9 +790,10 @@ class AgentRuntime:
             )
 
         original_text = str(pending_action.payload.get("original_text") or "").strip()
-        pending_attachment = self._pending_attachment_from_payload(
+        pending_attachments = self._pending_attachments_from_payload(
             pending_action.payload
         )
+        pending_attachment = pending_attachments[-1] if pending_attachments else None
         pending_video_text_context = (
             self._pending_video_has_initial_text_context(
                 original_text=original_text,
@@ -792,7 +803,7 @@ class AgentRuntime:
         followup_sections: list[str] = []
         if pending_video_text_context:
             followup_sections.append("已把文字背景和视频一起作为初始上下文。")
-        if pending_attachment is not None:
+        for pending_attachment in pending_attachments:
             attachment_response = self.handle_attachment(
                 telegram_user_id=telegram_user_id,
                 message_type=pending_attachment["message_type"],
@@ -863,6 +874,25 @@ class AgentRuntime:
             include_onboarding_hint=True,
         )
 
+    def _pending_attachments_from_payload(
+        self,
+        payload: dict[str, object],
+    ) -> list[dict[str, str | None]]:
+        pending_attachments = payload.get("pending_attachments")
+        attachments: list[dict[str, str | None]] = []
+        if isinstance(pending_attachments, list):
+            for item in pending_attachments:
+                if not isinstance(item, dict):
+                    continue
+                attachment = self._pending_attachment_from_raw_payload(item)
+                if attachment is not None:
+                    attachments.append(attachment)
+        if attachments:
+            return attachments
+
+        attachment = self._pending_attachment_from_payload(payload)
+        return [attachment] if attachment is not None else []
+
     def _pending_attachment_from_payload(
         self,
         payload: dict[str, object],
@@ -870,7 +900,12 @@ class AgentRuntime:
         pending_attachment = payload.get("pending_attachment")
         if not isinstance(pending_attachment, dict):
             return None
+        return self._pending_attachment_from_raw_payload(pending_attachment)
 
+    def _pending_attachment_from_raw_payload(
+        self,
+        pending_attachment: dict[str, object],
+    ) -> dict[str, str | None] | None:
         message_type = str(pending_attachment.get("message_type") or "").strip()
         attachment_path = str(pending_attachment.get("attachment_path") or "").strip()
         if not message_type or not attachment_path:
@@ -1844,29 +1879,34 @@ class AgentRuntime:
         original_text = str(pending_action.payload.get("original_text") or "").strip()
         if original_text:
             details.append("已有文字背景")
-        pending_attachment = self._pending_attachment_from_payload(
+        pending_attachments = self._pending_attachments_from_payload(
             pending_action.payload
         )
-        if pending_attachment is not None:
+        if pending_attachments:
             details.append(
                 self._context_target_creation_pending_attachment_label(
-                    pending_attachment
+                    pending_attachments
                 )
             )
-            if pending_attachment.get("caption"):
+            if any(attachment.get("caption") for attachment in pending_attachments):
                 details.append("已有附件附注")
         return "- 新对象建档：" + "；".join(details)
 
     def _context_target_creation_pending_attachment_label(
         self,
-        pending_attachment: dict[str, object],
+        pending_attachments: list[dict[str, str | None]],
     ) -> str:
+        pending_attachment = pending_attachments[-1]
         message_type = str(pending_attachment.get("message_type") or "").strip()
         if message_type == "telegram_video":
-            return "已有视频"
-        if message_type == "telegram_photo":
-            return "已有图片"
-        return "已有附件"
+            label = "已有视频"
+        elif message_type == "telegram_photo":
+            label = "已有图片"
+        else:
+            label = "已有附件"
+        if len(pending_attachments) > 1:
+            return f"{label} {len(pending_attachments)} 份"
+        return label
 
     def _status_stage_suggestion(
         self,
