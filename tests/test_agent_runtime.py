@@ -512,6 +512,50 @@ def test_runtime_advice_response_shows_compact_public_evidence_weight(conn):
     assert len(llm.prompts) == 1
 
 
+def test_runtime_advice_prompt_includes_active_context_audit_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am steady but write short replies.",
+        structured_profile=user_profile_payload(
+            communication_style=["short, plain replies"],
+            strengths=["steady"],
+        ),
+    )
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="A audit history only.",
+    )
+    repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="B audit history must not leak.",
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Context Audit Layer" in prompt
+    assert "<context_audit>" in prompt
+    assert "active_target_alias: target-a" in prompt
+    assert "target_scope: active target only" in prompt
+    assert "evidence_layer:" in prompt
+    assert "evidence_weight:" in prompt
+    assert "pending_feedback: none" in prompt
+    assert "user_voice_sample: present" in prompt
+    assert "target-b" not in prompt
+    assert "B audit history must not leak." not in prompt
+
+
 def test_runtime_guards_deep_judgment_when_profiles_are_thin(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

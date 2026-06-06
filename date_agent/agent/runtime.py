@@ -1914,17 +1914,28 @@ class AgentRuntime:
         evidence_ref_map = self._evidence_ref_map(recent_evidence)
         allowed_evidence_refs = set(evidence_ref_map)
         allowed_evidence_refs.add("current_input")
+        memory_summary = self._target_memory_summary(active_target.id)
+        relationship_state_summary = self._relationship_state_summary(
+            active_target.id
+        )
+        evidence_type_summary = self._evidence_type_summary_with_current_chat_text(
+            target_id=active_target.id,
+            text=text,
+        )
         prompt = self.context_builder.build(
             user_summary=self._user_summary(),
             user_advantage_summary=self._user_advantage_summary(),
             target_summary=self._target_summary(active_target),
-            memory_summary=self._target_memory_summary(active_target.id),
-            relationship_state_summary=self._relationship_state_summary(
-                active_target.id
-            ),
-            evidence_type_summary=self._evidence_type_summary_with_current_chat_text(
-                target_id=active_target.id,
-                text=text,
+            memory_summary=memory_summary,
+            relationship_state_summary=relationship_state_summary,
+            evidence_type_summary=evidence_type_summary,
+            context_audit_summary=self._prompt_context_audit_summary(
+                target=active_target,
+                recent_evidence=recent_evidence,
+                task=task,
+                memory_summary=memory_summary,
+                relationship_state_summary=relationship_state_summary,
+                evidence_type_summary=evidence_type_summary,
             ),
             recent_events=[
                 self._evidence_event_text(evidence) for evidence in recent_evidence
@@ -2162,13 +2173,24 @@ class AgentRuntime:
         recent_evidence = self._recent_evidence(target.id)
         evidence_ref_map = self._evidence_ref_map(recent_evidence)
         allowed_evidence_refs = {*evidence_ref_map, "current_input"}
+        memory_summary = self._target_memory_summary(target.id)
+        relationship_state_summary = self._relationship_state_summary(target.id)
+        evidence_type_summary = self._evidence_type_summary(target.id)
         prompt = self.context_builder.build(
             user_summary=self._user_summary(),
             user_advantage_summary=self._user_advantage_summary(),
             target_summary=self._target_summary(target),
-            memory_summary=self._target_memory_summary(target.id),
-            relationship_state_summary=self._relationship_state_summary(target.id),
-            evidence_type_summary=self._evidence_type_summary(target.id),
+            memory_summary=memory_summary,
+            relationship_state_summary=relationship_state_summary,
+            evidence_type_summary=evidence_type_summary,
+            context_audit_summary=self._prompt_context_audit_summary(
+                target=target,
+                recent_evidence=recent_evidence,
+                task=task,
+                memory_summary=memory_summary,
+                relationship_state_summary=relationship_state_summary,
+                evidence_type_summary=evidence_type_summary,
+            ),
             recent_events=[
                 self._evidence_event_text(evidence) for evidence in recent_evidence
             ],
@@ -3538,23 +3560,34 @@ class AgentRuntime:
                     "这张图我按对象资料/截图线索处理，没有回填上一条建议结果。"
                     "如果这是她的回复截图，请发聊天截图或用 /feedback 说明结果。"
                 )
+            memory_summary = self._target_memory_summary(active_target.id)
+            relationship_state_summary = self._relationship_state_summary(
+                active_target.id
+            )
+            evidence_type_summary = self._evidence_type_summary_with_current_attachment(
+                target_id=active_target.id,
+                message_type=message_type,
+                attachment_path=attachment_path,
+                caption=caption,
+                vision_output=vision_output,
+                raw_content=vision_context,
+            )
             try:
                 advice_output = self.llm.complete(
                     self.context_builder.build(
                         user_summary=self._user_summary(),
                         user_advantage_summary=self._user_advantage_summary(),
                         target_summary=self._target_summary(active_target),
-                        memory_summary=self._target_memory_summary(active_target.id),
-                        relationship_state_summary=self._relationship_state_summary(
-                            active_target.id
-                        ),
-                        evidence_type_summary=self._evidence_type_summary_with_current_attachment(
-                            target_id=active_target.id,
-                            message_type=message_type,
-                            attachment_path=attachment_path,
-                            caption=caption,
-                            vision_output=vision_output,
-                            raw_content=vision_context,
+                        memory_summary=memory_summary,
+                        relationship_state_summary=relationship_state_summary,
+                        evidence_type_summary=evidence_type_summary,
+                        context_audit_summary=self._prompt_context_audit_summary(
+                            target=active_target,
+                            recent_evidence=recent_evidence,
+                            task="attachment_advice",
+                            memory_summary=memory_summary,
+                            relationship_state_summary=relationship_state_summary,
+                            evidence_type_summary=evidence_type_summary,
                         ),
                         recent_events=[
                             self._evidence_event_text(evidence)
@@ -4054,6 +4087,71 @@ class AgentRuntime:
         if summary is None:
             return None
         return summary.content
+
+    def _prompt_context_audit_summary(
+        self,
+        *,
+        target: Target,
+        recent_evidence: list[EvidenceItem],
+        task: str,
+        memory_summary: str | None,
+        relationship_state_summary: str | None,
+        evidence_type_summary: str | None,
+    ) -> str:
+        interaction_events = self.repo.list_recent_interaction_events_for_target(
+            target.id
+        )
+        evidence_layer = self._compact_evidence_type_marker(
+            evidence_items=recent_evidence,
+            interaction_events=interaction_events,
+        )
+        evidence_weight = self._compact_evidence_weight_marker(
+            evidence_items=recent_evidence,
+            interaction_events=interaction_events,
+        )
+        user_profile = self.repo.get_user_profile()
+        user_voice_sample_status = (
+            "present"
+            if user_profile is not None and bool(user_profile.voice_samples)
+            else "absent"
+        )
+        pending_feedback_status = (
+            "open"
+            if self._latest_pending_feedback_advice(target.id) is not None
+            else "none"
+        )
+        return "\n".join(
+            [
+                f"active_target_alias: {target.alias}",
+                f"active_target_stage: {target.relationship_stage.value}",
+                "target_scope: active target only",
+                f"task: {task}",
+                f"evidence_layer: {evidence_layer or 'none'}",
+                f"evidence_weight: {evidence_weight or 'none'}",
+                "evidence_type_summary: "
+                + (
+                    "present"
+                    if evidence_type_summary and evidence_type_summary.strip()
+                    else "absent"
+                ),
+                "memory_summary: "
+                + (
+                    "present"
+                    if memory_summary and memory_summary.strip()
+                    else "absent"
+                ),
+                "relationship_state: "
+                + (
+                    "present"
+                    if relationship_state_summary
+                    and relationship_state_summary.strip()
+                    else "absent"
+                ),
+                f"pending_feedback: {pending_feedback_status}",
+                f"user_voice_sample: {user_voice_sample_status}",
+                "guardrail: do not use memory from inactive targets",
+            ]
+        )
 
     def _refresh_target_memory_summary(
         self,

@@ -14,6 +14,7 @@ class ContextBuilder:
         memory_summary: str | None = None,
         relationship_state_summary: str | None = None,
         evidence_type_summary: str | None = None,
+        context_audit_summary: str | None = None,
     ) -> str:
         events = (
             "\n".join(
@@ -46,6 +47,11 @@ class ContextBuilder:
             user_advantage_summary.strip()
             if user_advantage_summary and user_advantage_summary.strip()
             else "No user advantage profile yet."
+        )
+        context_audit = (
+            context_audit_summary.strip()
+            if context_audit_summary and context_audit_summary.strip()
+            else "No context audit summary supplied."
         )
         return f"""
 Stable Layer:
@@ -101,6 +107,11 @@ Current Evidence Layer:
 <current_evidence ref="current_input">
 {current_input}
 </current_evidence>
+
+Context Audit Layer:
+<context_audit>
+{context_audit}
+</context_audit>
 
 Task Layer:
 {task}
