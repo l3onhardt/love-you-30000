@@ -4365,10 +4365,8 @@ class AgentRuntime:
                 f"target_profile_recent_insight_count: {len(recent_insights)}",
                 f"target_profile_depth: {target_profile_depth}",
                 "target_profile_depth_guardrail: "
-                + (
-                    "avoid long-term fit, hidden taboo, or deep profile claims"
-                    if target_profile_depth == "thin"
-                    else "keep long-term claims updated with new evidence"
+                + self._prompt_target_profile_depth_guardrail(
+                    target_profile_depth
                 ),
                 f"user_profile_evidence_count: {user_profile_evidence_count}",
                 f"user_voice_sample: {user_voice_sample_status}",
@@ -4382,6 +4380,16 @@ class AgentRuntime:
                 "guardrail: do not use memory from inactive targets",
             ]
         )
+
+    def _prompt_target_profile_depth_guardrail(self, depth: str) -> str:
+        if depth == "thin":
+            return "avoid long-term fit, hidden taboo, or deep profile claims"
+        if depth == "partial":
+            return (
+                "use available profile cautiously; ask for missing baseline "
+                "before deep claims"
+            )
+        return "keep long-term claims updated with new evidence"
 
     def _refresh_target_memory_summary(
         self,
