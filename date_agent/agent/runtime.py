@@ -7137,6 +7137,19 @@ Rules:
                 )
 
         target_profile = self.repo.get_target_profile(target.id)
+        lines.append(
+            "对象档案：" + self._target_profile_maturity_label(
+                target,
+                target_profile,
+            )
+        )
+        target_profile_missing_fields = self._target_profile_missing_baseline_fields(
+            self._target_profile_dict(target, target_profile)
+        )
+        if target_profile_missing_fields:
+            lines.append(
+                "深度判断先保守：对象档案还不足以支撑长期匹配或真实雷区判断。"
+            )
         if target_profile.boundaries_and_taboo:
             lines.append(
                 "要避开的边界/雷区："

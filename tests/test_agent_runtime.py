@@ -371,6 +371,22 @@ def test_runtime_advice_response_shows_user_advantage_grounding(conn):
     assert len(llm.prompts) == 1
 
 
+def test_runtime_advice_response_shows_thin_target_profile_guardrail(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="她回：哈哈")
+
+    assert "本轮立足点" in response
+    assert "对象档案：信息很薄" in response
+    assert "深度判断先保守：对象档案还不足以支撑长期匹配或真实雷区判断。" in response
+    assert "推荐发法" in response
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_advice_response_shows_user_profile_evidence_count_grounding(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
