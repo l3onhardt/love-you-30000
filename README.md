@@ -720,6 +720,11 @@ The app currently uses the real OpenAI-compatible client:
   arguing signals, so repeated user-side mistakes are surfaced earlier in later
   deep reads. If the target's specific boundaries are still unknown, the
   reminder says so instead of inventing a taboo.
+- Post-date continuity status distinguishes plain replies from concrete next-step
+  evidence: when she confirms a time/topic for the next meeting, `/status`
+  suggests a more active but still low-pressure concrete arrangement; when she
+  merely replies, it keeps the read cautious and avoids upgrading that reply into
+  stable attraction or long-term fit.
 - Draft-style validation is a small deterministic guardrail for obvious
   AI-template or pickup-script phrasing. It is not a nuanced style scorer and
   may need more user-specific feedback data before it can judge subtle voice fit.

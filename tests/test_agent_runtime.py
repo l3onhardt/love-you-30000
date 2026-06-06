@@ -9748,7 +9748,80 @@ def test_runtime_status_shows_post_review_followup_after_later_direct_chat(
     assert "最近线下互动" in response
     assert "约后延续：复盘后已经有新的直接互动证据" in response
     assert "判断要看见面后的延续质量" in response
+    assert (
+        "行动建议：可以更积极但仍低压，围绕她确认的时间/话题把下一次安排落到具体时间地点。"
+        in response
+    )
+    assert (
+        "边界：这仍不是稳定吸引或长期匹配结论，不要连环追问或突然加码。"
+        in response
+    )
     assert "她是否继续回应你、是否主动延展" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_status_keeps_plain_post_review_reply_low_pressure(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They just had an offline coffee meeting.",
+            relationship_context={
+                "how_met": "coworkers",
+                "channel": "offline",
+                "last_meeting": "coffee after work",
+                "solo_interaction": "yes",
+            },
+            risk_summary="Still early; check whether warmth continues after meeting.",
+            current_strategy="Wait for post-meeting continuity before escalating.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    review = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content="We had coffee after work and the conversation felt warm.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Coffee was warm but still a single meeting.",
+        evidence_ids=[review.id],
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="After coffee she replied: haha, thanks.",
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "最近线下互动" in response
+    assert "约后延续：复盘后已经有新的直接互动证据" in response
+    assert (
+        "推进边界：有约后回应不等于稳定吸引；除非她主动延展或给出具体安排，先保持低压观察。"
+        in response
+    )
+    assert "行动建议：可以更积极但仍低压" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.target_profile_prompts == []
