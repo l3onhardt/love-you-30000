@@ -7720,6 +7720,10 @@ def test_runtime_status_shows_recent_feedback_learning_trend(conn):
 
     assert "近期反馈趋势" in response
     assert "最近结果：She replied with a laugh and kept the thread open." in response
+    assert (
+        "结果依据：/feedback I sent natural. She laughed. That line felt like me."
+        in response
+    )
     assert "采用记录：版本=natural；已发送=是" in response
     assert "兴趣变化记录：升温 1 次" in response
     assert "策略学习：Keep the next reply light." in response
@@ -8331,6 +8335,10 @@ def test_runtime_brief_status_shows_recent_feedback_trend_after_completed_feedba
     }
     assert "近期反馈趋势" in response
     assert "最近结果：She replied with a laugh and kept the thread open." in response
+    assert (
+        "结果依据：/feedback I sent natural. She laughed. That line felt like me."
+        in response
+    )
     assert "采用记录：版本=natural；已发送=是" in response
     assert "兴趣变化记录：升温 1 次" in response
     assert "策略学习：Keep the next reply light." in response

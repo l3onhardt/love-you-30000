@@ -6288,6 +6288,16 @@ class AgentRuntime:
             lines.append(
                 "最近结果：" + self._compact_text(latest.outcome_summary or "")
             )
+            if latest.outcome_evidence_id is not None:
+                outcome_evidence = self.repo.get_evidence(
+                    latest.outcome_evidence_id
+                )
+                lines.append(
+                    "结果依据："
+                    + self._compact_text(
+                        self._evidence_event_text(outcome_evidence)
+                    )
+                )
             lines.append(
                 "采用记录："
                 f"版本={latest.user_selected_variant or '未知'}；"
