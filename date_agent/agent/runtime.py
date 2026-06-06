@@ -4116,6 +4116,14 @@ class AgentRuntime:
             feedback,
             allowed_evidence_refs=FEEDBACK_EVIDENCE_REFS,
         )
+        feedback = self._calibrated_feedback_output(
+            feedback,
+            feedback_text=text,
+        )
+        validate_feedback_output(
+            feedback,
+            allowed_evidence_refs=FEEDBACK_EVIDENCE_REFS,
+        )
 
         with MemoryTransaction(
             self.conn,
@@ -4153,6 +4161,19 @@ class AgentRuntime:
             return f"{feedback_response}\n\n下一轮建议\n{next_advice}"
 
         return feedback_response
+
+    def _calibrated_feedback_output(
+        self,
+        feedback: FeedbackOutput,
+        *,
+        feedback_text: str,
+    ) -> FeedbackOutput:
+        if feedback.target_interest_delta != "increased":
+            return feedback
+        resource_text = "\n".join([feedback_text, feedback.outcome_summary])
+        if not self._has_resource_request_signal(resource_text.lower()):
+            return feedback
+        return feedback.model_copy(update={"target_interest_delta": "uncertain"})
 
     def _record_feedback_memory(
         self,
