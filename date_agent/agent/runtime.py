@@ -3401,12 +3401,14 @@ class AgentRuntime:
             return maturity_guard
 
         recent_evidence = self._recent_evidence(active_target.id)
-        rejection_guard = self._explicit_rejection_advice_guard(
+        rejection_guard = self._explicit_rejection_or_boundary_advice_guard(
             active_target,
             recent_evidence,
             current_input=(
                 text
-                if self._should_guard_current_rejection_advice_request(text)
+                if self._should_guard_current_rejection_or_boundary_advice_request(
+                    text
+                )
                 else None
             ),
         )
@@ -7255,7 +7257,7 @@ class AgentRuntime:
             return None
         return "\n".join(lines)
 
-    def _explicit_rejection_advice_guard(
+    def _explicit_rejection_or_boundary_advice_guard(
         self,
         target: Target,
         recent_evidence: list[EvidenceItem],
@@ -7276,8 +7278,8 @@ class AgentRuntime:
                 if self._is_direct_interaction_evidence(evidence)
                 and not self._is_user_side_context_evidence(evidence)
                 and not self._is_public_profile_evidence(evidence)
-                and self._has_explicit_rejection_signal(
-                    self._evidence_signal_text(evidence)
+                and self._has_explicit_rejection_or_boundary_signal(
+                    self._evidence_signal_text(evidence).lower()
                 )
             ),
             None,
@@ -7732,9 +7734,12 @@ class AgentRuntime:
             marker in normalized for marker in decision_markers
         )
 
-    def _should_guard_current_rejection_advice_request(self, text: str) -> bool:
+    def _should_guard_current_rejection_or_boundary_advice_request(
+        self,
+        text: str,
+    ) -> bool:
         normalized = text.lower()
-        if not self._has_explicit_rejection_signal(normalized):
+        if not self._has_explicit_rejection_or_boundary_signal(normalized):
             return False
         advice_markers = (
             "挽回",
@@ -7758,6 +7763,11 @@ class AgentRuntime:
             "how should i reply",
         )
         return any(marker in normalized for marker in advice_markers)
+
+    def _has_explicit_rejection_or_boundary_signal(self, text: str) -> bool:
+        return self._has_explicit_rejection_signal(
+            text
+        ) or self._has_relationship_communication_boundary_signal(text)
 
     def _is_interest_escalation_advice_request(self, text: str) -> bool:
         normalized = text.lower()
