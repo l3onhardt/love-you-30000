@@ -1954,6 +1954,9 @@ class AgentRuntime:
             target_id=active_target.id,
             text=text,
         )
+        pending_feedback_advice = self._latest_pending_feedback_advice(
+            active_target.id
+        )
         prompt = self.context_builder.build(
             user_summary=self._user_summary(),
             user_advantage_summary=self._user_advantage_summary(),
@@ -2045,7 +2048,11 @@ class AgentRuntime:
 
         return self._format_response(
             output,
-            grounding_lines=self._advice_grounding_lines(active_target),
+            grounding_lines=self._advice_grounding_lines(
+                active_target,
+                pending_feedback_advice=pending_feedback_advice,
+                use_current_pending_feedback=False,
+            ),
             memory_receipt_lines=self._advice_memory_receipt_lines(
                 target=active_target,
                 evidence_count=1,
@@ -2211,6 +2218,7 @@ class AgentRuntime:
         memory_summary = self._target_memory_summary(target.id)
         relationship_state_summary = self._relationship_state_summary(target.id)
         evidence_type_summary = self._evidence_type_summary(target.id)
+        pending_feedback_advice = self._latest_pending_feedback_advice(target.id)
         prompt = self.context_builder.build(
             user_summary=self._user_summary(),
             user_advantage_summary=self._user_advantage_summary(),
@@ -2318,7 +2326,11 @@ class AgentRuntime:
         response_parts.append(
             self._format_response(
                 output,
-                grounding_lines=self._advice_grounding_lines(target),
+                grounding_lines=self._advice_grounding_lines(
+                    target,
+                    pending_feedback_advice=pending_feedback_advice,
+                    use_current_pending_feedback=False,
+                ),
                 memory_receipt_lines=self._advice_memory_receipt_lines(
                     target=target,
                     evidence_count=1,
@@ -3582,6 +3594,9 @@ class AgentRuntime:
             )
         recent_evidence = self._recent_evidence(active_target.id)
         evidence_ref_map = self._evidence_ref_map(recent_evidence)
+        pending_feedback_advice = self._latest_pending_feedback_advice(
+            active_target.id
+        )
         target_profile_update = None
         advice_output = None
         advice_error: Exception | None = None
@@ -3849,7 +3864,13 @@ class AgentRuntime:
         response_parts.append(
             self._format_response(
                 advice_output,
-                grounding_lines=self._advice_grounding_lines(active_target),
+                grounding_lines=self._advice_grounding_lines(
+                    active_target,
+                    pending_feedback_advice=(
+                        None if feedback_output is not None else pending_feedback_advice
+                    ),
+                    use_current_pending_feedback=False,
+                ),
                 memory_receipt_lines=memory_receipt_lines,
             )
         )
@@ -6874,7 +6895,13 @@ Rules:
             ]
         )
 
-    def _advice_grounding_lines(self, target: Target) -> list[str]:
+    def _advice_grounding_lines(
+        self,
+        target: Target,
+        *,
+        pending_feedback_advice: AdviceRecord | None = None,
+        use_current_pending_feedback: bool = True,
+    ) -> list[str]:
         lines: list[str] = []
         user_profile = self.repo.get_user_profile()
         if (
@@ -6916,6 +6943,14 @@ Rules:
         memory_summary_line = self._advice_memory_summary_line(target.id)
         if memory_summary_line is not None:
             lines.append(memory_summary_line)
+        feedback_advice = pending_feedback_advice
+        if feedback_advice is None and use_current_pending_feedback:
+            feedback_advice = self._latest_pending_feedback_advice(target.id)
+        pending_feedback_line = self._advice_pending_feedback_grounding_line(
+            feedback_advice
+        )
+        if pending_feedback_line is not None:
+            lines.append(pending_feedback_line)
         investment_signal_lines = self._investment_signal_lines(
             self._recent_evidence(target.id)
         )
@@ -6945,6 +6980,19 @@ Rules:
             lines.append("证据类型分层")
             lines.extend(evidence_type_lines)
         return lines
+
+    def _advice_pending_feedback_grounding_line(
+        self,
+        advice: AdviceRecord | None,
+    ) -> str | None:
+        if advice is None:
+            return None
+        return (
+            "待反馈：上一条建议还没有回传结果"
+            f"（策略：{self._compact_text(advice.strategy)}）；"
+            "本轮会保守一点。如果这条新信息其实是她的回复或执行结果，"
+            "用 /feedback 补上。"
+        )
 
     def _format_response(
         self,
