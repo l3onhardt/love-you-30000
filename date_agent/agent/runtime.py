@@ -7817,11 +7817,17 @@ class AgentRuntime:
     ) -> list[str]:
         if user_profile is None or not user_profile.strengths:
             return []
-        return [
+        lines = [
             "可以用上的真实优势："
             + self._format_collection(user_profile.strengths),
             "优势提醒：用这些真实优势，不要编魅力、财富、身份或另一个人格。",
         ]
+        if self._has_undisclosed_financial_boundary(user_profile.boundaries):
+            lines.append(
+                "财务边界：不要用未披露的收入、资产、消费能力或身份地位"
+                "做人设或推进关系。"
+            )
+        return lines
 
     def _status_user_voice_lines(
         self,
@@ -8830,6 +8836,11 @@ Rules:
             if user_profile.boundaries:
                 lines.append(
                     "你的边界：" + self._format_collection(user_profile.boundaries)
+                )
+            if self._has_undisclosed_financial_boundary(user_profile.boundaries):
+                lines.append(
+                    "财务边界：不要用未披露的收入、资产、消费能力或身份地位"
+                    "做人设或推进关系。"
                 )
 
         target_profile = self.repo.get_target_profile(target.id)

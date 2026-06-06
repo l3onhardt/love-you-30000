@@ -371,6 +371,29 @@ def test_runtime_advice_response_shows_user_advantage_grounding(conn):
     assert len(llm.prompts) == 1
 
 
+def test_runtime_advice_response_shows_declined_income_boundary_grounding(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work as an engineer, but income is private for now.",
+        structured_profile=user_profile_payload(
+            strengths=["steady"],
+            boundaries=["收入范围先不说"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="她回：哈哈")
+
+    assert "本轮立足点" in response
+    assert "你的边界：收入范围先不说" in response
+    assert "财务边界：不要用未披露的收入、资产、消费能力或身份地位做人设或推进关系。" in response
+    assert "推荐发法" in response
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_advice_response_shows_thin_target_profile_guardrail(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -10201,6 +10224,33 @@ def test_runtime_status_shows_user_advantage_to_lean_on(conn):
     ) in response
     assert "over-explains when anxious" not in response
     assert before_counts == after_counts
+    assert llm.prompts == []
+
+
+def test_runtime_status_shows_declined_income_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work as an engineer, but income is private for now.",
+        structured_profile=user_profile_payload(
+            strengths=["steady"],
+            boundaries=["收入范围先不说"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            current_strategy="Keep the next move grounded and calm.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "可以用上的真实优势：steady" in response
+    assert "财务边界：不要用未披露的收入、资产、消费能力或身份地位做人设或推进关系。" in response
     assert llm.prompts == []
 
 

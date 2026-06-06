@@ -130,7 +130,9 @@ python -m date_agent --config config.yaml
   calibration context rather than raw evidence. It also shows the latest
   same-target profile-update anchors when available, including resource/help
   request boundaries, so ordinary advice stays tied to auditable object-file
-  changes.
+  changes. If the user's profile says financial details are private, this
+  grounding section also reminds the user not to use undisclosed income, assets,
+  spending power, or status as persona material or relationship leverage.
 - Deep-context questions about long-term fit, compatibility, hidden taboo, or
   a target's real red flags, including short natural questions such as
   "她适合我吗" or "我们合适吗", are guarded by profile maturity checks. If the
@@ -617,7 +619,8 @@ The app currently uses the real OpenAI-compatible client:
   but it does not infer hidden red lines that have not been evidenced yet.
 - `/status` can also show stored user strengths as advantages to lean on, but
   it does not score attraction capital or turn those strengths into a fake
-  persona.
+  persona. When the user has declined financial details, `/status` also keeps
+  that as a visible boundary rather than turning it into attraction material.
 - `/status` can show the latest stored user voice sample and style notes so
   future drafts avoid generic AI phrasing, but it should preserve the user's
   real voice rather than imitate a different persona.
