@@ -14620,6 +14620,65 @@ def test_runtime_advice_guard_stops_current_vague_deferral_as_opportunity(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_advice_guard_stops_current_polite_low_info_as_interest(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她只回哈哈，是不是对我有好感？我怎么回",
+    )
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "礼貌边界提醒" in response
+    assert "礼貌/低信息回应：1 条" in response
+    assert "礼貌/低信息回应不是兴趣升温证据" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_advice_guard_stops_recent_polite_low_info_as_interest(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她回复：哈哈好的。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="这是不是说明她对我有好感？我怎么回",
+    )
+
+    assert "礼貌边界提醒" in response
+    assert "礼貌/低信息回应：1 条" in response
+    assert "礼貌/低信息回应不是兴趣升温证据" in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+    assert _table_count(conn, "evidence_items") == 1
+    assert _table_count(conn, "advice_records") == 0
+
+
 def test_runtime_advice_guard_stops_help_request_as_intimacy_evidence(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

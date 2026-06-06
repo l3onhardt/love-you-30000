@@ -7066,13 +7066,16 @@ class AgentRuntime:
         recent_evidence: list[EvidenceItem],
         text: str,
     ) -> str | None:
-        if not self._is_weak_reply_boundary_advice_request(text):
+        if not self._is_interest_escalation_advice_request(text):
             return None
 
         normalized = text.lower()
         current_no_reply_count = 1 if self._has_no_reply_signal(normalized) else 0
         current_no_alternative_count = (
             1 if self._has_no_alternative_time_boundary_signal(normalized) else 0
+        )
+        current_polite_low_info_count = (
+            1 if self._has_polite_low_information_signal(normalized) else 0
         )
         recent_direct_texts = self._direct_investment_signal_texts(recent_evidence)
         recent_no_reply_count = sum(
@@ -7083,11 +7086,19 @@ class AgentRuntime:
             for item in recent_direct_texts
             if self._has_no_alternative_time_boundary_signal(item)
         )
+        recent_polite_low_info_count = sum(
+            1
+            for item in recent_direct_texts
+            if self._has_polite_low_information_signal(item)
+        )
         no_reply_count = current_no_reply_count + recent_no_reply_count
         no_alternative_count = (
             current_no_alternative_count + recent_no_alternative_count
         )
-        if not no_reply_count and not no_alternative_count:
+        polite_low_info_count = (
+            current_polite_low_info_count + recent_polite_low_info_count
+        )
+        if not no_reply_count and not no_alternative_count and not polite_low_info_count:
             return None
 
         lines: list[str] = []
@@ -7111,6 +7122,9 @@ class AgentRuntime:
             lines.append(
                 "先降压，不要连续追加消息；等她给出更清楚的回应或替代方案。"
             )
+        if polite_low_info_count:
+            lines.append(f"礼貌/低信息回应：{polite_low_info_count} 条")
+            lines.append("这说明她有回应，但还不能当成主动投入或升温。")
         lines.append("这些是真实互动信号，权重大于公开资料和主观猜测。")
         lines.append("")
 
@@ -7126,7 +7140,7 @@ class AgentRuntime:
                     "- 如果已经隔了一段时间，只发低压力、可不回的轻量收束，不把它包装成推进。",
                 ]
             )
-        if no_reply_count and no_alternative_count:
+        if no_reply_count and (no_alternative_count or polite_low_info_count):
             lines.append("")
         if no_alternative_count:
             lines.extend(
@@ -7140,6 +7154,20 @@ class AgentRuntime:
                     "",
                     "后续动作",
                     "- 发完就收住，不连续追问具体时间；下一轮只根据她是否主动补安排来判断。",
+                ]
+            )
+        if no_alternative_count and polite_low_info_count:
+            lines.append("")
+        if polite_low_info_count:
+            lines.extend(
+                [
+                    "礼貌边界提醒",
+                    "- 礼貌/低信息回应不是兴趣升温证据；它只说明对方有回应，但信息量还不够。",
+                    "- 现在适合低压力接住，不要把一句哈哈、嗯嗯或好的解释成强好感。",
+                    "",
+                    "下一步",
+                    "- 发一句好接、可轻松结束的话，看她是否主动延续、反问或补具体内容。",
+                    "- 如果她仍然只给低信息回应，就继续降压，不追加证明和追问。",
                 ]
             )
         return "\n".join(lines)
@@ -7226,14 +7254,8 @@ class AgentRuntime:
         )
         return any(marker in normalized for marker in advice_markers)
 
-    def _is_weak_reply_boundary_advice_request(self, text: str) -> bool:
+    def _is_interest_escalation_advice_request(self, text: str) -> bool:
         normalized = text.lower()
-        has_weak_reply_signal = self._has_no_reply_signal(
-            normalized
-        ) or self._has_no_alternative_time_boundary_signal(normalized)
-        if not has_weak_reply_signal:
-            return False
-
         advice_markers = (
             "怎么回",
             "怎么接",
