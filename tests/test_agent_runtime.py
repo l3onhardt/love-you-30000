@@ -7321,6 +7321,43 @@ def test_runtime_cancel_without_pending_target_creation_is_read_only(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_cancel_word_in_date_event_without_pending_target_creation_is_not_cancel(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她取消了明天约会，说最近工作太累，但说下周再看。",
+    )
+
+    assert "当前没有正在等待代号的新对象草稿" not in response
+    assert "约会准备已保存" in response
+    assert repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    ) is None
+    assert _table_count(conn, "evidence_items") == 1
+    assert _table_count(conn, "advice_records") == 1
+    assert _table_count(conn, "insights") == 1
+    evidence = conn.execute(
+        "SELECT target_id, source_type, raw_content FROM evidence_items"
+    ).fetchone()
+    assert evidence["target_id"] == target.id
+    assert evidence["source_type"] == "date_prepare"
+    assert evidence["raw_content"] == "她取消了明天约会，说最近工作太累，但说下周再看。"
+    assert len(llm.prompts) == 1
+    assert len(llm.target_profile_prompts) == 1
+    assert "她取消了明天约会，说最近工作太累，但说下周再看。" in llm.prompts[0]
+    assert (
+        "她取消了明天约会，说最近工作太累，但说下周再看。"
+        in llm.target_profile_prompts[0]
+    )
+
+
 def test_runtime_undo_restores_cancelled_pending_target_creation(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
