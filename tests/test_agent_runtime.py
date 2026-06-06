@@ -8148,6 +8148,8 @@ def test_runtime_new_creates_target_and_sets_active(conn):
     assert "落地提醒：不能替你编身份、收入、状态或经历。" in response
     assert "下一步可以先补你自己：/me" in response
     assert "真实优势、边界和想要的关系" in response
+    assert "别人夸过你" in response
+    assert "稳定做成过什么" in response
     assert "我会用你的真实优势和限制来出建议，不替你编人设。" in response
     target = repo.find_target_by_alias("target-a")
     assert target is not None
@@ -8183,6 +8185,8 @@ def test_runtime_new_guides_me_followup_when_user_profile_is_thin(conn):
     assert "用户画像：偏薄；/me 还可以补：" in response
     assert "下一步可以继续补你自己：/me" in response
     assert "真实优势、边界和想要的关系" in response
+    assert "别人夸过你" in response
+    assert "稳定做成过什么" in response
     assert "我会用你的真实优势和限制来出建议，不替你编人设。" in response
     assert _table_count(conn, "user_profile") == before_user_profile_count
     assert llm.prompts == []
