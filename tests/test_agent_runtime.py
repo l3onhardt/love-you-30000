@@ -15972,6 +15972,36 @@ def test_runtime_context_prefix_routes_target_profile_followup(conn):
     )
 
 
+def test_runtime_context_prefix_allows_space_before_separator(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.create_pending_action(
+        action_type="target_profile_clarification",
+        payload={"target_id": target.id, "missing_fields": ["how_met"]},
+    )
+    runtime, llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "She is a colleague the user has met three times.",
+            "relationship_context": {"how_met": "colleague"},
+            "relationship_stage": None,
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="补对象 ：她是我同事，见过 3 次，目前只聊过工作。",
+    )
+
+    assert "对象背景已保存" in response
+    assert len(llm.target_profile_prompts) == 1
+    assert "补对象" not in llm.target_profile_prompts[0]
+    assert "她是我同事" in llm.target_profile_prompts[0]
+    assert _table_count(conn, "evidence_items") == 1
+
+
 def test_runtime_context_prefix_without_pending_action_does_not_write(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

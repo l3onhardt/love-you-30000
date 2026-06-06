@@ -2152,12 +2152,14 @@ class AgentRuntime:
     ) -> tuple[str, str, bool] | None:
         normalized = text.strip()
         for action_type, prefix in CONTEXT_PENDING_REPLY_PREFIXES.items():
-            if normalized == prefix:
+            if not normalized.startswith(prefix):
+                continue
+            remainder = normalized.removeprefix(prefix).lstrip()
+            if not remainder:
                 return action_type, "", True
             for separator in ("：", ":"):
-                marker = prefix + separator
-                if normalized.startswith(marker):
-                    payload = normalized.removeprefix(marker).strip()
+                if remainder.startswith(separator):
+                    payload = remainder.removeprefix(separator).strip()
                     return action_type, payload, not payload
         return None
 
