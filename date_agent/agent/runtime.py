@@ -2898,11 +2898,26 @@ class AgentRuntime:
             boundary_evidence=boundary_evidence,
         ):
             return []
-        return [
+        reopen_count = len(
+            self._post_boundary_personal_reopen_evidence(
+                evidence_items,
+                boundary_evidence=boundary_evidence,
+            )
+        )
+        lines = [
             "边界后重开：对方后来主动打开了私人互动窗口。",
             "这说明旧边界后出现了新证据，但不是稳定吸引或长期匹配结论。",
             "下一步：可以回应她主动打开的话题，但继续低压，不要突然加码。",
         ]
+        if reopen_count >= 2:
+            lines.extend(
+                [
+                    f"重开后连续延续：已有 {reopen_count} 条边界后的私人主动延续证据。",
+                    "这提高的是互动证据成熟度，不是长期匹配或稳定吸引结论。",
+                    "下一步：可以更从容地接住她的主动，但仍按她给出的节奏推进。",
+                ]
+            )
+        return lines
 
     def _latest_relationship_boundary_evidence(
         self,
@@ -7834,14 +7849,28 @@ class AgentRuntime:
         *,
         boundary_evidence: EvidenceItem,
     ) -> bool:
-        return any(
-            evidence.id > boundary_evidence.id
+        return bool(
+            self._post_boundary_personal_reopen_evidence(
+                evidence_items,
+                boundary_evidence=boundary_evidence,
+            )
+        )
+
+    def _post_boundary_personal_reopen_evidence(
+        self,
+        evidence_items: list[EvidenceItem],
+        *,
+        boundary_evidence: EvidenceItem,
+    ) -> list[EvidenceItem]:
+        return [
+            evidence
+            for evidence in evidence_items
+            if evidence.id > boundary_evidence.id
             and self._is_direct_interaction_evidence(evidence)
             and not self._is_user_side_context_evidence(evidence)
             and not self._is_public_profile_evidence(evidence)
             and self._has_personal_reopen_signal(self._evidence_signal_text(evidence))
-            for evidence in evidence_items
-        )
+        ]
 
     def _has_personal_reopen_signal(self, text: str) -> bool:
         if self._has_explicit_rejection_or_boundary_signal(text):

@@ -3133,6 +3133,82 @@ def test_runtime_deep_report_marks_reopened_personal_thread_after_work_boundary(
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_deep_report_marks_reopened_personal_thread_maturity(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, live in Shenzhen, and want a serious relationship.",
+        structured_profile=user_profile_payload(),
+    )
+    target = repo.create_target(alias="reopened-mature", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They had a work-only boundary, then repeated personal continuity.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            relationship_context={
+                "how_met": "offline colleague",
+                "current_status": "personal continuity reopened twice",
+                "sensitive_context": "shared workplace",
+            },
+            interest_signals=[
+                "she later asked about weekend coffee",
+                "she continued with dinner after work",
+            ],
+            hesitation_signals=["she previously limited communication to work"],
+            boundaries_and_taboo=["respect workplace pace"],
+            match_assessment={"fit": "more promising but still provisional"},
+            risk_summary="Repeated continuity matters, but old boundary still guides pace.",
+            open_questions=["Whether continuity remains steady after meeting"],
+            current_strategy="Respond to her initiatives, keep pressure low.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她之前说以后只聊工作，不聊私人。",
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="后来她主动问我：周末要不要一起喝咖啡？",
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="第二天她又主动问我：下班后要不要一起吃饭？",
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她适不适合长期发展？匹配程度怎么样？",
+    )
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "深度关系判断：reopened-mature" in response
+    assert "关系边界时间线" in response
+    assert "边界后重开：对方后来主动打开了私人互动窗口。" in response
+    assert "重开后连续延续：已有 2 条边界后的私人主动延续证据。" in response
+    assert "这提高的是互动证据成熟度，不是长期匹配或稳定吸引结论。" in response
+    assert "下一步：可以更从容地接住她的主动，但仍按她给出的节奏推进。" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_deep_report_shows_user_constraints_and_real_advantages(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
