@@ -2534,6 +2534,15 @@ def test_runtime_deep_report_marks_multiple_offline_reviews_as_stronger_but_prov
 
     after_counts = {table: _table_count(conn, table) for table in before_counts}
     assert "深度关系判断：steady-offline" in response
+    assert (
+        "判断置信度：较高证据成熟度；已有多次线下互动和约后具体延续，"
+        "但这仍是证据成熟度，不是长期匹配结论。"
+    ) in response
+    assert (
+        "Judgment confidence: higher evidence maturity; there are repeated "
+        "offline interactions and concrete post-date continuity, but this is "
+        "still evidence maturity, not a long-term fit verdict."
+    ) in response
     assert "线下复盘延续边界" in response
     assert "多次线下互动：已有 2 次线下复盘" in response
     assert "这比单次见面更有参考价值" in response

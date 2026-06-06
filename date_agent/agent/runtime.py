@@ -2625,10 +2625,40 @@ class AgentRuntime:
                 "暂定；当前缺少她对你本人的直接互动证据，"
                 "不能把档案字段当成长期匹配结论。"
             )
+        if self._has_mature_offline_continuity_evidence(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        ):
+            return (
+                "较高证据成熟度；已有多次线下互动和约后具体延续，"
+                "但这仍是证据成熟度，不是长期匹配结论。"
+            )
         return (
             "中等；已有女方直接互动/线下复盘，"
             "但长期匹配仍要随新回复和现实相处更新。"
         )
+
+    def _has_mature_offline_continuity_evidence(
+        self,
+        *,
+        evidence_items: list[EvidenceItem],
+        interaction_events: list[InteractionEvent],
+    ) -> bool:
+        date_review_events = [
+            event for event in interaction_events if event.event_type == "date_review"
+        ]
+        if len(date_review_events) < 2:
+            return False
+
+        latest_review = date_review_events[0]
+        continuity_text = "\n".join(
+            self._post_offline_review_direct_interaction_texts(
+                event=latest_review,
+                interaction_events=interaction_events,
+                evidence_items=evidence_items,
+            )
+        ).lower()
+        return self._has_concrete_alternative_time_signal(continuity_text)
 
     def _deep_report_offline_review_continuity_lines(
         self,
@@ -2700,6 +2730,11 @@ class AgentRuntime:
             interaction_events=interaction_events,
         ):
             return "暂定；缺少她对你的直接互动证据"
+        if self._has_mature_offline_continuity_evidence(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        ):
+            return "较高证据成熟度；仍不是匹配结论"
         return "中等；长期匹配仍要随新证据更新"
 
     def _deep_report_confidence_label_en(
@@ -2720,6 +2755,15 @@ class AgentRuntime:
             return (
                 "provisional; there is not enough direct interaction from her "
                 "to treat profile fields as a long-term fit verdict."
+            )
+        if self._has_mature_offline_continuity_evidence(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        ):
+            return (
+                "higher evidence maturity; there are repeated offline "
+                "interactions and concrete post-date continuity, but this is "
+                "still evidence maturity, not a long-term fit verdict."
             )
         return (
             "moderate; there is direct interaction or an offline review, but "
