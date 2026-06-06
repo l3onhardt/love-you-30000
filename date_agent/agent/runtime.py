@@ -459,8 +459,14 @@ class AgentRuntime:
             "evidence_ingest",
             "target_create",
         }:
+            alias = (
+                intent.args["alias"]
+                if intent.name == "target_create"
+                else self._target_creation_alias_from_text(text)
+            )
             if (
                 intent.name == "evidence_ingest"
+                and alias == text.strip()
                 and self._looks_like_pending_target_creation_supplemental_text(text)
             ):
                 text_count = self._save_pending_target_creation_text(
@@ -473,11 +479,6 @@ class AgentRuntime:
                     + self._target_creation_clarification_prompt(),
                     include_onboarding_hint=True,
                 )
-            alias = (
-                intent.args["alias"]
-                if intent.name == "target_create"
-                else self._target_creation_alias_from_text(text)
-            )
             return self._handle_target_creation_alias_followup(
                 telegram_user_id=telegram_user_id,
                 alias=alias,

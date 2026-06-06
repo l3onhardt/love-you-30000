@@ -7203,6 +7203,48 @@ def test_runtime_target_creation_alias_followup_accepts_natural_call_her_alias(c
     assert len(second_llm.target_profile_prompts) == 1
 
 
+def test_runtime_target_creation_alias_followup_prefers_explicit_alias_over_supplement_marker(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    original_text = "我在抖音看到一个女生，她主页有咖啡和周末集市，我想认识一下。"
+    first_runtime, _first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text=original_text)
+    second_runtime, second_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "User saw her public Douyin profile.",
+            "relationship_context": {
+                "how_met": "saw her Douyin profile",
+                "conversation_status": "no direct chat yet",
+            },
+            "preferences": {"topics": ["coffee", "weekend markets"]},
+            "interest_signals": [],
+            "hesitation_signals": ["no direct chat yet"],
+            "relationship_stage": RelationshipStage.DISCOVERED.value,
+            "current_strategy": "Use one public clue as a low-pressure opener.",
+        },
+    )
+
+    response = second_runtime.handle_text(
+        telegram_user_id=123,
+        text="就叫她抖音评论区咖啡主页周末市集女生",
+    )
+
+    assert "已创建并切换到对象：抖音评论区咖啡主页周末市集女生" in response
+    assert "已收 1 段待建档文字背景" not in response
+    assert repo.find_target_by_alias("抖音评论区咖啡主页周末市集女生") is not None
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="target_creation_clarification"
+        )
+        is None
+    )
+    assert second_llm.prompts == []
+    assert len(second_llm.target_profile_prompts) == 1
+
+
 def test_runtime_target_creation_alias_followup_shows_public_profile_boundary(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
