@@ -2000,6 +2000,7 @@ class AgentRuntime:
                     pending_action=user_profile_pending,
                     missing_field_labels=USER_PROFILE_DISPLAY_GAP_PROMPTS,
                     fallback="补充自然自我介绍里的关键缺口",
+                    action_hint="用 /me <补充信息> 继续补画像",
                 )
             )
 
@@ -2065,6 +2066,7 @@ class AgentRuntime:
         pending_action: PendingAction,
         missing_field_labels: dict[str, str],
         fallback: str,
+        action_hint: str | None = None,
     ) -> str:
         missing_fields = [
             str(field).strip()
@@ -2079,6 +2081,8 @@ class AgentRuntime:
         ]
         if not details:
             details = [fallback]
+        if action_hint is not None:
+            details.append(action_hint)
         return f"- {label}：" + "；".join(details[:4])
 
     def _strip_leading_bullet(self, value: str) -> str:

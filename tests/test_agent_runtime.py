@@ -13661,6 +13661,7 @@ def test_runtime_context_panel_shows_pending_context_without_writing(conn):
     assert "待补充" in response
     assert "用户画像：真实优势：后续建议要放大的优点" in response
     assert "现实限制：时间、金钱、生活方式、距离或精力限制" in response
+    assert "用 /me <补充信息> 继续补画像" in response
     assert "对象档案：你们怎么认识的，不只是在哪个平台看到她" in response
     assert "你希望下一步做什么：破冰、延续聊天、邀约、观察还是先停一停" in response
     assert "Other target pending context must not leak." not in response
