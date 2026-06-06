@@ -2065,6 +2065,16 @@ class AgentRuntime:
         self._append_list(
             lines, [self._evidence_event_text(item) for item in evidence_items]
         )
+        lines.append(
+            "判断置信度："
+            + self._deep_report_confidence_label(
+                evidence_items=self._judgment_confidence_evidence_items(
+                    active_target.id,
+                    evidence_items,
+                ),
+                interaction_events=interaction_events,
+            )
+        )
         profile_update_lines = self._timeline_target_profile_update_lines(
             active_target.id
         )

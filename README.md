@@ -405,9 +405,9 @@ She replied: "haha, you are kind of funny." How should I answer?
    learning, target rolling memory summary, and latest advice outcome.
    `/timeline` includes recent advice records with selected variant, send
    status, outcome when feedback exists, a pending-feedback marker when the
-   latest advice still needs feedback, recent target-profile update anchors, and
-   a derived-context boundary reminder when target rolling memory is shown beside
-   raw timeline evidence.
+   latest advice still needs feedback, deterministic judgment-confidence
+   boundary, recent target-profile update anchors, and a derived-context boundary
+   reminder when target rolling memory is shown beside raw timeline evidence.
    `/status` summarizes whether to observe, invest lightly, repair, or pause
    using the active target's stored evidence and profile only, and includes
    recent evidence anchors, judgment-basis lines, recent feedback trend when
