@@ -1903,11 +1903,15 @@ class AgentRuntime:
         self,
         pending_attachments: list[dict[str, str | None]],
     ) -> str:
-        pending_attachment = pending_attachments[-1]
-        message_type = str(pending_attachment.get("message_type") or "").strip()
-        if message_type == "telegram_video":
+        message_types = {
+            str(attachment.get("message_type") or "").strip()
+            for attachment in pending_attachments
+        }
+        if len(message_types) > 1:
+            label = "已有多种媒体"
+        elif message_types == {"telegram_video"}:
             label = "已有视频"
-        elif message_type == "telegram_photo":
+        elif message_types == {"telegram_photo"}:
             label = "已有图片"
         else:
             label = "已有附件"

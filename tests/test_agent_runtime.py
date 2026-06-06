@@ -13108,6 +13108,50 @@ def test_runtime_context_panel_counts_multiple_pending_target_creation_attachmen
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_context_panel_labels_mixed_pending_target_creation_media(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    photo_path = tmp_path / "profile.jpg"
+    video_path = tmp_path / "intro.mp4"
+    repo.create_pending_action(
+        action_type="target_creation_clarification",
+        payload={
+            "pending_attachments": [
+                {
+                    "message_type": "telegram_photo",
+                    "attachment_path": str(photo_path),
+                    "caption": "profile screenshot",
+                },
+                {
+                    "message_type": "telegram_video",
+                    "attachment_path": str(video_path),
+                    "caption": None,
+                },
+            ],
+            "pending_attachment": {
+                "message_type": "telegram_video",
+                "attachment_path": str(video_path),
+                "caption": None,
+            },
+        },
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    assert "新对象建档：等待对象代号；已有多种媒体 2 份；已有附件附注" in response
+    assert "已有视频 2 份" not in response
+    assert "已有图片 2 份" not in response
+    assert str(photo_path) not in response
+    assert str(video_path) not in response
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_context_panel_shows_active_target_evidence_anchors_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
