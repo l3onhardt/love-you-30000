@@ -994,9 +994,15 @@ class AgentRuntime:
         if evidence_weight_lines:
             lines.extend(["", "证据权重提醒"])
             self._append_list(lines, evidence_weight_lines)
+        has_derived_context_boundary = False
         memory_summary_lines = self._status_memory_summary_lines(active_target.id)
         if memory_summary_lines:
-            lines.extend(["", "长期记忆摘要"])
+            lines.extend([
+                "",
+                "长期记忆摘要",
+                self._derived_context_boundary_line(),
+            ])
+            has_derived_context_boundary = True
             self._append_list(lines, memory_summary_lines)
         lines.extend(["", "还缺的背景"])
         self._append_list(
@@ -1022,11 +1028,13 @@ class AgentRuntime:
             lines,
             self._recent_feedback_learning_lines(active_target.id),
         )
-        lines.extend(["", "最近建议成效"])
-        self._append_list(
-            lines,
-            self._latest_advice_outcome_lines(active_target.id),
+        latest_advice_outcome_lines = self._latest_advice_outcome_lines(
+            active_target.id
         )
+        lines.extend(["", "最近建议成效"])
+        if latest_advice_outcome_lines and not has_derived_context_boundary:
+            lines.append(self._derived_context_boundary_line())
+        self._append_list(lines, latest_advice_outcome_lines)
         lines.extend(
             [
                 "",

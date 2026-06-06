@@ -224,9 +224,10 @@ python -m date_agent --config config.yaml
   context gaps for deeper judgment, the next context facts to add with
   scene-specific hints, target rolling memory summary, and recent
   target-scoped feedback learning plus the latest advice outcome so strategy
-  changes can be audited from the object file itself; when the latest advice
-  has no outcome yet, `/profile` asks the user to close the loop with
-  `/feedback`.
+  changes can be audited from the object file itself; when compressed memory or
+  the latest advice outcome is shown, `/profile` also displays the
+  derived-context boundary reminder. When the latest advice has no outcome yet,
+  `/profile` asks the user to close the loop with `/feedback`.
 - `/status` gives a read-only relationship-state view for the active target:
   stage, evidence base, investment guidance, interest trend, match assessment,
   compatibility radar, risk summary, target boundaries/taboo to respect, real
