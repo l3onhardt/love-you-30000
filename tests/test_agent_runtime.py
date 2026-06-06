@@ -8072,6 +8072,51 @@ def test_runtime_context_panel_shows_active_memory_layers_without_writing(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_context_panel_shows_user_voice_layer_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "哈哈行，那我收着点。",
+        structured_profile=user_profile_payload(
+            communication_style=["Short, lightly self-deprecating replies fit."],
+            strengths=["steady"],
+            constraints=["busy weekdays"],
+            boundaries=["no fake wealth or status"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+            "user_profile",
+            "user_profile_evidence",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "用户语气层" in response
+    assert "要保留的说话感觉：哈哈行，那我收着点。" in response
+    assert "语气笔记：Short, lightly self-deprecating replies fit." in response
+    assert "语气提醒：后续草稿要贴近这个声音，避免通用 AI 味或戏剧化台词。" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_context_panel_shows_pending_context_without_writing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

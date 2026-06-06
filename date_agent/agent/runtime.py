@@ -1250,6 +1250,10 @@ class AgentRuntime:
             lines.append(
                 "你的边界：" + self._format_collection(user_profile.boundaries)
             )
+        voice_lines = self._status_user_voice_lines(user_profile)
+        if voice_lines:
+            lines.append("用户语气层")
+            lines.extend(voice_lines)
         return lines
 
     def _context_pending_action_lines(
