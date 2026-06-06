@@ -287,8 +287,9 @@ python -m date_agent --config config.yaml
   the model's evidence refs mapped to same-target evidence ids; `/profile` shows
   the latest update anchors, `/timeline` shows recent profile-update anchors,
   deep-context reports show the latest same-target update anchors for high-risk
-  fit reads, and `/undo` removes those audit rows together with the memory
-  transaction that created them.
+  fit reads, resource/help request anchors carry an explicit reminder that they
+  are not intimacy or investment evidence, and `/undo` removes those audit rows
+  together with the memory transaction that created them.
 - Structured target-profile extraction can update the target's relationship
   stage with a bounded enum such as `warming`, `dated`, `conflict`, or
   `repairing`; `/targets` and `/profile` show that stage, `/targets` also shows

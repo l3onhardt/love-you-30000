@@ -2161,6 +2161,77 @@ def test_runtime_deep_read_shows_profile_update_audit_for_active_target_only(con
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_deep_read_marks_resource_request_profile_update_anchor(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, live in Shenzhen, and want a serious relationship.",
+        structured_profile=user_profile_payload(),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have warm but still early rapport.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            relationship_context={
+                "how_met": "offline colleague",
+                "current_status": "light warm chatting after two coffee breaks",
+                "sensitive_context": "shared workplace, avoid gossip pressure",
+            },
+            interest_signals=[
+                "she asks follow-up questions",
+                "she accepted a light coffee break",
+            ],
+            hesitation_signals=["slow replies after work"],
+            preferences={"topics": ["coffee", "novels"], "pace": "slow"},
+            boundaries_and_taboo=["avoid workplace gossip and pressure"],
+            match_assessment={
+                "fit": "promising but unproven",
+                "desired_next_step": "low-pressure lunch invitation",
+            },
+            risk_summary="Shared workplace context makes heavy pursuit risky.",
+            open_questions=["Does she initiate outside work context?"],
+            current_strategy="Keep the next move light and respectful.",
+        ),
+    )
+    resource_evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她说项目很急，问我能不能帮她写方案。",
+    )
+    repo.add_target_profile_update(
+        target_id=target.id,
+        task="ordinary_advice",
+        evidence_refs=["current_input"],
+        evidence_ids=[resource_evidence.id],
+    )
+    for index in range(5):
+        repo.add_evidence(
+            target_id=target.id,
+            source_type="chat_text",
+            raw_content=f"After that we talked about coffee, books, and weekend plans {index}.",
+        )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她适不适合长期发展？匹配程度怎么样？",
+    )
+
+    assert "深度关系判断：target-a" in response
+    assert "画像更新依据" in response
+    assert "画像依据：chat_text｜她说项目很急，问我能不能帮她写方案。" in response
+    assert "画像依据边界" in response
+    assert "资源/帮忙请求不是亲密或投入证据" in response
+    assert "先看她是否也投入时间、回应和具体安排" in response
+    assert "不要用钱、礼物或帮忙去换关系推进" in response
+    assert "资源/帮忙请求：1 条" not in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_deep_read_shows_resource_boundary_without_writing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

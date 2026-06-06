@@ -3441,13 +3441,22 @@ class AgentRuntime:
             return []
 
         lines = [f"更新任务：{update.task}"]
+        has_resource_request_anchor = False
         for evidence_id in update.evidence_ids[:3]:
             evidence = self.repo.get_evidence(evidence_id)
+            if self._has_resource_request_signal(self._evidence_signal_text(evidence)):
+                has_resource_request_anchor = True
             lines.append(
                 "画像依据："
                 f"{evidence.source_type}｜"
                 + self._compact_text(self._evidence_event_text(evidence))
             )
+        if has_resource_request_anchor:
+            lines.append(
+                "画像依据边界：资源/帮忙请求不是亲密或投入证据；"
+                "先看她是否也投入时间、回应和具体安排。"
+            )
+            lines.append("不要用钱、礼物或帮忙去换关系推进。")
         return lines
 
     def _target_event_profile_boundary_lines(self, task: str) -> list[str]:
