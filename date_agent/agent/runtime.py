@@ -7205,19 +7205,21 @@ Rules:
                 )
 
         target_profile = self.repo.get_target_profile(target.id)
+        target_profile_depth = self._target_profile_depth_level(
+            target,
+            target_profile,
+        )
         lines.append(
             "对象档案：" + self._target_profile_maturity_label(
                 target,
                 target_profile,
             )
         )
-        target_profile_missing_fields = self._target_profile_missing_baseline_fields(
-            self._target_profile_dict(target, target_profile)
+        target_profile_depth_guardrail = (
+            self._advice_target_profile_depth_guardrail(target_profile_depth)
         )
-        if target_profile_missing_fields:
-            lines.append(
-                "深度判断先保守：对象档案还不足以支撑长期匹配或真实雷区判断。"
-            )
+        if target_profile_depth_guardrail is not None:
+            lines.append(target_profile_depth_guardrail)
         if target_profile.boundaries_and_taboo:
             lines.append(
                 "要避开的边界/雷区："
@@ -7272,6 +7274,15 @@ Rules:
             lines.append("证据类型分层")
             lines.extend(evidence_type_lines)
         return lines
+
+    def _advice_target_profile_depth_guardrail(self, depth: str) -> str | None:
+        if depth == "thin":
+            return "深度判断先保守：对象档案还不足以支撑长期匹配或真实雷区判断。"
+        if depth == "partial":
+            return "深度判断先补缺口：对象档案部分可用；深度画像前先补齐缺失背景。"
+        if depth == "ready_for_strategy":
+            return "策略判断可用：对象档案基础背景齐了；长期判断仍要随新证据更新。"
+        return None
 
     def _advice_context_audit_grounding_line(
         self,
