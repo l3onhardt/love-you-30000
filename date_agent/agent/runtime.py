@@ -2399,6 +2399,7 @@ class AgentRuntime:
                 evidence_count=1,
                 advice_count=1,
                 insight_count=len(write_result.insight_ids),
+                target_profile_count=1 if target_profile_update is not None else 0,
                 pending_feedback=output.memory_patch.pending_feedback,
             ),
         )
@@ -2917,6 +2918,11 @@ class AgentRuntime:
             if acknowledged_unknown_notes:
                 lines.extend(["", "已记录暂未知信息"])
                 self._append_list(lines, acknowledged_unknown_notes)
+            lines.extend(["", "证据边界"])
+            self._append_list(
+                lines,
+                self._target_profile_update_evidence_boundary_lines(),
+            )
 
         if target_profile_update is not None and missing_fields:
             lines.extend(
@@ -3306,11 +3312,19 @@ class AgentRuntime:
             return None
         formatted = [title]
         self._append_list(formatted, lines)
-        boundary_lines = self._target_event_profile_boundary_lines(task)
-        if boundary_lines:
-            formatted.append("证据边界")
-            self._append_list(formatted, boundary_lines)
+        boundary_lines = [
+            *self._target_profile_update_evidence_boundary_lines(),
+            *self._target_event_profile_boundary_lines(task),
+        ]
+        formatted.append("证据边界")
+        self._append_list(formatted, boundary_lines)
         return "\n".join(formatted)
+
+    def _target_profile_update_evidence_boundary_lines(self) -> list[str]:
+        return [
+            "画像依据：当前输入和同对象时间线。",
+            "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。",
+        ]
 
     def _target_event_profile_boundary_lines(self, task: str) -> list[str]:
         if task not in {
@@ -7979,7 +7993,10 @@ Rules:
             parts.append(f"对象档案 {target_profile_count}")
         if pending_feedback:
             parts.append("待反馈 1")
-        return [f"记忆写入：对象 {target.alias}｜{'、'.join(parts)}"]
+        lines = [f"记忆写入：对象 {target.alias}｜{'、'.join(parts)}"]
+        if target_profile_count:
+            lines.extend(self._target_profile_update_evidence_boundary_lines())
+        return lines
 
     def _format_feedback_response(
         self,

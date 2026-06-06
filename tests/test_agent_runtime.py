@@ -2458,7 +2458,7 @@ def test_runtime_updates_structured_target_profile_for_active_target(conn):
         target_profile_overrides={"relationship_stage": "warming"},
     )
 
-    runtime.handle_text(
+    response = runtime.handle_text(
         telegram_user_id=123,
         text="She replied haha but usually takes half a day to answer.",
     )
@@ -2469,6 +2469,10 @@ def test_runtime_updates_structured_target_profile_for_active_target(conn):
     assert profile.hesitation_signals == ["slow response"]
     assert repo.get_target(target.id).relationship_stage is RelationshipStage.WARMING
     assert repo.get_target(target.id).current_strategy == "Keep rapport light."
+    assert "记忆写入：对象 target-a" in response
+    assert "对象档案 1" in response
+    assert "画像依据：当前输入和同对象时间线。" in response
+    assert "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。" in response
     assert len(llm.target_profile_prompts) == 1
     assert '<current_evidence ref="current_input">' in llm.target_profile_prompts[0]
     assert "target-a" in llm.target_profile_prompts[0]
@@ -2714,6 +2718,9 @@ def test_runtime_date_review_creates_event_advice_and_target_profile_update(conn
     assert "已发生：offline date review" in response
     assert "兴趣信号：mentioned meeting again" in response
     assert "下一步方向：Follow up calmly without rushing the next invite." in response
+    assert "证据边界" in response
+    assert "画像依据：当前输入和同对象时间线。" in response
+    assert "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。" in response
     evidence_rows = conn.execute(
         "SELECT id, target_id, source_type, raw_content FROM evidence_items"
     ).fetchall()
@@ -5480,6 +5487,9 @@ def test_runtime_target_profile_clarification_shows_extracted_target_clues(conn)
     assert "犹豫信号：slow replies" in response
     assert "边界/敏感背景：respect workplace boundaries" in response
     assert "下一步方向：continue lightly" in response
+    assert "证据边界" in response
+    assert "画像依据：当前输入和同对象时间线。" in response
+    assert "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。" in response
     assert "还缺的对象信息" not in response
     assert (
         repo.get_latest_open_pending_action(

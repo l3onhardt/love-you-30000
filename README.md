@@ -276,6 +276,9 @@ python -m date_agent --config config.yaml
   summary and the latest advice outcome as calibration context before updating
   the object file, ordinary feedback refreshes that summary too, and `/undo`
   can revert created or updated summaries.
+- When a visible reply reports a target-profile update, it also shows a compact
+  evidence boundary: current input and same-target timeline are the profile
+  basis, while rolling memory and advice outcomes are calibration context only.
 - Structured target-profile extraction can update the target's relationship
   stage with a bounded enum such as `warming`, `dated`, `conflict`, or
   `repairing`; `/targets` and `/profile` show that stage, `/targets` also shows
@@ -508,7 +511,8 @@ The app currently uses the real OpenAI-compatible client:
   existing profile snapshot, pending missing fields, prior target timeline
   evidence, target rolling memory, and latest advice outcome in the
   profile-extraction prompt; derived memory and outcome context are not allowed
-  as evidence refs.
+  as evidence refs, and successful profile-update replies surface the same
+  boundary to the user.
 - Natural new-target intake can preserve the first message while asking for an
   alias, but it still needs the user to provide that alias; it does not scrape
   social platforms or infer a private identity automatically.
