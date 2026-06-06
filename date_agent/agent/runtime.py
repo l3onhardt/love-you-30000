@@ -4647,6 +4647,20 @@ class AgentRuntime:
         suppress_video_caption_followup: bool = False,
     ) -> str:
         self.repo.upsert_telegram_user(telegram_user_id, allowed=True)
+        pending_target_creation = self._pending_target_creation_clarification()
+        if pending_target_creation is not None:
+            self._save_pending_target_creation_attachment(
+                message_type=message_type,
+                attachment_path=attachment_path,
+                caption=caption,
+            )
+            return self._message_with_user_profile_grounding(
+                self._target_creation_attachment_clarification_prompt(
+                    message_type
+                ),
+                include_onboarding_hint=True,
+            )
+
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
             self._save_pending_target_creation_attachment(

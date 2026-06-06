@@ -67,7 +67,10 @@ python -m date_agent --config config.yaml
   video, or attachment so you can see what is waiting without leaking paths or
   raw payload text. When a target is already active, ambiguous discovery phrases
   like `刷到一个女生` stay with the active target unless you clearly ask to add a
-  new object, which helps prevent accidental cross-target context drift.
+  new object, which helps prevent accidental cross-target context drift. If a
+  new-object clarification is waiting for an alias, any following attachment is
+  kept with that pending new object instead of being written to the active
+  target.
 - Target-profile clarification follow-ups are stored as target-scoped evidence
   and update the structured target profile without creating an advice record.
   Successful extraction now echoes a compact `本次提炼到的对象线索` block, including
