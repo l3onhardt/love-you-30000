@@ -4294,6 +4294,7 @@ class AgentRuntime:
         )
         user_profile_evidence_count = self.repo.count_user_profile_evidence()
         latest_advice = self.repo.get_latest_advice_for_target(target.id)
+        recent_insights = self.repo.list_recent_insights_for_target(target.id)
         pending_feedback_status = (
             "open"
             if self._latest_pending_feedback_advice(target.id) is not None
@@ -4343,6 +4344,8 @@ class AgentRuntime:
                 f"pending_feedback: {pending_feedback_status}",
                 f"advice_evidence_chain: {advice_evidence_chain}",
                 f"outcome_evidence_chain: {outcome_evidence_chain}",
+                f"target_profile_recent_evidence_count: {len(recent_evidence)}",
+                f"target_profile_recent_insight_count: {len(recent_insights)}",
                 f"user_profile_evidence_count: {user_profile_evidence_count}",
                 f"user_voice_sample: {user_voice_sample_status}",
                 "self_control_watch: "

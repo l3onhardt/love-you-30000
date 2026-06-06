@@ -750,6 +750,55 @@ def test_runtime_advice_prompt_context_audit_uses_active_outcome_chain_only(conn
     assert "Other target outcome must not count." not in prompt
 
 
+def test_runtime_advice_prompt_context_audit_shows_target_profile_source_coverage(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    evidence_a1 = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She said next week is easier.",
+    )
+    repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She prefers low-pressure plans.",
+    )
+    evidence_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="Other target evidence must not count.",
+    )
+    _insert_insight(
+        conn,
+        target_id=target_a.id,
+        claim="She left the scheduling window open.",
+        confidence=0.72,
+        evidence_id=evidence_a1.id,
+    )
+    _insert_insight(
+        conn,
+        target_id=target_b.id,
+        claim="Other target insight must not count.",
+        confidence=0.82,
+        evidence_id=evidence_b.id,
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    prompt = llm.prompts[0]
+    assert "target_profile_recent_evidence_count: 2" in prompt
+    assert "target_profile_recent_insight_count: 1" in prompt
+    assert "Other target evidence must not count." not in prompt
+    assert "Other target insight must not count." not in prompt
+
+
 def test_runtime_advice_prompt_includes_active_pending_feedback_layer_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
