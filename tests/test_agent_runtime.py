@@ -8580,18 +8580,33 @@ def test_runtime_context_panel_shows_context_audit_without_writing(conn):
         source_type="chat_text",
         raw_content="She asked whether next week works.",
     )
+    outcome = repo.add_evidence(
+        target_id=target.id,
+        source_type="user_feedback",
+        raw_content="She smiled after I sent the light invite.",
+    )
     repo.add_evidence(
         target_id=other_target.id,
         source_type="chat_text",
         raw_content="Other target audit context must not leak.",
     )
-    _insert_advice(
+    advice_id = _insert_advice(
         conn,
         target_id=target.id,
         trigger_evidence_id=trigger.id,
         strategy="Invite lightly.",
         draft_natural="Next week works for me too.",
     )
+    conn.execute(
+        """
+        UPDATE advice_records
+        SET outcome_summary = ?,
+            outcome_evidence_id = ?
+        WHERE id = ?
+        """,
+        ("She smiled and kept the thread open.", outcome.id, advice_id),
+    )
+    conn.commit()
     repo.upsert_memory_summary(
         summary_type="target_rollup",
         subject_type="target",
@@ -8629,6 +8644,7 @@ def test_runtime_context_panel_shows_context_audit_without_writing(conn):
     assert "上下文审计" in response
     assert "对象范围：仅当前对象 target-a" in response
     assert "prompt 层：证据/长期记忆/待反馈/自控/语气" in response
+    assert "证据链：建议=有；结果=有" in response
     assert "写入：只读，不写记忆" in response
     assert "Other target audit context must not leak." not in response
     assert before_counts == after_counts

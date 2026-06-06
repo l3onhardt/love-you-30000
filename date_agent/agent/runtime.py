@@ -1242,12 +1242,10 @@ class AgentRuntime:
             ]
         )
         lines.extend(
-            [
-                "上下文审计",
-                f"对象范围：仅当前对象 {active_target.alias}",
-                "prompt 层：证据/长期记忆/待反馈/自控/语气",
-                "写入：只读，不写记忆",
-            ]
+            self._context_audit_lines(
+                target=active_target,
+                advice_records=advice_records,
+            )
         )
         evidence_type_marker = self._compact_evidence_type_marker(
             evidence_items=evidence_items,
@@ -1280,6 +1278,28 @@ class AgentRuntime:
         lines.extend(self._status_self_control_watch_lines(interaction_events))
         lines.append("相关查看：/brief /status /timeline")
         return "\n".join(lines)
+
+    def _context_audit_lines(
+        self,
+        *,
+        target: Target,
+        advice_records: list[AdviceRecord],
+    ) -> list[str]:
+        latest_advice = advice_records[0] if advice_records else None
+        advice_chain = "有" if latest_advice is not None else "无"
+        outcome_chain = (
+            "有"
+            if latest_advice is not None
+            and latest_advice.outcome_evidence_id is not None
+            else "无"
+        )
+        return [
+            "上下文审计",
+            f"对象范围：仅当前对象 {target.alias}",
+            "prompt 层：证据/长期记忆/待反馈/自控/语气",
+            f"证据链：建议={advice_chain}；结果={outcome_chain}",
+            "写入：只读，不写记忆",
+        ]
 
     def _context_user_profile_lines(
         self,
