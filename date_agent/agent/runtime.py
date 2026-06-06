@@ -2966,6 +2966,15 @@ class AgentRuntime:
             )
         return lines
 
+    def _relationship_boundary_timeline_text(
+        self,
+        evidence_items: list[EvidenceItem],
+    ) -> str | None:
+        lines = self._deep_report_relationship_boundary_timeline_lines(evidence_items)
+        if not lines:
+            return None
+        return "\n".join(lines)
+
     def _latest_relationship_boundary_evidence(
         self,
         evidence_items: list[EvidenceItem],
@@ -3567,6 +3576,9 @@ class AgentRuntime:
         self_control_watch_summary = self._prompt_self_control_watch_summary(
             interaction_events
         )
+        relationship_boundary_timeline = self._relationship_boundary_timeline_text(
+            recent_evidence
+        )
         prompt = self.context_builder.build(
             user_summary=self._user_summary(),
             user_advantage_summary=self._user_advantage_summary(),
@@ -3581,6 +3593,7 @@ class AgentRuntime:
                 active_target.id
             ),
             self_control_watch_summary=self_control_watch_summary,
+            relationship_boundary_timeline=relationship_boundary_timeline,
             context_audit_summary=self._prompt_context_audit_summary(
                 target=active_target,
                 recent_evidence=recent_evidence,
@@ -3900,6 +3913,9 @@ class AgentRuntime:
         self_control_watch_summary = self._prompt_self_control_watch_summary(
             interaction_events
         )
+        relationship_boundary_timeline = self._relationship_boundary_timeline_text(
+            recent_evidence
+        )
         prompt = self.context_builder.build(
             user_summary=self._user_summary(),
             user_advantage_summary=self._user_advantage_summary(),
@@ -3914,6 +3930,7 @@ class AgentRuntime:
                 target.id
             ),
             self_control_watch_summary=self_control_watch_summary,
+            relationship_boundary_timeline=relationship_boundary_timeline,
             context_audit_summary=self._prompt_context_audit_summary(
                 target=target,
                 recent_evidence=recent_evidence,
@@ -5684,6 +5701,9 @@ class AgentRuntime:
                 vision_output=vision_output,
                 raw_content=vision_context,
             )
+            relationship_boundary_timeline = self._relationship_boundary_timeline_text(
+                recent_evidence
+            )
             try:
                 advice_output = self.llm.complete(
                     self.context_builder.build(
@@ -5700,6 +5720,7 @@ class AgentRuntime:
                             active_target.id
                         ),
                         self_control_watch_summary=self_control_watch_summary,
+                        relationship_boundary_timeline=relationship_boundary_timeline,
                         context_audit_summary=self._prompt_context_audit_summary(
                             target=active_target,
                             recent_evidence=recent_evidence,

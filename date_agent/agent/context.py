@@ -18,6 +18,7 @@ class ContextBuilder:
         latest_advice_outcome_summary: str | None = None,
         pending_feedback_summary: str | None = None,
         self_control_watch_summary: str | None = None,
+        relationship_boundary_timeline: str | None = None,
     ) -> str:
         events = (
             "\n".join(
@@ -71,6 +72,12 @@ class ContextBuilder:
             self_control_watch_summary.strip()
             if self_control_watch_summary and self_control_watch_summary.strip()
             else "No self-control watch triggered."
+        )
+        boundary_timeline = (
+            relationship_boundary_timeline.strip()
+            if relationship_boundary_timeline
+            and relationship_boundary_timeline.strip()
+            else "No reopened relationship boundary timeline yet."
         )
         return f"""
 Stable Layer:
@@ -143,6 +150,12 @@ Self-Control Watch Layer:
 <self_control_watch>
 {self_control_watch}
 </self_control_watch>
+
+Relationship Boundary Timeline Layer:
+Use <relationship_boundary_timeline> as derived calibration context, not as a new evidence ref.
+<relationship_boundary_timeline>
+{boundary_timeline}
+</relationship_boundary_timeline>
 
 Context Audit Layer:
 <context_audit>

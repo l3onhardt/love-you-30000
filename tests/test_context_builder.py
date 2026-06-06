@@ -115,6 +115,30 @@ def test_context_includes_latest_advice_outcome_layer():
     assert "She laughed and asked which day works." in prompt
 
 
+def test_context_includes_relationship_boundary_timeline_layer():
+    builder = ContextBuilder()
+
+    prompt = builder.build(
+        user_summary="User writes short, plain replies.",
+        target_summary="target-a reopened a personal topic after a boundary.",
+        recent_events=["她之前说以后只聊工作，不聊私人。"],
+        current_input="她又问我要不要周末见面，我怎么回？",
+        task="chat_advice",
+        relationship_boundary_timeline=(
+            "边界后重开：对方后来主动打开了私人互动窗口。\n"
+            "这说明旧边界后出现了新证据，但不是稳定吸引或长期匹配结论。"
+        ),
+    )
+
+    assert "Relationship Boundary Timeline Layer" in prompt
+    assert (
+        "Use <relationship_boundary_timeline> as derived calibration context, "
+        "not as a new evidence ref."
+    ) in prompt
+    assert "<relationship_boundary_timeline>" in prompt
+    assert "边界后重开：对方后来主动打开了私人互动窗口。" in prompt
+
+
 def test_context_includes_user_advantage_layer():
     builder = ContextBuilder()
 

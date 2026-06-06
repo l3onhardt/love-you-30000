@@ -1163,6 +1163,53 @@ def test_runtime_advice_prompt_context_audit_shows_target_profile_source_coverag
     assert "Other target insight must not count." not in prompt
 
 
+def test_runtime_advice_prompt_includes_reopened_boundary_timeline(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她之前说以后只聊工作，不聊私人。",
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="后来她主动问我：周末要不要一起喝咖啡？",
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="第二天她又主动问我：下班后要不要一起吃饭？",
+    )
+    repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="Other target reopened boundary must not leak.",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她又问我要不要周末见面，我怎么回？",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Relationship Boundary Timeline Layer" in prompt
+    assert "<relationship_boundary_timeline>" in prompt
+    assert "边界后重开：对方后来主动打开了私人互动窗口。" in prompt
+    assert "重开后连续延续：已有 2 条边界后的私人主动延续证据。" in prompt
+    assert (
+        "Use <relationship_boundary_timeline> as derived calibration context, "
+        "not as a new evidence ref."
+    ) in prompt
+    assert "Other target" not in prompt
+    assert "target-b" not in prompt
+
+
 def test_runtime_advice_prompt_context_audit_marks_thin_target_profile_depth(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

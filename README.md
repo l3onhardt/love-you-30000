@@ -390,8 +390,11 @@ python -m date_agent --config config.yaml
   deterministic judgment confidence, and the investment-signal boundary layer
   boundary before judging the latest outcome, target-profile extraction prompts
   include that summary, the latest advice outcome, deterministic judgment
-  confidence, and the investment-signal boundary layer as calibration context
-  before updating the object file. That layer includes reminders that
+  confidence, the investment-signal boundary layer, and reopened
+  relationship-boundary timelines as calibration context before updating the
+  object file. Ordinary advice prompts also include the reopened-boundary
+  timeline layer when present, but it is explicitly marked as derived
+  calibration context rather than a new evidence ref. That layer includes reminders that
   resource/help requests, polite low-information replies, vague deferrals, and
   light social actions such as likes/follows/profile views are not durable
   interest escalation evidence, and that reply timing alone such as instant or
