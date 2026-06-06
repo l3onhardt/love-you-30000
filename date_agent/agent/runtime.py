@@ -4695,6 +4695,11 @@ class AgentRuntime:
                     else "absent"
                 ),
                 f"memory_coverage_events: {memory_coverage_events}",
+                (
+                    "derived_context_boundary: "
+                    "memory_summary/latest_advice_outcome are "
+                    "calibration context only, not evidence_refs"
+                ),
                 "relationship_state: "
                 + (
                     "present"

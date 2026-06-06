@@ -756,6 +756,10 @@ def test_runtime_advice_prompt_includes_active_context_audit_only(conn):
     assert "evidence_weight:" in prompt
     assert "memory_summary: present" in prompt
     assert "memory_coverage_events: 2" in prompt
+    assert (
+        "derived_context_boundary: memory_summary/latest_advice_outcome are "
+        "calibration context only, not evidence_refs"
+    ) in prompt
     assert "pending_feedback: none" in prompt
     assert "latest_advice_outcome: none" in prompt
     assert "feedback_loop: none" in prompt
