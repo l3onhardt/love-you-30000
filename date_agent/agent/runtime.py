@@ -1748,6 +1748,11 @@ class AgentRuntime:
                 "先看她是否也投入时间、回应和具体安排；"
                 "不要用钱、礼物或帮忙去换关系推进。"
             )
+        relationship_boundary_line = self._brief_relationship_boundary_line(
+            evidence_items
+        )
+        if relationship_boundary_line is not None:
+            lines.append(relationship_boundary_line)
         evidence_weight_lines = self._status_evidence_weight_lines(
             evidence_items=evidence_items,
             interaction_events=interaction_events,
@@ -2417,6 +2422,29 @@ class AgentRuntime:
             lines.append("直接回复这些事实，我会合并进当前对象档案。")
             lines.append("深度判断先保守：对象档案还不足以支撑长期匹配或真实雷区判断。")
         return lines
+
+    def _brief_relationship_boundary_line(
+        self,
+        evidence_items: list[EvidenceItem],
+    ) -> str | None:
+        boundary_evidence = self._latest_relationship_boundary_evidence(evidence_items)
+        if boundary_evidence is None:
+            return None
+        reopen_evidence = self._post_boundary_personal_reopen_evidence(
+            evidence_items,
+            boundary_evidence=boundary_evidence,
+        )
+        if not reopen_evidence:
+            return None
+        count_phrase = (
+            f"已有 {len(reopen_evidence)} 条私人主动延续"
+            if len(reopen_evidence) >= 2
+            else "出现私人主动窗口"
+        )
+        return (
+            f"关系边界：边界后重开，{count_phrase}；"
+            "可低压回应，但不是稳定吸引或长期匹配结论。"
+        )
 
     def _brief_user_profile_lines(
         self,
