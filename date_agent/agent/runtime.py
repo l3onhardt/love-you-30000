@@ -869,6 +869,10 @@ class AgentRuntime:
             lines,
             self._target_profile_maturity_lines(active_target, profile),
         )
+        lines.append(
+            "对象档案来源："
+            f"最近证据 {len(evidence_items)} 条；判断 {len(insights)} 条"
+        )
         evidence_type_lines = self._status_evidence_type_lines(evidence_items)
         if evidence_type_lines:
             lines.extend(["", "证据类型分层"])

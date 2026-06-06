@@ -6118,6 +6118,51 @@ def test_runtime_profile_shows_active_target_summary_and_recent_insights(conn):
     assert llm.prompts == []
 
 
+def test_runtime_profile_shows_active_target_profile_source_coverage(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    evidence_a1 = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She said next week is easier.",
+    )
+    repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She prefers low-pressure plans.",
+    )
+    evidence_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="Other target evidence must not count.",
+    )
+    _insert_insight(
+        conn,
+        target_id=target_a.id,
+        claim="She left the scheduling window open.",
+        confidence=0.72,
+        evidence_id=evidence_a1.id,
+    )
+    _insert_insight(
+        conn,
+        target_id=target_b.id,
+        claim="Other target insight must not count.",
+        confidence=0.82,
+        evidence_id=evidence_b.id,
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/profile")
+
+    assert "对象档案来源：最近证据 2 条；判断 1 条" in response
+    assert "Other target evidence must not count." not in response
+    assert "Other target insight must not count." not in response
+    assert llm.prompts == []
+
+
 def test_runtime_profile_shows_recent_feedback_learning_for_active_target_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
