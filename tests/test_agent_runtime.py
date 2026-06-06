@@ -1376,6 +1376,10 @@ def test_runtime_advice_response_shows_context_audit_grounding_only(conn):
         "上下文审计：当前对象 target-a；待反馈=有；闭环=待反馈；自控=有；长期记忆=有"
         in response
     )
+    assert (
+        "判断置信度：中等；已有女方直接互动/线下复盘，"
+        "但长期匹配仍要随新回复和现实相处更新。"
+    ) in response
     assert "target-b" not in response
     assert "Other target" not in response
     assert len(llm.prompts) == 1

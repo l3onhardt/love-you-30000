@@ -8060,6 +8060,13 @@ Rules:
                 interaction_events=interaction_events,
             )
         )
+        lines.append(
+            "判断置信度："
+            + self._deep_report_confidence_label(
+                evidence_items=recent_evidence,
+                interaction_events=interaction_events,
+            )
+        )
         latest_advice_outcome_line = self._advice_latest_outcome_grounding_line(
             target.id
         )
