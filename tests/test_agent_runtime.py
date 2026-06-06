@@ -2046,6 +2046,121 @@ def test_runtime_deep_judgment_with_mature_profiles_is_read_only_report(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_deep_read_shows_profile_update_audit_for_active_target_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, live in Shenzhen, and want a serious relationship.",
+        structured_profile=user_profile_payload(),
+    )
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.update_target_profile(
+        target_a.id,
+        structured_profile=target_profile_payload(
+            summary="They have warm but still early rapport.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            relationship_context={
+                "how_met": "offline colleague",
+                "current_status": "light warm chatting after two coffee breaks",
+                "sensitive_context": "shared workplace, avoid gossip pressure",
+            },
+            interest_signals=[
+                "she asks follow-up questions",
+                "she accepted a light coffee break",
+            ],
+            hesitation_signals=["slow replies after work"],
+            preferences={"topics": ["coffee", "novels"], "pace": "slow"},
+            boundaries_and_taboo=["avoid workplace gossip and pressure"],
+            match_assessment={
+                "fit": "promising but unproven",
+                "desired_next_step": "low-pressure lunch invitation",
+            },
+            risk_summary="Shared workplace context makes heavy pursuit risky.",
+            open_questions=["Does she initiate outside work context?"],
+            current_strategy="Keep the next move light and respectful.",
+        ),
+    )
+    repo.update_target_profile(
+        target_b.id,
+        structured_profile=target_profile_payload(
+            summary="Other target context must stay isolated.",
+            relationship_context={
+                "how_met": "other target",
+                "current_status": "other target status",
+            },
+            interest_signals=["Other target interest must not leak."],
+            boundaries_and_taboo=["Other target boundary must not leak."],
+            match_assessment={
+                "fit": "other target fit",
+                "desired_next_step": "other target next step",
+            },
+        ),
+    )
+    active_evidence = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She asked about my weekend and accepted a coffee break.",
+    )
+    other_evidence = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="Other target profile evidence must not leak into deep read.",
+    )
+    repo.add_target_profile_update(
+        target_id=target_b.id,
+        task="ordinary_advice",
+        evidence_refs=["current_input"],
+        evidence_ids=[other_evidence.id],
+    )
+    repo.add_target_profile_update(
+        target_id=target_a.id,
+        task="ordinary_advice",
+        evidence_refs=["current_input"],
+        evidence_ids=[active_evidence.id],
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她适不适合长期发展？匹配程度怎么样？",
+    )
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+        ]
+    }
+
+    assert "深度关系判断：target-a" in response
+    assert "画像更新依据" in response
+    assert "Profile update anchors" in response
+    assert "更新任务：ordinary_advice" in response
+    assert "画像依据：chat_text" in response
+    assert "She asked about my weekend and accepted a coffee break." in response
+    assert "Other target profile evidence" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_deep_read_shows_resource_boundary_without_writing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

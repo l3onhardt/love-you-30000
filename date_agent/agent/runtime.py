@@ -1849,6 +1849,12 @@ class AgentRuntime:
                 advice_records=advice_records,
             ),
         )
+        profile_update_audit_lines = self._target_profile_update_audit_lines(
+            active_target.id
+        )
+        if profile_update_audit_lines:
+            lines.extend(["", "画像更新依据", "Profile update anchors"])
+            self._append_list(lines, profile_update_audit_lines)
         latest_advice_outcome_lines = self._latest_advice_outcome_lines(
             active_target.id
         )
