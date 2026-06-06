@@ -1215,6 +1215,14 @@ class AgentRuntime:
                 f"{len(insights)} 条判断，"
                 f"{len(advice_records)} 条建议记录"
             ),
+            "判断置信度："
+            + self._deep_report_confidence_label(
+                evidence_items=self._judgment_confidence_evidence_items(
+                    active_target.id,
+                    evidence_items,
+                ),
+                interaction_events=interaction_events,
+            ),
             f"对象档案深度：{target_profile_depth}",
             (
                 "深度约束："

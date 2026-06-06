@@ -257,16 +257,17 @@ python -m date_agent --config config.yaml
   user to close the loop with `/feedback`.
 - `/status` gives a read-only relationship-state view for the active target:
   stage, evidence base, investment guidance, interest trend, match assessment,
-  compatibility radar, risk summary, target boundaries/taboo to respect, real
-  user advantages to lean on, current user voice to preserve, current strategy,
-  next move, evidence-trend reminder, low-evidence uncertainty reminder, recent
-  feedback self-control watch, recent evidence anchors, open feedback-loop
-  reminder when the latest advice has no outcome, recent feedback trend when
-  completed feedback exists, target rolling memory summary, judgment-basis lines
-  for the status summary, a derived-context boundary reminder when compressed
-  memory is shown, the single next fact most worth adding plus broader next
-  context facts when the target profile is still thin, and `/me` grounding
-  reminders when the user profile is missing or very thin.
+  deterministic judgment-confidence boundary, compatibility radar, risk summary,
+  target boundaries/taboo to respect, real user advantages to lean on, current
+  user voice to preserve, current strategy, next move, evidence-trend reminder,
+  low-evidence uncertainty reminder, recent feedback self-control watch, recent
+  evidence anchors, open feedback-loop reminder when the latest advice has no
+  outcome, recent feedback trend when completed feedback exists, target rolling
+  memory summary, judgment-basis lines for the status summary, a derived-context
+  boundary reminder when compressed memory is shown, the single next fact most
+  worth adding plus broader next context facts when the target profile is still
+  thin, and `/me` grounding reminders when the user profile is missing or very
+  thin.
 - `/brief` gives a Telegram-friendly read-only state snapshot for the active
   target: current stage, suggested stage, compact investment signals, next move,
   compact judgment-confidence marker, compact target-profile maturity with the
