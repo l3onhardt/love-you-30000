@@ -14071,6 +14071,105 @@ def test_runtime_target_profile_update_moves_rejection_interest_to_hesitation(co
     ]
 
 
+def test_runtime_target_profile_update_moves_public_profile_interest_to_hesitation(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "They saw each other through a Douyin public profile.",
+            "relationship_context": {
+                "how_met": "saw her public profile on Douyin",
+                "conversation_status": "no direct chat yet",
+            },
+            "interest_signals": [
+                "public profile mentions coffee and hiking",
+            ],
+            "hesitation_signals": [],
+            "preferences": {"topics": ["coffee", "hiking"]},
+            "risk_summary": "Public profile clues are not direct interest.",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "补充档案：我在抖音刷到她，还没有直接聊天。"
+            "她公开主页提到咖啡和徒步，我想自然开场。"
+        ),
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == []
+    assert profile.preferences == {"topics": ["coffee", "hiking"]}
+    assert profile.hesitation_signals == [
+        "公开资料边界：public profile mentions coffee and hiking"
+    ]
+
+
+def test_runtime_target_profile_update_keeps_interest_when_direct_reply_exists(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她回复我：咖啡我也喜欢，你平时周末会去哪里？",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "interest_signals": ["她反问我周末会去哪里。"],
+            "hesitation_signals": [],
+            "preferences": {"topics": ["coffee"]},
+            "risk_summary": "Keep pacing grounded in her actual reply.",
+            "evidence_refs": ["timeline_event_1", "current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="补充档案：她主页也提到咖啡，但她刚才确实回复我并反问了周末安排。",
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == ["她反问我周末会去哪里。"]
+    assert profile.hesitation_signals == []
+
+
+def test_runtime_target_profile_update_keeps_interest_when_current_input_has_direct_reply(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "interest_signals": ["她反问我周末会去哪里。"],
+            "hesitation_signals": [],
+            "preferences": {"topics": ["coffee"]},
+            "risk_summary": "Keep pacing grounded in her actual reply.",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "补充档案：她主页也提到咖啡，但她刚才回复我："
+            "咖啡我也喜欢，你平时周末会去哪里？"
+        ),
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == ["她反问我周末会去哪里。"]
+    assert profile.hesitation_signals == []
+
+
 def test_runtime_advice_prompt_includes_public_profile_evidence_type_layer(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

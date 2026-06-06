@@ -7605,13 +7605,20 @@ class AgentRuntime:
                 extracted,
                 allowed_evidence_refs=allowed_evidence_refs,
             )
-            return self._calibrated_target_profile_update(extracted.model_dump())
+            return self._calibrated_target_profile_update(
+                extracted.model_dump(),
+                recent_evidence=recent_evidence,
+                current_input=current_input,
+            )
         except Exception:
             return None
 
     def _calibrated_target_profile_update(
         self,
         profile_update: dict[str, object],
+        *,
+        recent_evidence: list[EvidenceItem] | None = None,
+        current_input: str = "",
     ) -> dict[str, object]:
         interest_signals = self._coerce_list(profile_update.get("interest_signals"))
         hesitation_signals = self._coerce_list(
@@ -7619,6 +7626,10 @@ class AgentRuntime:
         )
         calibrated_interest: list[str] = []
         calibrated_hesitation = list(hesitation_signals)
+        guard_public_profile_interest = self._should_guard_public_profile_interest(
+            recent_evidence=recent_evidence or [],
+            current_input=current_input,
+        )
 
         for signal in interest_signals:
             if self._has_explicit_rejection_signal(signal.lower()):
@@ -7633,6 +7644,10 @@ class AgentRuntime:
                 reply_boundary = f"回复边界：{signal}"
                 if reply_boundary not in calibrated_hesitation:
                     calibrated_hesitation.append(reply_boundary)
+            elif guard_public_profile_interest:
+                public_boundary = f"公开资料边界：{signal}"
+                if public_boundary not in calibrated_hesitation:
+                    calibrated_hesitation.append(public_boundary)
             else:
                 calibrated_interest.append(signal)
 
@@ -7646,6 +7661,72 @@ class AgentRuntime:
         calibrated["interest_signals"] = calibrated_interest
         calibrated["hesitation_signals"] = calibrated_hesitation
         return calibrated
+
+    def _should_guard_public_profile_interest(
+        self,
+        *,
+        recent_evidence: list[EvidenceItem],
+        current_input: str,
+    ) -> bool:
+        if self._looks_like_current_direct_reply_context(current_input):
+            return False
+        has_public_context = any(
+            self._is_public_profile_evidence(evidence)
+            for evidence in recent_evidence
+        ) or self._looks_like_public_profile_context_text(current_input)
+        if not has_public_context:
+            return False
+        return not any(
+            self._is_direct_interaction_evidence(evidence)
+            and not self._is_user_side_context_evidence(evidence)
+            and not self._is_public_profile_evidence(evidence)
+            for evidence in recent_evidence
+        )
+
+    def _looks_like_current_direct_reply_context(self, text: str) -> bool:
+        if self._looks_like_target_reply_update(text):
+            return True
+        if self._is_no_reply_advice_request_text(text):
+            return False
+        if self._is_subjective_attribution_text(text):
+            return False
+
+        normalized = text.lower()
+        markers = (
+            "回复我",
+            "回我",
+            "刚才回复",
+            "刚才回",
+            "replied to me",
+            "responded to me",
+        )
+        return any(marker in normalized for marker in markers)
+
+    def _looks_like_public_profile_context_text(self, text: str) -> bool:
+        if not text.strip():
+            return False
+        normalized = text.lower()
+        markers = (
+            "公开主页",
+            "主页",
+            "公开资料",
+            "抖音刷到",
+            "还没有直接聊天",
+            "还没直接聊天",
+            "还没私聊",
+            "没有私聊",
+            "没私聊",
+            "没有聊过",
+            "public profile",
+            "profile mentions",
+            "we have not chatted",
+            "no direct chat",
+            "social_profile",
+            "comment_thread",
+            "video_caption_followup",
+            "attachment_caption",
+        )
+        return any(marker in normalized for marker in markers)
 
     def _target_profile_prompt_snapshot(self, profile: TargetProfile) -> str:
         if not any(
