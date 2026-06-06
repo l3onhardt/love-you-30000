@@ -6334,6 +6334,11 @@ class AgentRuntime:
             is not None
             else "absent"
         )
+        relationship_boundary_timeline = (
+            "present"
+            if self._relationship_boundary_timeline_text(recent_evidence)
+            else "absent"
+        )
         memory_summary_record = self._target_memory_summary_record(target.id)
         memory_coverage_events = (
             len(memory_summary_record.covered_event_ids)
@@ -6384,6 +6389,11 @@ class AgentRuntime:
                 f"outcome_evidence_chain: {outcome_evidence_chain}",
                 f"latest_advice_outcome: {latest_advice_outcome}",
                 f"feedback_loop: {feedback_loop_status}",
+                f"relationship_boundary_timeline: {relationship_boundary_timeline}",
+                (
+                    "relationship_boundary_timeline_boundary: same-target "
+                    "derived calibration only; not a new evidence_ref"
+                ),
                 f"target_profile_recent_evidence_count: {len(recent_evidence)}",
                 f"target_profile_recent_insight_count: {len(recent_insights)}",
                 f"target_profile_depth: {target_profile_depth}",

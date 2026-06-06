@@ -1210,6 +1210,51 @@ def test_runtime_advice_prompt_includes_reopened_boundary_timeline(conn):
     assert "target-b" not in prompt
 
 
+def test_runtime_advice_prompt_context_audit_marks_reopened_boundary_timeline(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她之前说以后只聊工作，不聊私人。",
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="后来她主动问我：周末要不要一起喝咖啡？",
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="第二天她又主动问我：下班后要不要一起吃饭？",
+    )
+    repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="Other target reopened boundary must not leak.",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她又问我要不要周末见面，我怎么回？",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Context Audit Layer" in prompt
+    assert "relationship_boundary_timeline: present" in prompt
+    assert (
+        "relationship_boundary_timeline_boundary: same-target derived "
+        "calibration only; not a new evidence_ref"
+    ) in prompt
+    assert "Other target" not in prompt
+    assert "target-b" not in prompt
+
+
 def test_runtime_advice_prompt_context_audit_marks_thin_target_profile_depth(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

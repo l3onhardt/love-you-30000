@@ -394,7 +394,9 @@ python -m date_agent --config config.yaml
   relationship-boundary timelines as calibration context before updating the
   object file. Ordinary advice prompts also include the reopened-boundary
   timeline layer when present, but it is explicitly marked as derived
-  calibration context rather than a new evidence ref. That layer includes reminders that
+  calibration context rather than a new evidence ref; the prompt context audit
+  also records whether this layer is present and repeats the same evidence-ref
+  boundary. That layer includes reminders that
   resource/help requests, polite low-information replies, vague deferrals, and
   light social actions such as likes/follows/profile views are not durable
   interest escalation evidence, and that reply timing alone such as instant or
