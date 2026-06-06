@@ -126,6 +126,7 @@ python -m date_agent --config config.yaml
   deep-context questions return a read-only relationship report with stage,
   fit, evidence anchors, target risk, user risk patterns, boundaries, open
   questions, target rolling memory summary, latest advice outcome when present,
+  a derived-context boundary reminder for compressed memory or advice outcomes,
   a self-control reminder that combines the user's risk pattern with the
   target's sensitive boundary, and the next observation, instead of writing a
   new advice record.
@@ -583,7 +584,9 @@ The app currently uses the real OpenAI-compatible client:
   replace deeper evidence gathering.
 - Deep-context read-only reports reuse stored profile, timeline, insight, and
   advice evidence. They are working reads for reflection and next observations,
-  not diagnoses, final verdicts, or psychological assessments.
+  not diagnoses, final verdicts, or psychological assessments. Compressed target
+  memory and latest advice outcomes are shown as calibration context, not as new
+  raw evidence.
 - Deep-context self-control reminders include a Telegram-facing Chinese line
   plus a stable English marker for tests and debugging.
 - Recent target-scoped feedback can override the static self-control reminder

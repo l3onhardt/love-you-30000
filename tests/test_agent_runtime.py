@@ -2025,6 +2025,7 @@ def test_runtime_deep_judgment_with_mature_profiles_is_read_only_report(conn):
         in response
     )
     assert "Latest advice outcome" in response
+    assert "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。" in response
     assert "Invite without pressure." in response
     assert "Lunch sometime this week?" in response
     assert "She laughed and asked which day works." in response
