@@ -4204,6 +4204,7 @@ class AgentRuntime:
                 feedback.outcome_summary,
             )
             or self._has_light_social_action_signal(signal_text)
+            or self._has_reply_timing_only_signal(signal_text)
             or self._has_feedback_polite_low_information_signal(
                 feedback_text,
                 feedback.outcome_summary,
@@ -6623,6 +6624,36 @@ class AgentRuntime:
         )
         return any(marker in text for marker in markers)
 
+    def _has_reply_timing_only_signal(self, text: str) -> bool:
+        markers = (
+            "秒回",
+            "回得很快",
+            "回复很快",
+            "回很快",
+            "很快回",
+            "马上回",
+            "立刻回",
+            "半夜回",
+            "深夜回",
+            "凌晨回",
+            "reply speed",
+            "response speed",
+            "replied quickly",
+            "replied very quickly",
+            "quick reply",
+            "fast reply",
+            "late at night",
+            "late night",
+        )
+        if not any(marker in text for marker in markers):
+            return False
+        return not (
+            self._has_initiative_signal(text)
+            or self._has_concrete_alternative_time_signal(text)
+            or self._has_resource_request_signal(text)
+            or self._has_explicit_rejection_signal(text)
+        )
+
     def _has_explicit_rejection_signal(self, text: str) -> bool:
         markers = (
             "不要再约",
@@ -7899,6 +7930,10 @@ class AgentRuntime:
                 light_social_boundary = f"轻社交边界：{signal}"
                 if light_social_boundary not in calibrated_hesitation:
                     calibrated_hesitation.append(light_social_boundary)
+            elif self._has_reply_timing_only_signal(signal.lower()):
+                timing_boundary = f"回复时机边界：{signal}"
+                if timing_boundary not in calibrated_hesitation:
+                    calibrated_hesitation.append(timing_boundary)
             elif self._has_feedback_polite_low_information_signal(signal):
                 polite_boundary = f"礼貌边界：{signal}"
                 if polite_boundary not in calibrated_hesitation:
@@ -9011,6 +9046,12 @@ Rules:
         )
         if light_social_boundary is not None:
             lines.append(light_social_boundary)
+        timing_boundary = self._feedback_reply_timing_boundary_line(
+            feedback=feedback,
+            feedback_evidence=feedback_evidence,
+        )
+        if timing_boundary is not None:
+            lines.append(timing_boundary)
         rejection_boundary = self._feedback_rejection_boundary_line(
             feedback=feedback,
             feedback_evidence=feedback_evidence,
@@ -9133,6 +9174,29 @@ Rules:
         return (
             "轻社交边界：点赞/关注/看主页不是兴趣升温证据；"
             "先看她是否对你本人投入回应。"
+        )
+
+    def _feedback_reply_timing_boundary_line(
+        self,
+        *,
+        feedback: FeedbackOutput,
+        feedback_evidence: EvidenceItem | None,
+    ) -> str | None:
+        texts = [feedback.outcome_summary]
+        if feedback_evidence is not None:
+            texts.extend(
+                text
+                for text in (
+                    feedback_evidence.raw_content,
+                    feedback_evidence.caption,
+                )
+                if text
+            )
+        if not self._has_reply_timing_only_signal("\n".join(texts).lower()):
+            return None
+        return (
+            "回复时机边界：秒回/深夜回复不是兴趣升温证据；"
+            "先看回复内容是否主动延续、反问或落具体安排。"
         )
 
     def _feedback_rejection_boundary_line(

@@ -336,7 +336,10 @@ python -m date_agent --config config.yaml
   time as interest, the runtime records it as a `无替代时间边界` hesitation signal
   instead; if it treats light social actions such as likes, follows, saved
   posts, or profile views as interest, the runtime records them as a
-  `轻社交边界` hesitation signal instead; if public-profile, video, or comment clues are present without
+  `轻社交边界` hesitation signal instead; if it treats reply timing alone, such
+  as instant replies or late-night replies without initiative, as interest, the
+  runtime records it as a `回复时机边界` hesitation signal instead; if
+  public-profile, video, or comment clues are present without
   direct interaction from her, public clues can stay as preferences/topics but
   any mistaken `interest_signals` are recorded as a `公开资料边界` hesitation signal
   instead.

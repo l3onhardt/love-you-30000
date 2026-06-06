@@ -4105,6 +4105,52 @@ def test_runtime_feedback_downgrades_light_social_action_interest_increase(conn)
     assert "interest_delta=uncertain" in events[0].summary
 
 
+def test_runtime_feedback_downgrades_timing_only_interest_increase(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她这次回得很快，但没有反问，也没有继续接话题。",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Do not overread reply speed; observe content and reciprocity.",
+        draft_natural="哈哈，收到。",
+    )
+    runtime, _llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": "She replied very quickly late at night.",
+            "target_interest_delta": "increased",
+            "target_strategy_adjustment": "Treat speed as response context only.",
+            "voice_notes": [],
+            "user_voice_sample": None,
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She replied very quickly late at night.",
+    )
+
+    assert "兴趣变化：uncertain" in response
+    assert "兴趣变化：increased" not in response
+    assert "回复时机边界：" in response
+    assert "秒回/深夜回复不是兴趣升温证据" in response
+    assert "先看回复内容是否主动延续、反问或落具体安排" in response
+    target_profile = repo.get_target_profile(target.id)
+    assert target_profile.interest_signals == []
+    assert target_profile.hesitation_signals == []
+    events = repo.list_recent_interaction_events_for_target(target.id)
+    assert events[0].event_type == "user_feedback"
+    assert "interest_delta=uncertain" in events[0].summary
+
+
 def test_runtime_feedback_downgrades_rejection_interest_increase(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -14385,6 +14431,64 @@ def test_runtime_target_profile_update_moves_light_social_interest_to_hesitation
     assert profile.hesitation_signals == [
         "轻社交边界：她点赞并关注我，这说明她对我明显升温。"
     ]
+
+
+def test_runtime_target_profile_update_moves_timing_only_interest_to_hesitation(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "interest_signals": [
+                "她秒回我，这说明她对我明显升温。",
+            ],
+            "hesitation_signals": [],
+            "risk_summary": "回复速度需要结合内容看。",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="补充档案：她刚刚秒回我，但没有反问，也没有继续接话题。",
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == []
+    assert profile.hesitation_signals == [
+        "回复时机边界：她秒回我，这说明她对我明显升温。"
+    ]
+
+
+def test_runtime_target_profile_update_keeps_fast_reply_interest_when_initiative_exists(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "interest_signals": [
+                "她回复很快，还反问我周末一般会做什么。",
+            ],
+            "hesitation_signals": [],
+            "risk_summary": "回复速度要结合内容判断。",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="补充档案：她回复很快，还反问我周末一般会做什么。",
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == [
+        "她回复很快，还反问我周末一般会做什么。"
+    ]
+    assert profile.hesitation_signals == []
 
 
 def test_runtime_target_profile_update_moves_rejection_interest_to_hesitation(conn):
