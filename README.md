@@ -335,8 +335,11 @@ python -m date_agent --config config.yaml
   derived-context boundary reminder. `/profile` also shows the latest
   target-profile update evidence anchors from `target_profile_updates`, so the
   user can see which original same-target evidence most recently changed the
-  object file. When the latest advice has no outcome yet, `/profile` asks the
-  user to close the loop with `/feedback`.
+  object file. `/profile` also surfaces reopened relationship-boundary
+  timelines when a later target-initiated personal window appears after a
+  work-only/private-topic boundary, while reminding the user not to treat that
+  as stable attraction or a long-term fit verdict. When the latest advice has
+  no outcome yet, `/profile` asks the user to close the loop with `/feedback`.
 - `/status` gives a read-only relationship-state view for the active target:
   stage, evidence base, investment guidance, interest trend, match assessment,
   deterministic judgment-confidence boundary, compatibility radar, risk summary,
