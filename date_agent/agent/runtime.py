@@ -4191,6 +4191,10 @@ class AgentRuntime:
         if not (
             self._has_resource_request_signal(signal_text)
             or self._has_no_reply_signal(signal_text)
+            or self._has_feedback_polite_low_information_signal(
+                feedback_text,
+                feedback.outcome_summary,
+            )
         ):
             return feedback
         return feedback.model_copy(update={"target_interest_delta": "uncertain"})
@@ -6575,6 +6579,30 @@ class AgentRuntime:
         )
         return any(marker in compact for marker in markers)
 
+    def _has_feedback_polite_low_information_signal(self, *texts: str) -> bool:
+        for text in texts:
+            if self._has_polite_low_information_signal(text.lower()):
+                return True
+
+        combined = "\n".join(texts).lower()
+        for marker in (
+            "replied",
+            "reply",
+            "responded",
+            "response",
+            "她回",
+            "她回复",
+            "对方回",
+            "女生回",
+        ):
+            start = combined.find(marker)
+            if start == -1:
+                continue
+            snippet = combined[start + len(marker): start + len(marker) + 24]
+            if self._has_polite_low_information_signal(snippet):
+                return True
+        return False
+
     def _has_no_reply_signal(self, text: str) -> bool:
         markers = (
             "没回",
@@ -7726,6 +7754,10 @@ class AgentRuntime:
                 reply_boundary = f"回复边界：{signal}"
                 if reply_boundary not in calibrated_hesitation:
                     calibrated_hesitation.append(reply_boundary)
+            elif self._has_feedback_polite_low_information_signal(signal):
+                polite_boundary = f"礼貌边界：{signal}"
+                if polite_boundary not in calibrated_hesitation:
+                    calibrated_hesitation.append(polite_boundary)
             elif guard_public_profile_interest:
                 public_boundary = f"公开资料边界：{signal}"
                 if public_boundary not in calibrated_hesitation:
@@ -8828,6 +8860,12 @@ Rules:
         )
         if rejection_boundary is not None:
             lines.append(rejection_boundary)
+        polite_boundary = self._feedback_polite_low_info_boundary_line(
+            feedback=feedback,
+            feedback_evidence=feedback_evidence,
+        )
+        if polite_boundary is not None:
+            lines.append(polite_boundary)
         if feedback.target_strategy_adjustment is not None:
             lines.append(f"策略更新：{feedback.target_strategy_adjustment}")
         lines.extend(
@@ -8915,6 +8953,29 @@ Rules:
         return (
             "拒绝边界：明确拒绝不是兴趣升温证据；"
             "尊重边界，不继续推进。"
+        )
+
+    def _feedback_polite_low_info_boundary_line(
+        self,
+        *,
+        feedback: FeedbackOutput,
+        feedback_evidence: EvidenceItem | None,
+    ) -> str | None:
+        texts = [feedback.outcome_summary]
+        if feedback_evidence is not None:
+            texts.extend(
+                text
+                for text in (
+                    feedback_evidence.raw_content,
+                    feedback_evidence.caption,
+                )
+                if text
+            )
+        if not self._has_feedback_polite_low_information_signal(*texts):
+            return None
+        return (
+            "礼貌边界：礼貌/低信息回应不是兴趣升温证据；"
+            "先看她后续是否主动延续或给具体安排。"
         )
 
     def _feedback_memory_receipt_line(

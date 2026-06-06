@@ -192,6 +192,10 @@ python -m date_agent --config config.yaml
   prior-advice feedback. Social-profile, comment-thread, document, or unknown
   screenshots are kept as target evidence and can still produce fresh advice,
   but they are not automatically treated as the prior advice outcome.
+- Feedback learning is calibrated before durable writes: resource/help requests,
+  no replies, and polite low-information replies such as `哈哈` or `好的` are not
+  allowed to become interest increases; explicit rejection is recorded as a
+  decrease instead of a hidden opportunity.
 - Feedback voice learning is used in later advice prompts even when the user has
   not completed full `/me` onboarding, while still forbidding invented identity,
   strengths, status, lifestyle, or constraints.
@@ -323,10 +327,12 @@ python -m date_agent --config config.yaml
   it puts a no-reply outcome into `interest_signals`, the runtime records it as
   a `回复边界` hesitation signal instead; if it puts an explicit rejection or
   friend-only boundary into `interest_signals`, the runtime records it as a
-  `拒绝边界` hesitation signal instead; if public-profile, video, or comment clues
-  are present without direct interaction from her, public clues can stay as
-  preferences/topics but any mistaken `interest_signals` are recorded as a
-  `公开资料边界` hesitation signal instead.
+  `拒绝边界` hesitation signal instead; if it puts a polite low-information reply
+  into `interest_signals`, the runtime records it as a `礼貌边界` hesitation
+  signal instead; if public-profile, video, or comment clues are present without
+  direct interaction from her, public clues can stay as preferences/topics but
+  any mistaken `interest_signals` are recorded as a `公开资料边界` hesitation signal
+  instead.
 - Structured target-profile extraction can update the target's relationship
   stage with a bounded enum such as `warming`, `dated`, `conflict`, or
   `repairing`; `/targets` and `/profile` show that stage, `/targets` also shows

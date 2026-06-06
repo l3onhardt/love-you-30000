@@ -3962,6 +3962,52 @@ def test_runtime_feedback_downgrades_no_reply_interest_increase(conn):
     assert "interest_delta=uncertain" in events[0].summary
 
 
+def test_runtime_feedback_downgrades_polite_low_info_interest_increase(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她前面回复比较短，我准备轻轻接一下。",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Send one low-pressure reply and observe whether she extends.",
+        draft_natural="哈哈，那我先记下。",
+    )
+    runtime, _llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": "She replied haha.",
+            "target_interest_delta": "increased",
+            "target_strategy_adjustment": "Keep observing; do not escalate.",
+            "voice_notes": [],
+            "user_voice_sample": None,
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She replied haha.",
+    )
+
+    assert "兴趣变化：uncertain" in response
+    assert "兴趣变化：increased" not in response
+    assert "礼貌边界：" in response
+    assert "礼貌/低信息回应不是兴趣升温证据" in response
+    assert "先看她后续是否主动延续或给具体安排" in response
+    target_profile = repo.get_target_profile(target.id)
+    assert target_profile.interest_signals == []
+    assert target_profile.hesitation_signals == []
+    events = repo.list_recent_interaction_events_for_target(target.id)
+    assert events[0].event_type == "user_feedback"
+    assert "interest_delta=uncertain" in events[0].summary
+
+
 def test_runtime_feedback_downgrades_rejection_interest_increase(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -14100,6 +14146,35 @@ def test_runtime_target_profile_update_moves_no_reply_interest_to_hesitation(con
     assert profile.interest_signals == []
     assert profile.hesitation_signals == [
         "回复边界：她还没回我，这说明她在等我继续推进。"
+    ]
+
+
+def test_runtime_target_profile_update_moves_polite_low_info_interest_to_hesitation(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "interest_signals": [
+                "她回哈哈，这说明她对我明显升温。",
+            ],
+            "hesitation_signals": [],
+            "risk_summary": "低信息回复需要继续观察。",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="补充档案：她刚刚只回了哈哈，没有继续接话题，也没有问我问题。",
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == []
+    assert profile.hesitation_signals == [
+        "礼貌边界：她回哈哈，这说明她对我明显升温。"
     ]
 
 
