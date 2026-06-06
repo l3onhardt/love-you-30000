@@ -615,6 +615,7 @@ def test_runtime_advice_prompt_includes_active_context_audit_only(conn):
     assert "memory_summary: present" in prompt
     assert "memory_coverage_events: 2" in prompt
     assert "pending_feedback: none" in prompt
+    assert "user_profile_evidence_count: 1" in prompt
     assert "user_voice_sample: present" in prompt
     assert "target-b" not in prompt
     assert "B audit history must not leak." not in prompt

@@ -4288,6 +4288,7 @@ class AgentRuntime:
             if user_profile is not None and bool(user_profile.voice_samples)
             else "absent"
         )
+        user_profile_evidence_count = self.repo.count_user_profile_evidence()
         pending_feedback_status = (
             "open"
             if self._latest_pending_feedback_advice(target.id) is not None
@@ -4328,6 +4329,7 @@ class AgentRuntime:
                     else "absent"
                 ),
                 f"pending_feedback: {pending_feedback_status}",
+                f"user_profile_evidence_count: {user_profile_evidence_count}",
                 f"user_voice_sample: {user_voice_sample_status}",
                 "self_control_watch: "
                 + (
