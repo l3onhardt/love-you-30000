@@ -1,6 +1,10 @@
 from typing import Literal
 
-from date_agent.agent.output import NonEmptyStr, StrictOutputModel
+from date_agent.agent.output import (
+    NonEmptyStr,
+    StrictOutputModel,
+    validate_allowed_evidence_refs,
+)
 
 
 AttachmentSourceKind = Literal[
@@ -31,9 +35,8 @@ def validate_attachment_vision_output(
         raise ValueError(
             "Attachment vision extraction must reference attachment_image evidence"
         )
-    unsupported_refs = sorted(set(output.evidence_refs) - allowed_evidence_refs)
-    if unsupported_refs:
-        raise ValueError(
-            "Attachment vision extraction used unsupported evidence refs: "
-            + ", ".join(unsupported_refs)
-        )
+    validate_allowed_evidence_refs(
+        output.evidence_refs,
+        allowed_evidence_refs=allowed_evidence_refs,
+        label="Attachment vision extraction",
+    )

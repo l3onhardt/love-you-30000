@@ -20030,7 +20030,7 @@ def test_runtime_output_validation_rejects_derived_refs_before_current_evidence(
         ],
     )
 
-    with pytest.raises(ValueError, match="unsupported evidence refs"):
+    with pytest.raises(ValueError, match="derived context"):
         runtime.handle_text(telegram_user_id=123, text="她回：哈哈")
 
     assert _table_count(conn, "evidence_items") == 0

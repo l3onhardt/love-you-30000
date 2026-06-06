@@ -62,6 +62,24 @@ def test_feedback_output_rejects_unknown_evidence_refs():
         )
 
 
+def test_feedback_output_rejects_derived_context_ref_even_if_allowed():
+    output = FeedbackOutput.model_validate(
+        valid_feedback_payload(
+            evidence_refs=["current_feedback", "latest_advice_outcome"]
+        )
+    )
+
+    with pytest.raises(ValueError, match="derived context"):
+        validate_feedback_output(
+            output,
+            allowed_evidence_refs={
+                "current_feedback",
+                "last_advice",
+                "latest_advice_outcome",
+            },
+        )
+
+
 def test_feedback_output_rejects_unknown_variant():
     with pytest.raises(ValidationError):
         FeedbackOutput.model_validate(

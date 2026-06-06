@@ -2,7 +2,11 @@ from typing import Literal
 
 from pydantic import StrictBool
 
-from date_agent.agent.output import NonEmptyStr, StrictOutputModel
+from date_agent.agent.output import (
+    NonEmptyStr,
+    StrictOutputModel,
+    validate_allowed_evidence_refs,
+)
 
 
 FeedbackVariant = Literal["safe", "natural", "progressive", "custom", "unknown"]
@@ -27,9 +31,8 @@ def validate_feedback_output(
 ) -> None:
     if "current_feedback" not in output.evidence_refs:
         raise ValueError("Feedback analysis must reference current_feedback evidence")
-    unsupported_refs = sorted(set(output.evidence_refs) - allowed_evidence_refs)
-    if unsupported_refs:
-        raise ValueError(
-            "Feedback analysis used unsupported evidence refs: "
-            + ", ".join(unsupported_refs)
-        )
+    validate_allowed_evidence_refs(
+        output.evidence_refs,
+        allowed_evidence_refs=allowed_evidence_refs,
+        label="Feedback analysis",
+    )

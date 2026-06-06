@@ -10,6 +10,17 @@ from date_agent.domain.stages import RelationshipStage
 NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
+DERIVED_CONTEXT_REFS = frozenset(
+    {
+        "memory_summary",
+        "latest_advice_outcome",
+        "judgment_confidence",
+        "investment_signal_summary",
+        "relationship_boundary_timeline",
+    }
+)
+
+
 class StrictOutputModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -58,21 +69,18 @@ def validate_agent_output(
     validate_dating_safety(_agent_output_safety_texts(output))
     validate_draft_style(_agent_output_safety_texts(output))
     if allowed_evidence_refs is not None:
-        used_refs = {
-            fact.evidence_ref
-            for fact in output.facts
-        }
-        used_refs.update(
-            ref
-            for inference in output.inferences
-            for ref in inference.evidence_refs
+        validate_allowed_evidence_refs(
+            [
+                *(fact.evidence_ref for fact in output.facts),
+                *(
+                    ref
+                    for inference in output.inferences
+                    for ref in inference.evidence_refs
+                ),
+            ],
+            allowed_evidence_refs=allowed_evidence_refs,
+            label="Agent output",
         )
-        unsupported_refs = sorted(used_refs - allowed_evidence_refs)
-        if unsupported_refs:
-            raise ValueError(
-                "Agent output used unsupported evidence refs: "
-                + ", ".join(unsupported_refs)
-            )
     for inference in output.inferences:
         if not inference.evidence_refs:
             raise ValueError("Inference requires at least one evidence reference")
@@ -84,6 +92,26 @@ def validate_agent_output(
         if not target_resolved:
             raise ValueError("Cannot write target stage without resolved target")
         raise ValueError("updated_stage is not yet supported")
+
+
+def validate_allowed_evidence_refs(
+    evidence_refs: list[str],
+    *,
+    allowed_evidence_refs: set[str],
+    label: str,
+) -> None:
+    derived_refs = sorted(set(evidence_refs) & DERIVED_CONTEXT_REFS)
+    if derived_refs:
+        raise ValueError(
+            f"{label} used derived context refs as evidence refs: "
+            + ", ".join(derived_refs)
+        )
+    unsupported_refs = sorted(set(evidence_refs) - allowed_evidence_refs)
+    if unsupported_refs:
+        raise ValueError(
+            f"{label} used unsupported evidence refs: "
+            + ", ".join(unsupported_refs)
+        )
 
 
 def _agent_output_safety_texts(output: AgentOutput) -> list[tuple[str, str]]:

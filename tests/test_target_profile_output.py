@@ -63,6 +63,21 @@ def test_target_profile_output_rejects_unknown_evidence_refs():
         )
 
 
+def test_target_profile_output_rejects_derived_context_ref_even_if_allowed():
+    output = TargetProfileOutput.model_validate(
+        valid_target_profile_payload(evidence_refs=["relationship_boundary_timeline"])
+    )
+
+    with pytest.raises(ValueError, match="derived context"):
+        validate_target_profile_output(
+            output,
+            allowed_evidence_refs={
+                "current_input",
+                "relationship_boundary_timeline",
+            },
+        )
+
+
 def test_target_profile_output_requires_non_empty_summary():
     with pytest.raises(ValidationError):
         TargetProfileOutput.model_validate(valid_target_profile_payload(summary=" "))

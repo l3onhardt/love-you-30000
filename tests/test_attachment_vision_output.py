@@ -66,6 +66,23 @@ def test_attachment_vision_output_rejects_unknown_evidence_refs():
         )
 
 
+def test_attachment_vision_output_rejects_derived_context_ref_even_if_allowed():
+    output = AttachmentVisionOutput.model_validate(
+        valid_attachment_vision_payload(
+            evidence_refs=["attachment_image", "investment_signal_summary"]
+        )
+    )
+
+    with pytest.raises(ValueError, match="derived context"):
+        validate_attachment_vision_output(
+            output,
+            allowed_evidence_refs={
+                "attachment_image",
+                "investment_signal_summary",
+            },
+        )
+
+
 def test_attachment_vision_output_rejects_unknown_source_kind():
     with pytest.raises(ValidationError):
         AttachmentVisionOutput.model_validate(

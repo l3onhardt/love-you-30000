@@ -1,4 +1,8 @@
-from date_agent.agent.output import NonEmptyStr, StrictOutputModel
+from date_agent.agent.output import (
+    NonEmptyStr,
+    StrictOutputModel,
+    validate_allowed_evidence_refs,
+)
 from date_agent.domain.stages import RelationshipStage
 
 
@@ -26,9 +30,8 @@ def validate_target_profile_output(
 ) -> None:
     if not output.evidence_refs:
         raise ValueError("Target profile extraction requires evidence refs")
-    unsupported_refs = sorted(set(output.evidence_refs) - allowed_evidence_refs)
-    if unsupported_refs:
-        raise ValueError(
-            "Target profile extraction used unsupported evidence refs: "
-            + ", ".join(unsupported_refs)
-        )
+    validate_allowed_evidence_refs(
+        output.evidence_refs,
+        allowed_evidence_refs=allowed_evidence_refs,
+        label="Target profile extraction",
+    )

@@ -123,7 +123,7 @@ def test_inference_requires_evidence():
         validate_agent_output(output, target_resolved=True)
 
 
-def test_fact_evidence_ref_must_be_allowed_when_refs_are_supplied():
+def test_fact_evidence_ref_rejects_derived_context_when_refs_are_supplied():
     output = AgentOutput.model_validate(
         valid_output_payload(
             facts=[
@@ -135,7 +135,7 @@ def test_fact_evidence_ref_must_be_allowed_when_refs_are_supplied():
         )
     )
 
-    with pytest.raises(ValueError, match="unsupported evidence refs"):
+    with pytest.raises(ValueError, match="derived context"):
         validate_agent_output(
             output,
             target_resolved=True,
@@ -143,7 +143,7 @@ def test_fact_evidence_ref_must_be_allowed_when_refs_are_supplied():
         )
 
 
-def test_inference_evidence_refs_must_be_allowed_when_refs_are_supplied():
+def test_inference_evidence_refs_reject_derived_context_when_refs_are_supplied():
     output = AgentOutput.model_validate(
         valid_output_payload(
             inferences=[
@@ -151,6 +151,27 @@ def test_inference_evidence_refs_must_be_allowed_when_refs_are_supplied():
                     "claim": "The derived context proves interest.",
                     "confidence": 0.66,
                     "evidence_refs": ["relationship_boundary_timeline"],
+                }
+            ]
+        )
+    )
+
+    with pytest.raises(ValueError, match="derived context"):
+        validate_agent_output(
+            output,
+            target_resolved=True,
+            allowed_evidence_refs={"current_input"},
+        )
+
+
+def test_agent_output_rejects_unknown_evidence_ref_when_refs_are_supplied():
+    output = AgentOutput.model_validate(
+        valid_output_payload(
+            inferences=[
+                {
+                    "claim": "This uses a ref that was not exposed.",
+                    "confidence": 0.66,
+                    "evidence_refs": ["timeline_event_9"],
                 }
             ]
         )
