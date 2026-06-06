@@ -10404,6 +10404,67 @@ def test_runtime_status_shows_user_voice_to_preserve(conn):
     assert llm.feedback_prompts == []
 
 
+def test_runtime_status_shows_anti_ai_voice_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied haha.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Use a short natural reply.",
+        draft_natural="You are such a radiant soul.",
+    )
+    feedback_runtime, _feedback_llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": "The user rejected the draft style.",
+            "target_interest_delta": "unchanged",
+            "voice_notes": [],
+            "user_voice_sample": None,
+            "target_strategy_adjustment": None,
+        },
+    )
+    feedback_runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I did not send it. It sounded too AI, robotic, and unlike me.",
+    )
+    status_runtime, llm = _runtime(conn)
+
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    response = status_runtime.handle_text(telegram_user_id=123, text="/status")
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    assert "语气边界：避免通用 AI 或机器人腔，后续草稿要更贴近你的自然表达。" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.feedback_prompts == []
+
+
 def test_runtime_status_shows_recent_feedback_learning_trend(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

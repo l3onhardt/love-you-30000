@@ -632,7 +632,9 @@ The app currently uses the real OpenAI-compatible client:
   user's real life instead of asking them to overextend or fake a lifestyle.
 - `/status` can show the latest stored user voice sample and style notes so
   future drafts avoid generic AI phrasing, but it should preserve the user's
-  real voice rather than imitate a different persona.
+  real voice rather than imitate a different persona. If feedback has taught the
+  bot that a draft felt too AI, robotic, scripted, or unlike the user, `/status`
+  surfaces that as a visible voice boundary for future drafts.
 - The compatibility radar in `/status` is a conservative signal-balance helper.
   It does not infer deep personality fit, values alignment, or long-term
   relationship viability without stored evidence.

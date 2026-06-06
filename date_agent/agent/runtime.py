@@ -7919,6 +7919,12 @@ class AgentRuntime:
                 "语气笔记："
                 + self._format_collection(communication_style[-3:])
             )
+        if self._has_ai_or_robotic_voice_complaint(
+            "\n".join(str(note) for note in communication_style)
+        ):
+            lines.append(
+                "语气边界：避免通用 AI 或机器人腔，后续草稿要更贴近你的自然表达。"
+            )
         lines.append(
             "语气提醒：后续草稿要贴近这个声音，避免通用 AI 味或戏剧化台词。"
         )
