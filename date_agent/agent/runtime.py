@@ -5126,12 +5126,15 @@ class AgentRuntime:
             "她发",
             "她问",
             "她答",
+            "她找我",
             "对方回",
             "对方刚说",
             "对方说",
+            "对方找我",
             "女生回",
             "女生刚说",
             "女生说",
+            "女生找我",
             "girl replied",
             "she replied",
             "she said",
@@ -7009,9 +7012,16 @@ class AgentRuntime:
         if not self._is_resource_payment_advice_request(text):
             return None
 
+        evidence_items = recent_evidence
+        if self._looks_like_target_reply_update(text):
+            evidence_items = self._evidence_items_with_current_chat_text(
+                target_id=target.id,
+                recent_evidence=recent_evidence,
+                text=text,
+            )
         has_resource_request = any(
             self._has_resource_request_signal(self._evidence_signal_text(evidence))
-            for evidence in recent_evidence
+            for evidence in evidence_items
             if self._is_direct_interaction_evidence(evidence)
             and not self._is_user_side_context_evidence(evidence)
             and not self._is_public_profile_evidence(evidence)
@@ -7020,7 +7030,10 @@ class AgentRuntime:
             return None
 
         lines: list[str] = []
-        grounding_lines = self._advice_grounding_lines(target)
+        grounding_lines = self._advice_grounding_lines(
+            target,
+            investment_evidence_items=evidence_items,
+        )
         if grounding_lines:
             lines.append("本轮立足点")
             self._append_list(lines, grounding_lines)
