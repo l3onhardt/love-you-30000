@@ -11,7 +11,11 @@ from date_agent.agent.context import ContextBuilder
 from date_agent.agent.feedback_output import FeedbackOutput, validate_feedback_output
 from date_agent.agent.intent import Intent, IntentRouter
 from date_agent.agent.memory_writer import MemoryWriter
-from date_agent.agent.output import AgentOutput, validate_agent_output
+from date_agent.agent.output import (
+    DERIVED_CONTEXT_REFS,
+    AgentOutput,
+    validate_agent_output,
+)
 from date_agent.agent.target_profile_output import validate_target_profile_output
 from date_agent.agent.user_profile_output import validate_user_profile_output
 from date_agent.db.repositories import DEFAULT_USER_PROFILE_ID, Repository
@@ -6388,6 +6392,8 @@ class AgentRuntime:
                     "memory_summary/latest_advice_outcome are "
                     "calibration context only, not evidence_refs"
                 ),
+                "derived_context_forbidden_evidence_refs: "
+                + ", ".join(sorted(DERIVED_CONTEXT_REFS)),
                 "relationship_state: "
                 + (
                     "present"
