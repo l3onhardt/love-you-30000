@@ -81,6 +81,7 @@ class AdviceRecord:
     trigger_evidence_id: int
     strategy: str
     draft_natural: str | None
+    outcome_evidence_id: int | None = None
     user_selected_variant: str | None = None
     user_sent: bool | None = None
     outcome_summary: str | None = None

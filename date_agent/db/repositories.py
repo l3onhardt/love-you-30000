@@ -828,7 +828,8 @@ class Repository:
                 draft_natural,
                 user_selected_variant,
                 user_sent,
-                outcome_summary
+                outcome_summary,
+                outcome_evidence_id
             FROM advice_records
             WHERE target_id = ?
             ORDER BY created_at DESC, id DESC
@@ -848,7 +849,8 @@ class Repository:
                 draft_natural,
                 user_selected_variant,
                 user_sent,
-                outcome_summary
+                outcome_summary,
+                outcome_evidence_id
             FROM advice_records
             WHERE target_id = ?
             ORDER BY created_at DESC, id DESC
@@ -1664,6 +1666,7 @@ def _advice_from_row(row: sqlite3.Row) -> AdviceRecord:
         trigger_evidence_id=row["trigger_evidence_id"],
         strategy=row["strategy"],
         draft_natural=row["draft_natural"],
+        outcome_evidence_id=row["outcome_evidence_id"],
         user_selected_variant=row["user_selected_variant"],
         user_sent=(
             None if row["user_sent"] is None else bool(row["user_sent"])

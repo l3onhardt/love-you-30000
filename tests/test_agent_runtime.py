@@ -9629,6 +9629,16 @@ def test_runtime_timeline_shows_advice_outcome_for_active_target_only(conn):
         source_type="chat_text",
         raw_content="B target message.",
     )
+    feedback_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="user_feedback",
+        raw_content="A target feedback after sending.",
+    )
+    feedback_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="user_feedback",
+        raw_content="B target feedback must not leak.",
+    )
     advice_a = _insert_advice(
         conn,
         target_id=target_a.id,
@@ -9648,20 +9658,34 @@ def test_runtime_timeline_shows_advice_outcome_for_active_target_only(conn):
         UPDATE advice_records
         SET outcome_summary = ?,
             user_selected_variant = ?,
-            user_sent = ?
+            user_sent = ?,
+            outcome_evidence_id = ?
         WHERE id = ?
         """,
-        ("A target outcome stayed warm.", "natural", 1, advice_a),
+        (
+            "A target outcome stayed warm.",
+            "natural",
+            1,
+            feedback_a.id,
+            advice_a,
+        ),
     )
     conn.execute(
         """
         UPDATE advice_records
         SET outcome_summary = ?,
             user_selected_variant = ?,
-            user_sent = ?
+            user_sent = ?,
+            outcome_evidence_id = ?
         WHERE id = ?
         """,
-        ("B target outcome must not leak.", "safe", 1, advice_b),
+        (
+            "B target outcome must not leak.",
+            "safe",
+            1,
+            feedback_b.id,
+            advice_b,
+        ),
     )
     conn.commit()
     repo.set_active_target(123, target_a.id)
@@ -9675,7 +9699,9 @@ def test_runtime_timeline_shows_advice_outcome_for_active_target_only(conn):
     assert "采用：natural" in response
     assert "已发送：是" in response
     assert "结果：A target outcome stayed warm." in response
+    assert "结果依据：A target feedback after sending." in response
     assert "B target outcome" not in response
+    assert "B target feedback" not in response
     assert "B target strategy" not in response
     assert llm.prompts == []
 

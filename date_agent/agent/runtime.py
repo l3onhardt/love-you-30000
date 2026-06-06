@@ -1689,6 +1689,15 @@ class AgentRuntime:
             "已发送：" + sent,
             "结果：" + (advice.outcome_summary or "暂无回传结果"),
         ]
+        if advice.outcome_evidence_id is not None:
+            parts.append(
+                "结果依据："
+                + self._compact_text(
+                    self._evidence_event_text(
+                        self.repo.get_evidence(advice.outcome_evidence_id)
+                    )
+                )
+            )
         if not advice.outcome_summary:
             parts.append(
                 "待回传：用 /feedback 告诉我她怎么回、多久回、你实际发了哪版"
