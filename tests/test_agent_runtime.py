@@ -10254,6 +10254,34 @@ def test_runtime_advice_guard_stops_resource_payment_as_progress(conn):
     assert _table_count(conn, "advice_records") == 0
 
 
+def test_runtime_advice_guard_stops_resource_request_as_intimacy_evidence(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她说最近缺钱，问我能不能先转她 500，还没有回应我的邀约。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她找我借钱，是不是说明她信任我或者喜欢我？我怎么回",
+    )
+
+    assert "本轮立足点" in response
+    assert "资源边界提醒" in response
+    assert "这类请求不是亲密或投入证据" in response
+    assert "先看她是否也投入时间、回应和具体安排" in response
+    assert "不要给她贴标签" in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+    assert _table_count(conn, "evidence_items") == 1
+    assert _table_count(conn, "advice_records") == 0
+
+
 def test_runtime_status_shows_polite_low_information_reply_signal(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
