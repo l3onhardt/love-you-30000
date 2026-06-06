@@ -4346,6 +4346,39 @@ def test_runtime_feedback_prompt_includes_resource_request_confidence_boundary(c
     assert "Use <judgment_confidence> as a deterministic maturity label" in prompt
 
 
+def test_runtime_feedback_prompt_includes_light_social_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她看了我的主页，还点赞了我的朋友圈，但我们还没有私聊。",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Treat this as a light touchpoint, not escalation.",
+        draft_natural="我先不急着解读。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn, feedback_overrides={})
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She liked my post and followed me.",
+    )
+
+    prompt = llm.feedback_prompts[0]
+    assert "Investment Signal Layer" in prompt
+    assert "投入信号层" in prompt
+    assert "轻社交动作：1 条" in prompt
+    assert "点赞、关注、收藏或看主页只能作为触达线索" in prompt
+    assert "还不能当成她对你本人的投入或升温" in prompt
+    assert "主动延续：1 条" not in prompt
+
+
 def test_runtime_feedback_prompt_includes_active_target_memory_summary_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -14185,6 +14218,27 @@ def test_runtime_target_profile_prompt_includes_resource_request_investment_boun
     assert "资源/帮忙请求：1 条" in prompt
     assert "这不是亲密或投入证据" in prompt
     assert "不要用钱、礼物或帮忙去换关系推进" in prompt
+    assert "主动延续：1 条" not in prompt
+
+
+def test_runtime_target_profile_prompt_includes_light_social_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn, target_profile_overrides={})
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="补充档案：她点赞了我的朋友圈，还关注了我，但我们还没有私聊。",
+    )
+
+    prompt = llm.target_profile_prompts[0]
+    assert "Investment Signal Layer" in prompt
+    assert "投入信号层" in prompt
+    assert "轻社交动作：1 条" in prompt
+    assert "点赞、关注、收藏或看主页只能作为触达线索" in prompt
+    assert "还不能当成她对你本人的投入或升温" in prompt
     assert "主动延续：1 条" not in prompt
 
 

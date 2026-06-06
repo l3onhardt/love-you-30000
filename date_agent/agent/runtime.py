@@ -162,6 +162,7 @@ class InvestmentSignalSummary:
     no_reply_count: int = 0
     resource_count: int = 0
     polite_low_info_count: int = 0
+    light_social_count: int = 0
     no_alternative_count: int = 0
     rejection_count: int = 0
     suggested_stage: RelationshipStage | None = None
@@ -175,6 +176,7 @@ class InvestmentSignalSummary:
                 self.no_reply_count,
                 self.resource_count,
                 self.polite_low_info_count,
+                self.light_social_count,
                 self.no_alternative_count,
                 self.rejection_count,
             )
@@ -200,6 +202,12 @@ class InvestmentSignalSummary:
         if self.polite_low_info_count:
             lines.append(f"礼貌/低信息回应：{self.polite_low_info_count} 条")
             lines.append("这说明她有回应，但还不能当成主动投入或升温。")
+        if self.light_social_count:
+            lines.append(f"轻社交动作：{self.light_social_count} 条")
+            lines.append(
+                "点赞、关注、收藏或看主页只能作为触达线索，"
+                "还不能当成她对你本人的投入或升温。"
+            )
         if self.resource_count:
             lines.append(f"资源/帮忙请求：{self.resource_count} 条")
             lines.append(
@@ -6345,7 +6353,8 @@ class AgentRuntime:
         evidence_items: list[EvidenceItem],
     ) -> InvestmentSignalSummary:
         direct_evidence_texts = self._direct_investment_signal_texts(evidence_items)
-        if not direct_evidence_texts:
+        light_social_texts = self._light_social_signal_texts(evidence_items)
+        if not direct_evidence_texts and not light_social_texts:
             return InvestmentSignalSummary()
 
         initiative_count = sum(
@@ -6354,6 +6363,7 @@ class AgentRuntime:
             if self._has_initiative_signal(text)
             and not self._has_explicit_rejection_signal(text)
             and not self._has_resource_request_signal(text)
+            and not self._has_light_social_action_signal(text)
         )
         alternative_count = sum(
             1
@@ -6373,6 +6383,11 @@ class AgentRuntime:
             1
             for text in direct_evidence_texts
             if self._has_polite_low_information_signal(text)
+        )
+        light_social_count = sum(
+            1
+            for text in light_social_texts
+            if self._has_light_social_action_signal(text)
         )
         no_alternative_count = sum(
             1
@@ -6397,6 +6412,7 @@ class AgentRuntime:
             no_reply_count=no_reply_count,
             resource_count=resource_count,
             polite_low_info_count=polite_low_info_count,
+            light_social_count=light_social_count,
             no_alternative_count=no_alternative_count,
             rejection_count=rejection_count,
             suggested_stage=suggested_stage,
@@ -6412,6 +6428,19 @@ class AgentRuntime:
             if self._is_direct_interaction_evidence(evidence)
             and not self._is_user_side_context_evidence(evidence)
             and not self._is_public_profile_evidence(evidence)
+        ]
+
+    def _light_social_signal_texts(
+        self,
+        evidence_items: list[EvidenceItem],
+    ) -> list[str]:
+        return [
+            text
+            for text in (
+                self._evidence_signal_text(evidence)
+                for evidence in evidence_items
+            )
+            if self._has_light_social_action_signal(text)
         ]
 
     def _investment_signal_suggested_stage(

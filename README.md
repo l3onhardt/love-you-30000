@@ -304,12 +304,15 @@ python -m date_agent --config config.yaml
 - Target memory writes refresh a target-scoped rolling summary in
   `memory_summaries`; later advice prompts include that summary as a compact
   long-term context layer, feedback analysis prompts include that summary,
-  deterministic judgment confidence, and the investment-signal/resource
+  deterministic judgment confidence, and the investment-signal boundary layer
   boundary before judging the latest outcome, target-profile extraction prompts
   include that summary, the latest advice outcome, deterministic judgment
-  confidence, and the investment-signal/resource boundary as calibration
-  context before updating the object file, ordinary feedback refreshes that
-  summary too, and `/undo` can revert created or updated summaries.
+  confidence, and the investment-signal boundary layer as calibration context
+  before updating the object file. That layer includes reminders that
+  resource/help requests, polite low-information replies, vague deferrals, and
+  light social actions such as likes/follows/profile views are not durable
+  interest escalation evidence. Ordinary feedback refreshes that summary too,
+  and `/undo` can revert created or updated summaries.
 - When a visible reply reports a target-profile update, it also shows a compact
   evidence boundary: current input and same-target timeline are the profile
   basis, while rolling memory and advice outcomes are calibration context only.
