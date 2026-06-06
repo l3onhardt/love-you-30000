@@ -1831,13 +1831,29 @@ def test_runtime_deep_judgment_with_mature_profiles_is_read_only_report(conn):
         confidence=0.70,
         evidence_id=evidence.id,
     )
-    _insert_advice(
+    advice_id = _insert_advice(
         conn,
         target_id=target.id,
         trigger_evidence_id=evidence.id,
         strategy="Invite without pressure.",
         draft_natural="Lunch sometime this week?",
     )
+    conn.execute(
+        """
+        UPDATE advice_records
+        SET user_selected_variant = ?,
+            user_sent = ?,
+            outcome_summary = ?
+        WHERE id = ?
+        """,
+        (
+            "natural",
+            1,
+            "She laughed and asked which day works.",
+            advice_id,
+        ),
+    )
+    conn.commit()
     runtime, llm = _runtime(conn)
     before_counts = {
         table: _table_count(conn, table)
@@ -1902,6 +1918,10 @@ def test_runtime_deep_judgment_with_mature_profiles_is_read_only_report(conn):
         "insight: She is open to light contact, but work context adds caution."
         in response
     )
+    assert "Latest advice outcome" in response
+    assert "Invite without pressure." in response
+    assert "Lunch sometime this week?" in response
+    assert "She laughed and asked which day works." in response
     assert "下一步观察：Does she initiate outside work context?" in response
     assert "Next observation: Does she initiate outside work context?" in response
     assert "Other target" not in response

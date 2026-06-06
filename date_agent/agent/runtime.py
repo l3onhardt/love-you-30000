@@ -1808,6 +1808,12 @@ class AgentRuntime:
                 advice_records=advice_records,
             ),
         )
+        latest_advice_outcome_lines = self._latest_advice_outcome_lines(
+            active_target.id
+        )
+        if latest_advice_outcome_lines:
+            lines.extend(["", "最近建议成效", "Latest advice outcome"])
+            self._append_list(lines, latest_advice_outcome_lines)
         lines.extend(["", "开放问题", "Open questions"])
         open_question_lines = [
             str(question)
