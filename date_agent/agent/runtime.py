@@ -1452,6 +1452,12 @@ class AgentRuntime:
             self._context_pending_action_lines(active_target_id=active_target.id)
         )
         lines.extend(self._status_feedback_loop_lines(advice_records))
+        latest_advice_outcome_lines = self._latest_advice_outcome_lines(
+            active_target.id
+        )
+        if latest_advice_outcome_lines:
+            lines.append("最近建议成效")
+            lines.extend(latest_advice_outcome_lines)
         feedback_trend_lines = self._status_recent_feedback_trend_lines(
             advice_records=advice_records,
             interaction_events=interaction_events,
@@ -2189,7 +2195,7 @@ class AgentRuntime:
                 "/profile - 查看当前对象档案",
                 "/status - 查看关系状态、投入建议和下一步",
                 "/brief - 手机里快速看建议状态、投入信号和下一步",
-                "/context - 只读查看上下文审计、证据层、投入信号、资源/帮忙边界、长期记忆和近期反馈趋势，不写新记忆",
+                "/context - 只读查看上下文审计、证据层、投入信号、资源/帮忙边界、长期记忆、最近建议成效和近期反馈趋势，不写新记忆",
                 "/timeline - 查看当前对象时间线、投入信号、建议依据和反馈闭环",
                 "/feedback <发生了什么> - 反馈上一条建议的结果，让策略继续学习",
                 "深度关系判断：直接问“适不适合长期发展/长期匹配/匹配程度怎么样”，我会给只读、基于证据、暂定的深度报告",

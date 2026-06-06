@@ -9758,6 +9758,100 @@ def test_runtime_context_panel_shows_pending_feedback_detail_without_writing(con
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_context_panel_shows_latest_advice_outcome_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    trigger_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She asked whether we can try coffee this weekend.",
+    )
+    trigger_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="Other target trigger must not leak.",
+    )
+    advice_a = _insert_advice(
+        conn,
+        target_id=target_a.id,
+        trigger_evidence_id=trigger_a.id,
+        strategy="Offer one specific coffee window.",
+        draft_natural="Saturday afternoon coffee works for me.",
+    )
+    advice_b = _insert_advice(
+        conn,
+        target_id=target_b.id,
+        trigger_evidence_id=trigger_b.id,
+        strategy="Other outcome strategy must not leak.",
+        draft_natural="Other outcome draft must not leak.",
+    )
+    conn.execute(
+        """
+        UPDATE advice_records
+        SET user_selected_variant = ?,
+            user_sent = ?,
+            outcome_summary = ?
+        WHERE id = ?
+        """,
+        (
+            "natural",
+            1,
+            "She laughed and asked which day works.",
+            advice_a,
+        ),
+    )
+    conn.execute(
+        """
+        UPDATE advice_records
+        SET user_selected_variant = ?,
+            user_sent = ?,
+            outcome_summary = ?
+        WHERE id = ?
+        """,
+        (
+            "progressive",
+            1,
+            "Other target outcome must not leak.",
+            advice_b,
+        ),
+    )
+    conn.commit()
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "最近建议成效" in response
+    assert "Offer one specific coffee window." in response
+    assert "Saturday afternoon coffee works for me." in response
+    assert "natural" in response
+    assert "She laughed and asked which day works." in response
+    assert "Other outcome strategy must not leak." not in response
+    assert "Other outcome draft must not leak." not in response
+    assert "Other target outcome must not leak." not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_context_panel_shows_active_memory_layers_without_writing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -12700,6 +12794,7 @@ def test_runtime_help_lists_available_commands(conn):
         assert command in response
     assert "上下文审计" in response
     assert "资源/帮忙边界" in response
+    assert "最近建议成效" in response
     assert "时间线、投入信号" in response
     assert "长期匹配" in response
     assert "只读、基于证据、暂定" in response
