@@ -7204,6 +7204,7 @@ Rules:
 - Task: {task}
 - Use only <timeline> and <current_evidence ref="current_input">.
 - Use <memory_summary> as compact prior context, not as a new evidence ref.
+- Use <latest_advice_outcome> to calibrate profile updates, not as a new evidence ref.
 - Use <evidence_type_summary> as context for evidence weight.
 - Pending clarification details are focus notes, not evidence.
 - Do not infer private facts, diagnosis, wealth, or intentions beyond evidence.
@@ -7237,6 +7238,11 @@ Memory Summary Layer:
 <memory_summary>
 {self._target_memory_summary(target.id) or "No target memory summary yet."}
 </memory_summary>
+
+Latest Advice Outcome Layer:
+<latest_advice_outcome>
+{self._prompt_latest_advice_outcome_summary(target.id) or "No latest advice outcome yet."}
+</latest_advice_outcome>
 
 Evidence Type Layer:
 <evidence_type_summary>

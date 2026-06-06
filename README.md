@@ -272,9 +272,10 @@ python -m date_agent --config config.yaml
 - Target memory writes refresh a target-scoped rolling summary in
   `memory_summaries`; later advice prompts include that summary as a compact
   long-term context layer, feedback analysis prompts include it before judging
-  the latest outcome, target-profile extraction prompts include it before
-  updating the object file, ordinary feedback refreshes that summary too, and
-  `/undo` can revert created or updated summaries.
+  the latest outcome, target-profile extraction prompts include both that
+  summary and the latest advice outcome as calibration context before updating
+  the object file, ordinary feedback refreshes that summary too, and `/undo`
+  can revert created or updated summaries.
 - Structured target-profile extraction can update the target's relationship
   stage with a bounded enum such as `warming`, `dated`, `conflict`, or
   `repairing`; `/targets` and `/profile` show that stage, `/targets` also shows
@@ -504,8 +505,10 @@ The app currently uses the real OpenAI-compatible client:
   adaptive target questionnaire. When extraction is skipped, fails, or leaves
   key baseline fields empty, the raw context is preserved and the pending
   clarification stays open for a richer follow-up. Later follow-ups include the
-  existing profile snapshot, pending missing fields, and prior target timeline
-  evidence in the profile-extraction prompt.
+  existing profile snapshot, pending missing fields, prior target timeline
+  evidence, target rolling memory, and latest advice outcome in the
+  profile-extraction prompt; derived memory and outcome context are not allowed
+  as evidence refs.
 - Natural new-target intake can preserve the first message while asking for an
   alias, but it still needs the user to provide that alias; it does not scrape
   social platforms or infer a private identity automatically.

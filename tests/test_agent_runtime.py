@@ -2518,6 +2518,91 @@ def test_runtime_target_profile_prompt_includes_active_target_memory_summary_onl
     assert "Other target memory must not leak into profile extraction." not in prompt
 
 
+def test_runtime_target_profile_prompt_includes_active_latest_advice_outcome_only(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    trigger_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She asked if coffee next week works.",
+    )
+    trigger_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="Other target advice trigger must not leak.",
+    )
+    advice_a = _insert_advice(
+        conn,
+        target_id=target_a.id,
+        trigger_evidence_id=trigger_a.id,
+        strategy="Invite lightly.",
+        draft_natural="Coffee next week?",
+    )
+    advice_b = _insert_advice(
+        conn,
+        target_id=target_b.id,
+        trigger_evidence_id=trigger_b.id,
+        strategy="Other target strategy must not leak.",
+        draft_natural="Other target draft must not leak.",
+    )
+    conn.execute(
+        """
+        UPDATE advice_records
+        SET user_selected_variant = ?,
+            user_sent = ?,
+            outcome_summary = ?
+        WHERE id = ?
+        """,
+        (
+            "natural",
+            1,
+            "She laughed and kept the thread open.",
+            advice_a,
+        ),
+    )
+    conn.execute(
+        """
+        UPDATE advice_records
+        SET user_selected_variant = ?,
+            user_sent = ?,
+            outcome_summary = ?
+        WHERE id = ?
+        """,
+        (
+            "progressive",
+            1,
+            "Other target outcome must not leak.",
+            advice_b,
+        ),
+    )
+    conn.commit()
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn, target_profile_overrides={})
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha but usually takes half a day to answer.",
+    )
+
+    prompt = llm.target_profile_prompts[0]
+    assert "Latest Advice Outcome Layer" in prompt
+    assert (
+        "Use <latest_advice_outcome> to calibrate profile updates, "
+        "not as a new evidence ref."
+    ) in prompt
+    assert "<latest_advice_outcome>" in prompt
+    assert "Invite lightly." in prompt
+    assert "Coffee next week?" in prompt
+    assert "She laughed and kept the thread open." in prompt
+    assert "Other target strategy must not leak." not in prompt
+    assert "Other target draft must not leak." not in prompt
+    assert "Other target outcome must not leak." not in prompt
+
+
 def test_runtime_target_profile_prompt_includes_public_evidence_type_layer(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
