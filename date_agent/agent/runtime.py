@@ -7220,6 +7220,12 @@ Rules:
         )
         if target_profile_depth_guardrail is not None:
             lines.append(target_profile_depth_guardrail)
+        recent_evidence = self._recent_evidence(target.id)
+        recent_insights = self.repo.list_recent_insights_for_target(target.id)
+        lines.append(
+            "对象档案来源："
+            f"最近证据 {len(recent_evidence)} 条；判断 {len(recent_insights)} 条"
+        )
         if target_profile.boundaries_and_taboo:
             lines.append(
                 "要避开的边界/雷区："
@@ -7254,7 +7260,6 @@ Rules:
         if investment_signal_lines:
             lines.append("投入信号层")
             lines.extend(investment_signal_lines)
-        recent_evidence = self._recent_evidence(target.id)
         evidence_weight_marker = self._compact_evidence_weight_marker(
             evidence_items=recent_evidence,
             interaction_events=interaction_events,
