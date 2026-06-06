@@ -9580,6 +9580,53 @@ def test_runtime_context_panel_shows_target_profile_source_coverage_without_writ
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_context_panel_shows_resource_boundary_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="她说最近项目有点急，问我能不能帮她写方案，还没有回应我的邀约。",
+    )
+    repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="Other target asked for money and must not leak.",
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "上下文面板" in response
+    assert "投入信号层" in response
+    assert "资源/帮忙请求：1 条" in response
+    assert "这不是亲密或投入证据" in response
+    assert "不要用钱、礼物或帮忙去换关系推进" in response
+    assert "Other target asked for money" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_context_panel_shows_target_profile_depth_guardrail_without_writing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

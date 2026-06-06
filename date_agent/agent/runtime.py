@@ -1407,6 +1407,10 @@ class AgentRuntime:
         )
         if evidence_weight_marker is not None:
             lines.append("证据权重：" + evidence_weight_marker)
+        investment_signal_lines = self._investment_signal_lines(evidence_items)
+        if investment_signal_lines:
+            lines.append("投入信号层")
+            lines.extend(investment_signal_lines)
         evidence_anchor_lines = self._status_display_evidence_anchors(
             evidence_items=evidence_items,
             interaction_events=interaction_events,
