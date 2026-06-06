@@ -5982,6 +5982,11 @@ class AgentRuntime:
 
     def _deep_report_user_grounding(self, profile: UserProfile) -> list[str]:
         grounding = []
+        grounding.extend(self._status_user_advantage_lines(profile))
+        if grounding:
+            grounding.append(
+                "匹配边界：这些影响匹配判断，但不能替你编身份、资源、学历、收入或另一个人格。"
+            )
         if profile.dating_goals:
             grounding.append(
                 "goals: " + self._format_collection(profile.dating_goals)

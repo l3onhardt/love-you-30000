@@ -158,7 +158,10 @@ python -m date_agent --config config.yaml
   real interaction evidence over public-material guesses. When recent evidence
   or profile-update anchors include resource/help requests, the confidence label
   is downgraded to cautious so help-seeking is not mistaken for relationship
-  progress.
+  progress. The report also surfaces the user's real advantages, constraints,
+  and undisclosed-finance boundary as compatibility grounding, while reminding
+  that these cannot be used to invent identity, resources, education, income, or
+  another persona.
 - Advice generation has lightweight draft-style guardrails that reject obvious
   generic AI romantic copy, dramatic soul-language, high-value persona scripts,
   and chase-style pickup jargon before memory is written.
