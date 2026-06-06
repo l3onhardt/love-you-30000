@@ -75,7 +75,9 @@ python -m date_agent --config config.yaml
   shows the pending media count without leaking file paths, and each extra
   attachment reply echoes how many pending items have been collected. Mixed
   pending media is labeled as multiple media types instead of pretending every
-  item is the last attachment's type.
+  item is the last attachment's type. If the initial text already describes a
+  pending video or its comments, the bot does not ask for duplicate video notes
+  even when that video is not the last pending attachment.
 - Target-profile clarification follow-ups are stored as target-scoped evidence
   and update the structured target profile without creating an advice record.
   Successful extraction now echoes a compact `本次提炼到的对象线索` block, including

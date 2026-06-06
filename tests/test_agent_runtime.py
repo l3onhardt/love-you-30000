@@ -5680,6 +5680,79 @@ def test_runtime_target_creation_alias_followup_processes_pending_text_and_video
     assert second_llm.prompts == []
 
 
+def test_runtime_target_creation_alias_followup_uses_text_context_for_nonlast_pending_video(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    original_text = (
+        "我在抖音看到一个女生，她视频里说喜欢咖啡，评论区她回复别人说"
+        "最近想轻松聊天，我想认识一下。"
+    )
+    video_path = tmp_path / "douyin-coffee.mp4"
+    note_path = tmp_path / "comment-notes.txt"
+    first_runtime, first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text=original_text)
+    first_runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_video",
+        attachment_path=str(video_path),
+        caption=None,
+    )
+    first_runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_document",
+        attachment_path=str(note_path),
+        caption="Copied comment notes.",
+    )
+    second_runtime, second_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "User saw her Douyin video and comment clues.",
+            "relationship_context": {
+                "how_met": "saw her Douyin video and comments",
+                "conversation_status": "no direct chat yet",
+            },
+            "preferences": {"topics": ["coffee", "easy chat"]},
+            "interest_signals": [],
+            "hesitation_signals": ["no direct chat yet"],
+            "relationship_stage": RelationshipStage.DISCOVERED.value,
+            "current_strategy": "Use the coffee clue without over-reading it.",
+        },
+    )
+
+    response = second_runtime.handle_text(
+        telegram_user_id=123,
+        text="抖音咖啡女生",
+    )
+
+    assert "已把文字背景和视频一起作为初始上下文" in response
+    assert "补一句视频里她说了什么" not in response
+    target = repo.find_target_by_alias("抖音咖啡女生")
+    assert target is not None
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="video_caption_followup",
+            target_id=target.id,
+        )
+        is None
+    )
+    evidence = repo.list_evidence_for_target(target.id)
+    assert [item.source_type for item in evidence] == [
+        "telegram_video",
+        "telegram_document",
+        "target_profile_clarification",
+    ]
+    assert first_llm.prompts == []
+    assert first_llm.attachment_vision_prompts == []
+    assert second_llm.attachment_vision_prompts == []
+    assert len(second_llm.target_profile_prompts) == 2
+    assert "Copied comment notes." in second_llm.target_profile_prompts[0]
+    assert original_text in second_llm.target_profile_prompts[1]
+    assert second_llm.prompts == []
+
+
 def test_runtime_attachment_saves_target_scoped_evidence_and_undoes(conn, tmp_path):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -800,11 +800,10 @@ class AgentRuntime:
         pending_attachments = self._pending_attachments_from_payload(
             pending_action.payload
         )
-        pending_attachment = pending_attachments[-1] if pending_attachments else None
         pending_video_text_context = (
-            self._pending_video_has_initial_text_context(
+            self._pending_attachments_have_initial_video_text_context(
                 original_text=original_text,
-                pending_attachment=pending_attachment,
+                pending_attachments=pending_attachments,
             )
         )
         followup_sections: list[str] = []
@@ -816,7 +815,10 @@ class AgentRuntime:
                 message_type=pending_attachment["message_type"],
                 attachment_path=pending_attachment["attachment_path"],
                 caption=pending_attachment["caption"],
-                suppress_video_caption_followup=pending_video_text_context,
+                suppress_video_caption_followup=(
+                    pending_video_text_context
+                    and pending_attachment["message_type"] == "telegram_video"
+                ),
             )
             followup_sections.append(
                 "\n".join(
@@ -925,15 +927,16 @@ class AgentRuntime:
             "caption": str(caption) if caption is not None else None,
         }
 
-    def _pending_video_has_initial_text_context(
+    def _pending_attachments_have_initial_video_text_context(
         self,
         *,
         original_text: str,
-        pending_attachment: dict[str, str | None] | None,
+        pending_attachments: list[dict[str, str | None]],
     ) -> bool:
-        if pending_attachment is None:
-            return False
-        if pending_attachment["message_type"] != "telegram_video":
+        if not any(
+            attachment["message_type"] == "telegram_video"
+            for attachment in pending_attachments
+        ):
             return False
         return self._text_mentions_video_or_comment_context(original_text)
 
