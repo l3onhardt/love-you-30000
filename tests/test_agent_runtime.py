@@ -770,6 +770,53 @@ def test_runtime_advice_prompt_includes_active_context_audit_only(conn):
     assert "B audit history must not leak." not in prompt
 
 
+def test_runtime_advice_prompt_context_audit_marks_profile_update_audit_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    evidence_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She asked about my weekend and accepted a coffee break.",
+    )
+    evidence_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="Other target profile update evidence must not leak.",
+    )
+    repo.add_target_profile_update(
+        target_id=target_b.id,
+        task="ordinary_advice",
+        evidence_refs=["current_input"],
+        evidence_ids=[evidence_b.id],
+    )
+    repo.add_target_profile_update(
+        target_id=target_a.id,
+        task="ordinary_advice",
+        evidence_refs=["current_input"],
+        evidence_ids=[evidence_a.id],
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="Need a fresh suggestion for the weekend chat.",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Context Audit Layer" in prompt
+    assert "active_target_alias: target-a" in prompt
+    assert "target_profile_update_audit: present" in prompt
+    assert (
+        "target_profile_update_audit_boundary: same-target original evidence "
+        "anchors only; not a new evidence_ref"
+    ) in prompt
+    assert "Other target profile update evidence" not in prompt
+
+
 def test_runtime_advice_prompt_context_audit_shows_active_evidence_chain(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

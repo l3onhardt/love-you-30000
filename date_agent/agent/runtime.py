@@ -4862,6 +4862,12 @@ class AgentRuntime:
             latest_advice
         )
         feedback_loop_status = self._prompt_feedback_loop_status(latest_advice)
+        target_profile_update_audit = (
+            "present"
+            if self.repo.get_latest_target_profile_update_for_target(target.id)
+            is not None
+            else "absent"
+        )
         memory_summary_record = self._target_memory_summary_record(target.id)
         memory_coverage_events = (
             len(memory_summary_record.covered_event_ids)
@@ -4909,6 +4915,11 @@ class AgentRuntime:
                 f"target_profile_recent_evidence_count: {len(recent_evidence)}",
                 f"target_profile_recent_insight_count: {len(recent_insights)}",
                 f"target_profile_depth: {target_profile_depth}",
+                f"target_profile_update_audit: {target_profile_update_audit}",
+                (
+                    "target_profile_update_audit_boundary: same-target original "
+                    "evidence anchors only; not a new evidence_ref"
+                ),
                 "target_profile_depth_guardrail: "
                 + self._prompt_target_profile_depth_guardrail(
                     target_profile_depth
