@@ -6605,6 +6605,7 @@ def test_runtime_targets_marks_targets_with_memory_summary(conn):
         "- target-b（当前） | 来源：offline | 阶段：unknown | "
         "档案：信息很薄 | 补：你们怎么认识的，不只是在哪个平台看到她 | 记忆：有摘要"
     ) in response
+    assert "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。" in response
     assert "She likes warm playful banter" not in response
     assert "Other target rolling summary" not in response
     assert before_counts == after_counts

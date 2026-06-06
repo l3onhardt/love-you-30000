@@ -874,6 +874,8 @@ class AgentRuntime:
         active_id = active_target.id if active_target is not None else None
         lines = ["对象列表"]
         lines.extend(self._brief_user_profile_lines(user_profile))
+        target_lines: list[str] = []
+        has_memory_summary_marker = False
         for target in targets:
             marker = "（当前）" if target.id == active_id else ""
             source = target.source or "未知"
@@ -912,6 +914,7 @@ class AgentRuntime:
                 parts.append(f"资源：{resource_marker}")
             if self._target_memory_summary(target.id):
                 parts.append("记忆：有摘要")
+                has_memory_summary_marker = True
             latest_advice = self.repo.get_latest_advice_for_target(target.id)
             if latest_advice is not None:
                 if latest_advice.outcome_summary:
@@ -925,9 +928,12 @@ class AgentRuntime:
                 parts.append(f"自控：{recent_feedback_risk}")
             if evidence_type_marker is not None:
                 parts.append(f"层：{evidence_type_marker}")
-            lines.append(
+            target_lines.append(
                 " | ".join(parts)
             )
+        if has_memory_summary_marker:
+            lines.append(self._derived_context_boundary_line())
+        lines.extend(target_lines)
         return "\n".join(lines)
 
     def _handle_target_profile(self, telegram_user_id: int) -> str:
