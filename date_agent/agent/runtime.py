@@ -3465,7 +3465,8 @@ class AgentRuntime:
     def _target_creation_clarification_prompt(self) -> str:
         return (
             "我可以帮你建档。先给她一个代号，比如：小A、抖音咖啡女生、同事A。\n"
-            "你直接回复代号就行；我会把你刚才这段作为这个对象的第一条背景证据。"
+            "你直接回复代号就行；我会把你刚才这段作为这个对象的第一条背景证据。\n"
+            "如果不想建档，发 /cancel 就能取消这个草稿。"
         )
 
     def _target_creation_attachment_clarification_prompt(
@@ -3476,7 +3477,8 @@ class AgentRuntime:
             "我可以帮你建档。先给她一个代号，比如：小A、抖音咖啡女生、同事A。\n"
             "你直接回复代号就行；我会把"
             + self._target_creation_attachment_prompt_label(message_type)
-            + "作为这个对象的第一条证据。"
+            + "作为这个对象的第一条证据。\n"
+            "如果不想建档，发 /cancel 就能取消这个草稿。"
         )
 
     def _target_creation_attachment_prompt_label(self, message_type: str) -> str:

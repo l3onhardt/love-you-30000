@@ -6995,6 +6995,8 @@ def test_runtime_natural_target_creation_request_asks_alias_and_preserves_contex
 
     assert "给她一个代号" in response
     assert "刚才这段" in response
+    assert "/cancel" in response
+    assert "不想建档" in response
     assert "用户画像：未建立；用 /me 补一段自然自我介绍。" in response
     assert "落地提醒：不能替你编身份、收入、状态或经历。" in response
     assert "下一步可以先补你自己：/me" in response
