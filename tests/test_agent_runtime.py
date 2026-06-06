@@ -17596,6 +17596,9 @@ def test_runtime_me_clarification_explains_why_core_user_gaps_matter(conn):
     assert "为什么要补" in response
     assert "沟通风格：我会尽量保留你真实的说话习惯，避免草稿像机器人或不像你" in response
     assert "真实优势：后续建议会优先放大你已经有的优点，而不是替你编人设" in response
+    assert "别人夸过你" in response
+    assert "稳定做成过什么" in response
+    assert "朋友或同事关系里通常承担什么角色" in response
     assert "现实限制：时间、金钱、生活方式和距离会决定推进节奏，先说清楚能避免建议脱离现实" in response
 
 

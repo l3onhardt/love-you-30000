@@ -10793,6 +10793,8 @@ Rules:
         if explanations:
             lines.extend(["", "为什么要补"])
             self._append_list(lines, explanations)
+        if self._user_profile_missing_fields_include_strengths(missing_fields):
+            lines.extend(["", self._user_profile_strength_evidence_hint()])
         return "\n".join(lines)
 
     def _user_profile_clarification_explanations(
@@ -10813,6 +10815,15 @@ Rules:
                 explanations.append(explanation)
                 seen.add(explanation)
         return explanations
+
+    def _user_profile_missing_fields_include_strengths(
+        self,
+        missing_fields: list[str],
+    ) -> bool:
+        return any(
+            "strength" in field.lower() or "优势" in field
+            for field in missing_fields
+        )
 
     def _declined_user_profile_field_notes(
         self,
