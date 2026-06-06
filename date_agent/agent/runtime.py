@@ -1763,7 +1763,7 @@ class AgentRuntime:
                 if advice.draft_natural
                 else "暂无草稿"
             ),
-            "依据："
+            "建议依据："
             + self._compact_text(
                 self._evidence_event_text(
                     self.repo.get_evidence(advice.trigger_evidence_id)
@@ -1774,6 +1774,7 @@ class AgentRuntime:
             "结果：" + (advice.outcome_summary or "暂无回传结果"),
         ]
         if advice.outcome_evidence_id is not None:
+            parts.append("闭环：已反馈")
             parts.append(
                 "结果依据："
                 + self._compact_text(
