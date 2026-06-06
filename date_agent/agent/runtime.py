@@ -766,7 +766,11 @@ class AgentRuntime:
             followup_sections.append(
                 "\n".join(
                     [
-                        "已把刚才那张图片作为这个对象的初始证据处理：",
+                        "已把"
+                        + self._target_creation_attachment_followup_label(
+                            pending_attachment["message_type"]
+                        )
+                        + "作为这个对象的初始证据处理：",
                         attachment_response,
                     ]
                 )
@@ -3121,11 +3125,30 @@ class AgentRuntime:
             "你直接回复代号就行；我会把你刚才这段作为这个对象的第一条背景证据。"
         )
 
-    def _target_creation_attachment_clarification_prompt(self) -> str:
+    def _target_creation_attachment_clarification_prompt(
+        self,
+        message_type: str,
+    ) -> str:
         return (
             "我可以帮你建档。先给她一个代号，比如：小A、抖音咖啡女生、同事A。\n"
-            "你直接回复代号就行；我会把这张图片作为这个对象的第一条证据。"
+            "你直接回复代号就行；我会把"
+            + self._target_creation_attachment_prompt_label(message_type)
+            + "作为这个对象的第一条证据。"
         )
+
+    def _target_creation_attachment_prompt_label(self, message_type: str) -> str:
+        if message_type == "telegram_video":
+            return "这个视频"
+        if message_type == "telegram_photo":
+            return "这张图片"
+        return "这个附件"
+
+    def _target_creation_attachment_followup_label(self, message_type: str) -> str:
+        if message_type == "telegram_video":
+            return "刚才那个视频"
+        if message_type == "telegram_photo":
+            return "刚才那张图片"
+        return "刚才那个附件"
 
     def _target_creation_alias_from_text(self, text: str) -> str:
         alias = text.strip()
@@ -4550,7 +4573,9 @@ class AgentRuntime:
                 caption=caption,
             )
             return self._message_with_user_profile_grounding(
-                self._target_creation_attachment_clarification_prompt(),
+                self._target_creation_attachment_clarification_prompt(
+                    message_type
+                ),
                 include_onboarding_hint=True,
             )
 

@@ -5147,6 +5147,36 @@ def test_runtime_attachment_without_active_target_opens_target_creation(conn, tm
     assert llm.attachment_vision_prompts == []
 
 
+def test_runtime_video_without_active_target_asks_alias_with_video_wording(conn, tmp_path):
+    repo = Repository(conn)
+    runtime, llm = _runtime(conn)
+    local_path = tmp_path / "douyin-clip.mp4"
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_video",
+        attachment_path=str(local_path),
+        caption="Her Douyin video.",
+    )
+
+    assert "先给她一个代号" in response
+    assert "这个视频" in response
+    assert "这张图片" not in response
+    action = repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    )
+    assert action is not None
+    assert action.payload["pending_attachment"] == {
+        "message_type": "telegram_video",
+        "attachment_path": str(local_path),
+        "caption": "Her Douyin video.",
+    }
+    assert _table_count(conn, "evidence_items") == 0
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.attachment_vision_prompts == []
+
+
 def test_runtime_target_creation_alias_followup_processes_pending_attachment(
     conn,
     tmp_path,
@@ -5230,6 +5260,49 @@ def test_runtime_target_creation_alias_followup_processes_pending_attachment(
     assert len(second_llm.attachment_vision_prompts) == 1
     assert len(second_llm.target_profile_prompts) == 1
     assert len(second_llm.prompts) == 1
+
+
+def test_runtime_target_creation_alias_followup_processes_pending_video_wording(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    local_path = tmp_path / "douyin-clip.mp4"
+    first_runtime, first_llm = _runtime(conn)
+    first_runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_video",
+        attachment_path=str(local_path),
+        caption="Her Douyin video.",
+    )
+    second_runtime, second_llm = _runtime(conn)
+
+    response = second_runtime.handle_text(
+        telegram_user_id=123,
+        text="抖音咖啡女生",
+    )
+
+    assert "已创建并切换到对象：抖音咖啡女生" in response
+    assert "已把刚才那个视频作为这个对象的初始证据处理" in response
+    assert "已把刚才那张图片作为这个对象的初始证据处理" not in response
+    assert "视频已保存到当前对象时间线" in response
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="target_creation_clarification"
+        )
+        is None
+    )
+    target = repo.find_target_by_alias("抖音咖啡女生")
+    assert target is not None
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 1
+    assert evidence[0].source_type == "telegram_video"
+    assert evidence[0].attachment_path == str(local_path)
+    assert first_llm.attachment_vision_prompts == []
+    assert second_llm.attachment_vision_prompts == []
+    assert second_llm.target_profile_prompts == []
+    assert second_llm.prompts == []
 
 
 def test_runtime_target_creation_alias_followup_processes_pending_text_and_attachment(

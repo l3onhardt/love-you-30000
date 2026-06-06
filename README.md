@@ -272,7 +272,9 @@ python -m date_agent --config config.yaml
   target-scoped evidence. If no target is active yet, the bot asks for an alias
   and then processes that pending attachment as the new target's first evidence.
   If a natural new-target message and an attachment are both pending before the
-  alias, the bot processes both as the new target's initial context.
+  alias, the bot processes both as the new target's initial context. The alias
+  prompt and follow-up confirmation name the pending media type correctly, such
+  as image, video, or generic attachment.
   Image attachments are passed through the configured vision model for
   grounded visible-text extraction, and successful image recognition replies
   include a `本次识别到的图片线索` block with source type, visible text, extracted
