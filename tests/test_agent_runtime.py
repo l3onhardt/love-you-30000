@@ -604,6 +604,58 @@ def test_runtime_advice_prompt_includes_active_context_audit_only(conn):
     assert "B audit history must not leak." not in prompt
 
 
+def test_runtime_advice_prompt_includes_active_pending_feedback_layer_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    trigger_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She asked whether we can try coffee this weekend.",
+    )
+    trigger_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="Other target pending trigger must not leak.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target_a.id,
+        trigger_evidence_id=trigger_a.id,
+        strategy="Offer one specific coffee window.",
+        draft_natural="周六下午咖啡可以，我刚好那会儿比较松。",
+    )
+    _insert_advice(
+        conn,
+        target_id=target_b.id,
+        trigger_evidence_id=trigger_b.id,
+        strategy="Other pending strategy must not leak.",
+        draft_natural="Other pending draft must not leak.",
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="Need a fresh suggestion for the weekend chat.",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Pending Feedback Layer" in prompt
+    assert "<pending_feedback>" in prompt
+    assert "outcome_status: unknown" in prompt
+    assert "latest_strategy: Offer one specific coffee window." in prompt
+    assert "latest_natural_draft: 周六下午咖啡可以，我刚好那会儿比较松。" in prompt
+    assert "Do not assume the last advice worked." in prompt
+    assert "Ask for /feedback if the next move depends on that outcome." in prompt
+    assert "pending_feedback: open" in prompt
+    assert "target-b" not in prompt
+    assert "Other pending strategy must not leak." not in prompt
+    assert "Other pending draft must not leak." not in prompt
+
+
 def test_runtime_guards_deep_judgment_when_profiles_are_thin(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

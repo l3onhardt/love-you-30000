@@ -15,6 +15,7 @@ class ContextBuilder:
         relationship_state_summary: str | None = None,
         evidence_type_summary: str | None = None,
         context_audit_summary: str | None = None,
+        pending_feedback_summary: str | None = None,
     ) -> str:
         events = (
             "\n".join(
@@ -52,6 +53,11 @@ class ContextBuilder:
             context_audit_summary.strip()
             if context_audit_summary and context_audit_summary.strip()
             else "No context audit summary supplied."
+        )
+        pending_feedback = (
+            pending_feedback_summary.strip()
+            if pending_feedback_summary and pending_feedback_summary.strip()
+            else "No pending feedback."
         )
         return f"""
 Stable Layer:
@@ -107,6 +113,11 @@ Current Evidence Layer:
 <current_evidence ref="current_input">
 {current_input}
 </current_evidence>
+
+Pending Feedback Layer:
+<pending_feedback>
+{pending_feedback}
+</pending_feedback>
 
 Context Audit Layer:
 <context_audit>

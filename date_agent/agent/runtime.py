@@ -1961,6 +1961,9 @@ class AgentRuntime:
             memory_summary=memory_summary,
             relationship_state_summary=relationship_state_summary,
             evidence_type_summary=evidence_type_summary,
+            pending_feedback_summary=self._prompt_pending_feedback_summary(
+                active_target.id
+            ),
             context_audit_summary=self._prompt_context_audit_summary(
                 target=active_target,
                 recent_evidence=recent_evidence,
@@ -2215,6 +2218,9 @@ class AgentRuntime:
             memory_summary=memory_summary,
             relationship_state_summary=relationship_state_summary,
             evidence_type_summary=evidence_type_summary,
+            pending_feedback_summary=self._prompt_pending_feedback_summary(
+                target.id
+            ),
             context_audit_summary=self._prompt_context_audit_summary(
                 target=target,
                 recent_evidence=recent_evidence,
@@ -3501,6 +3507,27 @@ class AgentRuntime:
             return None
         return latest_advice
 
+    def _prompt_pending_feedback_summary(self, target_id: str) -> str | None:
+        latest_advice = self._latest_pending_feedback_advice(target_id)
+        if latest_advice is None:
+            return None
+        lines = [
+            "outcome_status: unknown",
+            f"latest_strategy: {self._compact_text(latest_advice.strategy)}",
+        ]
+        if latest_advice.draft_natural:
+            lines.append(
+                "latest_natural_draft: "
+                + self._compact_text(latest_advice.draft_natural)
+            )
+        lines.extend(
+            [
+                "Do not assume the last advice worked.",
+                "Ask for /feedback if the next move depends on that outcome.",
+            ]
+        )
+        return "\n".join(lines)
+
     def _looks_like_target_reply_update(self, text: str) -> bool:
         target_reply_markers = [
             "她回",
@@ -3613,6 +3640,9 @@ class AgentRuntime:
                         memory_summary=memory_summary,
                         relationship_state_summary=relationship_state_summary,
                         evidence_type_summary=evidence_type_summary,
+                        pending_feedback_summary=self._prompt_pending_feedback_summary(
+                            active_target.id
+                        ),
                         context_audit_summary=self._prompt_context_audit_summary(
                             target=active_target,
                             recent_evidence=recent_evidence,
