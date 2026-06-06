@@ -2015,30 +2015,34 @@ class AgentRuntime:
             )
 
         if active_target_id is not None:
-            for action_type, label, missing_field_labels, fallback in [
+            for action_type, label, missing_field_labels, fallback, action_hint in [
                 (
                     TARGET_PROFILE_CLARIFICATION_ACTION,
                     "对象档案",
                     TARGET_PROFILE_BASELINE_FIELD_DISPLAY_PROMPTS,
                     "补充认识来源、目前进展、兴趣线索、边界和下一步目标",
+                    "直接回复这些事实，我会合并进当前对象档案",
                 ),
                 (
                     DATE_PREPARE_CLARIFICATION_ACTION,
                     "约会准备",
                     {},
                     "补充时间地点、关系阶段、她的偏好或雷区、你的目标",
+                    None,
                 ),
                 (
                     DATE_REVIEW_CLARIFICATION_ACTION,
                     "约会复盘",
                     {},
                     "补充见面过程、她的反应、你的感受和下一步困惑",
+                    None,
                 ),
                 (
                     VIDEO_CAPTION_FOLLOWUP_ACTION,
                     "视频说明",
                     {},
                     "补充可见文字、评论、她的回应或关键场景；我不会自动猜视频内容",
+                    None,
                 ),
             ]:
                 pending = self.repo.get_latest_open_pending_action(
@@ -2052,6 +2056,7 @@ class AgentRuntime:
                             pending_action=pending,
                             missing_field_labels=missing_field_labels,
                             fallback=fallback,
+                            action_hint=action_hint,
                         )
                     )
 
@@ -2082,6 +2087,7 @@ class AgentRuntime:
         if not details:
             details = [fallback]
         if action_hint is not None:
+            details = details[:3]
             details.append(action_hint)
         return f"- {label}：" + "；".join(details[:4])
 

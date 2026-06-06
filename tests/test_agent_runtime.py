@@ -13664,6 +13664,7 @@ def test_runtime_context_panel_shows_pending_context_without_writing(conn):
     assert "用 /me <补充信息> 继续补画像" in response
     assert "对象档案：你们怎么认识的，不只是在哪个平台看到她" in response
     assert "你希望下一步做什么：破冰、延续聊天、邀约、观察还是先停一停" in response
+    assert "直接回复这些事实，我会合并进当前对象档案" in response
     assert "Other target pending context must not leak." not in response
     assert before_counts == after_counts
     assert llm.prompts == []
