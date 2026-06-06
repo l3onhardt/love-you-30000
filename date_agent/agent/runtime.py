@@ -4389,7 +4389,7 @@ class AgentRuntime:
                 "use available profile cautiously; ask for missing baseline "
                 "before deep claims"
             )
-        return "keep long-term claims updated with new evidence"
+        return "strategy use allowed; keep long-term claims updated with new evidence"
 
     def _refresh_target_memory_summary(
         self,

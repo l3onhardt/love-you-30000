@@ -871,6 +871,43 @@ def test_runtime_advice_prompt_context_audit_marks_partial_target_profile_depth(
     )
 
 
+def test_runtime_advice_prompt_context_audit_marks_ready_target_profile_depth(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            relationship_context={
+                "how_met": "met through a friend",
+                "current_status": "we have chatted twice",
+            },
+            interest_signals=["she asked about coffee next week"],
+            preferences={"topics": ["coffee"]},
+            boundaries_and_taboo=["avoid pressure"],
+            match_assessment={
+                "desired_next_step": "offer one low-pressure coffee window",
+            },
+            current_strategy="Offer one low-pressure coffee window.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    prompt = llm.prompts[0]
+    assert "target_profile_depth: ready_for_strategy" in prompt
+    assert (
+        "target_profile_depth_guardrail: strategy use allowed; keep long-term "
+        "claims updated with new evidence"
+        in prompt
+    )
+
+
 def test_runtime_advice_prompt_includes_active_pending_feedback_layer_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
