@@ -5586,6 +5586,8 @@ def test_runtime_video_caption_followup_updates_target_profile(conn, tmp_path):
     )
 
     assert "补一句视频里她说了什么" in first_response
+    assert "视频边界：我不会自动猜视频内容。" in first_response
+    assert "视频/评论线索只能用来找话题和避雷，不能当成她对你的投入。" in first_response
     assert (
         repo.get_latest_open_pending_action(
             action_type="video_caption_followup",

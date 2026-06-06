@@ -277,7 +277,9 @@ python -m date_agent --config config.yaml
   target evidence first; v0.1 does not pretend to understand the video
   automatically, but any user-written video caption or note is treated as
   grounded text context and can update the active target profile with a
-  `本次视频附注提炼到的对象线索` block.
+  `本次视频附注提炼到的对象线索` block. The initial video-save response also
+  reminds the user that video/comment clues are topic and boundary material, not
+  evidence of the target's investment in the user.
 - When image vision succeeds, the extracted screenshot evidence can directly
   trigger advice generation with facts, risks, strategy, and safe/natural/
   progressive draft variants.
@@ -680,7 +682,8 @@ The app currently uses the real OpenAI-compatible client:
 - Video attachments are also kept in the target timeline, but v0.1 does not run
   video understanding or frame extraction yet. Captions sent with the video can
   update the target profile; otherwise add the visible text, comments, or
-  important scene details in a follow-up message.
+  important scene details in a follow-up message. The first video response tells
+  the user not to treat video or comment clues as personal investment evidence.
 - Only image vision classified as `chat_screenshot` is allowed to close the
   prior-advice feedback loop automatically. Profile or comment screenshots can
   enrich the target file, but the user still needs a chat screenshot or

@@ -5042,7 +5042,9 @@ class AgentRuntime:
         if message_type == "telegram_video":
             return (
                 "视频已保存到当前对象时间线；视频暂不做视觉识别。"
-                "你可以补一句视频里她说了什么、评论区重点，或你想用它判断什么。"
+                "你可以补一句视频里她说了什么、评论区重点，或你想用它判断什么。\n"
+                "视频边界：我不会自动猜视频内容。"
+                "视频/评论线索只能用来找话题和避雷，不能当成她对你的投入。"
             )
         if self._attachment_supports_image_vision(
             message_type=message_type,
