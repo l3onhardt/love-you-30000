@@ -2870,6 +2870,11 @@ def test_runtime_feedback_updates_latest_advice_without_creating_new_advice(conn
         in response
     )
     assert "语气学习：The natural draft fit the user's voice." in response
+    assert (
+        "记忆写入：对象 target-a｜反馈 1、互动记录 1、建议结果 1、"
+        "对象档案 1、当前策略 1、用户画像 1、画像证据 1"
+        in response
+    )
     assert "本次反馈学到的调整" in response
     assert "- 结果：She replied with a laugh and kept the thread open." in response
     assert "- 兴趣变化：increased" in response

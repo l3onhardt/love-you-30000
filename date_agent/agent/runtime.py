@@ -19,6 +19,7 @@ from date_agent.db.transactions import MemoryTransaction
 from date_agent.domain.models import (
     AdviceRecord,
     EvidenceItem,
+    FeedbackApplyResult,
     Insight,
     InteractionEvent,
     MemorySummary,
@@ -3516,7 +3517,7 @@ class AgentRuntime:
                 commit=False,
             )
             transaction.record_created("evidence_items", feedback_evidence.id)
-            self._record_feedback_memory(
+            feedback_apply_result = self._record_feedback_memory(
                 transaction=transaction,
                 target=active_target,
                 latest_advice=latest_advice,
@@ -3529,6 +3530,7 @@ class AgentRuntime:
             target_alias=active_target.alias,
             latest_advice=latest_advice,
             feedback_evidence=feedback_evidence,
+            feedback_apply_result=feedback_apply_result,
         )
         if self._feedback_requests_next_advice(text):
             next_advice = self._handle_advice_intent(
@@ -3548,7 +3550,7 @@ class AgentRuntime:
         latest_advice: AdviceRecord,
         feedback_evidence_id: int,
         feedback: FeedbackOutput,
-    ) -> None:
+    ) -> FeedbackApplyResult:
         advice_snapshot = self.repo.get_advice_snapshot(latest_advice.id)
         target_snapshot = (
             self.repo.get_target_snapshot(target.id)
@@ -3602,6 +3604,7 @@ class AgentRuntime:
                 target_profile_snapshot,
             )
         self._refresh_target_memory_summary(target.id, transaction)
+        return apply_result
 
     def _feedback_requests_next_advice(self, text: str) -> bool:
         next_reply_markers = [
@@ -3739,6 +3742,7 @@ class AgentRuntime:
         advice_error: Exception | None = None
         feedback_output = None
         feedback_advice = None
+        feedback_apply_result = None
         skipped_feedback_note: str | None = None
         vision_context = None
         caption_context = None
@@ -3909,7 +3913,7 @@ class AgentRuntime:
                     transaction=transaction,
                 )
             if feedback_output is not None and feedback_advice is not None:
-                self._record_feedback_memory(
+                feedback_apply_result = self._record_feedback_memory(
                     transaction=transaction,
                     target=active_target,
                     latest_advice=feedback_advice,
@@ -3996,6 +4000,7 @@ class AgentRuntime:
                     target_alias=active_target.alias,
                     latest_advice=feedback_advice,
                     feedback_evidence=self.repo.get_evidence(evidence.id),
+                    feedback_apply_result=feedback_apply_result,
                 )
             )
         if advice_output is None:
@@ -7436,6 +7441,7 @@ Rules:
         target_alias: str | None = None,
         latest_advice: AdviceRecord | None = None,
         feedback_evidence: EvidenceItem | None = None,
+        feedback_apply_result: FeedbackApplyResult | None = None,
     ) -> str:
         lines = [
             "反馈已保存。",
@@ -7458,9 +7464,38 @@ Rules:
         )
         if feedback.voice_notes:
             lines.append("语气学习：" + self._format_collection(feedback.voice_notes))
+        receipt_line = self._feedback_memory_receipt_line(
+            target_alias=target_alias,
+            feedback_apply_result=feedback_apply_result,
+        )
+        if receipt_line is not None:
+            lines.append(receipt_line)
         lines.append("")
         lines.append(self._feedback_learning_block(feedback))
         return "\n".join(lines)
+
+    def _feedback_memory_receipt_line(
+        self,
+        *,
+        target_alias: str | None,
+        feedback_apply_result: FeedbackApplyResult | None,
+    ) -> str | None:
+        if feedback_apply_result is None:
+            return None
+        parts = ["反馈 1", "互动记录 1", "建议结果 1"]
+        if feedback_apply_result.target_profile_updated:
+            parts.append("对象档案 1")
+        if feedback_apply_result.target_updated:
+            parts.append("当前策略 1")
+        if (
+            feedback_apply_result.user_profile_created
+            or feedback_apply_result.user_profile_updated
+        ):
+            parts.append("用户画像 1")
+        if feedback_apply_result.user_profile_evidence_id is not None:
+            parts.append("画像证据 1")
+        target_label = target_alias or "当前对象"
+        return f"记忆写入：对象 {target_label}｜{'、'.join(parts)}"
 
     def _feedback_evidence_chain_lines(
         self,
