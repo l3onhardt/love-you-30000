@@ -19644,6 +19644,8 @@ def test_runtime_help_lists_available_commands(conn):
     ]:
         assert command in response
     assert "上下文审计" in response
+    assert "关系边界时间线" in response
+    assert "派生上下文" in response
     assert "补用户/补对象/补约会/补复盘/补视频" in response
     assert "直接回复对应前缀" in response
     assert "资源/帮忙边界" in response
