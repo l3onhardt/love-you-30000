@@ -623,6 +623,9 @@ The app currently uses the real OpenAI-compatible client:
   it does not score attraction capital or turn those strengths into a fake
   persona. When the user has declined financial details, `/status` also keeps
   that as a visible boundary rather than turning it into attraction material.
+- `/status` also surfaces stored user constraints, such as time, money,
+  lifestyle, distance, or energy limits, so pacing advice stays inside the
+  user's real life instead of asking them to overextend or fake a lifestyle.
 - `/status` can show the latest stored user voice sample and style notes so
   future drafts avoid generic AI phrasing, but it should preserve the user's
   real voice rather than imitate a different persona.

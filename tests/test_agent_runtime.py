@@ -10254,6 +10254,34 @@ def test_runtime_status_shows_declined_income_boundary(conn):
     assert llm.prompts == []
 
 
+def test_runtime_status_shows_user_constraints_to_shape_pace(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, steady, and busy on weekdays.",
+        structured_profile=user_profile_payload(
+            strengths=["steady"],
+            constraints=["busy weekdays"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            current_strategy="Keep the next move grounded and calm.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "可以用上的真实优势：steady" in response
+    assert "你的现实限制：busy weekdays" in response
+    assert "节奏提醒：约会、回复和投入强度要落在这些现实限制里，不要硬撑或编生活状态。" in response
+    assert llm.prompts == []
+
+
 def test_runtime_status_shows_user_voice_to_preserve(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

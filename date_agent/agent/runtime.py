@@ -7815,13 +7815,28 @@ class AgentRuntime:
         self,
         user_profile: UserProfile | None,
     ) -> list[str]:
-        if user_profile is None or not user_profile.strengths:
+        if user_profile is None:
             return []
-        lines = [
-            "可以用上的真实优势："
-            + self._format_collection(user_profile.strengths),
-            "优势提醒：用这些真实优势，不要编魅力、财富、身份或另一个人格。",
-        ]
+        lines: list[str] = []
+        if user_profile.strengths:
+            lines.extend(
+                [
+                    "可以用上的真实优势："
+                    + self._format_collection(user_profile.strengths),
+                    "优势提醒：用这些真实优势，不要编魅力、财富、身份或另一个人格。",
+                ]
+            )
+        if user_profile.constraints:
+            lines.extend(
+                [
+                    "你的现实限制："
+                    + self._format_collection(user_profile.constraints),
+                    (
+                        "节奏提醒：约会、回复和投入强度要落在这些现实限制里，"
+                        "不要硬撑或编生活状态。"
+                    ),
+                ]
+            )
         if self._has_undisclosed_financial_boundary(user_profile.boundaries):
             lines.append(
                 "财务边界：不要用未披露的收入、资产、消费能力或身份地位"
