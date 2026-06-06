@@ -7763,8 +7763,17 @@ Rules:
                 interaction_events=interaction_events,
             )
         )
-        if memory_summary_line is not None:
+        latest_advice_outcome_line = self._advice_latest_outcome_grounding_line(
+            target.id
+        )
+        has_derived_context_boundary = False
+        if latest_advice_outcome_line is not None:
             lines.append(self._derived_context_boundary_line())
+            has_derived_context_boundary = True
+            lines.append(latest_advice_outcome_line)
+        if memory_summary_line is not None:
+            if not has_derived_context_boundary:
+                lines.append(self._derived_context_boundary_line())
             lines.append(memory_summary_line)
         lines.extend(self._status_self_control_watch_lines(interaction_events))
         pending_feedback_line = self._advice_pending_feedback_grounding_line(
@@ -7868,6 +7877,14 @@ Rules:
             "本轮会保守一点。如果这条新信息其实是她的回复或执行结果，"
             "用 /feedback 补上。"
         )
+
+    def _advice_latest_outcome_grounding_line(self, target_id: str) -> str | None:
+        for advice in self.repo.list_recent_advice_for_target(target_id, limit=10):
+            if advice.outcome_summary:
+                return "最近建议成效：" + self._compact_text(
+                    advice.outcome_summary
+                )
+        return None
 
     def _format_response(
         self,

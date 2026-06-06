@@ -113,8 +113,9 @@ python -m date_agent --config config.yaml
   conflict-repair replies include a small grounded "本轮立足点" section when
   stored user strengths, user boundaries, or target boundaries are available,
   so the user can see what real advantages and constraints the draft is leaning
-  on. If that section includes compressed target memory, the reply also labels
-  it as calibration context rather than raw evidence.
+  on. If that section includes compressed target memory or a recent completed
+  advice outcome, the reply also labels it as calibration context rather than
+  raw evidence.
 - Deep-context questions about long-term fit, compatibility, hidden taboo, or
   a target's real red flags, including short natural questions such as
   "她适合我吗" or "我们合适吗", are guarded by profile maturity checks. If the

@@ -889,11 +889,15 @@ def test_runtime_advice_prompt_includes_latest_advice_outcome_layer(conn):
     repo.set_active_target(123, target_a.id)
     runtime, llm = _runtime(conn)
 
-    runtime.handle_text(
+    response = runtime.handle_text(
         telegram_user_id=123,
         text="Need a fresh suggestion for the weekend chat.",
     )
 
+    assert "本轮立足点" in response
+    assert "最近建议成效：She laughed and asked which day works." in response
+    assert "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。" in response
+    assert "Other target outcome must not leak." not in response
     prompt = llm.prompts[0]
     assert "Latest Advice Outcome Layer" in prompt
     assert "<latest_advice_outcome>" in prompt
