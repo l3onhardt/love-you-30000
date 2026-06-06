@@ -7022,16 +7022,23 @@ Rules:
                 + self._format_collection(target_profile.boundaries_and_taboo)
             )
         memory_summary_line = self._advice_memory_summary_line(target.id)
-        if memory_summary_line is not None:
-            lines.append(memory_summary_line)
-        lines.extend(
-            self._status_self_control_watch_lines(
-                self.repo.list_recent_interaction_events_for_target(target.id)
-            )
-        )
         feedback_advice = pending_feedback_advice
         if feedback_advice is None and use_current_pending_feedback:
             feedback_advice = self._latest_pending_feedback_advice(target.id)
+        interaction_events = self.repo.list_recent_interaction_events_for_target(
+            target.id
+        )
+        lines.append(
+            self._advice_context_audit_grounding_line(
+                target=target,
+                pending_feedback_advice=feedback_advice,
+                memory_summary_line=memory_summary_line,
+                interaction_events=interaction_events,
+            )
+        )
+        if memory_summary_line is not None:
+            lines.append(memory_summary_line)
+        lines.extend(self._status_self_control_watch_lines(interaction_events))
         pending_feedback_line = self._advice_pending_feedback_grounding_line(
             feedback_advice
         )
@@ -7044,9 +7051,6 @@ Rules:
             lines.append("投入信号层")
             lines.extend(investment_signal_lines)
         recent_evidence = self._recent_evidence(target.id)
-        interaction_events = self.repo.list_recent_interaction_events_for_target(
-            target.id
-        )
         evidence_weight_marker = self._compact_evidence_weight_marker(
             evidence_items=recent_evidence,
             interaction_events=interaction_events,
@@ -7066,6 +7070,31 @@ Rules:
             lines.append("证据类型分层")
             lines.extend(evidence_type_lines)
         return lines
+
+    def _advice_context_audit_grounding_line(
+        self,
+        *,
+        target: Target,
+        pending_feedback_advice: AdviceRecord | None,
+        memory_summary_line: str | None,
+        interaction_events: list[InteractionEvent],
+    ) -> str:
+        pending_feedback_status = (
+            "有" if pending_feedback_advice is not None else "无"
+        )
+        self_control_status = (
+            "有"
+            if self._recent_feedback_self_control_watch(interaction_events)
+            is not None
+            else "无"
+        )
+        memory_status = "有" if memory_summary_line is not None else "无"
+        return (
+            f"上下文审计：当前对象 {target.alias}；"
+            f"待反馈={pending_feedback_status}；"
+            f"自控={self_control_status}；"
+            f"长期记忆={memory_status}"
+        )
 
     def _advice_pending_feedback_grounding_line(
         self,
