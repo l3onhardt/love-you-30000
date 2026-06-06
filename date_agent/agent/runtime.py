@@ -4171,6 +4171,8 @@ class AgentRuntime:
         if feedback.target_interest_delta != "increased":
             return feedback
         signal_text = "\n".join([feedback_text, feedback.outcome_summary]).lower()
+        if self._has_explicit_rejection_signal(signal_text):
+            return feedback.model_copy(update={"target_interest_delta": "decreased"})
         if not (
             self._has_resource_request_signal(signal_text)
             or self._has_no_reply_signal(signal_text)
@@ -8618,6 +8620,12 @@ Rules:
         )
         if reply_boundary is not None:
             lines.append(reply_boundary)
+        rejection_boundary = self._feedback_rejection_boundary_line(
+            feedback=feedback,
+            feedback_evidence=feedback_evidence,
+        )
+        if rejection_boundary is not None:
+            lines.append(rejection_boundary)
         if feedback.target_strategy_adjustment is not None:
             lines.append(f"策略更新：{feedback.target_strategy_adjustment}")
         lines.extend(
@@ -8682,6 +8690,29 @@ Rules:
         return (
             "回复边界：未回复不是兴趣升温证据；"
             "先降压，不要连续追加消息。"
+        )
+
+    def _feedback_rejection_boundary_line(
+        self,
+        *,
+        feedback: FeedbackOutput,
+        feedback_evidence: EvidenceItem | None,
+    ) -> str | None:
+        texts = [feedback.outcome_summary]
+        if feedback_evidence is not None:
+            texts.extend(
+                text
+                for text in (
+                    feedback_evidence.raw_content,
+                    feedback_evidence.caption,
+                )
+                if text
+            )
+        if not self._has_explicit_rejection_signal("\n".join(texts).lower()):
+            return None
+        return (
+            "拒绝边界：明确拒绝不是兴趣升温证据；"
+            "尊重边界，不继续推进。"
         )
 
     def _feedback_memory_receipt_line(

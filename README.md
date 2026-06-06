@@ -668,6 +668,10 @@ The app currently uses the real OpenAI-compatible client:
   feedback or model outcome summary says she has not replied, an `increased`
   interest delta is downgraded to `uncertain`, and the saved-feedback reply
   reminds the user not to treat silence as escalation.
+- If feedback text or the model outcome summary contains an explicit rejection
+  or "just friends" boundary, an erroneous `increased` interest delta is
+  downgraded to `decreased`, the reply shows a rejection-boundary reminder, and
+  the target profile records hesitation rather than interest.
 - Feedback analysis evidence-type summaries include the current `/feedback`
   text as a `user_feedback` source, so outcome review and voice learning stay
   visible as feedback evidence rather than hidden context or new timeline refs.
