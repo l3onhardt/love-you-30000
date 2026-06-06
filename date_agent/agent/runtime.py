@@ -6764,6 +6764,8 @@ class AgentRuntime:
             or self._has_no_reply_signal(text)
         ):
             return False
+        if self._has_sticker_or_emoji_only_signal(text):
+            return True
         compact = "".join(
             char
             for char in text
@@ -6785,8 +6787,41 @@ class AgentRuntime:
             "haha",
             "lol",
             "sure",
+            "表情包",
+            "表情",
+            "贴纸",
+            "动图",
+            "emoji",
+            "sticker",
+            "gif",
         )
         return any(marker in compact for marker in markers)
+
+    def _has_sticker_or_emoji_only_signal(self, text: str) -> bool:
+        low_information_markers = (
+            "表情包",
+            "表情",
+            "贴纸",
+            "动图",
+            "emoji",
+            "sticker",
+            "gif",
+        )
+        if not any(marker in text for marker in low_information_markers):
+            return False
+        only_markers = (
+            "只回",
+            "只发",
+            "只发了",
+            "只回复",
+            "只回复了",
+            "一个",
+            "only sent",
+            "only replied",
+            "just sent",
+            "just replied",
+        )
+        return any(marker in text for marker in only_markers)
 
     def _has_feedback_polite_low_information_signal(self, *texts: str) -> bool:
         for text in texts:

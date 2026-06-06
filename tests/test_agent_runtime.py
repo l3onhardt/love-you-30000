@@ -4008,6 +4008,52 @@ def test_runtime_feedback_downgrades_polite_low_info_interest_increase(conn):
     assert "interest_delta=uncertain" in events[0].summary
 
 
+def test_runtime_feedback_downgrades_sticker_only_interest_increase(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她刚才只回了一个表情包，没有继续接话题。",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Do not escalate from a sticker-only reply.",
+        draft_natural="哈哈，这个图有点意思。",
+    )
+    runtime, _llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": "She only sent a sticker emoji.",
+            "target_interest_delta": "increased",
+            "target_strategy_adjustment": "Treat it as low information.",
+            "voice_notes": [],
+            "user_voice_sample": None,
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She only sent a sticker emoji.",
+    )
+
+    assert "兴趣变化：uncertain" in response
+    assert "兴趣变化：increased" not in response
+    assert "礼貌边界：" in response
+    assert "礼貌/低信息回应不是兴趣升温证据" in response
+    assert "先看她后续是否主动延续或给具体安排" in response
+    target_profile = repo.get_target_profile(target.id)
+    assert target_profile.interest_signals == []
+    assert target_profile.hesitation_signals == []
+    events = repo.list_recent_interaction_events_for_target(target.id)
+    assert events[0].event_type == "user_feedback"
+    assert "interest_delta=uncertain" in events[0].summary
+
+
 def test_runtime_feedback_downgrades_no_alternative_interest_increase(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -14218,6 +14264,28 @@ def test_runtime_advice_prompt_includes_polite_low_information_reply_signal(conn
     assert "主动延续：1 条" not in prompt
 
 
+def test_runtime_advice_prompt_includes_sticker_only_low_information_signal(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她只回了一个表情包。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(telegram_user_id=123, text="我下一句怎么接？")
+
+    prompt = llm.prompts[0]
+    assert "Relationship State Layer" in prompt
+    assert "投入信号层" in prompt
+    assert "礼貌/低信息回应：1 条" in prompt
+    assert "这说明她有回应，但还不能当成主动投入或升温" in prompt
+    assert "主动延续：1 条" not in prompt
+
+
 def test_runtime_advice_prompt_includes_user_side_evidence_type_layer(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -14426,6 +14494,35 @@ def test_runtime_target_profile_update_moves_polite_low_info_interest_to_hesitat
     assert profile.interest_signals == []
     assert profile.hesitation_signals == [
         "礼貌边界：她回哈哈，这说明她对我明显升温。"
+    ]
+
+
+def test_runtime_target_profile_update_moves_sticker_only_interest_to_hesitation(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "interest_signals": [
+                "她只回了一个表情包，这说明她对我明显升温。",
+            ],
+            "hesitation_signals": [],
+            "risk_summary": "表情包回应信息量低，需要继续观察。",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="补充档案：她刚刚只回了一个表情包，没有继续接话题。",
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == []
+    assert profile.hesitation_signals == [
+        "礼貌边界：她只回了一个表情包，这说明她对我明显升温。"
     ]
 
 

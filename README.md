@@ -333,8 +333,9 @@ python -m date_agent --config config.yaml
   a `回复边界` hesitation signal instead; if it puts an explicit rejection or
   friend-only boundary into `interest_signals`, the runtime records it as a
   `拒绝边界` hesitation signal instead; if it puts a polite low-information reply
-  into `interest_signals`, the runtime records it as a `礼貌边界` hesitation
-  signal instead; if it treats a vague deferral without a concrete alternative
+  into `interest_signals`, including sticker-only or emoji-only replies, the
+  runtime records it as a `礼貌边界` hesitation signal instead; if it treats a
+  vague deferral without a concrete alternative
   time as interest, the runtime records it as a `无替代时间边界` hesitation signal
   instead; if it treats light social actions such as likes, follows, saved
   posts, or profile views as interest, the runtime records them as a
