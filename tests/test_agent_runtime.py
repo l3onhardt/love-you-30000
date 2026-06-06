@@ -8181,6 +8181,93 @@ def test_runtime_context_panel_shows_pending_target_creation_without_leaking_pay
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_context_panel_shows_active_target_evidence_anchors_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    active_evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She asked whether we can try coffee this weekend.",
+    )
+    other_evidence = repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="Other target evidence must not leak into context anchors.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_prepare",
+        summary="Planning a low pressure coffee meetup.",
+        evidence_ids=[active_evidence.id],
+    )
+    repo.add_interaction_event(
+        target_id=other_target.id,
+        event_type="date_prepare",
+        summary="Other target event must not leak.",
+        evidence_ids=[other_evidence.id],
+    )
+    _insert_insight(
+        conn,
+        target_id=target.id,
+        claim="She is open to a concrete low pressure plan.",
+        confidence=0.64,
+        evidence_id=active_evidence.id,
+    )
+    _insert_insight(
+        conn,
+        target_id=other_target.id,
+        claim="Other target insight must not leak.",
+        confidence=0.9,
+        evidence_id=other_evidence.id,
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=active_evidence.id,
+        strategy="Offer one specific coffee window.",
+        draft_natural="Weekend coffee works for me.",
+    )
+    _insert_advice(
+        conn,
+        target_id=other_target.id,
+        trigger_evidence_id=other_evidence.id,
+        strategy="Other target advice must not leak.",
+        draft_natural="Other target draft.",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "证据锚点" in response
+    assert "证据：She asked whether we can try coffee this weekend." in response
+    assert "事件：date_prepare: Planning a low pressure coffee meetup." in response
+    assert "判断：She is open to a concrete low pressure plan.（信心 0.64）" in response
+    assert "建议：Offer one specific coffee window." in response
+    assert "Other target" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_brief_status_shows_recent_feedback_self_control_watch(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

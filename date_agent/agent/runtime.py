@@ -1192,6 +1192,7 @@ class AgentRuntime:
             active_target.id
         )
         advice_records = self.repo.list_recent_advice_for_target(active_target.id)
+        insights = self.repo.list_recent_insights_for_target(active_target.id)
         lines.extend(
             [
                 f"当前对象：{active_target.alias}",
@@ -1213,6 +1214,15 @@ class AgentRuntime:
         )
         if evidence_weight_marker is not None:
             lines.append("证据权重：" + evidence_weight_marker)
+        evidence_anchor_lines = self._status_display_evidence_anchors(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+            insights=insights,
+            advice_records=advice_records,
+        )
+        if evidence_anchor_lines:
+            lines.append("证据锚点")
+            lines.extend(evidence_anchor_lines)
         lines.extend(
             self._context_pending_action_lines(active_target_id=active_target.id)
         )
