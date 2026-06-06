@@ -45,6 +45,8 @@ class IntentRouter:
             return Intent("help")
         if _matches_command(text, "/feedback") or "我发了" in text:
             return Intent("feedback")
+        if _matches_command(text, "/cancel"):
+            return Intent("cancel")
         if _matches_command(text, "/undo"):
             return Intent("undo")
         if _matches_command(text, "/start"):

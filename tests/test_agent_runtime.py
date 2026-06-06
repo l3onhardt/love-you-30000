@@ -7222,6 +7222,124 @@ def test_runtime_pending_target_creation_appends_second_discovery_request(
     )
 
 
+def test_runtime_cancel_closes_pending_target_creation_without_creating_target(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    runtime, llm = _runtime(conn)
+    original_text = "我在抖音看到一个女生，她主页有咖啡和周末集市，我想认识一下。"
+    runtime.handle_text(telegram_user_id=123, text=original_text)
+    pending = repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    )
+    assert pending is not None
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "advice_records",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/cancel")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "已取消这个新对象建档草稿" in response
+    assert "没有创建对象，也没有写入对象档案" in response
+    assert "抖音看到" not in response
+    assert repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    ) is None
+    assert repo.list_targets() == []
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_natural_cancel_closes_pending_target_creation_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.create_pending_action(
+        action_type="target_profile_clarification",
+        payload={"target_id": target.id, "alias": target.alias},
+    )
+    runtime, llm = _runtime(conn)
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="我在抖音看到一个女生，她主页有咖啡线索，我想认识一下。",
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="算了不建了")
+
+    assert "已取消这个新对象建档草稿" in response
+    assert repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    ) is None
+    assert repo.get_latest_open_pending_action(
+        action_type="target_profile_clarification",
+        target_id=target.id,
+    ) is not None
+    assert repo.find_target_by_alias("target-a") is not None
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_cancel_without_pending_target_creation_is_read_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/cancel")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "当前没有正在等待代号的新对象草稿" in response
+    assert before_counts == after_counts
+    assert repo.get_active_target(123) == target
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_undo_restores_cancelled_pending_target_creation(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    runtime, _llm = _runtime(conn)
+    original_text = "我在抖音看到一个女生，她主页有咖啡和周末集市，我想认识一下。"
+    runtime.handle_text(telegram_user_id=123, text=original_text)
+
+    cancel_response = runtime.handle_text(telegram_user_id=123, text="/cancel")
+    undo_response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    assert "已取消这个新对象建档草稿" in cancel_response
+    assert "已撤销最近一次记忆写入" in undo_response
+    pending = repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    )
+    assert pending is not None
+    assert pending.payload["original_text"] == original_text
+
+
 def test_runtime_target_creation_alias_followup_accepts_natural_call_her_alias(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

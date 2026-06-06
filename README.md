@@ -86,6 +86,9 @@ python -m date_agent --config config.yaml
   turned into accidental long target names. If another natural discovery line
   arrives while the alias is still pending, it is appended to the pending
   background instead of replacing the earlier text or dropping pending media.
+  `/cancel` or natural messages such as `算了不建了` close only that pending
+  new-object draft without creating a target or writing target evidence, and
+  `/undo` can reopen it if the user cancels by mistake.
 - Target-profile clarification follow-ups are stored as target-scoped evidence
   and update the structured target profile without creating an advice record.
   Successful extraction now echoes a compact `本次提炼到的对象线索` block, including

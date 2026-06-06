@@ -221,6 +221,15 @@ def test_routes_undo_command():
     assert intent.name == "undo"
 
 
+@pytest.mark.parametrize("text", ["/cancel", "/cancel   "])
+def test_routes_cancel_command(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "cancel"
+
+
 def test_routes_start_command():
     router = IntentRouter()
 

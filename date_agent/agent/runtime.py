@@ -448,6 +448,14 @@ class AgentRuntime:
                 text=text,
                 pending_action=pending_target_profile_for_create_request,
             )
+        if (
+            pending_target_creation is not None
+            and (
+                intent.name == "cancel"
+                or self._looks_like_pending_target_creation_cancel(text)
+            )
+        ):
+            return self._handle_target_creation_cancel(pending_target_creation)
         if pending_target_creation is not None and intent.name in {
             "evidence_ingest",
             "target_create_request",
@@ -528,6 +536,8 @@ class AgentRuntime:
             return self._handle_feedback(telegram_user_id=telegram_user_id, text=text)
         if intent.name == "undo":
             return self._handle_undo()
+        if intent.name == "cancel":
+            return "当前没有正在等待代号的新对象草稿。"
         if intent.name == "onboarding":
             return self._handle_start()
         if intent.name == "help":
@@ -703,6 +713,38 @@ class AgentRuntime:
             self._target_creation_clarification_prompt(),
             include_onboarding_hint=True,
         )
+
+    def _handle_target_creation_cancel(self, pending_action: PendingAction) -> str:
+        pending_snapshot = self.repo.get_pending_action_snapshot(pending_action.id)
+        with MemoryTransaction(
+            self.conn,
+            transaction_type=TARGET_CREATION_CLARIFICATION_ACTION,
+        ) as transaction:
+            self.repo.close_pending_action(pending_action.id, commit=False)
+            transaction.record_updated(
+                "pending_actions",
+                pending_action.id,
+                pending_snapshot,
+            )
+        return self._message_with_user_profile_grounding(
+            "已取消这个新对象建档草稿。没有创建对象，也没有写入对象档案。",
+            include_onboarding_hint=True,
+        )
+
+    def _looks_like_pending_target_creation_cancel(self, text: str) -> bool:
+        normalized = text.strip().lower()
+        markers = [
+            "取消刚才",
+            "取消这个建档",
+            "取消建档",
+            "算了不建",
+            "不建了",
+            "先不建",
+            "放弃建档",
+            "cancel this",
+            "skip this",
+        ]
+        return any(marker in normalized for marker in markers)
 
     def _target_creation_request_is_explicit_for_active_target(
         self,
