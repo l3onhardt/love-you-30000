@@ -170,6 +170,9 @@ python -m date_agent --config config.yaml
   time, money, lifestyle, and distance constraints. A direct follow-up or
   another `/me <more context>` updates the profile and closes the clarification
   when extraction succeeds.
+  Missing education/work or income/lifestyle baseline prompts explain that
+  these fields are for grounding real-life openings, date plans, and resource
+  boundaries, not for boasting or inventing status.
 - If the user says they do not know their strengths or feels they have no charm,
   `/me` adds a strength-discovery prompt that asks for concrete facts such as
   past compliments, stable achievements, and the user's usual role with friends

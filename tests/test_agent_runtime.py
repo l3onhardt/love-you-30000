@@ -14082,6 +14082,28 @@ def test_runtime_me_clarification_explains_why_core_user_gaps_matter(conn):
     assert "现实限制：时间、金钱、生活方式和距离会决定推进节奏，先说清楚能避免建议脱离现实" in response
 
 
+def test_runtime_me_clarification_explains_real_baseline_gaps(conn):
+    runtime, _llm = _runtime(
+        conn,
+        user_profile_overrides={
+            "missing_fields": [
+                "education",
+                "work",
+                "income range",
+            ]
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/me 我在深圳，平时比较内向，说话容易紧张。",
+    )
+
+    assert "为什么要补" in response
+    assert "学历/工作基线：我会用它判断哪些开场、约会安排和自我表达是你真实生活里能承接的" in response
+    assert "收入/生活条件：这不是让你炫耀，而是为了避免建议用未披露的消费能力、身份或资源做人设" in response
+
+
 def test_runtime_me_respects_declined_sensitive_profile_field(conn):
     repo = Repository(conn)
     runtime, llm = _runtime(

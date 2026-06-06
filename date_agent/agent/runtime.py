@@ -231,6 +231,14 @@ class InvestmentSignalSummary:
         return lines
 USER_PROFILE_CLARIFICATION_EXPLANATIONS = (
     (
+        ("education", "school", "degree", "work", "job", "学历", "学校", "工作", "职业"),
+        "学历/工作基线：我会用它判断哪些开场、约会安排和自我表达是你真实生活里能承接的。",
+    ),
+    (
+        ("income", "salary", "money", "asset", "收入", "薪资", "工资", "经济", "生活条件"),
+        "收入/生活条件：这不是让你炫耀，而是为了避免建议用未披露的消费能力、身份或资源做人设。",
+    ),
+    (
         ("communication_style", "communication style", "voice", "tone", "语气", "沟通"),
         "沟通风格：我会尽量保留你真实的说话习惯，避免草稿像机器人或不像你。",
     ),
