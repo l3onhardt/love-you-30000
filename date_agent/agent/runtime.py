@@ -842,6 +842,10 @@ class AgentRuntime:
         insights = self.repo.list_recent_insights_for_target(active_target.id)
         profile = self.repo.get_target_profile(active_target.id)
         evidence_items = self._recent_evidence(active_target.id)
+        target_profile_depth = self._target_profile_depth_level(
+            active_target,
+            profile,
+        )
         interaction_events = self.repo.list_recent_interaction_events_for_target(
             active_target.id
         )
@@ -872,6 +876,11 @@ class AgentRuntime:
         lines.append(
             "对象档案来源："
             f"最近证据 {len(evidence_items)} 条；判断 {len(insights)} 条"
+        )
+        lines.append(f"对象档案深度：{target_profile_depth}")
+        lines.append(
+            "深度约束："
+            + self._display_target_profile_depth_guardrail(target_profile_depth)
         )
         evidence_type_lines = self._status_evidence_type_lines(evidence_items)
         if evidence_type_lines:
