@@ -912,6 +912,8 @@ class AgentRuntime:
             resource_marker = self._target_list_resource_marker(target.id)
             if resource_marker is not None:
                 parts.append(f"资源：{resource_marker}")
+            if self.repo.get_latest_target_profile_update_for_target(target.id):
+                parts.append("画像：有依据")
             if self._target_memory_summary(target.id):
                 parts.append("记忆：有摘要")
                 has_derived_context_marker = True

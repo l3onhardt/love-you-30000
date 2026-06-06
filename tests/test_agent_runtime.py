@@ -6814,6 +6814,60 @@ def test_runtime_targets_show_each_target_profile_maturity(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_targets_marks_targets_with_profile_update_audit(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="offline")
+    evidence_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She asked about my weekend and accepted a coffee break.",
+    )
+    repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="Other target profile update evidence must not leak.",
+    )
+    repo.add_target_profile_update(
+        target_id=target_a.id,
+        task="ordinary_advice",
+        evidence_refs=["current_input"],
+        evidence_ids=[evidence_a.id],
+    )
+    repo.set_active_target(123, target_b.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/targets")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert (
+        "target-a | 来源：telegram | 阶段：unknown | "
+        "档案：信息很薄 | 补：你们怎么认识的，不只是在哪个平台看到她 | 画像：有依据"
+    ) in response
+    assert "target-b（当前） | 来源：offline" in response
+    assert "target-b（当前） | 来源：offline | 阶段：unknown | 档案：信息很薄 | 画像：有依据" not in response
+    assert "She asked about my weekend" not in response
+    assert "Other target profile update evidence" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_targets_prompts_me_when_user_profile_missing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

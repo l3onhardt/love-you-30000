@@ -88,10 +88,11 @@ python -m date_agent --config config.yaml
   target archive management. `/targets` includes compact user-profile grounding,
   shows each target's current stage, compact profile maturity, and next missing
   context so thin archives are visible before asking for advice, marks targets
-  with a rolling memory summary plus a derived-context boundary reminder when
-  any memory summary or completed learning marker is present, plus a pending
-  `/feedback` marker when a target's latest advice has no outcome yet and a
-  compact self-control marker when recent feedback surfaced a user-side risk.
+  with profile-update evidence audits, rolling memory summaries plus a
+  derived-context boundary reminder when any memory summary or completed
+  learning marker is present, plus a pending `/feedback` marker when a target's
+  latest advice has no outcome yet and a compact self-control marker when recent
+  feedback surfaced a user-side risk.
 - `/me` for user onboarding: stores a natural self-introduction, extracts a
   structured user profile, keeps the raw intro as evidence, and uses the profile
   in later advice prompts. `/me` also shows profile maturity, missing user
@@ -294,11 +295,12 @@ python -m date_agent --config config.yaml
   basis, while rolling memory and advice outcomes are calibration context only.
 - Target-profile update audits are persisted in `target_profile_updates` with
   the model's evidence refs mapped to same-target evidence ids; `/profile` shows
-  the latest update anchors, `/timeline` shows recent profile-update anchors,
-  deep-context reports show the latest same-target update anchors for high-risk
-  fit reads, resource/help request anchors carry an explicit reminder that they
-  are not intimacy or investment evidence, and `/undo` removes those audit rows
-  together with the memory transaction that created them.
+  the latest update anchors, `/targets` marks targets that have update anchors,
+  `/timeline` shows recent profile-update anchors, deep-context reports show the
+  latest same-target update anchors for high-risk fit reads, resource/help
+  request anchors carry an explicit reminder that they are not intimacy or
+  investment evidence, and `/undo` removes those audit rows together with the
+  memory transaction that created them.
 - Structured target-profile extraction can update the target's relationship
   stage with a bounded enum such as `warming`, `dated`, `conflict`, or
   `repairing`; `/targets` and `/profile` show that stage, `/targets` also shows
