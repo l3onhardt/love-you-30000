@@ -2633,6 +2633,14 @@ class AgentRuntime:
                 "谨慎；已有多次线下互动，但最近约后延续偏礼貌/低信息，"
                 "不要用过去热度覆盖当前低投入。"
             )
+        if self._has_latest_offline_no_concrete_plan_continuity(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        ):
+            return (
+                "谨慎；已有多次线下互动，但最近约后延续没有落具体安排，"
+                "不要把模糊拖延当成机会承诺。"
+            )
         if self._has_mature_offline_continuity_evidence(
             evidence_items=evidence_items,
             interaction_events=interaction_events,
@@ -2686,6 +2694,27 @@ class AgentRuntime:
             self._has_feedback_polite_low_information_signal(continuity_text)
             and not self._has_concrete_alternative_time_signal(continuity_text)
         )
+
+    def _has_latest_offline_no_concrete_plan_continuity(
+        self,
+        *,
+        evidence_items: list[EvidenceItem],
+        interaction_events: list[InteractionEvent],
+    ) -> bool:
+        date_review_count = sum(
+            1 for event in interaction_events if event.event_type == "date_review"
+        )
+        if date_review_count < 2:
+            return False
+
+        continuity_texts = self._latest_offline_review_continuity_texts(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        )
+        if not continuity_texts:
+            return False
+        continuity_text = "\n".join(continuity_texts).lower()
+        return self._has_no_alternative_time_boundary_signal(continuity_text)
 
     def _has_mature_offline_continuity_evidence(
         self,
@@ -2743,6 +2772,13 @@ class AgentRuntime:
                 lines.append(
                     "最近约后延续偏低信息：先降压观察她是否重新主动延展或给出具体安排。"
                 )
+            if self._has_latest_offline_no_concrete_plan_continuity(
+                evidence_items=evidence_items,
+                interaction_events=interaction_events,
+            ):
+                lines.append(
+                    "最近约后延续没有落具体安排：先停止追具体安排，观察她是否主动给出替代时间。"
+                )
         elif not self._has_post_offline_review_direct_interaction(
             event=event,
             interaction_events=interaction_events,
@@ -2789,6 +2825,11 @@ class AgentRuntime:
             interaction_events=interaction_events,
         ):
             return "谨慎；最近约后延续偏低信息"
+        if self._has_latest_offline_no_concrete_plan_continuity(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        ):
+            return "谨慎；最近约后延续未落具体安排"
         if self._has_mature_offline_continuity_evidence(
             evidence_items=evidence_items,
             interaction_events=interaction_events,
@@ -2823,6 +2864,15 @@ class AgentRuntime:
                 "cautious; there are repeated offline interactions, but the "
                 "latest post-date continuity is polite or low-information, so "
                 "do not let past warmth override current low investment."
+            )
+        if self._has_latest_offline_no_concrete_plan_continuity(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        ):
+            return (
+                "cautious; there are repeated offline interactions, but the "
+                "latest post-date continuity has no concrete next plan, so do "
+                "not treat vague deferral as an opportunity promise."
             )
         if self._has_mature_offline_continuity_evidence(
             evidence_items=evidence_items,

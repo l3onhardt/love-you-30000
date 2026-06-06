@@ -2664,6 +2664,112 @@ def test_runtime_deep_report_downgrades_repeated_offline_with_polite_latest_cont
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_deep_report_downgrades_repeated_offline_with_vague_latest_deferral(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, live in Shenzhen, and want a serious relationship.",
+        structured_profile=user_profile_payload(),
+    )
+    target = repo.create_target(alias="vague-deferral", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They met twice, but the latest post-date reply stayed vague.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            relationship_context={
+                "how_met": "offline colleague",
+                "current_status": "two meetings happened",
+                "last_meeting": "dinner after work",
+                "solo_interaction": "yes",
+                "sensitive_context": "shared workplace",
+            },
+            interest_signals=["she accepted an earlier concrete plan"],
+            hesitation_signals=["latest post-date reply had no concrete time"],
+            boundaries_and_taboo=["avoid workplace pressure"],
+            match_assessment={"fit": "uncertain; latest continuity is vague"},
+            risk_summary="Vague deferral after repeated meetings needs cooling.",
+            open_questions=["Whether she offers a concrete alternative time"],
+            current_strategy="Stop chasing vague deferrals.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    first_review = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content="First coffee after work was warm and she asked about my weekend.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="First coffee stayed warm and low pressure.",
+        evidence_ids=[first_review.id],
+        event_time=1.0,
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="After first coffee she replied: next week also works.",
+    )
+    second_review = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content="Second dinner was fine, but she did not extend the topic much.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Second dinner happened but she did not extend much.",
+        evidence_ids=[second_review.id],
+        event_time=2.0,
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="After second dinner she replied: 最近忙，下次吧。",
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她适不适合长期发展？匹配程度怎么样？",
+    )
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "深度关系判断：vague-deferral" in response
+    assert (
+        "判断置信度：谨慎；已有多次线下互动，但最近约后延续没有落具体安排，"
+        "不要把模糊拖延当成机会承诺。"
+    ) in response
+    assert (
+        "Judgment confidence: cautious; there are repeated offline interactions, "
+        "but the latest post-date continuity has no concrete next plan, so do "
+        "not treat vague deferral as an opportunity promise."
+    ) in response
+    assert "线下复盘延续边界" in response
+    assert "多次线下互动：已有 2 次线下复盘" in response
+    assert "最近约后延续没有落具体安排" in response
+    assert "先停止追具体安排，观察她是否主动给出替代时间" in response
+    assert "行动建议：可以更积极但仍低压" not in response
+    assert "较高证据成熟度" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_deep_report_shows_user_constraints_and_real_advantages(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
