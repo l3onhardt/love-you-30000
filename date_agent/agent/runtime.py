@@ -1341,6 +1341,7 @@ class AgentRuntime:
         if profile_update_audit_lines:
             lines.extend(["", "最近画像依据"])
             self._append_list(lines, profile_update_audit_lines)
+        self._append_pending_target_creation_reminder(lines)
         lines.append(f"对象档案深度：{target_profile_depth}")
         lines.append(
             "深度约束："
@@ -2476,6 +2477,7 @@ class AgentRuntime:
         profile_update_lines = self._timeline_target_profile_update_lines(
             active_target.id
         )
+        self._append_pending_target_creation_reminder(lines)
         if profile_update_lines:
             lines.extend(["", "画像更新"])
             self._append_list(lines, profile_update_lines)
