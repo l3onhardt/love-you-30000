@@ -134,6 +134,7 @@ Pending Feedback Layer:
 </pending_feedback>
 
 Latest Advice Outcome Layer:
+Use <latest_advice_outcome> to calibrate strategy, not as a new evidence ref.
 <latest_advice_outcome>
 {latest_advice_outcome}
 </latest_advice_outcome>

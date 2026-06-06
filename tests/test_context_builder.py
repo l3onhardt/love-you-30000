@@ -106,6 +106,10 @@ def test_context_includes_latest_advice_outcome_layer():
     )
 
     assert "Latest Advice Outcome Layer" in prompt
+    assert (
+        "Use <latest_advice_outcome> to calibrate strategy, not as a new evidence ref."
+        in prompt
+    )
     assert "<latest_advice_outcome>" in prompt
     assert "Offer one specific coffee window." in prompt
     assert "She laughed and asked which day works." in prompt
