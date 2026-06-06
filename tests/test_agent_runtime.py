@@ -13896,6 +13896,27 @@ def test_runtime_me_guides_strength_discovery_when_user_does_not_know_advantages
     assert "我会从事实里提炼真实优势，不会替你编人设" in response
 
 
+def test_runtime_me_strength_discovery_gives_low_pressure_template(conn):
+    runtime, _llm = _runtime(
+        conn,
+        user_profile_overrides={
+            "strengths": [],
+            "missing_fields": [],
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/me 我比较内向，也不知道自己的优势是什么，感觉没什么魅力。",
+    )
+
+    assert "低压力补充模板" in response
+    assert "1. 别人夸过我：" in response
+    assert "2. 我稳定做过的事：" in response
+    assert "3. 我在朋友/同事里常扮演的角色：" in response
+    assert "不用总结自己有没有魅力，直接填事实就行" in response
+
+
 def test_runtime_me_closes_profile_clarification_when_followup_completes(conn):
     repo = Repository(conn)
     first_runtime, _llm = _runtime(

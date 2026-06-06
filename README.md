@@ -171,11 +171,13 @@ python -m date_agent --config config.yaml
 - If the user says they do not know their strengths or feels they have no charm,
   `/me` adds a strength-discovery prompt that asks for concrete facts such as
   past compliments, stable achievements, and the user's usual role with friends
-  or coworkers. The user-profile extraction prompt can then turn those facts
-  into modest, evidence-shaped strengths, while still forbidding invented
-  identity, status, lifestyle, or broad personality claims. When strengths are
-  extracted, the `/me` response shows the real advantages found in that turn and
-  reminds the user that future advice will use them without inventing a persona.
+  or coworkers. It also includes a low-pressure three-line fill-in template so
+  the user can add facts without having to summarize their own charm. The
+  user-profile extraction prompt can then turn those facts into modest,
+  evidence-shaped strengths, while still forbidding invented identity, status,
+  lifestyle, or broad personality claims. When strengths are extracted, the
+  `/me` response shows the real advantages found in that turn and reminds the
+  user that future advice will use them without inventing a persona.
 - `/feedback` for outcome learning after you try a suggested draft: updates the
   latest advice record, stores target-scoped feedback evidence, learns user
   voice notes, can adjust the active target strategy, and turns clear interest
