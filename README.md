@@ -89,9 +89,9 @@ python -m date_agent --config config.yaml
   shows each target's current stage, compact profile maturity, and next missing
   context so thin archives are visible before asking for advice, marks targets
   with a rolling memory summary plus a derived-context boundary reminder when
-  any memory summary marker is present, plus a pending `/feedback` marker when
-  a target's latest advice has no outcome yet and a compact self-control marker
-  when recent feedback surfaced a user-side risk.
+  any memory summary or completed learning marker is present, plus a pending
+  `/feedback` marker when a target's latest advice has no outcome yet and a
+  compact self-control marker when recent feedback surfaced a user-side risk.
 - `/me` for user onboarding: stores a natural self-introduction, extracts a
   structured user profile, keeps the raw intro as evidence, and uses the profile
   in later advice prompts. `/me` also shows profile maturity, missing user

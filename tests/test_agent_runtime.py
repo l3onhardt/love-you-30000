@@ -6434,6 +6434,7 @@ def test_runtime_targets_marks_targets_with_pending_feedback(conn):
         "target-b（当前） | 来源：offline | 阶段：unknown | "
         "档案：信息很薄 | 补：你们怎么认识的，不只是在哪个平台看到她 | 学习：已反馈"
     ) in response
+    assert "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。" in response
     assert (
         "target-b（当前） | 来源：offline | 阶段：unknown | "
         "档案：信息很薄 | 补：你们怎么认识的，不只是在哪个平台看到她 | 学习：待 /feedback"
