@@ -1451,6 +1451,12 @@ class AgentRuntime:
                 advice_records=advice_records,
             )
         )
+        profile_update_audit_lines = self._target_profile_update_audit_lines(
+            active_target.id
+        )
+        if profile_update_audit_lines:
+            lines.append("最近画像依据")
+            lines.extend(profile_update_audit_lines)
         evidence_type_marker = self._compact_evidence_type_marker(
             evidence_items=evidence_items,
             interaction_events=interaction_events,
