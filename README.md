@@ -296,12 +296,13 @@ python -m date_agent --config config.yaml
   instead of turning anxiety into a hostile certainty.
 - Target memory writes refresh a target-scoped rolling summary in
   `memory_summaries`; later advice prompts include that summary as a compact
-  long-term context layer, feedback analysis prompts include it before judging
-  the latest outcome, target-profile extraction prompts include that summary,
-  the latest advice outcome, deterministic judgment confidence, and the
-  investment-signal/resource boundary as calibration context before updating the
-  object file, ordinary feedback refreshes that summary too, and `/undo` can
-  revert created or updated summaries.
+  long-term context layer, feedback analysis prompts include that summary,
+  deterministic judgment confidence, and the investment-signal/resource
+  boundary before judging the latest outcome, target-profile extraction prompts
+  include that summary, the latest advice outcome, deterministic judgment
+  confidence, and the investment-signal/resource boundary as calibration
+  context before updating the object file, ordinary feedback refreshes that
+  summary too, and `/undo` can revert created or updated summaries.
 - When a visible reply reports a target-profile update, it also shows a compact
   evidence boundary: current input and same-target timeline are the profile
   basis, while rolling memory and advice outcomes are calibration context only.
@@ -654,6 +655,10 @@ The app currently uses the real OpenAI-compatible client:
   not infer long-term compatibility from a single feedback item. If full `/me`
   onboarding is missing, feedback voice learning can steer draft style, but it
   cannot replace a grounded user profile.
+- Feedback analysis prompts include deterministic judgment confidence plus the
+  investment-signal/resource boundary, so resource/help requests are treated as
+  pacing and reciprocity context rather than intimacy, investment, or
+  compatibility proof.
 - Feedback interest deltas can append conservative interest or hesitation
   signals to the active target profile. These signals are undoable and should be
   treated as one piece of evidence, not a definitive change in relationship

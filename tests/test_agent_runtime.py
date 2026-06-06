@@ -3980,6 +3980,46 @@ def test_runtime_feedback_prompt_includes_post_review_state(conn):
     assert "不要把你的焦虑、猜测或求助当成她的投入" in prompt
 
 
+def test_runtime_feedback_prompt_includes_resource_request_confidence_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她说最近缺钱，问我能不能先转她 500，还没有回应我的邀约。",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Keep a warm boundary and wait for reciprocal effort.",
+        draft_natural="先不急，你忙完我们再看什么时候方便见。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn, feedback_overrides={})
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She has not made a concrete plan yet.",
+    )
+
+    prompt = llm.feedback_prompts[0]
+    assert "Judgment Confidence Layer" in prompt
+    assert "judgment_confidence: cautious" in prompt
+    assert (
+        "judgment_confidence_boundary: deterministic direct/offline evidence "
+        "maturity label; not a compatibility verdict"
+    ) in prompt
+    assert "Investment Signal Layer" in prompt
+    assert "投入信号层" in prompt
+    assert "资源/帮忙请求：1 条" in prompt
+    assert "这不是亲密或投入证据" in prompt
+    assert "不要用钱、礼物或帮忙去换关系推进" in prompt
+    assert "Use <investment_signal_summary> as context for pacing and reciprocity" in prompt
+    assert "Use <judgment_confidence> as a deterministic maturity label" in prompt
+
+
 def test_runtime_feedback_prompt_includes_active_target_memory_summary_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -6202,6 +6202,24 @@ class AgentRuntime:
         )
         return [*recent_evidence, current_input]
 
+    def _evidence_items_with_current_feedback_text(
+        self,
+        *,
+        target_id: str,
+        recent_evidence: list[EvidenceItem],
+        text: str,
+    ) -> list[EvidenceItem]:
+        current_feedback = EvidenceItem(
+            id=0,
+            target_id=target_id,
+            source_type="user_feedback",
+            raw_content=text,
+            attachment_path=None,
+            caption=None,
+            extracted_facts={},
+        )
+        return [*recent_evidence, current_feedback]
+
     def _investment_signal_lines_with_current_chat_text(
         self,
         *,
@@ -7846,6 +7864,24 @@ Rules:
         latest_advice: AdviceRecord,
         feedback_text: str,
     ) -> str:
+        recent_evidence = self._recent_evidence(target.id)
+        feedback_evidence = self._evidence_items_with_current_feedback_text(
+            target_id=target.id,
+            recent_evidence=recent_evidence,
+            text=feedback_text,
+        )
+        investment_signal_summary = "\n".join(
+            self._investment_signal_lines(feedback_evidence)
+        ) or "No investment signal summary yet."
+        judgment_confidence = self._prompt_judgment_confidence_label(
+            evidence_items=self._judgment_confidence_evidence_items(
+                target.id,
+                feedback_evidence,
+            ),
+            interaction_events=self.repo.list_recent_interaction_events_for_target(
+                target.id
+            ),
+        )
         return f"""
 Analyze the user's feedback after the last dating advice.
 
@@ -7854,6 +7890,8 @@ Rules:
 - Use <relationship_state> as context for pacing and uncertainty.
 - Use <memory_summary> as compact prior context, not as a new evidence ref.
 - Use <evidence_type_summary> as context for evidence weight.
+- Use <investment_signal_summary> as context for pacing and reciprocity, not as a new evidence ref.
+- Use <judgment_confidence> as a deterministic maturity label, not as a compatibility verdict.
 - Use only current_feedback and last_advice as evidence_refs.
 - Treat the feedback as outcome tracking and voice learning, not as proof of deep intent.
 - Keep strategy adjustments conservative, authentic, consent-aware, and non-manipulative.
@@ -7889,6 +7927,18 @@ Evidence Type Layer:
 <evidence_type_summary>
 {self._evidence_type_summary(target.id) or "No evidence type summary yet."}
 </evidence_type_summary>
+
+Judgment Confidence Layer:
+<judgment_confidence>
+judgment_confidence: {judgment_confidence}
+judgment_confidence_boundary: deterministic direct/offline evidence maturity label; not a compatibility verdict
+</judgment_confidence>
+
+投入信号层
+Investment Signal Layer:
+<investment_signal_summary>
+{investment_signal_summary}
+</investment_signal_summary>
 
 <last_advice ref="last_advice">
 Strategy: {latest_advice.strategy}
