@@ -2166,6 +2166,7 @@ class AgentRuntime:
                 active_target,
                 pending_feedback_advice=pending_feedback_advice,
                 use_current_pending_feedback=False,
+                trigger_evidence=evidence,
             ),
             memory_receipt_lines=self._advice_memory_receipt_lines(
                 target=active_target,
@@ -2452,6 +2453,7 @@ class AgentRuntime:
                     target,
                     pending_feedback_advice=pending_feedback_advice,
                     use_current_pending_feedback=False,
+                    trigger_evidence=evidence,
                 ),
                 memory_receipt_lines=self._advice_memory_receipt_lines(
                     target=target,
@@ -4005,6 +4007,7 @@ class AgentRuntime:
                         None if feedback_output is not None else pending_feedback_advice
                     ),
                     use_current_pending_feedback=False,
+                    trigger_evidence=self.repo.get_evidence(evidence.id),
                 ),
                 memory_receipt_lines=memory_receipt_lines,
             )
@@ -7165,6 +7168,7 @@ Rules:
         *,
         pending_feedback_advice: AdviceRecord | None = None,
         use_current_pending_feedback: bool = True,
+        trigger_evidence: EvidenceItem | None = None,
     ) -> list[str]:
         lines: list[str] = []
         user_profile = self.repo.get_user_profile()
@@ -7226,6 +7230,11 @@ Rules:
             "对象档案来源："
             f"最近证据 {len(recent_evidence)} 条；判断 {len(recent_insights)} 条"
         )
+        if trigger_evidence is not None:
+            lines.append(
+                "本轮依据："
+                + self._compact_text(self._evidence_event_text(trigger_evidence))
+            )
         if target_profile.boundaries_and_taboo:
             lines.append(
                 "要避开的边界/雷区："

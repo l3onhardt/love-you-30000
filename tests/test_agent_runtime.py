@@ -476,6 +476,21 @@ def test_runtime_advice_response_shows_target_profile_source_coverage(conn):
     assert len(llm.prompts) == 1
 
 
+def test_runtime_advice_response_shows_current_trigger_evidence(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="她回：哈哈")
+
+    assert "本轮立足点" in response
+    assert "本轮依据：她回：哈哈" in response
+    assert "推荐发法" in response
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_advice_response_shows_user_profile_evidence_count_grounding(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -2439,6 +2454,10 @@ def test_runtime_date_prepare_response_shows_grounding_points(conn):
     assert "可用优势：steady planner" in response
     assert "现实限制：busy weekdays" in response
     assert "要避开的边界/雷区：avoid late-night pressure" in response
+    assert (
+        "本轮依据：周六下午和她去书店喝咖啡，帮我准备约会。她说最近工作累，想轻松一点。"
+        in response
+    )
     assert len(llm.prompts) == 1
 
 
@@ -3958,6 +3977,11 @@ def test_runtime_attachment_vision_generates_advice_from_screenshot(conn, tmp_pa
 
     assert "图片已保存" in response
     assert "Haha, I will take that as a tiny compliment." in response
+    assert (
+        "本轮依据：Attachment vision summary (chat_screenshot): "
+        "A chat screenshot where she replies warmly with humor."
+        in response
+    )
     assert "记忆写入：对象 target-a｜证据 1、建议 1、洞察 1、待反馈 1" in response
     assert "target-b" not in response
     evidence = repo.list_evidence_for_target(target.id)
