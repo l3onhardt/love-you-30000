@@ -78,6 +78,7 @@ class Insight:
 @dataclass(frozen=True)
 class AdviceRecord:
     id: int
+    trigger_evidence_id: int
     strategy: str
     draft_natural: str | None
     user_selected_variant: str | None = None

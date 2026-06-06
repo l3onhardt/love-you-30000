@@ -7870,6 +7870,7 @@ def test_runtime_status_shows_recent_evidence_anchors_for_active_target_only(con
         in response
     )
     assert "建议：Invite without pressure." in response
+    assert "建议依据：She laughed and said next week could work." in response
     assert "Other target" not in response
     assert llm.prompts == []
 

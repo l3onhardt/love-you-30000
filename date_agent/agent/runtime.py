@@ -4991,6 +4991,11 @@ class AgentRuntime:
         if advice_records:
             advice = advice_records[0]
             anchors.append(f"advice: {self._compact_text(advice.strategy)}")
+            evidence = self.repo.get_evidence(advice.trigger_evidence_id)
+            anchors.append(
+                "advice evidence: "
+                f"{self._compact_text(self._evidence_event_text(evidence))}"
+            )
         return anchors
 
     def _status_display_evidence_anchors(
@@ -5020,6 +5025,11 @@ class AgentRuntime:
         if advice_records:
             advice = advice_records[0]
             anchors.append(f"建议：{self._compact_text(advice.strategy)}")
+            evidence = self.repo.get_evidence(advice.trigger_evidence_id)
+            anchors.append(
+                "建议依据："
+                f"{self._compact_text(self._evidence_event_text(evidence))}"
+            )
         return anchors
 
     def _status_recent_offline_review_lines(

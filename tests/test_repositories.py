@@ -382,6 +382,7 @@ def test_get_latest_advice_for_target_is_target_scoped(conn):
 
     assert latest is not None
     assert latest.id == advice_a
+    assert latest.trigger_evidence_id == evidence_a.id
     assert latest.strategy == "A strategy."
 
 

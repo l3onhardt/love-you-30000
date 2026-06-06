@@ -823,6 +823,7 @@ class Repository:
             """
             SELECT
                 id,
+                trigger_evidence_id,
                 strategy,
                 draft_natural,
                 user_selected_variant,
@@ -842,6 +843,7 @@ class Repository:
             """
             SELECT
                 id,
+                trigger_evidence_id,
                 strategy,
                 draft_natural,
                 user_selected_variant,
@@ -1659,6 +1661,7 @@ def _insight_from_row(row: sqlite3.Row) -> Insight:
 def _advice_from_row(row: sqlite3.Row) -> AdviceRecord:
     return AdviceRecord(
         id=row["id"],
+        trigger_evidence_id=row["trigger_evidence_id"],
         strategy=row["strategy"],
         draft_natural=row["draft_natural"],
         user_selected_variant=row["user_selected_variant"],
