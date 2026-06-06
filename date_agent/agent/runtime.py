@@ -991,6 +991,16 @@ class AgentRuntime:
             "对象档案来源："
             f"最近证据 {len(evidence_items)} 条；判断 {len(insights)} 条"
         )
+        lines.append(
+            "判断置信度："
+            + self._deep_report_confidence_label(
+                evidence_items=self._judgment_confidence_evidence_items(
+                    active_target.id,
+                    evidence_items,
+                ),
+                interaction_events=interaction_events,
+            )
+        )
         profile_update_audit_lines = self._target_profile_update_audit_lines(
             active_target.id
         )

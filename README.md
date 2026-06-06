@@ -244,8 +244,9 @@ python -m date_agent --config config.yaml
 - `/profile` and later advice prompts include long-term target relationship
   state from the structured profile: relationship context, preferences, match
   assessment, risk summary, open questions, current strategy, profile maturity,
-  context gaps for deeper judgment, the next context facts to add with
-  scene-specific hints, target rolling memory summary, and recent
+  context gaps for deeper judgment, deterministic judgment-confidence boundary,
+  the next context facts to add with scene-specific hints, target rolling
+  memory summary, and recent
   target-scoped feedback learning plus the latest advice outcome so strategy
   changes can be audited from the object file itself; when compressed memory or
   the latest advice outcome is shown, `/profile` also displays the

@@ -7916,6 +7916,10 @@ def test_runtime_profile_shows_resource_request_investment_boundary(conn):
         for table in before_counts
     }
     assert "投入信号层" in response
+    assert (
+        "判断置信度：谨慎；近期证据包含资源/帮忙请求，"
+        "这不能当成亲密、投入或长期匹配证据。"
+    ) in response
     assert "资源/帮忙请求：1 条" in response
     assert "这不是亲密或投入证据" in response
     assert "先看她是否也投入时间、回应和具体安排" in response
