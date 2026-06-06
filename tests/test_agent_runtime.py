@@ -11841,11 +11841,15 @@ def test_runtime_help_lists_available_commands(conn):
         "/profile",
         "/status",
         "/brief",
+        "/context",
         "/timeline",
         "/feedback",
         "/undo",
     ]:
         assert command in response
+    assert "上下文审计" in response
+    assert "不写新记忆" in response
+    assert "反馈闭环" in response
     assert "帮我建档" in response
     assert "照片" in response or "截图" in response
     assert llm.prompts == []
