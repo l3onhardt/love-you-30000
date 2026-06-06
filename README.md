@@ -662,7 +662,8 @@ The app currently uses the real OpenAI-compatible client:
 - Feedback writes also apply a deterministic resource/help guard: if the current
   feedback or model outcome summary contains a resource/help request, an
   `increased` interest delta is downgraded to `uncertain` before any durable
-  target-profile signal is written.
+  target-profile signal is written. The saved-feedback reply also shows the
+  resource boundary so the user can see why the outcome was kept uncertain.
 - Feedback analysis evidence-type summaries include the current `/feedback`
   text as a `user_feedback` source, so outcome review and voice learning stay
   visible as feedback evidence rather than hidden context or new timeline refs.

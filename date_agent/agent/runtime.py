@@ -8603,6 +8603,12 @@ Rules:
                 f"兴趣变化：{feedback.target_interest_delta}",
             ]
         )
+        resource_boundary = self._feedback_resource_boundary_line(
+            feedback=feedback,
+            feedback_evidence=feedback_evidence,
+        )
+        if resource_boundary is not None:
+            lines.append(resource_boundary)
         if feedback.target_strategy_adjustment is not None:
             lines.append(f"策略更新：{feedback.target_strategy_adjustment}")
         lines.extend(
@@ -8622,6 +8628,29 @@ Rules:
         lines.append("")
         lines.append(self._feedback_learning_block(feedback))
         return "\n".join(lines)
+
+    def _feedback_resource_boundary_line(
+        self,
+        *,
+        feedback: FeedbackOutput,
+        feedback_evidence: EvidenceItem | None,
+    ) -> str | None:
+        texts = [feedback.outcome_summary]
+        if feedback_evidence is not None:
+            texts.extend(
+                text
+                for text in (
+                    feedback_evidence.raw_content,
+                    feedback_evidence.caption,
+                )
+                if text
+            )
+        if not self._has_resource_request_signal("\n".join(texts).lower()):
+            return None
+        return (
+            "资源边界：资源/帮忙请求不是兴趣升温证据；"
+            "不要用钱、礼物或帮忙去换关系推进。"
+        )
 
     def _feedback_memory_receipt_line(
         self,

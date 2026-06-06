@@ -3905,6 +3905,9 @@ def test_runtime_feedback_downgrades_resource_request_interest_increase(conn):
 
     assert "兴趣变化：uncertain" in response
     assert "兴趣变化：increased" not in response
+    assert "资源边界：" in response
+    assert "资源/帮忙请求不是兴趣升温证据" in response
+    assert "不要用钱、礼物或帮忙去换关系推进" in response
     target_profile = repo.get_target_profile(target.id)
     assert target_profile.interest_signals == []
     assert target_profile.hesitation_signals == []
