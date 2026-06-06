@@ -2840,6 +2840,15 @@ class AgentRuntime:
                 evidence_items=evidence_items,
             )
         ).lower()
+        if self._has_explicit_rejection_signal(post_repair_text):
+            lines.extend(
+                [
+                    "修复后边界：对方已经给出明确拒绝或关系边界。",
+                    "下一步：停止解释、追问和修复式推进；尊重边界，不再追加消息。",
+                    "这不是修复窗口，也不是升温证据。",
+                ]
+            )
+            return lines
         if self._has_concrete_alternative_time_signal(post_repair_text) or any(
             marker in post_repair_text
             for marker in (

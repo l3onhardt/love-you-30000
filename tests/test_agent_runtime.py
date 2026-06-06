@@ -2874,6 +2874,106 @@ def test_runtime_deep_report_marks_conflict_repair_continuity_without_escalation
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_deep_report_marks_conflict_repair_rejection_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, live in Shenzhen, and want a serious relationship.",
+        structured_profile=user_profile_payload(),
+    )
+    target = repo.create_target(alias="repair-boundary", source="telegram")
+    other_target = repo.create_target(alias="other-repair", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They are after a conflict repair attempt.",
+            relationship_stage=RelationshipStage.REPAIRING.value,
+            relationship_context={
+                "how_met": "offline colleague",
+                "current_status": "repair attempt after conflict",
+                "sensitive_context": "shared workplace",
+            },
+            interest_signals=[],
+            hesitation_signals=["she set a boundary after repair"],
+            boundaries_and_taboo=["respect explicit boundary"],
+            match_assessment={"fit": "closed unless she reopens clearly"},
+            risk_summary="Stop pursuing after explicit boundary.",
+            open_questions=["None unless she reopens clearly"],
+            current_strategy="Respect the boundary and stop sending follow-ups.",
+        ),
+    )
+    repo.update_target_profile(
+        other_target.id,
+        structured_profile=target_profile_payload(
+            summary="Other target repair context must not leak.",
+            relationship_stage=RelationshipStage.REPAIRING.value,
+            relationship_context={"current_status": "other repair"},
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    repair = repo.add_evidence(
+        target_id=target.id,
+        source_type="conflict_repair",
+        raw_content="I apologized after pushing too hard.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="conflict_repair",
+        summary="User apologized after pushing too hard.",
+        evidence_ids=[repair.id],
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content=(
+            "After the apology she replied: 我们只是朋友，别再联系了。"
+            "We can talk tomorrow only about work."
+        ),
+    )
+    other_repair = repo.add_evidence(
+        target_id=other_target.id,
+        source_type="conflict_repair",
+        raw_content="Other target repair evidence must not leak.",
+    )
+    repo.add_interaction_event(
+        target_id=other_target.id,
+        event_type="conflict_repair",
+        summary="Other target repair event must not leak.",
+        evidence_ids=[other_repair.id],
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她适不适合长期发展？匹配程度怎么样？",
+    )
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "深度关系判断：repair-boundary" in response
+    assert "冲突修复状态" in response
+    assert "修复事件：User apologized after pushing too hard." in response
+    assert "修复后边界：对方已经给出明确拒绝或关系边界。" in response
+    assert "下一步：停止解释、追问和修复式推进；尊重边界，不再追加消息。" in response
+    assert "这不是修复窗口，也不是升温证据。" in response
+    assert "修复后延续：对方愿意继续沟通或给出具体沟通窗口。" not in response
+    assert "Other target" not in response
+    assert "other-repair" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_deep_report_shows_user_constraints_and_real_advantages(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
