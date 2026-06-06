@@ -127,13 +127,15 @@ python -m date_agent --config config.yaml
   raise judgment confidence.
 - Once both user and target profiles have enough baseline context, those same
   deep-context questions return a read-only relationship report with stage,
-  fit, evidence anchors, target-profile update anchors, target risk, user risk
-  patterns, boundaries, open questions, target rolling memory summary, latest
-  advice outcome when present, a derived-context boundary reminder for
-  compressed memory or advice outcomes, a self-control reminder that combines
-  the user's risk pattern with the target's sensitive boundary, and the next
-  observation, instead of writing a new advice record or treating the report as
-  a final compatibility verdict.
+  fit, evidence anchors, evidence-weight reminders, target-profile update
+  anchors, target risk, user risk patterns, boundaries, open questions, target
+  rolling memory summary, latest advice outcome when present, a derived-context
+  boundary reminder for compressed memory or advice outcomes, a self-control
+  reminder that combines the user's risk pattern with the target's sensitive
+  boundary, and the next observation, instead of writing a new advice record or
+  treating the report as a final compatibility verdict. When public profile,
+  video, or comment clues are present, the report reminds the user to prioritize
+  her direct replies and real interaction evidence over public-material guesses.
 - Advice generation has lightweight draft-style guardrails that reject obvious
   generic AI romantic copy, dramatic soul-language, high-value persona scripts,
   and chase-style pickup jargon before memory is written.
