@@ -1324,6 +1324,13 @@ class AgentRuntime:
             self._context_pending_action_lines(active_target_id=active_target.id)
         )
         lines.extend(self._status_feedback_loop_lines(advice_records))
+        feedback_trend_lines = self._status_recent_feedback_trend_lines(
+            advice_records=advice_records,
+            interaction_events=interaction_events,
+        )
+        if feedback_trend_lines:
+            lines.append("近期反馈趋势")
+            lines.extend(feedback_trend_lines)
         memory_summary_lines = self._status_memory_summary_lines(active_target.id)
         if memory_summary_lines:
             lines.append("长期记忆摘要")

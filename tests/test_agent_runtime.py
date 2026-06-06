@@ -9370,6 +9370,10 @@ def test_runtime_context_panel_shows_context_audit_without_writing(conn):
     assert "对象范围：仅当前对象 target-a" in response
     assert "prompt 层：证据/长期记忆/待反馈/自控/语气" in response
     assert "证据链：建议=有；结果=有" in response
+    assert "近期反馈趋势" in response
+    assert "最近结果：She smiled and kept the thread open." in response
+    assert "结果依据：She smiled after I sent the light invite." in response
+    assert "采用记录：版本=未知；已发送=未知" in response
     assert "写入：只读，不写记忆" in response
     assert "Other target audit context must not leak." not in response
     assert before_counts == after_counts
