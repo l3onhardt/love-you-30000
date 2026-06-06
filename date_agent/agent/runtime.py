@@ -6184,6 +6184,24 @@ class AgentRuntime:
     ) -> list[str]:
         return self._investment_signal_summary(evidence_items).lines
 
+    def _investment_signal_lines_with_current_chat_text(
+        self,
+        *,
+        target_id: str,
+        recent_evidence: list[EvidenceItem],
+        text: str,
+    ) -> list[str]:
+        current_input = EvidenceItem(
+            id=0,
+            target_id=target_id,
+            source_type="chat_text",
+            raw_content=text,
+            attachment_path=None,
+            caption=None,
+            extracted_facts={},
+        )
+        return self._investment_signal_lines([*recent_evidence, current_input])
+
     def _investment_signal_summary(
         self,
         evidence_items: list[EvidenceItem],
@@ -7620,6 +7638,13 @@ class AgentRuntime:
         pending_context = self._pending_target_profile_clarification_context(
             pending_clarification
         )
+        investment_signal_summary = "\n".join(
+            self._investment_signal_lines_with_current_chat_text(
+                target_id=target.id,
+                recent_evidence=recent_evidence,
+                text=current_input,
+            )
+        ) or "No investment signal summary yet."
         return f"""
 Update the active target profile using only the visible evidence.
 
@@ -7630,6 +7655,7 @@ Rules:
 - Use <memory_summary> as compact prior context, not as a new evidence ref.
 - Use <latest_advice_outcome> to calibrate profile updates, not as a new evidence ref.
 - Use <evidence_type_summary> as context for evidence weight.
+- Use <investment_signal_summary> as context for pacing and reciprocity, not as a new evidence ref.
 - Pending clarification details are focus notes, not evidence.
 - Do not infer private facts, diagnosis, wealth, or intentions beyond evidence.
 - Keep uncertain claims cautious.
@@ -7675,6 +7701,12 @@ Evidence Type Layer:
     text=current_input,
 ) or "No evidence type summary yet."}
 </evidence_type_summary>
+
+投入信号层
+Investment Signal Layer:
+<investment_signal_summary>
+{investment_signal_summary}
+</investment_signal_summary>
 
 <timeline>
 {timeline}

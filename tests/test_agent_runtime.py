@@ -13732,6 +13732,29 @@ def test_runtime_advice_prompt_classifies_current_subjective_input(conn):
     assert "No evidence type summary yet." not in prompt
 
 
+def test_runtime_target_profile_prompt_includes_resource_request_investment_boundary(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn, target_profile_overrides={})
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近缺钱，问我能不能先转她 500，还没有回应我的邀约。",
+    )
+
+    prompt = llm.target_profile_prompts[0]
+    assert "Investment Signal Layer" in prompt
+    assert "投入信号层" in prompt
+    assert "资源/帮忙请求：1 条" in prompt
+    assert "这不是亲密或投入证据" in prompt
+    assert "不要用钱、礼物或帮忙去换关系推进" in prompt
+    assert "主动延续：1 条" not in prompt
+
+
 def test_runtime_advice_prompt_includes_public_profile_evidence_type_layer(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
