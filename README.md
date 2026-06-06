@@ -115,7 +115,9 @@ python -m date_agent --config config.yaml
   so the user can see what real advantages and constraints the draft is leaning
   on. If that section includes compressed target memory or a recent completed
   advice outcome, the reply also labels it as calibration context rather than
-  raw evidence.
+  raw evidence. It also shows the latest same-target profile-update anchors
+  when available, including resource/help request boundaries, so ordinary advice
+  stays tied to auditable object-file changes.
 - Deep-context questions about long-term fit, compatibility, hidden taboo, or
   a target's real red flags, including short natural questions such as
   "她适合我吗" or "我们合适吗", are guarded by profile maturity checks. If the

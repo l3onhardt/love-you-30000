@@ -7974,6 +7974,12 @@ Rules:
         if evidence_type_lines:
             lines.append("证据类型分层")
             lines.extend(evidence_type_lines)
+        profile_update_audit_lines = self._target_profile_update_audit_lines(
+            target.id
+        )
+        if profile_update_audit_lines:
+            lines.append("最近画像依据")
+            lines.extend(profile_update_audit_lines)
         return lines
 
     def _advice_target_profile_depth_guardrail(self, depth: str) -> str | None:
