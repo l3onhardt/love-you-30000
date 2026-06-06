@@ -6184,13 +6184,13 @@ class AgentRuntime:
     ) -> list[str]:
         return self._investment_signal_summary(evidence_items).lines
 
-    def _investment_signal_lines_with_current_chat_text(
+    def _evidence_items_with_current_chat_text(
         self,
         *,
         target_id: str,
         recent_evidence: list[EvidenceItem],
         text: str,
-    ) -> list[str]:
+    ) -> list[EvidenceItem]:
         current_input = EvidenceItem(
             id=0,
             target_id=target_id,
@@ -6200,7 +6200,22 @@ class AgentRuntime:
             caption=None,
             extracted_facts={},
         )
-        return self._investment_signal_lines([*recent_evidence, current_input])
+        return [*recent_evidence, current_input]
+
+    def _investment_signal_lines_with_current_chat_text(
+        self,
+        *,
+        target_id: str,
+        recent_evidence: list[EvidenceItem],
+        text: str,
+    ) -> list[str]:
+        return self._investment_signal_lines(
+            self._evidence_items_with_current_chat_text(
+                target_id=target_id,
+                recent_evidence=recent_evidence,
+                text=text,
+            )
+        )
 
     def _investment_signal_summary(
         self,
@@ -7645,6 +7660,20 @@ class AgentRuntime:
                 text=current_input,
             )
         ) or "No investment signal summary yet."
+        confidence_evidence = self._evidence_items_with_current_chat_text(
+            target_id=target.id,
+            recent_evidence=recent_evidence,
+            text=current_input,
+        )
+        judgment_confidence = self._prompt_judgment_confidence_label(
+            evidence_items=self._judgment_confidence_evidence_items(
+                target.id,
+                confidence_evidence,
+            ),
+            interaction_events=self.repo.list_recent_interaction_events_for_target(
+                target.id
+            ),
+        )
         return f"""
 Update the active target profile using only the visible evidence.
 
@@ -7656,6 +7685,7 @@ Rules:
 - Use <latest_advice_outcome> to calibrate profile updates, not as a new evidence ref.
 - Use <evidence_type_summary> as context for evidence weight.
 - Use <investment_signal_summary> as context for pacing and reciprocity, not as a new evidence ref.
+- Use <judgment_confidence> as a deterministic maturity label, not as a compatibility verdict.
 - Pending clarification details are focus notes, not evidence.
 - Do not infer private facts, diagnosis, wealth, or intentions beyond evidence.
 - Keep uncertain claims cautious.
@@ -7701,6 +7731,12 @@ Evidence Type Layer:
     text=current_input,
 ) or "No evidence type summary yet."}
 </evidence_type_summary>
+
+Judgment Confidence Layer:
+<judgment_confidence>
+judgment_confidence: {judgment_confidence}
+judgment_confidence_boundary: deterministic direct/offline evidence maturity label; not a compatibility verdict
+</judgment_confidence>
 
 投入信号层
 Investment Signal Layer:

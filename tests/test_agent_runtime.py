@@ -13747,6 +13747,12 @@ def test_runtime_target_profile_prompt_includes_resource_request_investment_boun
     )
 
     prompt = llm.target_profile_prompts[0]
+    assert "Judgment Confidence Layer" in prompt
+    assert "judgment_confidence: cautious" in prompt
+    assert (
+        "judgment_confidence_boundary: deterministic direct/offline evidence "
+        "maturity label; not a compatibility verdict"
+    ) in prompt
     assert "Investment Signal Layer" in prompt
     assert "投入信号层" in prompt
     assert "资源/帮忙请求：1 条" in prompt

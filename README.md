@@ -298,10 +298,10 @@ python -m date_agent --config config.yaml
   `memory_summaries`; later advice prompts include that summary as a compact
   long-term context layer, feedback analysis prompts include it before judging
   the latest outcome, target-profile extraction prompts include that summary,
-  the latest advice outcome, and the investment-signal/resource boundary as
-  calibration context before updating the object file, ordinary feedback
-  refreshes that summary too, and `/undo` can revert created or updated
-  summaries.
+  the latest advice outcome, deterministic judgment confidence, and the
+  investment-signal/resource boundary as calibration context before updating the
+  object file, ordinary feedback refreshes that summary too, and `/undo` can
+  revert created or updated summaries.
 - When a visible reply reports a target-profile update, it also shows a compact
   evidence boundary: current input and same-target timeline are the profile
   basis, while rolling memory and advice outcomes are calibration context only.
