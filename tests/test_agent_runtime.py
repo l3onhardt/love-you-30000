@@ -6822,6 +6822,53 @@ def test_runtime_profile_shows_active_target_profile_source_coverage(conn):
     assert llm.prompts == []
 
 
+def test_runtime_profile_shows_resource_request_investment_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content=(
+            'She messaged: "Can you help me pay for a course and help me '
+            'with a proposal?"'
+        ),
+    )
+    repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content='Other target said: "Can you help me pay rent?"',
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/profile")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "投入信号层" in response
+    assert "资源/帮忙请求：1 条" in response
+    assert "这不是亲密或投入证据" in response
+    assert "先看她是否也投入时间、回应和具体安排" in response
+    assert "Other target" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_profile_shows_target_profile_depth_guardrail(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
