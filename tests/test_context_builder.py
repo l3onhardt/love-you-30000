@@ -86,6 +86,27 @@ def test_context_includes_memory_summary_layer():
     assert "warm chat, slow replies" in prompt
 
 
+def test_context_includes_latest_advice_outcome_layer():
+    builder = ContextBuilder()
+
+    prompt = builder.build(
+        user_summary="User is cautious but warm.",
+        target_summary="target-a is in warming stage.",
+        recent_events=["She laughed at a light joke."],
+        current_input="She asked about my weekend.",
+        task="chat_advice",
+        latest_advice_outcome_summary=(
+            "Strategy: Offer one specific coffee window.\n"
+            "Outcome: She laughed and asked which day works."
+        ),
+    )
+
+    assert "Latest Advice Outcome Layer" in prompt
+    assert "<latest_advice_outcome>" in prompt
+    assert "Offer one specific coffee window." in prompt
+    assert "She laughed and asked which day works." in prompt
+
+
 def test_context_includes_user_advantage_layer():
     builder = ContextBuilder()
 

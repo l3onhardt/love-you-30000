@@ -104,6 +104,9 @@ python -m date_agent --config config.yaml
   to use the user's real strengths, communication style, constraints, boundaries,
   and voice samples first, while avoiding invented charm, wealth, status,
   confidence, or experiences.
+- Advice prompts also include the latest advice outcome when present, so the
+  next draft can be calibrated from what the user actually sent and how she
+  responded, instead of treating every turn as fresh context.
 - Ordinary chat advice, screenshot advice, date preparation/review, and
   conflict-repair replies include a small grounded "本轮立足点" section when
   stored user strengths, user boundaries, or target boundaries are available,

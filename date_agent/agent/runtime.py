@@ -2270,6 +2270,9 @@ class AgentRuntime:
             pending_feedback_summary=self._prompt_pending_feedback_summary(
                 active_target.id
             ),
+            latest_advice_outcome_summary=self._prompt_latest_advice_outcome_summary(
+                active_target.id
+            ),
             self_control_watch_summary=self_control_watch_summary,
             context_audit_summary=self._prompt_context_audit_summary(
                 target=active_target,
@@ -2543,6 +2546,9 @@ class AgentRuntime:
             relationship_state_summary=relationship_state_summary,
             evidence_type_summary=evidence_type_summary,
             pending_feedback_summary=self._prompt_pending_feedback_summary(
+                target.id
+            ),
+            latest_advice_outcome_summary=self._prompt_latest_advice_outcome_summary(
                 target.id
             ),
             self_control_watch_summary=self_control_watch_summary,
@@ -3921,6 +3927,33 @@ class AgentRuntime:
         )
         return "\n".join(lines)
 
+    def _prompt_latest_advice_outcome_summary(self, target_id: str) -> str | None:
+        advice = self.repo.get_latest_advice_for_target(target_id)
+        if advice is None:
+            return None
+
+        lines = [
+            "Strategy: " + self._compact_text(advice.strategy),
+        ]
+        if advice.draft_natural:
+            lines.append(
+                "Natural draft: " + self._compact_text(advice.draft_natural)
+            )
+        if advice.user_selected_variant:
+            lines.append("Selected variant: " + advice.user_selected_variant)
+        lines.append("Sent: " + self._format_sent_status(advice.user_sent))
+        if advice.outcome_summary:
+            lines.append("Outcome: " + self._compact_text(advice.outcome_summary))
+        elif advice.outcome_evidence_id is not None:
+            evidence = self.repo.get_evidence(advice.outcome_evidence_id)
+            lines.append(
+                "Outcome evidence: "
+                + self._compact_text(self._evidence_event_text(evidence))
+            )
+        else:
+            lines.append("Outcome: not reported yet")
+        return "\n".join(lines)
+
     def _looks_like_target_reply_update(self, text: str) -> bool:
         target_reply_markers = [
             "她回",
@@ -4047,6 +4080,9 @@ class AgentRuntime:
                         relationship_state_summary=relationship_state_summary,
                         evidence_type_summary=evidence_type_summary,
                         pending_feedback_summary=self._prompt_pending_feedback_summary(
+                            active_target.id
+                        ),
+                        latest_advice_outcome_summary=self._prompt_latest_advice_outcome_summary(
                             active_target.id
                         ),
                         self_control_watch_summary=self_control_watch_summary,
