@@ -5238,6 +5238,51 @@ def test_runtime_attachment_during_pending_target_creation_does_not_attach_to_ac
     assert llm.attachment_vision_prompts == []
 
 
+def test_runtime_attachment_during_pending_target_creation_reports_collected_count(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    active_target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, active_target.id)
+    runtime, llm = _runtime(conn)
+    original_text = "我在抖音看到一个女生，她主页有咖啡和周末集市，我想认识一下。"
+    first_path = tmp_path / "new-target-profile.jpg"
+    second_path = tmp_path / "new-target-comment.jpg"
+
+    runtime.handle_text(telegram_user_id=123, text=original_text)
+    first_response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(first_path),
+        caption="new target profile screenshot",
+    )
+    second_response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(second_path),
+        caption="new target comment screenshot",
+    )
+
+    assert "当前已收 1 份待建档资料" in first_response
+    assert "当前已收 2 份待建档资料" in second_response
+    pending = repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    )
+    assert pending is not None
+    assert [
+        attachment["attachment_path"]
+        for attachment in pending.payload["pending_attachments"]
+    ] == [str(first_path), str(second_path)]
+    assert repo.get_active_target(123) == active_target
+    assert repo.list_evidence_for_target(active_target.id) == []
+    assert _table_count(conn, "advice_records") == 0
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.attachment_vision_prompts == []
+
+
 def test_runtime_video_without_active_target_asks_alias_with_video_wording(conn, tmp_path):
     repo = Repository(conn)
     runtime, llm = _runtime(conn)

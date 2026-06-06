@@ -705,7 +705,7 @@ class AgentRuntime:
         message_type: str,
         attachment_path: str,
         caption: str | None,
-    ) -> None:
+    ) -> int:
         pending_attachment = {
             "message_type": message_type,
             "attachment_path": attachment_path,
@@ -726,7 +726,7 @@ class AgentRuntime:
                     commit=False,
                 )
                 transaction.record_created("pending_actions", pending.id)
-            return
+            return 1
 
         pending_snapshot = self.repo.get_pending_action_snapshot(existing.id)
         existing_attachments = self._pending_attachments_from_payload(
@@ -752,6 +752,13 @@ class AgentRuntime:
                 existing.id,
                 pending_snapshot,
             )
+        return len(pending_payload["pending_attachments"])
+
+    def _target_creation_attachment_pending_receipt(
+        self,
+        attachment_count: int,
+    ) -> str:
+        return f"当前已收 {attachment_count} 份待建档资料；直接回复代号后我会一起放进新对象档案。"
 
     def _handle_target_creation_alias_followup(
         self,
@@ -4689,28 +4696,32 @@ class AgentRuntime:
         self.repo.upsert_telegram_user(telegram_user_id, allowed=True)
         pending_target_creation = self._pending_target_creation_clarification()
         if pending_target_creation is not None:
-            self._save_pending_target_creation_attachment(
+            attachment_count = self._save_pending_target_creation_attachment(
                 message_type=message_type,
                 attachment_path=attachment_path,
                 caption=caption,
             )
             return self._message_with_user_profile_grounding(
-                self._target_creation_attachment_clarification_prompt(
-                    message_type
+                self._target_creation_attachment_clarification_prompt(message_type)
+                + "\n"
+                + self._target_creation_attachment_pending_receipt(
+                    attachment_count
                 ),
                 include_onboarding_hint=True,
             )
 
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
-            self._save_pending_target_creation_attachment(
+            attachment_count = self._save_pending_target_creation_attachment(
                 message_type=message_type,
                 attachment_path=attachment_path,
                 caption=caption,
             )
             return self._message_with_user_profile_grounding(
-                self._target_creation_attachment_clarification_prompt(
-                    message_type
+                self._target_creation_attachment_clarification_prompt(message_type)
+                + "\n"
+                + self._target_creation_attachment_pending_receipt(
+                    attachment_count
                 ),
                 include_onboarding_hint=True,
             )
