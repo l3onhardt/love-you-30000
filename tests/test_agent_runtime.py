@@ -684,6 +684,8 @@ def test_runtime_advice_response_shows_thin_user_profile_grounding(conn):
     assert "用户画像：偏薄；/me 还可以补：" in response
     assert "基础信息；恋爱目标；沟通风格；真实优势" in response
     assert "落地提醒：不能替你编优势、生活方式、限制或恋爱目标。" in response
+    assert "本轮会保守一点" in response
+    assert "缺少你的基础信息、目标、沟通风格或真实优势" in response
     assert "推荐发法" in response
     assert len(llm.prompts) == 1
     assert llm.user_profile_prompts == []

@@ -2471,6 +2471,8 @@ class AgentRuntime:
                 "用户画像：偏薄；/me 还可以补："
                 + "；".join(self._user_profile_gap_labels(missing_fields)[:4])
                 + "。",
+                "本轮会保守一点：缺少你的基础信息、目标、沟通风格或真实优势时，"
+                "我只能用原始语气和当前证据，不能替你补人设。",
                 "落地提醒：不能替你编优势、生活方式、限制或恋爱目标。",
             ]
         if user_profile.strengths:
