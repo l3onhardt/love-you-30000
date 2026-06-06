@@ -1046,6 +1046,10 @@ class AgentRuntime:
         )
         insights = self.repo.list_recent_insights_for_target(active_target.id)
         advice_records = self.repo.list_recent_advice_for_target(active_target.id)
+        target_profile_depth = self._target_profile_depth_level(
+            active_target,
+            profile,
+        )
         lines = [
             f"关系状态：{active_target.alias}",
             f"阶段：{active_target.relationship_stage.value}",
@@ -1055,6 +1059,11 @@ class AgentRuntime:
                 f"{len(interaction_events)} 个事件，"
                 f"{len(insights)} 条判断，"
                 f"{len(advice_records)} 条建议记录"
+            ),
+            f"对象档案深度：{target_profile_depth}",
+            (
+                "深度约束："
+                + self._display_target_profile_depth_guardrail(target_profile_depth)
             ),
             "",
             "证据锚点",
