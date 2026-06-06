@@ -7162,6 +7162,30 @@ def test_runtime_pending_target_creation_collects_supplemental_text_before_alias
     assert len(second_llm.target_profile_prompts) == 1
 
 
+def test_runtime_pending_target_creation_collects_offline_supplement_before_alias(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    original_text = "这是新认识的女生，帮我建档。我想先把现实情况讲一下。"
+    supplemental_text = "她是我同事，见过三次，微信还没加，我想慢一点。"
+    first_runtime, _first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text=original_text)
+
+    supplement_response = first_runtime.handle_text(
+        telegram_user_id=123,
+        text=supplemental_text,
+    )
+
+    assert "已收 1 段待建档文字背景" in supplement_response
+    assert "给她一个代号" in supplement_response
+    assert repo.find_target_by_alias(supplemental_text) is None
+    pending = repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    )
+    assert pending is not None
+    assert pending.payload["original_text"] == original_text
+    assert pending.payload["pending_texts"] == [supplemental_text]
+
+
 def test_runtime_target_creation_alias_followup_accepts_natural_call_her_alias(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -80,7 +80,10 @@ python -m date_agent --config config.yaml
   even when that video is not the last pending attachment. Longer supplemental
   text sent while waiting for an alias is kept as pending target background
   instead of being misread as the alias, and `/context` shows the number of
-  supplemental text blocks without leaking their contents.
+  supplemental text blocks without leaking their contents. Offline/real-life
+  supplements such as coworker context, how many times you have met, WeChat
+  status, and desired pace are also collected before the alias instead of being
+  turned into accidental long target names.
 - Target-profile clarification follow-ups are stored as target-scoped evidence
   and update the structured target profile without creating an advice record.
   Successful extraction now echoes a compact `本次提炼到的对象线索` block, including
