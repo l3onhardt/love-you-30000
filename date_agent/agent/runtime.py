@@ -4380,6 +4380,7 @@ class AgentRuntime:
             and latest_advice.outcome_evidence_id is not None
             else "absent"
         )
+        feedback_loop_status = self._prompt_feedback_loop_status(latest_advice)
         memory_summary_record = self._target_memory_summary_record(target.id)
         memory_coverage_events = (
             len(memory_summary_record.covered_event_ids)
@@ -4417,6 +4418,7 @@ class AgentRuntime:
                 f"pending_feedback: {pending_feedback_status}",
                 f"advice_evidence_chain: {advice_evidence_chain}",
                 f"outcome_evidence_chain: {outcome_evidence_chain}",
+                f"feedback_loop: {feedback_loop_status}",
                 f"target_profile_recent_evidence_count: {len(recent_evidence)}",
                 f"target_profile_recent_insight_count: {len(recent_insights)}",
                 f"target_profile_depth: {target_profile_depth}",
@@ -4436,6 +4438,16 @@ class AgentRuntime:
                 "guardrail: do not use memory from inactive targets",
             ]
         )
+
+    def _prompt_feedback_loop_status(
+        self,
+        latest_advice: AdviceRecord | None,
+    ) -> str:
+        if latest_advice is None:
+            return "none"
+        if latest_advice.outcome_evidence_id is not None:
+            return "closed"
+        return "open"
 
     def _prompt_target_profile_depth_guardrail(self, depth: str) -> str:
         if depth == "thin":

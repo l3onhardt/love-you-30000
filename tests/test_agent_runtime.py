@@ -757,6 +757,7 @@ def test_runtime_advice_prompt_includes_active_context_audit_only(conn):
     assert "memory_summary: present" in prompt
     assert "memory_coverage_events: 2" in prompt
     assert "pending_feedback: none" in prompt
+    assert "feedback_loop: none" in prompt
     assert "user_profile_evidence_count: 1" in prompt
     assert "user_voice_sample: present" in prompt
     assert "target-b" not in prompt
@@ -813,6 +814,7 @@ def test_runtime_advice_prompt_context_audit_shows_active_evidence_chain(conn):
     prompt = llm.prompts[0]
     assert "advice_evidence_chain: present" in prompt
     assert "outcome_evidence_chain: present" in prompt
+    assert "feedback_loop: closed" in prompt
     assert "target-b" not in prompt
     assert "Other target advice chain must not leak." not in prompt
 
@@ -867,6 +869,7 @@ def test_runtime_advice_prompt_context_audit_uses_active_outcome_chain_only(conn
     prompt = llm.prompts[0]
     assert "advice_evidence_chain: present" in prompt
     assert "outcome_evidence_chain: absent" in prompt
+    assert "feedback_loop: open" in prompt
     assert "Other target outcome must not count." not in prompt
 
 
