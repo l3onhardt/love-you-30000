@@ -8286,6 +8286,7 @@ def test_runtime_use_reminds_open_pending_target_creation(conn):
     assert "待建档提醒：还有一个新对象草稿在等代号" in response
     assert "已有文字背景；已有文字补充 1 段" in response
     assert "直接回复代号可完成建档" in response
+    assert "/cancel 可取消这个草稿" in response
     assert "附件会先进入这个待建档草稿" in response
     assert "抖音看到" not in response
     assert "评论区说" not in response

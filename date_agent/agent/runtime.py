@@ -1277,7 +1277,8 @@ class AgentRuntime:
         return (
             "待建档提醒：还有一个新对象草稿在等代号；"
             + pending_summary
-            + "。直接回复代号可完成建档；附件会先进入这个待建档草稿。"
+            + "。直接回复代号可完成建档；/cancel 可取消这个草稿；"
+            "附件会先进入这个待建档草稿。"
         )
 
     def _handle_target_profile(self, telegram_user_id: int) -> str:
