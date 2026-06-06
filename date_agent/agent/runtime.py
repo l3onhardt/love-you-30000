@@ -6426,6 +6426,7 @@ class AgentRuntime:
             "不想继续",
             "不想发展",
             "没感觉",
+            "只是朋友",
             "只当朋友",
             "普通朋友",
             "到此为止",
@@ -7620,7 +7621,11 @@ class AgentRuntime:
         calibrated_hesitation = list(hesitation_signals)
 
         for signal in interest_signals:
-            if self._has_resource_request_signal(signal.lower()):
+            if self._has_explicit_rejection_signal(signal.lower()):
+                rejection_boundary = f"拒绝边界：{signal}"
+                if rejection_boundary not in calibrated_hesitation:
+                    calibrated_hesitation.append(rejection_boundary)
+            elif self._has_resource_request_signal(signal.lower()):
                 resource_boundary = f"资源/帮忙边界：{signal}"
                 if resource_boundary not in calibrated_hesitation:
                     calibrated_hesitation.append(resource_boundary)

@@ -318,7 +318,9 @@ python -m date_agent --config config.yaml
   puts a resource/help request into `interest_signals`, the runtime removes it
   from interest and records it as a `资源/帮忙边界` hesitation signal instead; if
   it puts a no-reply outcome into `interest_signals`, the runtime records it as
-  a `回复边界` hesitation signal instead.
+  a `回复边界` hesitation signal instead; if it puts an explicit rejection or
+  friend-only boundary into `interest_signals`, the runtime records it as a
+  `拒绝边界` hesitation signal instead.
 - Structured target-profile extraction can update the target's relationship
   stage with a bounded enum such as `warming`, `dated`, `conflict`, or
   `repairing`; `/targets` and `/profile` show that stage, `/targets` also shows

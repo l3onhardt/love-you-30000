@@ -14042,6 +14042,35 @@ def test_runtime_target_profile_update_moves_no_reply_interest_to_hesitation(con
     ]
 
 
+def test_runtime_target_profile_update_moves_rejection_interest_to_hesitation(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "interest_signals": [
+                "她说我们只是朋友，这说明她愿意保留关系。",
+            ],
+            "hesitation_signals": [],
+            "risk_summary": "明确拒绝需要尊重边界。",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="补充档案：她说我们只是朋友，不想继续往恋爱方向发展。",
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == []
+    assert profile.hesitation_signals == [
+        "拒绝边界：她说我们只是朋友，这说明她愿意保留关系。"
+    ]
+
+
 def test_runtime_advice_prompt_includes_public_profile_evidence_type_layer(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
