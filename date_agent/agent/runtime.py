@@ -1957,6 +1957,12 @@ class AgentRuntime:
         pending_feedback_advice = self._latest_pending_feedback_advice(
             active_target.id
         )
+        interaction_events = self.repo.list_recent_interaction_events_for_target(
+            active_target.id
+        )
+        self_control_watch_summary = self._prompt_self_control_watch_summary(
+            interaction_events
+        )
         prompt = self.context_builder.build(
             user_summary=self._user_summary(),
             user_advantage_summary=self._user_advantage_summary(),
@@ -1967,6 +1973,7 @@ class AgentRuntime:
             pending_feedback_summary=self._prompt_pending_feedback_summary(
                 active_target.id
             ),
+            self_control_watch_summary=self_control_watch_summary,
             context_audit_summary=self._prompt_context_audit_summary(
                 target=active_target,
                 recent_evidence=recent_evidence,
@@ -1974,6 +1981,7 @@ class AgentRuntime:
                 memory_summary=memory_summary,
                 relationship_state_summary=relationship_state_summary,
                 evidence_type_summary=evidence_type_summary,
+                self_control_watch_summary=self_control_watch_summary,
             ),
             recent_events=[
                 self._evidence_event_text(evidence) for evidence in recent_evidence
@@ -2219,6 +2227,12 @@ class AgentRuntime:
         relationship_state_summary = self._relationship_state_summary(target.id)
         evidence_type_summary = self._evidence_type_summary(target.id)
         pending_feedback_advice = self._latest_pending_feedback_advice(target.id)
+        interaction_events = self.repo.list_recent_interaction_events_for_target(
+            target.id
+        )
+        self_control_watch_summary = self._prompt_self_control_watch_summary(
+            interaction_events
+        )
         prompt = self.context_builder.build(
             user_summary=self._user_summary(),
             user_advantage_summary=self._user_advantage_summary(),
@@ -2229,6 +2243,7 @@ class AgentRuntime:
             pending_feedback_summary=self._prompt_pending_feedback_summary(
                 target.id
             ),
+            self_control_watch_summary=self_control_watch_summary,
             context_audit_summary=self._prompt_context_audit_summary(
                 target=target,
                 recent_evidence=recent_evidence,
@@ -2236,6 +2251,7 @@ class AgentRuntime:
                 memory_summary=memory_summary,
                 relationship_state_summary=relationship_state_summary,
                 evidence_type_summary=evidence_type_summary,
+                self_control_watch_summary=self_control_watch_summary,
             ),
             recent_events=[
                 self._evidence_event_text(evidence) for evidence in recent_evidence
@@ -3597,6 +3613,12 @@ class AgentRuntime:
         pending_feedback_advice = self._latest_pending_feedback_advice(
             active_target.id
         )
+        interaction_events = self.repo.list_recent_interaction_events_for_target(
+            active_target.id
+        )
+        self_control_watch_summary = self._prompt_self_control_watch_summary(
+            interaction_events
+        )
         target_profile_update = None
         advice_output = None
         advice_error: Exception | None = None
@@ -3658,6 +3680,7 @@ class AgentRuntime:
                         pending_feedback_summary=self._prompt_pending_feedback_summary(
                             active_target.id
                         ),
+                        self_control_watch_summary=self_control_watch_summary,
                         context_audit_summary=self._prompt_context_audit_summary(
                             target=active_target,
                             recent_evidence=recent_evidence,
@@ -3665,6 +3688,7 @@ class AgentRuntime:
                             memory_summary=memory_summary,
                             relationship_state_summary=relationship_state_summary,
                             evidence_type_summary=evidence_type_summary,
+                            self_control_watch_summary=self_control_watch_summary,
                         ),
                         recent_events=[
                             self._evidence_event_text(evidence)
@@ -4180,6 +4204,7 @@ class AgentRuntime:
         memory_summary: str | None,
         relationship_state_summary: str | None,
         evidence_type_summary: str | None,
+        self_control_watch_summary: str | None = None,
     ) -> str:
         interaction_events = self.repo.list_recent_interaction_events_for_target(
             target.id
@@ -4232,6 +4257,13 @@ class AgentRuntime:
                 ),
                 f"pending_feedback: {pending_feedback_status}",
                 f"user_voice_sample: {user_voice_sample_status}",
+                "self_control_watch: "
+                + (
+                    "present"
+                    if self_control_watch_summary
+                    and self_control_watch_summary.strip()
+                    else "absent"
+                ),
                 "guardrail: do not use memory from inactive targets",
             ]
         )
@@ -4873,6 +4905,30 @@ class AgentRuntime:
             for risk, _note, markers in RECENT_FEEDBACK_SELF_CONTROL_RISKS:
                 if any(marker in normalized for marker in markers):
                     return risk
+        return None
+
+    def _prompt_self_control_watch_summary(
+        self,
+        interaction_events: list[InteractionEvent],
+    ) -> str | None:
+        for event in interaction_events:
+            if event.event_type != "user_feedback":
+                continue
+            normalized = event.summary.lower()
+            for risk, note, markers in RECENT_FEEDBACK_SELF_CONTROL_RISKS:
+                if not any(marker in normalized for marker in markers):
+                    continue
+                return "\n".join(
+                    [
+                        f"recent_feedback_risk: {risk}",
+                        f"risk_note: {note}",
+                        f"source_event: {self._compact_text(event.summary)}",
+                        (
+                            "instruction: Keep the next advice low-pressure, "
+                            "brief, evidence-based, and do not escalate pursuit."
+                        ),
+                    ]
+                )
         return None
 
     def _recent_feedback_risk_note(self, risk: str) -> str:

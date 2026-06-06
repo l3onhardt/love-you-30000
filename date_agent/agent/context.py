@@ -16,6 +16,7 @@ class ContextBuilder:
         evidence_type_summary: str | None = None,
         context_audit_summary: str | None = None,
         pending_feedback_summary: str | None = None,
+        self_control_watch_summary: str | None = None,
     ) -> str:
         events = (
             "\n".join(
@@ -58,6 +59,11 @@ class ContextBuilder:
             pending_feedback_summary.strip()
             if pending_feedback_summary and pending_feedback_summary.strip()
             else "No pending feedback."
+        )
+        self_control_watch = (
+            self_control_watch_summary.strip()
+            if self_control_watch_summary and self_control_watch_summary.strip()
+            else "No self-control watch triggered."
         )
         return f"""
 Stable Layer:
@@ -118,6 +124,11 @@ Pending Feedback Layer:
 <pending_feedback>
 {pending_feedback}
 </pending_feedback>
+
+Self-Control Watch Layer:
+<self_control_watch>
+{self_control_watch}
+</self_control_watch>
 
 Context Audit Layer:
 <context_audit>

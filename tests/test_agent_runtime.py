@@ -656,6 +656,51 @@ def test_runtime_advice_prompt_includes_active_pending_feedback_layer_only(conn)
     assert "Other pending draft must not leak." not in prompt
 
 
+def test_runtime_advice_prompt_includes_active_self_control_watch_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    evidence_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="user_feedback",
+        raw_content="The user pushed too fast and she said it felt pressured.",
+    )
+    evidence_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="user_feedback",
+        raw_content="Other target pressure feedback must not leak.",
+    )
+    repo.add_interaction_event(
+        target_id=target_a.id,
+        event_type="user_feedback",
+        summary="The user pushed too fast and she said it felt pressured.",
+        evidence_ids=[evidence_a.id],
+    )
+    repo.add_interaction_event(
+        target_id=target_b.id,
+        event_type="user_feedback",
+        summary="Other target pressure feedback must not leak.",
+        evidence_ids=[evidence_b.id],
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="Need a fresh suggestion for the weekend chat.",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Self-Control Watch Layer" in prompt
+    assert "<self_control_watch>" in prompt
+    assert "source_event: The user pushed too fast and she said it felt pressured." in prompt
+    assert "Keep the next advice low-pressure" in prompt
+    assert "self_control_watch: present" in prompt
+    assert "Other target pressure feedback must not leak." not in prompt
+
+
 def test_runtime_advice_response_shows_pending_feedback_grounding_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
