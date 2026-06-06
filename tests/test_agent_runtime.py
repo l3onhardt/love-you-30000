@@ -6229,6 +6229,16 @@ def test_runtime_profile_shows_latest_advice_outcome_for_active_target_only(conn
         source_type="chat_text",
         raw_content="Other target message.",
     )
+    feedback_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="user_feedback",
+        raw_content="She laughed after I sent the natural draft.",
+    )
+    feedback_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="user_feedback",
+        raw_content="Other target feedback must not leak.",
+    )
     advice_a = _insert_advice(
         conn,
         target_id=target_a.id,
@@ -6250,20 +6260,34 @@ def test_runtime_profile_shows_latest_advice_outcome_for_active_target_only(conn
         UPDATE advice_records
         SET user_selected_variant = ?,
             user_sent = ?,
-            outcome_summary = ?
+            outcome_summary = ?,
+            outcome_evidence_id = ?
         WHERE id = ?
         """,
-        ("natural", 1, "She laughed and kept the thread open.", advice_a),
+        (
+            "natural",
+            1,
+            "She laughed and kept the thread open.",
+            feedback_a.id,
+            advice_a,
+        ),
     )
     conn.execute(
         """
         UPDATE advice_records
         SET user_selected_variant = ?,
             user_sent = ?,
-            outcome_summary = ?
+            outcome_summary = ?,
+            outcome_evidence_id = ?
         WHERE id = ?
         """,
-        ("progressive", 1, "Other target outcome must not leak.", advice_b),
+        (
+            "progressive",
+            1,
+            "Other target outcome must not leak.",
+            feedback_b.id,
+            advice_b,
+        ),
     )
     conn.commit()
     repo.set_active_target(123, target_a.id)
@@ -6277,6 +6301,7 @@ def test_runtime_profile_shows_latest_advice_outcome_for_active_target_only(conn
     assert "用户采用：natural" in response
     assert "已发送：是" in response
     assert "结果：She laughed and kept the thread open." in response
+    assert "结果依据：She laughed after I sent the natural draft." in response
     assert "Other target" not in response
     assert llm.prompts == []
 

@@ -943,6 +943,12 @@ class AgentRuntime:
             "已发送：" + sent,
             "结果：" + (advice.outcome_summary or "暂无回传结果"),
         ]
+        if advice.outcome_evidence_id is not None:
+            outcome_evidence = self.repo.get_evidence(advice.outcome_evidence_id)
+            lines.append(
+                "结果依据："
+                + self._compact_text(self._evidence_event_text(outcome_evidence))
+            )
         if not advice.outcome_summary:
             lines.append(
                 "学习闭环：这条建议还没有回传结果。"
