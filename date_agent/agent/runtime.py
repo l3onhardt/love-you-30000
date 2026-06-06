@@ -1189,6 +1189,7 @@ class AgentRuntime:
                 "还没有对象档案。可以用 /new <代号> 新建一个，或者直接说“这是新认识的女生，帮我建档”。"
             ]
             lines.extend(self._brief_user_profile_lines(user_profile))
+            self._append_pending_target_creation_reminder(lines)
             return "\n".join(lines)
 
         active_target = self.repo.get_active_target(telegram_user_id)

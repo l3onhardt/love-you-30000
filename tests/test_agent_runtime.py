@@ -7120,6 +7120,8 @@ def test_runtime_pending_target_creation_collects_supplemental_text_before_alias
 
     assert "已收 1 段待建档文字背景" in supplement_response
     assert "给她一个代号" in supplement_response
+    assert "/cancel" in supplement_response
+    assert "不想建档" in supplement_response
     assert repo.list_targets() == []
     pending = repo.get_latest_open_pending_action(
         action_type="target_creation_clarification"
@@ -9412,6 +9414,44 @@ def test_runtime_targets_empty_state(conn):
     assert "还没有对象档案" in response
     assert "/new" in response
     assert llm.prompts == []
+
+
+def test_runtime_targets_empty_state_reminds_open_pending_target_creation(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.create_pending_action(
+        action_type="target_creation_clarification",
+        payload={
+            "original_text": "我在抖音看到一个女生，她主页有咖啡线索，我想认识一下。",
+            "pending_texts": ["补充一下：她评论区说周末会去市集。"],
+        },
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/targets")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "还没有对象档案" in response
+    assert "待建档提醒：还有一个新对象草稿在等代号" in response
+    assert "已有文字背景；已有文字补充 1 段" in response
+    assert "直接回复代号可完成建档" in response
+    assert "/cancel 可取消这个草稿" in response
+    assert "抖音看到" not in response
+    assert "评论区说" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
 
 
 def test_runtime_targets_empty_state_prompts_me_when_user_profile_missing(conn):
