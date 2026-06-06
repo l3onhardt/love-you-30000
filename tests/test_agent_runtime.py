@@ -8431,6 +8431,12 @@ def test_runtime_context_panel_shows_pending_feedback_detail_without_writing(con
     assert "学习闭环：最近建议还没有回传结果。" in response
     assert "待反馈建议：策略：Offer one specific coffee window." in response
     assert "自然稿：Saturday afternoon coffee works for me." in response
+    assert (
+        "待反馈建议：策略：Offer one specific coffee window."
+        "；自然稿：Saturday afternoon coffee works for me."
+        "；依据：She asked whether we can try coffee this weekend."
+        in response
+    )
     assert "Other pending strategy must not leak." not in response
     assert "Other pending draft must not leak." not in response
     assert before_counts == after_counts

@@ -6236,6 +6236,11 @@ class AgentRuntime:
         pending_detail = "待反馈建议：策略：" + self._compact_text(latest.strategy)
         if latest.draft_natural:
             pending_detail += "；自然稿：" + self._compact_text(latest.draft_natural)
+        trigger_evidence = self.repo.get_evidence(latest.trigger_evidence_id)
+        pending_detail += (
+            "；依据："
+            + self._compact_text(self._evidence_event_text(trigger_evidence))
+        )
         lines.append(pending_detail)
         return lines
 
