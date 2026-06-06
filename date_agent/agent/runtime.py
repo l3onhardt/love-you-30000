@@ -2639,12 +2639,27 @@ class AgentRuntime:
         date_review_events = [
             event for event in interaction_events if event.event_type == "date_review"
         ]
-        if len(date_review_events) != 1:
+        if not date_review_events:
             return []
 
         event = date_review_events[0]
         lines: list[str] = []
-        if not self._has_post_offline_review_direct_interaction(
+        if len(date_review_events) >= 2:
+            lines.extend(
+                [
+                    (
+                        f"多次线下互动：已有 {len(date_review_events)} 次线下复盘；"
+                        "这比单次见面更有参考价值，但仍然不是长期匹配或稳定吸引的最终结论。"
+                    ),
+                    (
+                        f"Multiple offline reviews: {len(date_review_events)} "
+                        "offline reviews make the read more grounded than one "
+                        "meeting, but still not a final verdict on long-term fit "
+                        "or stable attraction."
+                    ),
+                ]
+            )
+        elif not self._has_post_offline_review_direct_interaction(
             event=event,
             interaction_events=interaction_events,
             evidence_items=evidence_items,

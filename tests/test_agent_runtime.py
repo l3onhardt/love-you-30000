@@ -2443,6 +2443,112 @@ def test_runtime_deep_report_marks_post_review_continuity_quality(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_deep_report_marks_multiple_offline_reviews_as_stronger_but_provisional(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, live in Shenzhen, and want a serious relationship.",
+        structured_profile=user_profile_payload(),
+    )
+    target = repo.create_target(alias="steady-offline", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have met offline more than once with continued contact.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            relationship_context={
+                "how_met": "offline colleague",
+                "current_status": "two coffee/lunch meetings happened",
+                "last_meeting": "lunch after work",
+                "solo_interaction": "yes",
+                "sensitive_context": "shared workplace",
+            },
+            interest_signals=[
+                "she asked follow-up questions across meetings",
+                "she confirmed another time after the second meeting",
+            ],
+            boundaries_and_taboo=["avoid workplace pressure"],
+            match_assessment={"fit": "promising but still provisional"},
+            risk_summary="More grounded than one meeting, but still needs time.",
+            open_questions=["Whether this continues outside workplace rhythm"],
+            current_strategy="Keep building with concrete low-pressure plans.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    first_review = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content="First coffee after work was warm and she asked about my weekend.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="First coffee stayed warm and low pressure.",
+        evidence_ids=[first_review.id],
+        event_time=1.0,
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="After first coffee she replied: next week also works.",
+    )
+    second_review = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content="Second lunch went well; she asked about a book I mentioned.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Second lunch continued the same warm rhythm.",
+        evidence_ids=[second_review.id],
+        event_time=2.0,
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content=(
+            "After second lunch she confirmed Thursday evening also works "
+            "and asked which place."
+        ),
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她适不适合长期发展？匹配程度怎么样？",
+    )
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "深度关系判断：steady-offline" in response
+    assert "线下复盘延续边界" in response
+    assert "多次线下互动：已有 2 次线下复盘" in response
+    assert "这比单次见面更有参考价值" in response
+    assert "仍然不是长期匹配或稳定吸引的最终结论" in response
+    assert "约后延续：复盘后已经有新的直接互动证据" in response
+    assert (
+        "行动建议：可以更积极但仍低压，围绕她确认的时间/话题把下一次安排落到具体时间地点。"
+        in response
+    )
+    assert "单次见面边界" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_deep_report_shows_user_constraints_and_real_advantages(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
