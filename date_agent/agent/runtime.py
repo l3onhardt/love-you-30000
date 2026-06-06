@@ -1235,6 +1235,14 @@ class AgentRuntime:
                 ),
             ]
         )
+        lines.extend(
+            [
+                "上下文审计",
+                f"对象范围：仅当前对象 {active_target.alias}",
+                "prompt 层：证据/长期记忆/待反馈/自控/语气",
+                "写入：只读，不写记忆",
+            ]
+        )
         evidence_type_marker = self._compact_evidence_type_marker(
             evidence_items=evidence_items,
             interaction_events=interaction_events,
