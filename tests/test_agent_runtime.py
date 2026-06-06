@@ -13659,13 +13659,15 @@ def test_runtime_context_panel_shows_pending_context_without_writing(conn):
         for table in before_counts
     }
     assert "待补充" in response
-    assert "用户画像：真实优势：后续建议要放大的优点" in response
+    assert "用户画像：状态：待补充" in response
+    assert "缺口：真实优势：后续建议要放大的优点" in response
     assert "现实限制：时间、金钱、生活方式、距离或精力限制" in response
-    assert "用 /me <补充信息> 继续补画像" in response
-    assert "只读查看，不会写入新记忆" in response
-    assert "对象档案：你们怎么认识的，不只是在哪个平台看到她" in response
+    assert "下一步：用 /me <补充信息> 继续补画像" in response
+    assert "边界：只读查看，不会写入新记忆" in response
+    assert "对象档案：状态：待补充" in response
+    assert "缺口：你们怎么认识的，不只是在哪个平台看到她" in response
     assert "你希望下一步做什么：破冰、延续聊天、邀约、观察还是先停一停" in response
-    assert "直接回复这些事实，我会合并进当前对象档案" in response
+    assert "下一步：直接回复这些事实，我会合并进当前对象档案" in response
     assert "Other target pending context must not leak." not in response
     assert before_counts == after_counts
     assert llm.prompts == []
@@ -13712,12 +13714,16 @@ def test_runtime_context_panel_shows_event_pending_actions_without_writing(conn)
     response = runtime.handle_text(telegram_user_id=123, text="/context")
 
     after_counts = {table: _table_count(conn, table) for table in before_counts}
-    assert "约会准备：补充时间地点、关系阶段、她的偏好或雷区、你的目标" in response
-    assert "直接回复这些细节，我会合并到这次约会准备里" in response
-    assert "约会复盘：补充见面过程、她的反应、你的感受和下一步困惑" in response
-    assert "直接回复这些细节，我会合并到这次复盘里" in response
-    assert "视频说明：补充可见文字、评论、她的回应或关键场景" in response
-    assert "直接回复视频里的可见文字、评论或关键场景" in response
+    assert "约会准备：状态：待补充" in response
+    assert "缺口：补充时间地点、关系阶段、她的偏好或雷区、你的目标" in response
+    assert "下一步：直接回复这些细节，我会合并到这次约会准备里" in response
+    assert "约会复盘：状态：待补充" in response
+    assert "缺口：补充见面过程、她的反应、你的感受和下一步困惑" in response
+    assert "下一步：直接回复这些细节，我会合并到这次复盘里" in response
+    assert "视频说明：状态：待补充" in response
+    assert "缺口：补充可见文字、评论、她的回应或关键场景" in response
+    assert "下一步：直接回复视频里的可见文字、评论或关键场景" in response
+    assert "边界：只读查看，不会写入新记忆" in response
     assert "Other target" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
@@ -13764,10 +13770,11 @@ def test_runtime_context_panel_shows_pending_target_creation_without_leaking_pay
         for table in before_counts
     }
     assert "待补充" in response
-    assert "新对象建档：等待对象代号；已有文字背景；已有图片；已有附件附注" in response
-    assert "直接回复代号可完成建档" in response
-    assert "/cancel 可取消这个草稿" in response
-    assert "只读查看，不会写入新记忆" in response
+    assert "新对象建档：状态：等待对象代号" in response
+    assert "资料：已有文字背景；已有图片；已有附件附注" in response
+    assert "下一步：直接回复代号可完成建档" in response
+    assert "取消：/cancel 可取消这个草稿" in response
+    assert "边界：只读查看，不会写入新记忆" in response
     assert "当前对象：未选择" in response
     assert original_text not in response
     assert str(attachment_path) not in response
@@ -13793,7 +13800,7 @@ def test_runtime_context_panel_counts_pending_target_creation_text_supplements(c
 
     response = runtime.handle_text(telegram_user_id=123, text="/context")
 
-    assert "新对象建档：等待对象代号；已有文字背景；已有文字补充 1 段" in response
+    assert "新对象建档：状态：等待对象代号；资料：已有文字背景；已有文字补充 1 段" in response
     assert original_text not in response
     assert supplemental_text not in response
     assert llm.prompts == []
@@ -13819,7 +13826,7 @@ def test_runtime_context_panel_labels_pending_target_creation_video(conn, tmp_pa
 
     response = runtime.handle_text(telegram_user_id=123, text="/context")
 
-    assert "新对象建档：等待对象代号；已有视频" in response
+    assert "新对象建档：状态：等待对象代号；资料：已有视频" in response
     assert "已有图片" not in response
     assert str(attachment_path) not in response
     assert llm.prompts == []
@@ -13861,7 +13868,7 @@ def test_runtime_context_panel_counts_multiple_pending_target_creation_attachmen
 
     response = runtime.handle_text(telegram_user_id=123, text="/context")
 
-    assert "新对象建档：等待对象代号；已有附件 2 份；已有附件附注" in response
+    assert "新对象建档：状态：等待对象代号；资料：已有附件 2 份；已有附件附注" in response
     assert str(first_path) not in response
     assert str(second_path) not in response
     assert llm.prompts == []
@@ -13903,7 +13910,7 @@ def test_runtime_context_panel_labels_mixed_pending_target_creation_media(
 
     response = runtime.handle_text(telegram_user_id=123, text="/context")
 
-    assert "新对象建档：等待对象代号；已有多种媒体 2 份；已有附件附注" in response
+    assert "新对象建档：状态：等待对象代号；资料：已有多种媒体 2 份；已有附件附注" in response
     assert "已有视频 2 份" not in response
     assert "已有图片 2 份" not in response
     assert str(photo_path) not in response

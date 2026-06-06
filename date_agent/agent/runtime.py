@@ -2086,11 +2086,14 @@ class AgentRuntime:
         ]
         if not details:
             details = [fallback]
+        fields = [
+            "状态：待补充",
+            "缺口：" + "；".join(details[:2]),
+        ]
         if action_hint is not None:
-            details = details[:2]
-            details.append(action_hint)
-        details.append("只读查看，不会写入新记忆")
-        return f"- {label}：" + "；".join(details[:4])
+            fields.append(f"下一步：{action_hint}")
+        fields.append("边界：只读查看，不会写入新记忆")
+        return f"- {label}：" + "；".join(fields)
 
     def _strip_leading_bullet(self, value: str) -> str:
         return value.lstrip("- ").strip()
@@ -2099,7 +2102,7 @@ class AgentRuntime:
         self,
         pending_action: PendingAction,
     ) -> str:
-        details = ["等待对象代号"]
+        details = []
         original_text = str(pending_action.payload.get("original_text") or "").strip()
         if original_text:
             details.append("已有文字背景")
@@ -2119,10 +2122,17 @@ class AgentRuntime:
             )
             if any(attachment.get("caption") for attachment in pending_attachments):
                 details.append("已有附件附注")
-        details.append("直接回复代号可完成建档")
-        details.append("/cancel 可取消这个草稿")
-        details.append("只读查看，不会写入新记忆")
-        return "- 新对象建档：" + "；".join(details)
+        fields = ["状态：等待对象代号"]
+        if details:
+            fields.append("资料：" + "；".join(details))
+        fields.extend(
+            [
+                "下一步：直接回复代号可完成建档",
+                "取消：/cancel 可取消这个草稿",
+                "边界：只读查看，不会写入新记忆",
+            ]
+        )
+        return "- 新对象建档：" + "；".join(fields)
 
     def _context_target_creation_pending_attachment_label(
         self,
