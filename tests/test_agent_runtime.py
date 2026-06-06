@@ -822,6 +822,29 @@ def test_runtime_advice_prompt_context_audit_marks_profile_update_audit_only(con
     assert "Other target profile update evidence" not in prompt
 
 
+def test_runtime_advice_prompt_context_audit_downgrades_resource_confidence(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她说项目很急，问我能不能帮她写方案。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她找我帮忙，我怎么回比较好？",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "judgment_confidence: cautious" in prompt
+    assert "judgment_confidence: moderate" not in prompt
+
+
 def test_runtime_advice_prompt_context_audit_shows_active_evidence_chain(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -2511,6 +2534,15 @@ def test_runtime_deep_read_marks_resource_request_profile_update_anchor(conn):
     )
 
     assert "深度关系判断：target-a" in response
+    assert (
+        "判断置信度：谨慎；近期证据包含资源/帮忙请求，"
+        "这不能当成亲密、投入或长期匹配证据。"
+    ) in response
+    assert (
+        "Judgment confidence: cautious; recent evidence contains a resource "
+        "or help request, which is not proof of intimacy, investment, or "
+        "long-term fit."
+    ) in response
     assert "画像更新依据" in response
     assert "画像依据：chat_text｜她说项目很急，问我能不能帮她写方案。" in response
     assert "画像依据边界" in response

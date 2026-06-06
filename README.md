@@ -114,7 +114,9 @@ python -m date_agent --config config.yaml
   exists, include a deterministic judgment-confidence label, and label profile
   update anchors as original evidence anchors only, not a new `evidence_ref`, so
   the model sees the context layer without recursively treating derived audit
-  text as fresh proof or treating confidence as a compatibility verdict.
+  text as fresh proof or treating confidence as a compatibility verdict. Recent
+  resource/help requests downgrade that confidence label because they are not
+  intimacy or investment evidence.
 - Ordinary chat advice, screenshot advice, date preparation/review, and
   conflict-repair replies include a small grounded "本轮立足点" section when
   stored user strengths, user boundaries, or target boundaries are available,
@@ -145,7 +147,10 @@ python -m date_agent --config config.yaml
   observation, instead of writing a new advice record or treating the report as
   a final compatibility verdict. When public profile, video, or comment clues
   are present, the report reminds the user to prioritize her direct replies and
-  real interaction evidence over public-material guesses.
+  real interaction evidence over public-material guesses. When recent evidence
+  or profile-update anchors include resource/help requests, the confidence label
+  is downgraded to cautious so help-seeking is not mistaken for relationship
+  progress.
 - Advice generation has lightweight draft-style guardrails that reject obvious
   generic AI romantic copy, dramatic soul-language, high-value persona scripts,
   and chase-style pickup jargon before memory is written.

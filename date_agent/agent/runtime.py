@@ -1482,7 +1482,10 @@ class AgentRuntime:
         lines.append(
             "判断置信度："
             + self._deep_report_confidence_label(
-                evidence_items=evidence_items,
+                evidence_items=self._judgment_confidence_evidence_items(
+                    active_target.id,
+                    evidence_items,
+                ),
                 interaction_events=interaction_events,
             )
         )
@@ -1828,12 +1831,18 @@ class AgentRuntime:
             "Read type: read-only, evidence-grounded, provisional",
             "判断置信度："
             + self._deep_report_confidence_label(
-                evidence_items=evidence_items,
+                evidence_items=self._judgment_confidence_evidence_items(
+                    active_target.id,
+                    evidence_items,
+                ),
                 interaction_events=interaction_events,
             ),
             "Judgment confidence: "
             + self._deep_report_confidence_label_en(
-                evidence_items=evidence_items,
+                evidence_items=self._judgment_confidence_evidence_items(
+                    active_target.id,
+                    evidence_items,
+                ),
                 interaction_events=interaction_events,
             ),
             f"阶段：{active_target.relationship_stage.value}",
@@ -1939,6 +1948,11 @@ class AgentRuntime:
         evidence_items: list[EvidenceItem],
         interaction_events: list[InteractionEvent],
     ) -> str:
+        if self._has_resource_request_evidence(evidence_items):
+            return (
+                "谨慎；近期证据包含资源/帮忙请求，"
+                "这不能当成亲密、投入或长期匹配证据。"
+            )
         if not self._has_direct_deep_report_evidence(
             evidence_items=evidence_items,
             interaction_events=interaction_events,
@@ -1958,6 +1972,11 @@ class AgentRuntime:
         evidence_items: list[EvidenceItem],
         interaction_events: list[InteractionEvent],
     ) -> str:
+        if self._has_resource_request_evidence(evidence_items):
+            return (
+                "cautious; recent evidence contains a resource or help request, "
+                "which is not proof of intimacy, investment, or long-term fit."
+            )
         if not self._has_direct_deep_report_evidence(
             evidence_items=evidence_items,
             interaction_events=interaction_events,
@@ -4927,7 +4946,10 @@ class AgentRuntime:
             interaction_events=interaction_events,
         )
         judgment_confidence = self._prompt_judgment_confidence_label(
-            evidence_items=recent_evidence,
+            evidence_items=self._judgment_confidence_evidence_items(
+                target.id,
+                recent_evidence,
+            ),
             interaction_events=interaction_events,
         )
         user_profile = self.repo.get_user_profile()
@@ -5047,12 +5069,44 @@ class AgentRuntime:
         evidence_items: list[EvidenceItem],
         interaction_events: list[InteractionEvent],
     ) -> str:
+        if self._has_resource_request_evidence(evidence_items):
+            return "cautious"
         if self._has_direct_deep_report_evidence(
             evidence_items=evidence_items,
             interaction_events=interaction_events,
         ):
             return "moderate"
         return "provisional"
+
+    def _judgment_confidence_evidence_items(
+        self,
+        target_id: str,
+        evidence_items: list[EvidenceItem],
+    ) -> list[EvidenceItem]:
+        items = list(evidence_items)
+        known_ids = {item.id for item in items}
+        update = self.repo.get_latest_target_profile_update_for_target(target_id)
+        if update is None:
+            return items
+        for evidence_id in update.evidence_ids:
+            if evidence_id in known_ids:
+                continue
+            try:
+                evidence = self.repo.get_evidence(evidence_id)
+            except KeyError:
+                continue
+            items.append(evidence)
+            known_ids.add(evidence.id)
+        return items
+
+    def _has_resource_request_evidence(
+        self,
+        evidence_items: list[EvidenceItem],
+    ) -> bool:
+        return any(
+            self._has_resource_request_signal(self._evidence_signal_text(evidence))
+            for evidence in evidence_items
+        )
 
     def _prompt_feedback_loop_status(
         self,
@@ -8063,7 +8117,10 @@ Rules:
         lines.append(
             "判断置信度："
             + self._deep_report_confidence_label(
-                evidence_items=recent_evidence,
+                evidence_items=self._judgment_confidence_evidence_items(
+                    target.id,
+                    recent_evidence,
+                ),
                 interaction_events=interaction_events,
             )
         )
