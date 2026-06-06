@@ -1248,6 +1248,8 @@ class AgentRuntime:
                     active_target,
                     profile,
                 ),
+                "对象档案来源："
+                f"最近证据 {len(evidence_items)} 条；判断 {len(insights)} 条",
             ]
         )
         lines.extend(
