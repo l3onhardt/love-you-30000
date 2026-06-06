@@ -16987,6 +16987,7 @@ def test_runtime_help_lists_available_commands(conn):
         "/context",
         "/timeline",
         "/feedback",
+        "/cancel",
         "/undo",
     ]:
         assert command in response

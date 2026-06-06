@@ -44,6 +44,7 @@ def build_application(config: Config) -> Application:
                 "context",
                 "timeline",
                 "feedback",
+                "cancel",
                 "undo",
                 "help",
             ],

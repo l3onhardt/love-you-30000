@@ -66,6 +66,7 @@ def test_build_application_registers_profile_command_handlers(tmp_path, monkeypa
         "brief",
         "context",
         "timeline",
+        "cancel",
         "undo",
         "help",
     }.issubset(registered_commands)
