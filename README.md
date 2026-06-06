@@ -230,6 +230,9 @@ python -m date_agent --config config.yaml
   active target profile. When profile extraction succeeds, the reply includes a
   `本次复盘提炼到的对象变化` block showing what the review added about the meeting,
   interest/hesitation signals, boundaries, and next-step direction.
+  Date-review prompts also remind the model not to treat one warm offline
+  meeting as long-term compatibility, hidden-taboo, or stable-attraction proof;
+  post-date continuity matters first.
 - Thin date-review requests are held as pending actions and the bot asks for
   a few concrete follow-up details before generating advice. The follow-up is
   merged into the original review, and `/undo` can reopen that pending review.

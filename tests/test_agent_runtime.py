@@ -3294,6 +3294,35 @@ def test_runtime_date_review_creates_event_advice_and_target_profile_update(conn
     assert "date_review" in llm.target_profile_prompts[0]
 
 
+def test_runtime_date_review_prompt_warns_single_meeting_not_long_term_fit(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "帮我复盘今天见面，我们单独喝咖啡两个小时，她一直笑，"
+            "聊到工作和周末安排，最后说下次可以再约。"
+        ),
+    )
+
+    prompt = llm.prompts[0]
+    assert "date_review" in prompt
+    assert (
+        "Do not treat one warm offline meeting as long-term compatibility, "
+        "hidden taboo, or stable attraction proof."
+        in prompt
+    )
+    assert (
+        "Look for post-date continuity: whether she replies afterward, "
+        "initiates, or confirms a concrete next plan."
+        in prompt
+    )
+
+
 def test_runtime_date_review_requires_active_target(conn):
     runtime, llm = _runtime(conn)
 

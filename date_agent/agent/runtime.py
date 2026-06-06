@@ -2801,6 +2801,36 @@ class AgentRuntime:
             pending_action=pending_action,
         )
 
+    def _task_relationship_state_summary(
+        self,
+        *,
+        task: str,
+        relationship_state_summary: str | None,
+    ) -> str | None:
+        task_boundary = self._target_event_task_boundary_summary(task)
+        if task_boundary is None:
+            return relationship_state_summary
+        if relationship_state_summary and relationship_state_summary.strip():
+            return relationship_state_summary.strip() + "\n\n" + task_boundary
+        return task_boundary
+
+    def _target_event_task_boundary_summary(self, task: str) -> str | None:
+        if task != "date_review":
+            return None
+        return "\n".join(
+            [
+                "Date review boundary:",
+                (
+                    "Do not treat one warm offline meeting as long-term "
+                    "compatibility, hidden taboo, or stable attraction proof."
+                ),
+                (
+                    "Look for post-date continuity: whether she replies "
+                    "afterward, initiates, or confirms a concrete next plan."
+                ),
+            ]
+        )
+
     def _complete_target_event_advice(
         self,
         *,
@@ -2816,7 +2846,10 @@ class AgentRuntime:
         evidence_ref_map = self._evidence_ref_map(recent_evidence)
         allowed_evidence_refs = {*evidence_ref_map, "current_input"}
         memory_summary = self._target_memory_summary(target.id)
-        relationship_state_summary = self._relationship_state_summary(target.id)
+        relationship_state_summary = self._task_relationship_state_summary(
+            task=task,
+            relationship_state_summary=self._relationship_state_summary(target.id),
+        )
         evidence_type_summary = self._evidence_type_summary(target.id)
         pending_feedback_advice = self._latest_pending_feedback_advice(target.id)
         feedback_loop_status = self._prompt_feedback_loop_status(
