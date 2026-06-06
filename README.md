@@ -262,8 +262,9 @@ python -m date_agent --config config.yaml
   instead of turning anxiety into a hostile certainty.
 - Target memory writes refresh a target-scoped rolling summary in
   `memory_summaries`; later advice prompts include that summary as a compact
-  long-term context layer, ordinary feedback refreshes that summary too, and
-  `/undo` can revert created or updated summaries.
+  long-term context layer, feedback analysis prompts include it before judging
+  the latest outcome, ordinary feedback refreshes that summary too, and `/undo`
+  can revert created or updated summaries.
 - Structured target-profile extraction can update the target's relationship
   stage with a bounded enum such as `warming`, `dated`, `conflict`, or
   `repairing`; `/targets` and `/profile` show that stage, `/targets` also shows

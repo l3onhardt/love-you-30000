@@ -7339,6 +7339,11 @@ Relationship State Layer:
 {self._relationship_state_summary(target.id) or "No derived relationship state yet."}
 </relationship_state>
 
+Memory Summary Layer:
+<memory_summary>
+{self._target_memory_summary(target.id) or "No target memory summary yet."}
+</memory_summary>
+
 Evidence Type Layer:
 <evidence_type_summary>
 {self._evidence_type_summary(target.id) or "No evidence type summary yet."}
