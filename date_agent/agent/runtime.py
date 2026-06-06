@@ -1921,6 +1921,13 @@ class AgentRuntime:
         if investment_signal_lines:
             lines.append("投入信号层")
             lines.extend(investment_signal_lines)
+        relationship_boundary_timeline_lines = (
+            self._deep_report_relationship_boundary_timeline_lines(evidence_items)
+        )
+        if relationship_boundary_timeline_lines:
+            lines.append("关系边界时间线")
+            lines.append("派生上下文：长期记忆/建议成效只作校准，不替代原始证据。")
+            self._append_list(lines, relationship_boundary_timeline_lines)
         evidence_anchor_lines = self._status_display_evidence_anchors(
             evidence_items=evidence_items,
             interaction_events=interaction_events,
