@@ -341,6 +341,9 @@ python -m date_agent --config config.yaml
   light social actions such as likes/follows/profile views are not durable
   interest escalation evidence, and that reply timing alone such as instant or
   late-night replies needs content/reciprocity before it can support escalation.
+  Feedback analysis prompts also treat the current feedback text as prompt-only
+  post-date continuity when it says she replied, initiated, or confirmed a
+  concrete next step after a meeting.
   Ordinary feedback refreshes that summary too, and `/undo` can revert created
   or updated summaries.
 - When a visible reply reports a target-profile update, it also shows a compact

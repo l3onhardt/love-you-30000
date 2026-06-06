@@ -8815,7 +8815,10 @@ Target context:
 
 Relationship State Layer:
 <relationship_state>
-{self._relationship_state_summary(target.id) or "No derived relationship state yet."}
+{self._relationship_state_summary(
+    target.id,
+    current_input=feedback_text,
+) or "No derived relationship state yet."}
 </relationship_state>
 
 Memory Summary Layer:
