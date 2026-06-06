@@ -331,7 +331,9 @@ python -m date_agent --config config.yaml
   into `interest_signals`, the runtime records it as a `礼貌边界` hesitation
   signal instead; if it treats a vague deferral without a concrete alternative
   time as interest, the runtime records it as a `无替代时间边界` hesitation signal
-  instead; if public-profile, video, or comment clues are present without
+  instead; if it treats light social actions such as likes, follows, saved
+  posts, or profile views as interest, the runtime records them as a
+  `轻社交边界` hesitation signal instead; if public-profile, video, or comment clues are present without
   direct interaction from her, public clues can stay as preferences/topics but
   any mistaken `interest_signals` are recorded as a `公开资料边界` hesitation signal
   instead.

@@ -4059,6 +4059,52 @@ def test_runtime_feedback_downgrades_no_alternative_interest_increase(conn):
     assert "interest_delta=uncertain" in events[0].summary
 
 
+def test_runtime_feedback_downgrades_light_social_action_interest_increase(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她看了我的主页，还点赞了我的朋友圈，但我们还没有私聊。",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Use this only as a light touchpoint; wait for direct response.",
+        draft_natural="我先不急着解读，找个自然话题轻轻开场。",
+    )
+    runtime, _llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": "She liked my post and followed me.",
+            "target_interest_delta": "increased",
+            "target_strategy_adjustment": "Treat it as light contact, not escalation.",
+            "voice_notes": [],
+            "user_voice_sample": None,
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She liked my post and followed me.",
+    )
+
+    assert "兴趣变化：uncertain" in response
+    assert "兴趣变化：increased" not in response
+    assert "轻社交边界：" in response
+    assert "点赞/关注/看主页不是兴趣升温证据" in response
+    assert "先看她是否对你本人投入回应" in response
+    target_profile = repo.get_target_profile(target.id)
+    assert target_profile.interest_signals == []
+    assert target_profile.hesitation_signals == []
+    events = repo.list_recent_interaction_events_for_target(target.id)
+    assert events[0].event_type == "user_feedback"
+    assert "interest_delta=uncertain" in events[0].summary
+
+
 def test_runtime_feedback_downgrades_rejection_interest_increase(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -14255,6 +14301,35 @@ def test_runtime_target_profile_update_moves_no_alternative_interest_to_hesitati
     assert profile.interest_signals == []
     assert profile.hesitation_signals == [
         "无替代时间边界：她说下次吧，这说明她愿意保留机会。"
+    ]
+
+
+def test_runtime_target_profile_update_moves_light_social_interest_to_hesitation(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "interest_signals": [
+                "她点赞并关注我，这说明她对我明显升温。",
+            ],
+            "hesitation_signals": [],
+            "risk_summary": "轻社交动作需要等直接互动验证。",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="补充档案：她点赞了我的朋友圈，还关注了我，但我们还没有私聊。",
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == []
+    assert profile.hesitation_signals == [
+        "轻社交边界：她点赞并关注我，这说明她对我明显升温。"
     ]
 
 

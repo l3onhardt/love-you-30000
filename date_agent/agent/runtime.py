@@ -4195,6 +4195,7 @@ class AgentRuntime:
                 feedback_text,
                 feedback.outcome_summary,
             )
+            or self._has_light_social_action_signal(signal_text)
             or self._has_feedback_polite_low_information_signal(
                 feedback_text,
                 feedback.outcome_summary,
@@ -6568,6 +6569,31 @@ class AgentRuntime:
             combined
         ) or self._has_vague_deferral_signal(combined)
 
+    def _has_light_social_action_signal(self, text: str) -> bool:
+        markers = (
+            "点赞",
+            "点了赞",
+            "关注",
+            "收藏",
+            "看了我的主页",
+            "看我主页",
+            "浏览我的主页",
+            "访问我的主页",
+            "看了我的朋友圈",
+            "看我朋友圈",
+            "看了我的动态",
+            "看我动态",
+            "liked my",
+            "liked a post",
+            "liked my post",
+            "followed me",
+            "viewed my profile",
+            "checked my profile",
+            "saved my post",
+            "favorited my post",
+        )
+        return any(marker in text for marker in markers)
+
     def _has_explicit_rejection_signal(self, text: str) -> bool:
         markers = (
             "不要再约",
@@ -7840,6 +7866,10 @@ class AgentRuntime:
                 no_alternative_boundary = f"无替代时间边界：{signal}"
                 if no_alternative_boundary not in calibrated_hesitation:
                     calibrated_hesitation.append(no_alternative_boundary)
+            elif self._has_light_social_action_signal(signal.lower()):
+                light_social_boundary = f"轻社交边界：{signal}"
+                if light_social_boundary not in calibrated_hesitation:
+                    calibrated_hesitation.append(light_social_boundary)
             elif self._has_feedback_polite_low_information_signal(signal):
                 polite_boundary = f"礼貌边界：{signal}"
                 if polite_boundary not in calibrated_hesitation:
@@ -8946,6 +8976,12 @@ Rules:
         )
         if no_alternative_boundary is not None:
             lines.append(no_alternative_boundary)
+        light_social_boundary = self._feedback_light_social_boundary_line(
+            feedback=feedback,
+            feedback_evidence=feedback_evidence,
+        )
+        if light_social_boundary is not None:
+            lines.append(light_social_boundary)
         rejection_boundary = self._feedback_rejection_boundary_line(
             feedback=feedback,
             feedback_evidence=feedback_evidence,
@@ -9045,6 +9081,29 @@ Rules:
         return (
             "无替代时间边界：模糊改期/下次吧不是兴趣升温证据；"
             "先降压，等她给出具体时间或主动延续。"
+        )
+
+    def _feedback_light_social_boundary_line(
+        self,
+        *,
+        feedback: FeedbackOutput,
+        feedback_evidence: EvidenceItem | None,
+    ) -> str | None:
+        texts = [feedback.outcome_summary]
+        if feedback_evidence is not None:
+            texts.extend(
+                text
+                for text in (
+                    feedback_evidence.raw_content,
+                    feedback_evidence.caption,
+                )
+                if text
+            )
+        if not self._has_light_social_action_signal("\n".join(texts).lower()):
+            return None
+        return (
+            "轻社交边界：点赞/关注/看主页不是兴趣升温证据；"
+            "先看她是否对你本人投入回应。"
         )
 
     def _feedback_rejection_boundary_line(
