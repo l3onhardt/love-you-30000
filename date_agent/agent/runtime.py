@@ -448,6 +448,7 @@ class AgentRuntime:
                 telegram_user_id=telegram_user_id,
                 prefix_action_type=pending_prefix[0],
                 text=pending_prefix[1],
+                missing_payload=pending_prefix[2],
             )
             if prefixed_response is not None:
                 return prefixed_response
@@ -2148,15 +2149,14 @@ class AgentRuntime:
     def _context_pending_reply_prefix(
         self,
         text: str,
-    ) -> tuple[str, str] | None:
+    ) -> tuple[str, str, bool] | None:
         normalized = text.strip()
         for action_type, prefix in CONTEXT_PENDING_REPLY_PREFIXES.items():
             for separator in ("：", ":"):
                 marker = prefix + separator
                 if normalized.startswith(marker):
                     payload = normalized.removeprefix(marker).strip()
-                    if payload:
-                        return action_type, payload
+                    return action_type, payload, not payload
         return None
 
     def _handle_context_pending_reply_prefix(
@@ -2165,7 +2165,13 @@ class AgentRuntime:
         telegram_user_id: int,
         prefix_action_type: str,
         text: str,
+        missing_payload: bool = False,
     ) -> str | None:
+        if missing_payload:
+            return self._missing_context_pending_reply_prefix_payload_message(
+                prefix_action_type
+            )
+
         if prefix_action_type == USER_PROFILE_CLARIFICATION_ACTION:
             if self._open_user_profile_clarification() is None:
                 return self._missing_context_pending_reply_prefix_message(
@@ -2226,6 +2232,18 @@ class AgentRuntime:
             )
 
         return None
+
+    def _missing_context_pending_reply_prefix_payload_message(
+        self,
+        action_type: str,
+    ) -> str:
+        prefix = self._context_pending_action_reply_prefix(action_type)
+        if prefix is None:
+            return "这个补充前缀后面还需要加具体内容。"
+        example = self._context_pending_action_example(action_type)
+        if example is None:
+            return f"{prefix}后面还需要加具体内容。"
+        return f"{prefix}后面还需要加具体内容。\n例如：{prefix}{example}"
 
     def _missing_context_pending_reply_prefix_message(
         self,
