@@ -11885,6 +11885,7 @@ Relationship Boundary Timeline Layer:
 Strategy: {latest_advice.strategy}
 Natural draft: {latest_advice.draft_natural or ""}
 {self._last_advice_self_control_calibration_context(latest_advice)}
+{self._last_advice_strength_calibration_context(latest_advice)}
 </last_advice>
 
 <feedback ref="current_feedback">
@@ -11904,6 +11905,19 @@ Natural draft: {latest_advice.draft_natural or ""}
         if not notes:
             return "Self-control calibration notes: none"
         return "Self-control calibration notes: " + self._format_collection(notes)
+
+    def _last_advice_strength_calibration_context(
+        self,
+        advice: AdviceRecord,
+    ) -> str:
+        notes = [
+            note
+            for note in advice.observe_after_send
+            if str(note).startswith("优势校准：")
+        ]
+        if not notes:
+            return "Strength calibration notes: none"
+        return "Strength calibration notes: " + self._format_collection(notes)
 
     def _user_summary(self) -> str:
         profile = self.repo.get_user_profile()

@@ -728,6 +728,56 @@ def test_runtime_feedback_prompt_includes_self_control_calibration_notes(conn):
     assert risky_draft not in prompt
 
 
+def test_runtime_feedback_prompt_includes_strength_calibration_notes(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am steady and sincere.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady", "sincere"],
+            weaknesses=[],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    boastful_draft = (
+        "我其实是一个很稳定也很真诚的人，和我相处你会发现我真的很靠谱。"
+    )
+    advice_runtime, _advice_llm = _runtime(
+        conn,
+        risk_for_user=[],
+        drafts={
+            "safe": boastful_draft,
+            "natural": boastful_draft,
+            "progressive": boastful_draft,
+        },
+        observe_after_send=[],
+    )
+    advice_runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近工作有点忙，我怎么接？",
+    )
+    feedback_runtime, llm = _runtime(conn, feedback_overrides={})
+
+    feedback_runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback 我发了自然稿，她说晚点聊。",
+    )
+
+    assert len(llm.feedback_prompts) == 1
+    prompt = llm.feedback_prompts[0]
+    assert '<last_advice ref="last_advice">' in prompt
+    assert "Natural draft: 那你先忙，晚点轻松点了再说。" in prompt
+    assert "Strength calibration notes:" in prompt
+    assert (
+        "优势校准：把优势落到低压、具体的小动作里，不直接自夸稳定、真诚或靠谱。"
+        in prompt
+    )
+    assert boastful_draft not in prompt
+
+
 def test_runtime_advice_keeps_long_draft_without_self_control_risk(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
