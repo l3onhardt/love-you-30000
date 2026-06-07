@@ -2158,7 +2158,7 @@ class AgentRuntime:
         memory_summary_lines = self._status_memory_summary_lines(active_target.id)
         if memory_summary_lines:
             lines.append("长期记忆摘要")
-            lines.append(self._derived_context_boundary_line())
+            lines.extend(self._derived_context_boundary_lines())
             lines.extend(memory_summary_lines)
         lines.extend(self._status_feedback_loop_lines(advice_records))
         feedback_trend_lines = self._status_recent_feedback_trend_lines(
