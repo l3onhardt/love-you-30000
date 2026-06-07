@@ -7303,6 +7303,98 @@ def test_runtime_date_prepare_public_profile_followup_without_direct_interaction
     assert action.payload["original_text"].startswith("我还没和她私聊")
 
 
+def test_runtime_date_prepare_public_profile_followup_with_direct_reply_completes(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    social_profile = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (social_profile): coffee and travel.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=social_profile.id,
+        target_id=target.id,
+        raw_content=social_profile.raw_content or "",
+        extracted_facts={
+            "source_kind": "social_profile",
+            "extracted_facts": ["Her profile mentions coffee and travel."],
+        },
+        agent_observations=[],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        facts=[
+            {
+                "text": "She replied to the user and agreed to Saturday coffee.",
+                "evidence_ref": "current_input",
+            }
+        ],
+        inferences=[
+            {
+                "claim": "The plan can now be prepared because direct interaction exists.",
+                "confidence": 0.66,
+                "evidence_refs": ["current_input"],
+            }
+        ],
+        strategy="Prepare a low-pressure Saturday coffee plan.",
+        target_profile_overrides={
+            "summary": "She replied directly and agreed to coffee.",
+            "relationship_context": {"current_status": "Saturday coffee planned"},
+            "current_strategy": "Keep the coffee plan low pressure and time-boxed.",
+        },
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "我还没和她私聊，只看到她主页喜欢咖啡和旅行，"
+            "想约她周六喝咖啡，帮我准备约会。"
+        ),
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "补充：她刚回复我说周六下午可以喝咖啡，还反问我想去哪家店，"
+            "这是第一次单独见面，我想自然熟悉一点。"
+        ),
+    )
+
+    assert "约会准备已保存，已合并你补充的细节" in response
+    assert "这还不能当成约会准备" not in response
+    assert "推荐发法" in response
+    assert len(llm.prompts) == 1
+    assert len(llm.target_profile_prompts) == 1
+    assert _table_count(conn, "pending_actions") == 1
+    action = repo.get_latest_open_pending_action(
+        action_type="date_prepare_clarification",
+        target_id=target.id,
+    )
+    assert action is None
+    evidence_rows = conn.execute(
+        "SELECT source_type, raw_content FROM evidence_items WHERE target_id = ? ORDER BY id",
+        (target.id,),
+    ).fetchall()
+    assert [row["source_type"] for row in evidence_rows] == [
+        "telegram_photo",
+        "date_prepare",
+    ]
+    assert "她刚回复我说周六下午可以喝咖啡" in evidence_rows[-1]["raw_content"]
+    event_rows = conn.execute(
+        "SELECT event_type, summary FROM interaction_events WHERE target_id = ?",
+        (target.id,),
+    ).fetchall()
+    assert len(event_rows) == 1
+    assert event_rows[0]["event_type"] == "date_prepare"
+    assert event_rows[0]["summary"] == (
+        "She replied to the user and agreed to Saturday coffee."
+    )
+    assert _table_count(conn, "advice_records") == 1
+
+
 def test_runtime_date_prepare_followup_completes_pending_prepare(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

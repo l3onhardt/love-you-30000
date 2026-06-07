@@ -5794,6 +5794,8 @@ class AgentRuntime:
         target: Target,
         text: str,
     ) -> bool:
+        if self._looks_like_current_direct_reply_context(text):
+            return False
         if self._deep_context_evidence_maturity_gap_counts(target) is None:
             return False
         return (
