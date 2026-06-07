@@ -453,10 +453,11 @@ python -m date_agent --config config.yaml
 - `/context` gives a read-only audit panel for the active target's prompt
   layers: user grounding, target maturity, evidence type and weight, investment
   maturity gaps when public clues still lack direct interaction, investment
-  signals, deterministic judgment-confidence label, profile-update anchors,
-  pending feedback, latest advice outcome, recent feedback trend, target rolling
-  memory summary, derived-context evidence boundary, self-control watch, and
-  pending actions.
+  strategy level when those public clues are still only opener material,
+  investment signals, deterministic judgment-confidence label, profile-update
+  anchors, pending feedback, latest advice outcome, recent feedback trend,
+  target rolling memory summary, derived-context evidence boundary,
+  self-control watch, and pending actions.
 - Natural questions such as "Should I keep investing?", "她这么冷，我还要继续追吗",
   "她对我有兴趣吗", "她喜欢我吗", "我是不是没戏了", "她为什么突然冷了",
   "她是不是只是礼貌", "她是不是只把我当朋友", or "她是不是在试探我" route to
@@ -828,7 +829,7 @@ The app currently uses the real OpenAI-compatible client:
   psychological assessment, adaptive interview, or definitive relationship
   verdict.
 - When an active target only has public-profile/video/comment clues and no
-  direct interaction from her, `/brief` and `/status` may show
+  direct interaction from her, `/brief`, `/status`, and `/context` may show
   `策略层级：公开资料层`. That line is a strategy downgrade: public clues can help
   choose a topic or avoid a mistake, but they are not evidence of her interest
   in the user.
