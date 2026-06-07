@@ -591,6 +591,97 @@ def test_runtime_advice_keeps_disclosed_work_fact_with_financial_boundary(conn):
     assert advice_row["draft_progressive"] == grounded_draft
 
 
+def test_runtime_advice_calibrates_persona_conflicting_with_user_profile(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am a Shenzhen engineer who wants grounded dating advice.",
+        structured_profile=user_profile_payload(
+            basic_facts={"age": "29", "city": "Shenzhen", "work": "engineer"},
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=[],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    conflicting_draft = "我是医生，也做过高管，所以很懂你这种累。你先好好缓一缓。"
+    runtime, _llm = _runtime(
+        conn,
+        risk_for_user=[],
+        drafts={
+            "safe": conflicting_draft,
+            "natural": conflicting_draft,
+            "progressive": conflicting_draft,
+        },
+        observe_after_send=[],
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近有点累，我怎么接？",
+    )
+
+    advice_row = conn.execute(
+        "SELECT draft_safe, draft_natural, draft_progressive FROM advice_records"
+    ).fetchone()
+    grounded_draft = "那你先好好缓一缓，晚点轻松点了再聊。"
+    assert "现实校准：不使用与用户画像不一致的学历、职业、身份、经历或状态做人设。" in response
+    assert f"推荐发法\n{grounded_draft}" in response
+    assert conflicting_draft not in response
+    assert advice_row["draft_safe"] == grounded_draft
+    assert advice_row["draft_natural"] == grounded_draft
+    assert advice_row["draft_progressive"] == grounded_draft
+
+
+def test_runtime_advice_calibrates_profile_conflict_even_with_financial_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am a Shenzhen engineer, but my income is private for now.",
+        structured_profile=user_profile_payload(
+            basic_facts={"age": "29", "city": "Shenzhen", "work": "engineer"},
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["收入范围先不说"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    conflicting_draft = "我是医生，所以很懂你这种累。你先好好缓一缓。"
+    runtime, _llm = _runtime(
+        conn,
+        risk_for_user=[],
+        drafts={
+            "safe": conflicting_draft,
+            "natural": conflicting_draft,
+            "progressive": conflicting_draft,
+        },
+        observe_after_send=[],
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近有点累，我怎么接？",
+    )
+
+    advice_row = conn.execute(
+        "SELECT draft_safe, draft_natural, draft_progressive FROM advice_records"
+    ).fetchone()
+    grounded_draft = "那你先好好缓一缓，晚点轻松点了再聊。"
+    assert "现实校准：不使用与用户画像不一致的学历、职业、身份、经历或状态做人设。" in response
+    assert "现实校准：不使用未披露的收入、资产、消费能力或身份地位做人设。" not in response
+    assert f"推荐发法\n{grounded_draft}" in response
+    assert conflicting_draft not in response
+    assert advice_row["draft_safe"] == grounded_draft
+    assert advice_row["draft_natural"] == grounded_draft
+    assert advice_row["draft_progressive"] == grounded_draft
+
+
 def test_runtime_advice_calibrates_unprofiled_fake_persona_draft_to_realistic_action(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -6969,6 +7060,55 @@ def test_runtime_feedback_response_shows_identity_reality_calibration_context(co
     assert identity_draft not in response
     assert "Reality calibration notes:" in llm.feedback_prompts[0]
     assert "现实校准：不使用未披露的学历、职业、身份、经历或状态做人设。" in llm.feedback_prompts[0]
+    assert len(llm.feedback_prompts) == 1
+
+
+def test_runtime_feedback_response_shows_profile_conflict_reality_calibration_context(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am a Shenzhen engineer who wants grounded dating advice.",
+        structured_profile=user_profile_payload(
+            basic_facts={"age": "29", "city": "Shenzhen", "work": "engineer"},
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=[],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    conflicting_draft = "我是医生，也做过高管，所以很懂你这种累。你先好好缓一缓。"
+    advice_runtime, _advice_llm = _runtime(
+        conn,
+        risk_for_user=[],
+        drafts={
+            "safe": conflicting_draft,
+            "natural": conflicting_draft,
+            "progressive": conflicting_draft,
+        },
+        observe_after_send=[],
+    )
+    advice_runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近有点累，我怎么接？",
+    )
+    feedback_runtime, llm = _runtime(conn, feedback_overrides={})
+
+    response = feedback_runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback 我发了自然稿，她说晚点聊。",
+    )
+
+    assert "上一条现实校准：" in response
+    assert "不使用与用户画像不一致的学历、职业、身份、经历或状态做人设。" in response
+    assert conflicting_draft not in response
+    assert "Reality calibration notes:" in llm.feedback_prompts[0]
+    assert (
+        "现实校准：不使用与用户画像不一致的学历、职业、身份、经历或状态做人设。"
+        in llm.feedback_prompts[0]
+    )
     assert len(llm.feedback_prompts) == 1
 
 

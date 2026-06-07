@@ -12697,6 +12697,15 @@ Rules:
             if user_profile is None
             else self._reality_boundary_kind(user_profile.boundaries)
         )
+        if (
+            boundary_kind != "identity"
+            and user_profile is not None
+            and self._output_has_user_profile_persona_conflict(
+                output,
+                user_profile=user_profile,
+            )
+        ):
+            boundary_kind = "profile_conflict"
         if boundary_kind is None:
             return output
         drafts = (
@@ -12787,9 +12796,74 @@ Rules:
     def _reality_boundary_calibration_note(self, boundary_kind: str) -> str:
         if boundary_kind == "unprofiled":
             return "现实校准：用户画像未建立，不能使用未证实的财富、学历、职业、身份或经历做人设。"
+        if boundary_kind == "profile_conflict":
+            return "现实校准：不使用与用户画像不一致的学历、职业、身份、经历或状态做人设。"
         if boundary_kind == "identity":
             return "现实校准：不使用未披露的学历、职业、身份、经历或状态做人设。"
         return "现实校准：不使用未披露的收入、资产、消费能力或身份地位做人设。"
+
+    def _output_has_user_profile_persona_conflict(
+        self,
+        output: AgentOutput,
+        *,
+        user_profile: UserProfile,
+    ) -> bool:
+        drafts = (
+            output.drafts.safe,
+            output.drafts.natural,
+            output.drafts.progressive,
+        )
+        return any(
+            self._draft_has_user_profile_persona_conflict(
+                draft,
+                user_profile=user_profile,
+            )
+            for draft in drafts
+        )
+
+    def _draft_has_user_profile_persona_conflict(
+        self,
+        draft: str,
+        *,
+        user_profile: UserProfile,
+    ) -> bool:
+        normalized = draft.lower()
+        if not self._draft_has_self_claimed_persona(normalized):
+            return False
+        claimed_markers = self._unsupported_persona_markers_in(normalized)
+        if not claimed_markers:
+            return False
+        profile_text = self._user_profile_reality_text(user_profile)
+        return not any(
+            self._profile_text_supports_persona_marker(profile_text, marker)
+            for marker in claimed_markers
+        )
+
+    def _user_profile_reality_text(self, user_profile: UserProfile) -> str:
+        profile_parts: list[str] = [
+            user_profile.summary,
+            self._format_collection(user_profile.basic_facts),
+            self._format_collection(user_profile.boundaries),
+        ]
+        return "\n".join(part.lower() for part in profile_parts if part)
+
+    def _profile_text_supports_persona_marker(
+        self,
+        profile_text: str,
+        marker: str,
+    ) -> bool:
+        aliases = {
+            "医生": ("医生", "doctor"),
+            "doctor": ("医生", "doctor"),
+            "律师": ("律师", "lawyer"),
+            "lawyer": ("律师", "lawyer"),
+            "高管": ("高管", "executive"),
+            "executive": ("高管", "executive"),
+        }
+        return any(
+            alias in profile_text
+            for alias in aliases.get(marker, (marker,))
+        )
 
     def _draft_needs_reality_boundary_calibration(
         self,
@@ -12853,6 +12927,34 @@ Rules:
         )
         if not any(marker in normalized for marker in unsupported_persona_markers):
             return False
+        return self._draft_has_self_claimed_persona(normalized)
+
+    def _unsupported_persona_markers_in(self, normalized: str) -> list[str]:
+        markers = (
+            "名校",
+            "985",
+            "211",
+            "清华",
+            "北大",
+            "哈佛",
+            "斯坦福",
+            "医生",
+            "律师",
+            "高管",
+            "总监",
+            "ceo",
+            "founder",
+            "executive",
+            "doctor",
+            "lawyer",
+            "elite school",
+            "prestigious university",
+            "情感专家",
+            "恋爱经验丰富",
+        )
+        return [marker for marker in markers if marker in normalized]
+
+    def _draft_has_self_claimed_persona(self, normalized: str) -> bool:
         self_claim_markers = (
             "我是",
             "我也是",
