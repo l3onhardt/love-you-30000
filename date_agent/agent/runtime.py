@@ -1961,6 +1961,7 @@ class AgentRuntime:
         )
         if evidence_type_marker is not None:
             lines.append("证据层：" + evidence_type_marker)
+        lines.extend(self._brief_evidence_maturity_gap_lines(active_target))
         brief_post_date_line = self._brief_post_offline_review_quality_line(
             interaction_events=interaction_events,
             evidence_items=evidence_items,
@@ -2684,6 +2685,20 @@ class AgentRuntime:
             f"关系边界：边界后重开，{count_phrase}；"
             "可低压回应，但不是稳定吸引或长期匹配结论。"
         )
+
+    def _brief_evidence_maturity_gap_lines(
+        self,
+        target: Target,
+    ) -> list[str]:
+        counts = self._deep_context_evidence_maturity_gap_counts(target)
+        if counts is None:
+            return []
+        _public_count, direct_count = counts
+        return [
+            f"证据缺口：女方直接互动 {direct_count} 条",
+            "下一条最该补：她对你本人的直接回应、回复速度、是否主动延续，或一次真实线下互动复盘。",
+            "公开资料只适合找话题和避雷，不能替代她对你的实际投入。",
+        ]
 
     def _brief_post_offline_review_quality_line(
         self,
@@ -7702,6 +7717,21 @@ class AgentRuntime:
         self,
         target: Target,
     ) -> list[str]:
+        counts = self._deep_context_evidence_maturity_gap_counts(target)
+        if counts is None:
+            return []
+        public_count, direct_count = counts
+        return [
+            f"公开资料线索还不能支撑长期匹配判断：当前公开资料 {public_count} 条。",
+            f"女方直接互动证据：{direct_count} 条。",
+            "公开资料只适合找话题和避雷，不能替代她对你的实际投入。",
+            "先补一条她对你本人的回复、回复速度、是否主动延续，或一次真实线下互动复盘。",
+        ]
+
+    def _deep_context_evidence_maturity_gap_counts(
+        self,
+        target: Target,
+    ) -> tuple[int, int] | None:
         evidence_items = self._recent_evidence(target.id)
         public_count = sum(
             1
@@ -7715,13 +7745,8 @@ class AgentRuntime:
             and not self._is_user_side_context_evidence(evidence)
         )
         if public_count == 0 or direct_count > 0:
-            return []
-        return [
-            f"公开资料线索还不能支撑长期匹配判断：当前公开资料 {public_count} 条。",
-            f"女方直接互动证据：{direct_count} 条。",
-            "公开资料只适合找话题和避雷，不能替代她对你的实际投入。",
-            "先补一条她对你本人的回复、回复速度、是否主动延续，或一次真实线下互动复盘。",
-        ]
+            return None
+        return public_count, direct_count
 
     def _deep_context_confidence_evidence_lines(self) -> list[str]:
         return [
