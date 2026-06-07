@@ -2657,6 +2657,10 @@ class AgentRuntime:
         )
         insights = self.repo.list_recent_insights_for_target(active_target.id)
         advice_records = self.repo.list_recent_advice_for_target(active_target.id)
+        target_profile_depth = self._target_profile_depth_level(
+            active_target,
+            profile,
+        )
         fit_text = (
             self._format_collection(profile.match_assessment)
             if profile.match_assessment
@@ -2691,6 +2695,11 @@ class AgentRuntime:
             ),
             f"阶段：{active_target.relationship_stage.value}",
             f"Stage: {active_target.relationship_stage.value}",
+            f"对象档案深度：{target_profile_depth}",
+            "深度约束："
+            + self._display_target_profile_depth_guardrail(target_profile_depth),
+            "策略动作约束："
+            + self._display_target_profile_depth_action(target_profile_depth),
             "匹配评估：" + fit_text,
             "Fit: " + fit_text,
             "匹配雷达：" + self._compatibility_radar(profile),
