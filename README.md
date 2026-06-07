@@ -312,9 +312,12 @@ python -m date_agent --config config.yaml
   action and generating an unsupported date plan. Social-profile/comment
   attachments sent while that pending boundary is open are saved as evidence and
   may update the target file, but they do not create advice records until direct
-  interaction context exists. Once the follow-up includes her direct reply,
-  active continuation, or a concrete agreed plan, the same pending action can
-  resolve into normal low-pressure date preparation.
+  interaction context exists. A chat screenshot sent while that boundary is open
+  is saved as direct-interaction evidence and tells the user the missing
+  interaction layer is now supplied, without creating an advice record until the
+  user completes the date-preparation details. Once the follow-up includes her
+  direct reply, active continuation, or a concrete agreed plan, the same pending
+  action can resolve into normal low-pressure date preparation.
 - Natural-language date reviews for offline meetings: messages that ask to
   review a meeting/date are stored as target-scoped `date_review` evidence,
   recorded as interaction events, shown in `/timeline`, and can update the
