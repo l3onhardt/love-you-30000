@@ -16382,6 +16382,7 @@ def test_runtime_brief_status_prompts_me_when_user_profile_missing(conn):
     assert "用户画像：未建立" in response
     assert "/me" in response
     assert "不能替你编身份、收入、状态或经历" in response
+    assert "匹配基线：缺你的画像，长期判断先保守。" in response
     assert llm.prompts == []
     assert llm.user_profile_prompts == []
     assert _table_count(conn, "user_profile") == 0
@@ -16420,6 +16421,7 @@ def test_runtime_brief_status_summarizes_thin_user_profile_gaps(conn):
     assert "用户画像：偏薄" in response
     assert "/me 还可以补：基础信息；恋爱目标；沟通风格；真实优势" in response
     assert "不能替你编优势、生活方式、限制或恋爱目标" in response
+    assert "匹配基线：你的画像偏薄，长期判断先保守。" in response
     assert llm.prompts == []
     assert llm.user_profile_prompts == []
     assert _table_count(conn, "memory_transactions") == 0
@@ -16452,6 +16454,7 @@ def test_runtime_brief_status_shows_user_strengths_when_profile_is_usable(conn):
     assert "可用优势：steady; sincere" in response
     assert "用户画像：偏薄" not in response
     assert "用户画像：未建立" not in response
+    assert "匹配基线：" not in response
     assert llm.prompts == []
     assert llm.user_profile_prompts == []
     assert _table_count(conn, "memory_transactions") == 0

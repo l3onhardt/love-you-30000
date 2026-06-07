@@ -1888,6 +1888,9 @@ class AgentRuntime:
         if acknowledged_unknown_line is not None:
             lines.append(acknowledged_unknown_line)
         lines.extend(self._brief_user_profile_lines(user_profile))
+        brief_match_baseline_line = self._brief_user_match_baseline_line(user_profile)
+        if brief_match_baseline_line is not None:
+            lines.append(brief_match_baseline_line)
         lines.extend(self._status_user_voice_lines(user_profile))
         memory_summary_lines = self._status_memory_summary_lines(active_target.id)
         if memory_summary_lines:
@@ -2561,6 +2564,16 @@ class AgentRuntime:
                 "可用优势：" + self._format_collection(user_profile.strengths),
             ]
         return []
+
+    def _brief_user_match_baseline_line(
+        self,
+        user_profile: UserProfile | None,
+    ) -> str | None:
+        if user_profile is None or not user_profile.summary.strip():
+            return "匹配基线：缺你的画像，长期判断先保守。"
+        if self._user_profile_display_gap_lines(user_profile):
+            return "匹配基线：你的画像偏薄，长期判断先保守。"
+        return None
 
     def _message_with_user_profile_grounding(
         self,
