@@ -19178,6 +19178,35 @@ def test_runtime_advice_prompt_includes_structured_user_profile(conn):
     assert "Boundaries: no fake wealth or status" in llm.prompts[0]
 
 
+def test_runtime_advice_prompt_includes_user_voice_samples(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    voice_sample = "哈哈行，那我收着点。"
+    repo.save_user_profile_intro(
+        voice_sample,
+        structured_profile=user_profile_payload(
+            summary="A Shenzhen user who prefers short natural replies.",
+            communication_style=["short, plain, not oily"],
+            strengths=["steady"],
+            missing_fields=[],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(telegram_user_id=123, text="她回：哈哈，那你还挺会说。")
+
+    prompt = llm.prompts[0]
+    assert "User Advantage Layer" in prompt
+    assert f"Voice samples: {voice_sample}" in prompt
+    assert "Keep wording close to the user's observed voice samples" in prompt
+    assert "Use voice samples for rhythm, length, and plainness" in prompt
+    assert "Do not copy a voice sample verbatim" in prompt
+    assert "Generate drafts that sound like the user on a normal day" in prompt
+    assert "generic AI script" in prompt
+
+
 def test_runtime_advice_prompt_respects_declined_income_boundary(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

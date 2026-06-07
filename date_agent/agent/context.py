@@ -98,6 +98,7 @@ User Advantage Rules:
 - Do not invent charm, wealth, status, confidence, or experiences.
 - Compensate for listed user risks instead of amplifying them.
 - Keep wording close to the user's observed voice samples when available.
+- Use voice samples for rhythm, length, and plainness. Do not copy a voice sample verbatim.
 
 Draft Style Guardrails:
 - Avoid generic AI romantic flourishes, blessing-copy, or dramatic soul-language.
