@@ -123,7 +123,9 @@ python -m date_agent --config config.yaml
   later attachments do not surprise the user by going into the pending
   new-object draft first.
 - `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, `/undo`, and `/help` for
-  target archive management. `/targets` includes compact user-profile grounding,
+  target archive management. `/help` shows the derived-context boundary and
+  forbidden derived `evidence_ref` list beside the `/context` command summary.
+  `/targets` includes compact user-profile grounding,
   shows each target's current stage, compact profile maturity, and next missing
   context so thin archives are visible before asking for advice, shows compact
   judgment-confidence labels, marks targets whose evidence is mostly public
