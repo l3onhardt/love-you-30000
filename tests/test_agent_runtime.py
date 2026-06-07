@@ -25635,6 +25635,32 @@ def test_runtime_me_strength_discovery_gives_low_pressure_template(conn):
     assert "不用总结自己有没有魅力，直接填事实就行" in response
 
 
+@pytest.mark.parametrize(
+    "intro",
+    [
+        "/me 我不知道自己的魅力点在哪，也不知道怎么展示优点。",
+        "/me 我感觉自己没吸引力，不知道怎么吸引人。",
+        "/me I don't know how to show my strengths and I don't feel attractive.",
+    ],
+)
+def test_runtime_me_guides_strength_discovery_for_attraction_language(conn, intro):
+    runtime, _llm = _runtime(
+        conn,
+        user_profile_overrides={
+            "strengths": [],
+            "missing_fields": [],
+        },
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text=intro)
+
+    assert "优势挖掘提示" in response
+    assert "不用先总结自己有什么魅力" in response
+    assert "别人夸过你什么" in response
+    assert "你稳定做成过什么" in response
+    assert "我会从事实里提炼真实优势，不会替你编人设" in response
+
+
 def test_runtime_me_closes_profile_clarification_when_followup_completes(conn):
     repo = Repository(conn)
     first_runtime, _llm = _runtime(
