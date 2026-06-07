@@ -13363,6 +13363,11 @@ def test_runtime_deep_context_evidence_template_reply_updates_active_target_with
     assert "女方直接互动：1 条" in response
     assert "判断置信度：中等；长期匹配仍要随新证据更新" in response
     assert "这提高的是互动证据成熟度，不是长期匹配或稳定吸引结论。" in response
+    assert "下一步动作" in response
+    assert "要回她：直接问我“下一句怎么说”，我会基于刚保存的证据出草稿。" in response
+    assert "要判断投入：用 /status 看关系状态和投入建议。" in response
+    assert "要继续变准：补她下一轮原话、回复速度、是否主动延展。" in response
+    assert "还没具体时间地点前，先别跳到约会准备。" in response
     evidence = repo.list_evidence_for_target(target_a.id)
     assert len(evidence) == 1
     assert evidence[0].source_type == "target_profile_clarification"
@@ -13778,7 +13783,10 @@ def test_runtime_target_profile_clarification_second_followup_merges_pending_con
     )
 
     assert "对象背景已保存" in response
-    assert "你可以继续发截图" in response
+    assert "下一步动作" in response
+    assert "先补她对你本人的直接回应、回复速度、是否主动延展。" in response
+    assert "只有公开资料时先问低压开场，不要直接问长期匹配。" in response
+    assert "要回她：直接问我“下一句怎么说”" not in response
     assert (
         repo.get_latest_open_pending_action(
             action_type="target_profile_clarification",

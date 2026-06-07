@@ -2931,6 +2931,61 @@ class AgentRuntime:
             )
         return lines
 
+    def _target_profile_next_action_lines(self, target_id: str) -> list[str]:
+        target = self.repo.get_target(target_id)
+        if (
+            target is not None
+            and self._deep_context_evidence_maturity_gap_counts(target) is not None
+        ) or self._target_profile_still_lacks_direct_interaction(target_id):
+            return [
+                "先补她对你本人的直接回应、回复速度、是否主动延展。",
+                "只有公开资料时先问低压开场，不要直接问长期匹配。",
+                "要看对象概况：用 /brief；要看完整判断：用 /status。",
+            ]
+        evidence_items = self.repo.list_evidence_for_target(target_id)
+        interaction_events = self.repo.list_recent_interaction_events_for_target(
+            target_id
+        )
+        has_direct = self._has_direct_deep_report_evidence(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        )
+        if has_direct:
+            return [
+                "要回她：直接问我“下一句怎么说”，我会基于刚保存的证据出草稿。",
+                "要判断投入：用 /status 看关系状态和投入建议。",
+                "要继续变准：补她下一轮原话、回复速度、是否主动延展。",
+                "还没具体时间地点前，先别跳到约会准备。",
+            ]
+        return ["要看对象概况：用 /brief；要看完整判断：用 /status。"]
+
+    def _target_profile_still_lacks_direct_interaction(self, target_id: str) -> bool:
+        profile = self.repo.get_target_profile(target_id)
+        if profile is None:
+            return False
+        profile_text = " ".join(
+            [
+                profile.summary,
+                self._format_collection(profile.relationship_context),
+                self._format_collection(profile.hesitation_signals),
+                profile.risk_summary,
+            ]
+        ).lower()
+        no_direct_markers = (
+            "no direct chat",
+            "no direct reply",
+            "not chatted",
+            "have not chatted",
+            "has not chatted",
+            "还没私聊",
+            "还没有私聊",
+            "还没聊过",
+            "还没有聊过",
+            "没有直接聊天",
+            "无直接互动",
+        )
+        return any(marker in profile_text for marker in no_direct_markers)
+
     def _target_strategy_level_line(self, target: Target) -> str | None:
         if self._deep_context_evidence_maturity_gap_counts(target) is None:
             return None
@@ -5210,10 +5265,12 @@ class AgentRuntime:
             lines.append(
                 "基础档案够用了；下一轮可以开始帮你想开场、策略或回复。"
             )
-            lines.append(
-                "你可以继续发截图、她的回复，或者直接问我下一句怎么说。"
+            next_action_lines = self._target_profile_next_action_lines(
+                active_target.id
             )
-            lines.append("也可以用 /status 看关系判断，或用 /brief 看手机短版建议。")
+            if next_action_lines:
+                lines.extend(["", "下一步动作"])
+                self._append_list(lines, next_action_lines)
         return "\n".join(lines)
 
     def _handle_video_caption_followup(
