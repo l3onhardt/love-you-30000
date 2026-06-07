@@ -565,6 +565,10 @@ def test_runtime_advice_calibrates_long_draft_for_active_feedback_self_control_r
         "SELECT draft_safe, draft_natural, draft_progressive FROM advice_records"
     ).fetchone()
     assert "自控提醒：近期反馈提示：你刚在这个对象上出现过推进太快/给压力的风险。" in response
+    assert (
+        "自控校准依据：这个对象近期反馈出现推进太快风险，"
+        "已把草稿压成一条低压短句。"
+    ) in response
     assert "本轮控制点：" not in response
     assert "推荐发法\n哈哈，那我先收着点。" in response
     assert risky_draft not in response

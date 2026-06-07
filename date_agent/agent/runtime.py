@@ -12324,6 +12324,16 @@ Rules:
         )
         if calibration_note not in risk_for_user:
             risk_for_user.append(calibration_note)
+        recent_feedback_risk = self._recent_feedback_self_control_risk(
+            self.repo.list_recent_interaction_events_for_target(target.id)
+        )
+        if recent_feedback_risk is not None:
+            feedback_anchor_note = (
+                "自控校准依据：这个对象近期反馈出现"
+                f"{recent_feedback_risk}风险，已把草稿压成一条低压短句。"
+            )
+            if feedback_anchor_note not in risk_for_user:
+                risk_for_user.append(feedback_anchor_note)
         if self._current_input_has_self_control_deescalation_anchor(current_input):
             current_anchor_note = (
                 "自控校准依据：当前输入含有没回/解释/追问信号，"
