@@ -831,6 +831,10 @@ The app currently uses the real OpenAI-compatible client:
   feedback or model outcome summary says she has not replied, an `increased`
   interest delta is downgraded to `uncertain`, and the saved-feedback reply
   reminds the user not to treat silence as escalation.
+- Feedback writes also downgrade jealousy/competition attribution: if the
+  feedback treats mentions of an ex, other men, or suitors as a sign that she
+  wants him jealous, an `increased` interest delta is downgraded to `uncertain`,
+  and the saved-feedback reply reminds the user not to compete or prove value.
 - If feedback text or the model outcome summary contains an explicit rejection
   or "just friends" boundary, an erroneous `increased` interest delta is
   downgraded to `decreased`, the reply shows a rejection-boundary reminder, and

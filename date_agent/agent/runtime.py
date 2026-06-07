@@ -5395,6 +5395,7 @@ class AgentRuntime:
             )
             or self._has_light_social_action_signal(signal_text)
             or self._has_reply_timing_only_signal(signal_text)
+            or self._is_jealousy_attribution_request(signal_text)
             or self._has_feedback_polite_low_information_signal(
                 feedback_text,
                 feedback.outcome_summary,
@@ -11594,6 +11595,12 @@ Rules:
         )
         if timing_boundary is not None:
             lines.append(timing_boundary)
+        jealousy_boundary = self._feedback_jealousy_attribution_boundary_line(
+            feedback=feedback,
+            feedback_evidence=feedback_evidence,
+        )
+        if jealousy_boundary is not None:
+            lines.append(jealousy_boundary)
         rejection_boundary = self._feedback_rejection_boundary_line(
             feedback=feedback,
             feedback_evidence=feedback_evidence,
@@ -11739,6 +11746,29 @@ Rules:
         return (
             "回复时机边界：秒回/深夜回复不是兴趣升温证据；"
             "先看回复内容是否主动延续、反问或落具体安排。"
+        )
+
+    def _feedback_jealousy_attribution_boundary_line(
+        self,
+        *,
+        feedback: FeedbackOutput,
+        feedback_evidence: EvidenceItem | None,
+    ) -> str | None:
+        texts = [feedback.outcome_summary]
+        if feedback_evidence is not None:
+            texts.extend(
+                text
+                for text in (
+                    feedback_evidence.raw_content,
+                    feedback_evidence.caption,
+                )
+                if text
+            )
+        if not self._is_jealousy_attribution_request("\n".join(texts).lower()):
+            return None
+        return (
+            "吃醋归因边界：提到前任、其他男生或有人追她不是兴趣升温证据；"
+            "不要用竞争或证明价值来回应。"
         )
 
     def _feedback_rejection_boundary_line(
