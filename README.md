@@ -362,6 +362,7 @@ python -m date_agent --config config.yaml
   most important missing context when thin plus a direct-reply hint for filling
   the file, the latest profile-update evidence anchor when present, compact
   user-profile grounding such as missing `/me` context or usable real strengths,
+  compact user-voice reminders or anti-AI voice boundaries learned from feedback,
   a compact relationship-boundary reopen reminder when a later target-initiated
   personal window appears after a work-only/private-topic boundary,
   the active target rolling memory summary plus a derived-context boundary

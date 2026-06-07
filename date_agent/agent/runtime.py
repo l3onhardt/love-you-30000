@@ -1816,6 +1816,7 @@ class AgentRuntime:
         if acknowledged_unknown_line is not None:
             lines.append(acknowledged_unknown_line)
         lines.extend(self._brief_user_profile_lines(user_profile))
+        lines.extend(self._status_user_voice_lines(user_profile))
         memory_summary_lines = self._status_memory_summary_lines(active_target.id)
         if memory_summary_lines:
             lines.append("长期记忆摘要")
