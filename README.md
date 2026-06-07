@@ -263,7 +263,10 @@ python -m date_agent --config config.yaml
   outcome, strategy update, voice notes, and real user voice sample from that
   prior-advice feedback. Social-profile, comment-thread, document, or unknown
   screenshots are kept as target evidence and can still produce fresh advice,
-  but they are not automatically treated as the prior advice outcome.
+  but they are not automatically treated as the prior advice outcome. Feedback
+  prompts also expose same-target voice-style calibration memory as a separate
+  calibration layer, so the model can learn from prior de-oiling/voice fixes
+  without treating those fixes as target interest evidence.
 - Feedback learning is calibrated before durable writes: resource/help requests,
   no replies, and polite low-information replies such as `哈哈` or `好的` are not
   allowed to become interest increases; explicit rejection is recorded as a
