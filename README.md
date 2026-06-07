@@ -837,8 +837,8 @@ The app currently uses the real OpenAI-compatible client:
   well, and what role the user usually plays with friends or coworkers. This
   helps discover grounded advantages without inventing a persona.
 - When an active target only has public-profile/video/comment clues and no
-  direct interaction from her, `/profile`, `/brief`, `/status`, `/context`, and
-  `/timeline` may show
+  direct interaction from her, `/use`, `/profile`, `/brief`, `/status`,
+  `/context`, and `/timeline` may show
   `策略层级：公开资料层`. That line is a strategy downgrade: public clues can help
   choose a topic or avoid a mistake, but they are not evidence of her interest
   in the user.
