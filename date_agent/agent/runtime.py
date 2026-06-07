@@ -6754,6 +6754,11 @@ class AgentRuntime:
             )
             else "absent"
         )
+        user_strength_calibration_status = (
+            "present"
+            if user_profile is not None and bool(user_profile.strengths)
+            else "absent"
+        )
         user_profile_risks: list[str] = []
         if user_profile is not None:
             user_profile_risks = self._coerce_list(user_profile.weaknesses)
@@ -6875,6 +6880,12 @@ class AgentRuntime:
                 (
                     "user_voice_calibration_boundary: user voice/style "
                     "calibration only; not target evidence"
+                ),
+                f"user_strength_calibration: {user_strength_calibration_status}",
+                (
+                    "user_strength_calibration_boundary: user baseline "
+                    "calibration only; do not invent status/identity/wealth "
+                    "or treat strengths as target evidence"
                 ),
                 "user_profile_self_control_risk: "
                 + ("present" if user_profile_risks else "absent"),
@@ -12598,6 +12609,11 @@ Rules:
             )
             else "无"
         )
+        strength_status = (
+            "有"
+            if user_profile is not None and bool(user_profile.strengths)
+            else "无"
+        )
         memory_status = "有" if memory_summary_line is not None else "无"
         return (
             f"上下文审计：当前对象 {target.alias}；"
@@ -12605,6 +12621,7 @@ Rules:
             f"闭环={self._display_feedback_loop_status(feedback_loop_status)}；"
             f"自控={self_control_status}；"
             f"语气={voice_status}；"
+            f"优势={strength_status}；"
             f"长期记忆={memory_status}"
         )
 
