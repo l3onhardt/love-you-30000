@@ -13753,12 +13753,12 @@ Rules:
         )
         has_derived_context_boundary = False
         if latest_advice_outcome_line is not None:
-            lines.append(self._derived_context_boundary_line())
+            lines.extend(self._derived_context_boundary_lines())
             has_derived_context_boundary = True
             lines.append(latest_advice_outcome_line)
         if memory_summary_line is not None:
             if not has_derived_context_boundary:
-                lines.append(self._derived_context_boundary_line())
+                lines.extend(self._derived_context_boundary_lines())
             lines.append(memory_summary_line)
         lines.extend(self._status_self_control_watch_lines(interaction_events))
         pending_feedback_line = self._advice_pending_feedback_grounding_line(
