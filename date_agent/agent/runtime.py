@@ -1979,6 +1979,8 @@ class AgentRuntime:
                 + self._display_target_profile_depth_guardrail(
                     target_profile_depth
                 ),
+                "策略动作约束："
+                + self._display_target_profile_depth_action(target_profile_depth),
             ]
         )
         acknowledged_unknown_line = (
