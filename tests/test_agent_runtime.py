@@ -13966,6 +13966,10 @@ def test_runtime_use_shows_public_profile_maturity_gap_without_direct_interactio
     }
     assert "已切换到对象：target-a" in response
     assert "证据缺口：女方直接互动 0 条" in response
+    assert (
+        "策略层级：公开资料层；只做低压开场、话题和避雷，"
+        "先补她对你本人的真实回应。"
+    ) in response
     assert "下一条最该补：她对你本人的直接回应、回复速度、是否主动延续，或一次真实线下互动复盘。" in response
     assert "公开资料只适合找话题和避雷" in response
     active_target = repo.get_active_target(123)
