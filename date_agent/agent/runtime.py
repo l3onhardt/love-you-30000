@@ -1462,6 +1462,9 @@ class AgentRuntime:
             "策略动作约束："
             + self._display_target_profile_depth_action(target_profile_depth)
         )
+        strategy_level_line = self._target_strategy_level_line(active_target)
+        if strategy_level_line is not None:
+            lines.append(strategy_level_line)
         investment_signal_lines = self._investment_signal_lines(evidence_items)
         if investment_signal_lines:
             lines.extend(["", "投入信号层"])
