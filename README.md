@@ -309,7 +309,10 @@ python -m date_agent --config config.yaml
   the bot asks for her direct reply or a real interaction first instead of
   planning an unsupported invite. Follow-up details that are still only public
   profile clues keep that same boundary open instead of closing the pending
-  action and generating an unsupported date plan.
+  action and generating an unsupported date plan. Social-profile/comment
+  attachments sent while that pending boundary is open are saved as evidence and
+  may update the target file, but they do not create advice records until direct
+  interaction context exists.
 - Natural-language date reviews for offline meetings: messages that ask to
   review a meeting/date are stored as target-scoped `date_review` evidence,
   recorded as interaction events, shown in `/timeline`, and can update the
