@@ -1642,6 +1642,10 @@ class AgentRuntime:
                 "深度约束："
                 + self._display_target_profile_depth_guardrail(target_profile_depth)
             ),
+            (
+                "策略动作约束："
+                + self._display_target_profile_depth_action(target_profile_depth)
+            ),
         ]
         acknowledged_unknown_line = (
             self._target_profile_acknowledged_unknown_grounding_line(profile)
@@ -6758,6 +6762,18 @@ class AgentRuntime:
         if depth == "partial":
             return "谨慎使用已有画像；深度判断前先补缺失背景"
         return "可用于策略；长期判断仍要随新证据更新"
+
+    def _display_target_profile_depth_action(self, depth: str) -> str:
+        if depth == "thin":
+            return "只做低压开场、补证据或观察反馈；不要写深度攻略话术。"
+        if depth == "partial":
+            return (
+                "只用已知事实做小步推进；不要把零散线索当隐藏雷区、投入或长期匹配结论。"
+            )
+        return (
+            "可用对象档案做节奏和草稿；深层判断要绑定当前证据和不确定性；"
+            "不要写操控、施压或单向追逐的话术。"
+        )
 
     def _refresh_target_memory_summary(
         self,
