@@ -114,7 +114,7 @@ python -m date_agent --config config.yaml
 - `/use <alias>` to switch active targets and immediately echo the selected
   target's stage, profile maturity, current strategy, next missing context,
   compact evidence maturity gaps when public profile clues still lack direct
-  interaction, compact user-profile grounding, pending strength-discovery
+  interaction, the current `下一步动作` routing, compact user-profile grounding, pending strength-discovery
   reminders, target memory summary with a derived-context boundary reminder
   when present, pending feedback reminder, and recent self-control reminders
   learned from feedback, plus quick links back to `/brief` and `/status`.
@@ -870,8 +870,9 @@ The app currently uses the real OpenAI-compatible client:
   direct evidence. Public-profile-only or no-direct-chat context stays
   conservative: first collect her direct response, use low-pressure openers, and
   inspect `/brief` or `/status` instead of jumping to long-term matching or date
-  preparation. The read-only `/brief` and `/context` panels also show the same
-  current next-action routing without calling the model or writing new memory.
+  preparation. Switching with `/use` and the read-only `/brief` and `/context`
+  panels also show the same current next-action routing without calling the model
+  or writing new memory.
 - `/status` can remind the user when the latest advice is still missing
   `/feedback`, but it does not infer whether that advice worked without an
   actual outcome from the user.
