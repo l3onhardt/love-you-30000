@@ -11991,6 +11991,7 @@ Rules:
 - Active target alias: {target.alias}
 - Use <relationship_state> as context for pacing and uncertainty.
 - Use <memory_summary> as compact prior context, not as a new evidence ref.
+- Use <voice_style_calibration_memory> as same-target voice/style calibration only, not as target evidence.
 - Use <evidence_type_summary> as context for evidence weight.
 - Use <investment_signal_summary> as context for pacing and reciprocity, not as a new evidence ref.
 - Use <relationship_boundary_timeline> as derived calibration context, not as a new evidence ref.
@@ -12028,6 +12029,11 @@ Memory Summary Layer:
 <memory_summary>
 {self._target_memory_summary(target.id) or "No target memory summary yet."}
 </memory_summary>
+
+Voice Style Calibration Memory Layer:
+<voice_style_calibration_memory>
+{self._feedback_voice_style_calibration_memory_context(target.id)}
+</voice_style_calibration_memory>
 
 Evidence Type Layer:
 <evidence_type_summary>
@@ -12067,6 +12073,39 @@ Natural draft: {latest_advice.draft_natural or ""}
 {feedback_text}
 </feedback>
 """.strip()
+
+    def _feedback_voice_style_calibration_memory_context(
+        self,
+        target_id: str,
+    ) -> str:
+        notes = self._recent_voice_style_calibration_notes(target_id)
+        if not notes:
+            return "\n".join(
+                [
+                    "voice_style_calibration_memory: absent",
+                    (
+                        "voice_style_calibration_boundary: same-target "
+                        "voice/style calibration only; not target evidence"
+                    ),
+                ]
+            )
+        return "\n".join(
+            [
+                "voice_style_calibration_memory: present",
+                *(
+                    f"voice_style_calibration_note: {note}"
+                    for note in notes
+                ),
+                (
+                    "voice_style_calibration_boundary: same-target "
+                    "voice/style calibration only; not target evidence"
+                ),
+                (
+                    "voice_style_action: keep feedback voice learning grounded "
+                    "in the user's natural voice"
+                ),
+            ]
+        )
 
     def _last_advice_self_control_calibration_context(
         self,
