@@ -6452,6 +6452,50 @@ def test_runtime_feedback_response_shows_next_self_control_action(conn):
     assert len(llm.feedback_prompts) == 1
 
 
+def test_runtime_feedback_response_shows_strength_calibration_context(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am steady and sincere.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady", "sincere"],
+            weaknesses=[],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    boastful_draft = (
+        "我其实是一个很稳定也很真诚的人，和我相处你会发现我真的很靠谱。"
+    )
+    advice_runtime, _advice_llm = _runtime(
+        conn,
+        risk_for_user=[],
+        drafts={
+            "safe": boastful_draft,
+            "natural": boastful_draft,
+            "progressive": boastful_draft,
+        },
+        observe_after_send=[],
+    )
+    advice_runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近工作有点忙，我怎么接？",
+    )
+    feedback_runtime, llm = _runtime(conn, feedback_overrides={})
+
+    response = feedback_runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback 我发了自然稿，她说晚点聊。",
+    )
+
+    assert "上一条优势校准：" in response
+    assert "把优势落到低压、具体的小动作里，不直接自夸稳定、真诚或靠谱。" in response
+    assert boastful_draft not in response
+    assert len(llm.feedback_prompts) == 1
+
+
 def test_runtime_feedback_downgrades_resource_request_interest_increase(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

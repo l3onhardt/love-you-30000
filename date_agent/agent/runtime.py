@@ -12991,6 +12991,11 @@ Rules:
         )
         if polite_boundary is not None:
             lines.append(polite_boundary)
+        strength_calibration_line = self._feedback_strength_calibration_line(
+            latest_advice
+        )
+        if strength_calibration_line is not None:
+            lines.append(strength_calibration_line)
         if feedback.target_strategy_adjustment is not None:
             lines.append(f"策略更新：{feedback.target_strategy_adjustment}")
         lines.extend(
@@ -13015,6 +13020,22 @@ Rules:
         lines.append("")
         lines.append(self._feedback_learning_block(feedback))
         return "\n".join(lines)
+
+    def _feedback_strength_calibration_line(
+        self,
+        latest_advice: AdviceRecord | None,
+    ) -> str | None:
+        if latest_advice is None:
+            return None
+        notes = [
+            str(note).removeprefix("优势校准：").strip()
+            for note in latest_advice.observe_after_send
+            if str(note).startswith("优势校准：")
+        ]
+        notes = [note for note in notes if note]
+        if not notes:
+            return None
+        return "上一条优势校准：" + self._format_collection(notes[:2])
 
     def _feedback_resource_boundary_line(
         self,
