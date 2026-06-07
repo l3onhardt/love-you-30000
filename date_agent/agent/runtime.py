@@ -181,6 +181,7 @@ class InvestmentSignalSummary:
     resource_count: int = 0
     emotional_support_count: int = 0
     control_count: int = 0
+    sexualized_hint_count: int = 0
     polite_low_info_count: int = 0
     light_social_count: int = 0
     reply_timing_count: int = 0
@@ -198,6 +199,7 @@ class InvestmentSignalSummary:
                 self.resource_count,
                 self.emotional_support_count,
                 self.control_count,
+                self.sexualized_hint_count,
                 self.polite_low_info_count,
                 self.light_social_count,
                 self.reply_timing_count,
@@ -255,6 +257,12 @@ class InvestmentSignalSummary:
             lines.append(
                 "查岗、要求报备、限制社交或看手机不是健康亲密或投入证据；"
                 "先看她是否尊重边界、信任你、愿意沟通不安。"
+            )
+        if self.sexualized_hint_count:
+            lines.append(f"性/身体信号：{self.sexualized_hint_count} 条")
+            lines.append(
+                "开黄腔、身材玩笑或暧昧暗示不是默认同意或稳定兴趣升级证据；"
+                "先看她是否明确舒适、主动延续、尊重边界。"
             )
         if self.no_reply_count:
             lines.append(f"回复降温/未回：{self.no_reply_count} 条")
@@ -1789,6 +1797,11 @@ class AgentRuntime:
                 "控制边界：查岗、要求报备、限制社交或看手机不是健康亲密或投入证据；"
                 "先看她是否尊重边界、信任你、愿意沟通不安。"
             )
+        if signal_summary.sexualized_hint_count:
+            lines.append(
+                "性/身体边界：开黄腔、身材玩笑或暧昧暗示不是默认同意或稳定兴趣升级证据；"
+                "先看她是否明确舒适、主动延续、尊重边界。"
+            )
         relationship_boundary_line = self._brief_relationship_boundary_line(
             evidence_items
         )
@@ -2440,6 +2453,8 @@ class AgentRuntime:
             parts.append(f"资源/帮忙请求：{summary.resource_count} 条")
         if summary.control_count:
             parts.append(f"控制/占有信号：{summary.control_count} 条")
+        if summary.sexualized_hint_count:
+            parts.append(f"性/身体信号：{summary.sexualized_hint_count} 条")
         if summary.no_reply_count:
             parts.append(f"回复降温/未回：{summary.no_reply_count} 条")
         if summary.no_alternative_count:
@@ -8581,6 +8596,7 @@ class AgentRuntime:
             and not self._has_resource_request_signal(text)
             and not self._has_emotional_support_signal(text)
             and not self._has_control_or_possessive_signal(text)
+            and not self._has_sexualized_hint_signal(text)
             and not self._has_light_social_action_signal(text)
         )
         alternative_count = sum(
@@ -8606,6 +8622,11 @@ class AgentRuntime:
             1
             for text in direct_evidence_texts
             if self._has_control_or_possessive_signal(text)
+        )
+        sexualized_hint_count = sum(
+            1
+            for text in direct_evidence_texts
+            if self._has_sexualized_hint_signal(text)
         )
         polite_low_info_count = sum(
             1
@@ -8646,6 +8667,7 @@ class AgentRuntime:
             resource_count=resource_count,
             emotional_support_count=emotional_support_count,
             control_count=control_count,
+            sexualized_hint_count=sexualized_hint_count,
             polite_low_info_count=polite_low_info_count,
             light_social_count=light_social_count,
             reply_timing_count=reply_timing_count,
