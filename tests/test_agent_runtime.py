@@ -25362,6 +25362,64 @@ def test_runtime_initial_plain_self_intro_can_mention_dating_difficulty(conn):
     assert llm.prompts == []
 
 
+def test_runtime_plain_strength_insecurity_saves_user_profile_without_me(conn):
+    repo = Repository(conn)
+    runtime, llm = _runtime(
+        conn,
+        user_profile_overrides={
+            "strengths": [],
+            "missing_fields": ["strengths"],
+        },
+    )
+    intro = "我不知道自己的魅力点在哪，也不知道怎么展示优点。"
+
+    response = runtime.handle_text(telegram_user_id=123, text=intro)
+
+    assert "已保存你的画像" in response
+    assert "优势挖掘提示" in response
+    assert "别人夸过你什么" in response
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert profile.voice_samples == [intro]
+    pending = repo.get_latest_open_pending_action(
+        action_type="user_profile_clarification"
+    )
+    assert pending is not None
+    assert pending.payload["missing_fields"] == ["strengths"]
+    assert pending.payload["original_intro"] == intro
+    assert len(llm.user_profile_prompts) == 1
+    assert intro in llm.user_profile_prompts[0]
+    assert llm.prompts == []
+    assert _table_count(conn, "evidence_items") == 0
+    assert _table_count(conn, "advice_records") == 0
+
+
+def test_runtime_active_target_strength_insecurity_stays_target_scoped(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        user_profile_overrides={
+            "strengths": [],
+            "missing_fields": ["strengths"],
+        },
+    )
+    text = "我不知道怎么吸引她，她回这个我怎么接？"
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "推荐发法" in response
+    assert "已保存你的画像" not in response
+    assert repo.get_user_profile() is None
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 1
+    assert evidence[0].raw_content == text
+    assert len(llm.prompts) == 1
+    assert llm.user_profile_prompts == []
+
+
 def test_runtime_me_saves_profile_intro_and_records_transaction(conn):
     repo = Repository(conn)
     runtime, llm = _runtime(conn, user_profile_overrides={})

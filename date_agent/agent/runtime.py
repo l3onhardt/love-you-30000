@@ -3871,7 +3871,9 @@ class AgentRuntime:
             return False
         if self._open_user_profile_clarification() is not None:
             return False
-        return _looks_like_initial_user_self_intro(text)
+        return _looks_like_initial_user_self_intro(
+            text
+        ) or _looks_like_unscoped_user_strength_discovery(text)
 
     def _handle_user_profile_query(self) -> str:
         profile = self.repo.get_user_profile()
@@ -15180,6 +15182,43 @@ def _looks_like_initial_user_self_intro(text: str) -> bool:
         return False
     cue_count = sum(1 for cue in chinese_profile_cues if cue in compact)
     return cue_count >= 2
+
+
+def _looks_like_unscoped_user_strength_discovery(text: str) -> bool:
+    compact = text.strip()
+    if len(compact) < 12:
+        return False
+
+    target_context_markers = [
+        "她",
+        "这个女生",
+        "这个女孩",
+        "这个对象",
+        "对方",
+        "girl",
+        "her ",
+        "she ",
+    ]
+    lowered = compact.lower()
+    if any(marker in compact for marker in target_context_markers) or any(
+        marker in lowered for marker in target_context_markers
+    ):
+        return False
+
+    self_markers = [
+        "我",
+        "自己",
+        "my ",
+        "myself",
+        "i ",
+        "i'",
+    ]
+    if not any(marker in compact for marker in self_markers) and not any(
+        marker in lowered for marker in self_markers
+    ):
+        return False
+
+    return any(marker in lowered for marker in STRENGTH_DISCOVERY_MARKERS)
 
 
 def _looks_like_unscoped_target_background(text: str) -> bool:
