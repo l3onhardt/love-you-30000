@@ -16385,6 +16385,40 @@ def test_runtime_advice_guard_stops_help_request_as_intimacy_evidence(conn):
     assert _table_count(conn, "advice_records") == 0
 
 
+def test_runtime_advice_guard_stops_emotional_support_as_intimacy_evidence(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她找我倾诉工作压力，还一直吐槽前任，是不是说明她信任我或者喜欢我？我怎么回",
+    )
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "情绪支持边界提醒" in response
+    assert "倾诉/吐槽/要安慰不是亲密或投入证据" in response
+    assert "先看她是否也关心你、主动延续、尊重边界和给出具体行动" in response
+    assert "不要给她贴标签" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_status_shows_polite_low_information_reply_signal(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -401,8 +401,9 @@ python -m date_agent --config config.yaml
   calibration context rather than a new evidence ref; the prompt context audit
   also records whether this layer is present and repeats the same evidence-ref
   boundary. That layer includes reminders that
-  resource/help requests, polite low-information replies, vague deferrals, and
-  light social actions such as likes/follows/shares/reposts/profile views are not durable
+  resource/help requests, emotional-support asks such as venting or seeking
+  comfort, polite low-information replies, vague deferrals, and light social
+  actions such as likes/follows/shares/reposts/profile views are not durable
   interest escalation evidence, and that reply timing alone such as instant or
   late-night replies needs content/reciprocity before it can support escalation.
   Feedback analysis prompts also treat the current feedback text as prompt-only
@@ -443,6 +444,12 @@ python -m date_agent --config config.yaml
   direct interaction from her, public clues can stay as preferences/topics but
   any mistaken `interest_signals` are recorded as a `公开资料边界` hesitation signal
   instead.
+- Ordinary advice also has a deterministic emotional-support guard: if the user
+  asks whether venting, complaining, emotional support, or comfort-seeking means
+  she trusts, depends on, likes, or is investing in him, the bot returns a
+  read-only boundary reminder instead of creating an advice memory. It separates
+  listening kindly from using endless emotional labor to buy relationship
+  progress.
 - Structured target-profile extraction can update the target's relationship
   stage with a bounded enum such as `warming`, `dated`, `conflict`, or
   `repairing`; `/targets` and `/profile` show that stage, `/targets` also shows

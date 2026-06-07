@@ -3565,6 +3565,13 @@ class AgentRuntime:
         )
         if resource_guard is not None:
             return resource_guard
+        emotional_support_guard = self._emotional_support_advice_guard(
+            active_target,
+            recent_evidence,
+            text,
+        )
+        if emotional_support_guard is not None:
+            return emotional_support_guard
         reply_boundary_guard = self._reply_boundary_advice_guard(
             active_target,
             recent_evidence,
@@ -7554,6 +7561,50 @@ class AgentRuntime:
         )
         return "\n".join(lines)
 
+    def _emotional_support_advice_guard(
+        self,
+        target: Target,
+        recent_evidence: list[EvidenceItem],
+        text: str,
+    ) -> str | None:
+        if not self._is_emotional_support_as_intimacy_request(text):
+            return None
+
+        evidence_items = self._evidence_items_with_current_chat_text(
+            target_id=target.id,
+            recent_evidence=recent_evidence,
+            text=text,
+        )
+        lines: list[str] = []
+        grounding_lines = self._advice_grounding_lines(
+            target,
+            investment_evidence_items=evidence_items,
+        )
+        for line in self._current_read_only_evidence_marker_lines(
+            target_id=target.id,
+            evidence_items=evidence_items,
+        ):
+            if line not in grounding_lines:
+                grounding_lines.append(line)
+        if grounding_lines:
+            lines.append("本轮立足点")
+            self._append_list(lines, grounding_lines)
+            lines.append("")
+
+        lines.extend(
+            [
+                "情绪支持边界提醒",
+                "- 倾诉/吐槽/要安慰不是亲密或投入证据；它只说明她在这个话题上需要被听见。",
+                "- 先看她是否也关心你、主动延续、尊重边界和给出具体行动，再判断关系投入。",
+                "- 不要给她贴标签，也不要为了证明价值而无限陪聊、接住所有情绪。",
+                "",
+                "下一步",
+                "- 可以先共情一句，再轻轻问她想被听还是想一起想办法。",
+                "- 同时保留你的边界：如果你累了，可以温和收束，不用用情绪价值换关系推进。",
+            ]
+        )
+        return "\n".join(lines)
+
     def _reply_boundary_advice_guard(
         self,
         target: Target,
@@ -7923,6 +7974,59 @@ class AgentRuntime:
         )
         return any(marker in normalized for marker in resource_markers) and any(
             marker in normalized for marker in decision_markers
+        )
+
+    def _is_emotional_support_as_intimacy_request(self, text: str) -> bool:
+        normalized = text.lower()
+        support_markers = (
+            "倾诉",
+            "吐槽",
+            "抱怨",
+            "诉苦",
+            "安慰",
+            "情绪价值",
+            "陪聊",
+            "跟我说心事",
+            "说心事",
+            "压力",
+            "前任",
+            "难过",
+            "低落",
+            "不开心",
+            "vent",
+            "venting",
+            "complain",
+            "complaining",
+            "emotional support",
+            "comfort",
+            "opened up",
+            "told me about her ex",
+            "told me her problems",
+        )
+        intimacy_markers = (
+            "是不是说明",
+            "是不是代表",
+            "说明她",
+            "代表她",
+            "信任我",
+            "依赖我",
+            "喜欢我",
+            "对我有好感",
+            "亲密",
+            "投入证据",
+            "在乎我",
+            "需要我",
+            "means she trusts",
+            "trusts me",
+            "depends on me",
+            "needs me",
+            "likes me",
+            "sign of interest",
+            "intimacy",
+            "investment evidence",
+        )
+        return any(marker in normalized for marker in support_markers) and any(
+            marker in normalized for marker in intimacy_markers
         )
 
     def _should_guard_current_rejection_or_boundary_advice_request(
