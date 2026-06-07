@@ -6777,6 +6777,31 @@ def test_runtime_target_memory_summary_preserves_evidence_type_boundary(conn):
     assert len(llm.prompts) == 1
 
 
+def test_runtime_target_memory_summary_preserves_investment_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近缺钱，问我能不能先转她 500，还没有回应我的邀约。",
+    )
+
+    summary = repo.get_latest_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+    )
+    assert summary is not None
+    assert "Investment signal layer:" in summary.content
+    assert "资源/帮忙请求：1 条" in summary.content
+    assert "不要用钱、礼物或帮忙去换关系推进" in summary.content
+    assert "主动延续：1 条" not in summary.content
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_feedback_with_reply_question_generates_next_advice(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -13061,6 +13086,8 @@ def test_runtime_status_shows_active_target_memory_summary_only(conn):
         content=(
             "Rolling target summary for target-a.\n"
             "Profile: She likes warm playful banter.\n"
+            "Investment signal layer:\n"
+            "资源/帮忙请求：1 条\n"
             "Recent events: user_feedback: She laughed and kept the thread open."
         ),
         covered_event_ids=[1, 2],
@@ -13102,11 +13129,14 @@ def test_runtime_status_shows_active_target_memory_summary_only(conn):
     assert "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。" in response
     assert "对象：target-a" in response
     assert "档案摘要：She likes warm playful banter." in response
+    assert "投入信号记忆：" in response
+    assert "资源/帮忙请求：1 条" in response
     assert "近期事件：user_feedback: She laughed and kept the thread open." in response
     assert "She likes warm playful banter." in response
     assert "She laughed and kept the thread open." in response
     assert "Rolling target summary" not in response
     assert "Profile:" not in response
+    assert "Investment signal layer:" not in response
     assert "Recent events:" not in response
     assert "Other target rolling summary" not in response
     assert before_counts == after_counts
@@ -19358,7 +19388,7 @@ def test_runtime_timeline_shows_active_target_memory_summary_only(conn):
     assert "长期记忆摘要" in response
     assert "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。" in response
     assert "档案摘要：She likes warm playful banter." in response
-    assert "Evidence type layer:" in response
+    assert "证据类型记忆：" in response
     assert "女方直接互动：1 条" in response
     assert "Other target summary" not in response
     assert before_counts == after_counts

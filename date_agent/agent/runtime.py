@@ -1612,6 +1612,8 @@ class AgentRuntime:
             "Hesitation signals: ": "犹豫信号：",
             "Risk summary: ": "风险摘要：",
             "Recent events: ": "近期事件：",
+            "Evidence type layer:": "证据类型记忆：",
+            "Investment signal layer:": "投入信号记忆：",
         }
         for prefix, label in prefix_labels.items():
             if line.startswith(prefix):
@@ -6991,6 +6993,12 @@ class AgentRuntime:
         if evidence_type_summary:
             lines.append("Evidence type layer:")
             lines.append(evidence_type_summary)
+        investment_signal_lines = self._investment_signal_lines(
+            self._recent_evidence(target_id)
+        )
+        if investment_signal_lines:
+            lines.append("Investment signal layer:")
+            lines.extend(investment_signal_lines)
         if events:
             lines.append(
                 "Recent events: "
