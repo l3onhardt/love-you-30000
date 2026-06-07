@@ -1915,6 +1915,12 @@ class AgentRuntime:
         if next_context_lines:
             lines.extend(["", "下一条建议补充"])
             self._append_list(lines, next_context_lines)
+        next_action_lines = self._target_profile_next_action_lines(
+            active_target.id
+        )
+        if next_action_lines:
+            lines.extend(["", "下一步动作"])
+            self._append_list(lines, next_action_lines)
         memory_summary_lines = self._status_memory_summary_lines(active_target.id)
         if memory_summary_lines:
             lines.extend([
