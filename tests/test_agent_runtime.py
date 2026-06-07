@@ -7755,6 +7755,72 @@ def test_runtime_target_memory_summary_preserves_strength_calibration_notes(conn
     assert len(llm.prompts) == 1
 
 
+def test_runtime_target_memory_summary_preserves_reality_calibration_notes(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She said she wanted coffee.",
+    )
+    other_trigger = repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="Other target context.",
+    )
+    reality_note = (
+        "现实校准：不使用未披露的收入、资产、消费能力或身份地位做人设。"
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Keep the invitation realistic.",
+        draft_natural="那下次找个顺路的咖啡店，轻松坐一会儿。",
+        observe_after_send=[reality_note, reality_note],
+        created_at=1.0,
+    )
+    _insert_advice(
+        conn,
+        target_id=other_target.id,
+        trigger_evidence_id=other_trigger.id,
+        strategy="Other target strategy.",
+        draft_natural="Other target draft.",
+        observe_after_send=[
+            "现实校准：other target note must not leak."
+        ],
+        created_at=2.0,
+    )
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="Need a fresh grounded suggestion for coffee.",
+    )
+
+    summary = repo.get_latest_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+    )
+    assert summary is not None
+    assert "Reality calibration layer:" in summary.content
+    assert (
+        "reality_calibration_note: 不使用未披露的收入、资产、消费能力或身份地位做人设。"
+        in summary.content
+    )
+    assert summary.content.count("不使用未披露的收入、资产、消费能力或身份地位做人设") == 1
+    assert (
+        "reality_action: keep drafts grounded in disclosed facts and low-cost concrete actions"
+        in summary.content
+    )
+    assert "other target note must not leak" not in summary.content
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_target_memory_summary_preserves_evidence_type_boundary(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -14326,6 +14392,54 @@ def test_runtime_status_shows_strength_calibration_memory_without_raw_labels(con
     assert "Strength calibration layer:" not in response
     assert "strength_calibration_note:" not in response
     assert "strength_action:" not in response
+    assert "other target note must not leak" not in response
+    assert llm.prompts == []
+
+
+def test_runtime_status_shows_reality_calibration_memory_without_raw_labels(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Stage: unknown\n"
+            "Current strategy: not set\n"
+            "Profile: not set\n"
+            "Reality calibration layer:\n"
+            "reality_calibration_note: 不使用未披露的收入、资产、消费能力或身份地位做人设。\n"
+            "reality_action: keep drafts grounded in disclosed facts and low-cost concrete actions\n"
+            "Recent events: none recorded"
+        ),
+        covered_event_ids=[],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=other_target.id,
+        content=(
+            "Reality calibration layer:\n"
+            "reality_calibration_note: other target note must not leak."
+        ),
+        covered_event_ids=[1],
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "长期记忆摘要" in response
+    assert "对象：target-a" in response
+    assert "现实记忆：" in response
+    assert "现实校准：不使用未披露的收入、资产、消费能力或身份地位做人设。" in response
+    assert "现实动作：keep drafts grounded in disclosed facts and low-cost concrete actions" in response
+    assert "Reality calibration layer:" not in response
+    assert "reality_calibration_note:" not in response
+    assert "reality_action:" not in response
     assert "other target note must not leak" not in response
     assert llm.prompts == []
 

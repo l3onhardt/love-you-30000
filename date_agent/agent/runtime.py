@@ -1593,6 +1593,9 @@ class AgentRuntime:
             "优势记忆：",
             "优势校准：",
             "优势动作：",
+            "现实记忆：",
+            "现实校准：",
+            "现实动作：",
         )
         preferred_lines: list[str] = []
         for prefix in preferred_prefixes:
@@ -1629,6 +1632,9 @@ class AgentRuntime:
             "Strength calibration layer:": "优势记忆：",
             "strength_calibration_note: ": "优势校准：",
             "strength_action: ": "优势动作：",
+            "Reality calibration layer:": "现实记忆：",
+            "reality_calibration_note: ": "现实校准：",
+            "reality_action: ": "现实动作：",
         }
         for prefix, label in prefix_labels.items():
             if line.startswith(prefix):
@@ -7161,6 +7167,15 @@ class AgentRuntime:
                 "strength_action: convert user strengths into low-pressure "
                 "concrete actions"
             )
+        reality_calibration_notes = self._recent_reality_calibration_notes(target_id)
+        if reality_calibration_notes:
+            lines.append("Reality calibration layer:")
+            for note in reality_calibration_notes:
+                lines.append(f"reality_calibration_note: {note}")
+            lines.append(
+                "reality_action: keep drafts grounded in disclosed facts and "
+                "low-cost concrete actions"
+            )
         if events:
             lines.append(
                 "Recent events: "
@@ -7934,6 +7949,45 @@ class AgentRuntime:
                     line = line.removeprefix("strength_calibration_note: ").strip()
                 elif line.startswith("优势校准："):
                     line = line.removeprefix("优势校准：").strip()
+                else:
+                    continue
+                if add_note(line):
+                    return notes
+        return notes
+
+    def _recent_reality_calibration_notes(
+        self,
+        target_id: str,
+        *,
+        limit: int = 2,
+    ) -> list[str]:
+        notes: list[str] = []
+        seen: set[str] = set()
+
+        def add_note(note: str) -> bool:
+            note = note.strip()
+            if not note or note in seen:
+                return False
+            seen.add(note)
+            notes.append(self._compact_text(note))
+            return len(notes) >= limit
+
+        for advice in self.repo.list_recent_advice_for_target(target_id, limit=10):
+            for raw_note in advice.observe_after_send:
+                note = str(raw_note)
+                if not note.startswith("现实校准："):
+                    continue
+                note = note.removeprefix("现实校准：").strip()
+                if add_note(note):
+                    return notes
+        summary = self._target_memory_summary_record(target_id)
+        if summary is not None:
+            for raw_line in summary.content.splitlines():
+                line = raw_line.strip()
+                if line.startswith("reality_calibration_note: "):
+                    line = line.removeprefix("reality_calibration_note: ").strip()
+                elif line.startswith("现实校准："):
+                    line = line.removeprefix("现实校准：").strip()
                 else:
                     continue
                 if add_note(line):
