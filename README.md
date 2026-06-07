@@ -445,8 +445,8 @@ python -m date_agent --config config.yaml
   memory summary, judgment-basis lines for the status summary, a derived-context
   boundary reminder when compressed memory is shown, the single next fact most
   worth adding plus broader next context facts when the target profile is still
-  thin, and `/me` grounding reminders when the user profile is missing or very
-  thin. If the only apparent interest comes from public-profile, video, or
+  thin, the current `下一步动作` routing, and `/me` grounding reminders when the
+  user profile is missing or very thin. If the only apparent interest comes from public-profile, video, or
   comment clues without direct interaction from her, `/status` keeps investment
   guidance, interest trend, and compatibility radar provisional instead of
   treating stored profile fields as relationship progress. In that same public-
@@ -870,9 +870,9 @@ The app currently uses the real OpenAI-compatible client:
   direct evidence. Public-profile-only or no-direct-chat context stays
   conservative: first collect her direct response, use low-pressure openers, and
   inspect `/brief` or `/status` instead of jumping to long-term matching or date
-  preparation. Switching with `/use` and the read-only `/brief` and `/context`
-  panels also show the same current next-action routing without calling the model
-  or writing new memory.
+  preparation. Switching with `/use` and the read-only `/brief`, `/status`, and
+  `/context` panels also show the same current next-action routing without
+  calling the model or writing new memory.
 - `/status` can remind the user when the latest advice is still missing
   `/feedback`, but it does not infer whether that advice worked without an
   actual outcome from the user.
