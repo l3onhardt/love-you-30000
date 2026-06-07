@@ -14,6 +14,7 @@ from date_agent.agent.memory_writer import MemoryWriter
 from date_agent.agent.output import (
     DERIVED_CONTEXT_REFS,
     AgentOutput,
+    Drafts,
     validate_agent_output,
 )
 from date_agent.agent.target_profile_output import validate_target_profile_output
@@ -3930,6 +3931,10 @@ class AgentRuntime:
             target_resolved=True,
             allowed_evidence_refs=allowed_evidence_refs,
         )
+        output = self._calibrated_advice_output_for_self_control(
+            output,
+            target=active_target,
+        )
         target_profile_update = self._extract_target_profile_update(
             target=active_target,
             recent_evidence=recent_evidence,
@@ -4310,6 +4315,10 @@ class AgentRuntime:
             output,
             target_resolved=True,
             allowed_evidence_refs=allowed_evidence_refs,
+        )
+        output = self._calibrated_advice_output_for_self_control(
+            output,
+            target=target,
         )
         target_profile_update = self._extract_target_profile_update(
             target=target,
@@ -6145,6 +6154,16 @@ class AgentRuntime:
                 )
             except Exception as exc:
                 advice_error = exc
+            if advice_output is not None:
+                validate_agent_output(
+                    advice_output,
+                    target_resolved=True,
+                    allowed_evidence_refs={*evidence_ref_map, "current_input"},
+                )
+                advice_output = self._calibrated_advice_output_for_self_control(
+                    advice_output,
+                    target=active_target,
+                )
             target_profile_update = self._extract_target_profile_update(
                 target=active_target,
                 recent_evidence=recent_evidence,
@@ -12272,6 +12291,99 @@ Rules:
             f"本轮控制点：你容易 {risk}；"
             "这轮只发一条短句，别长篇解释、追问或加码。"
         )
+
+    def _calibrated_advice_output_for_self_control(
+        self,
+        output: AgentOutput,
+        *,
+        target: Target,
+    ) -> AgentOutput:
+        if not self._has_active_self_control_risk(target):
+            return output
+        if not any(
+            self._draft_needs_self_control_calibration(draft)
+            for draft in (
+                output.drafts.safe,
+                output.drafts.natural,
+                output.drafts.progressive,
+            )
+        ):
+            return output
+
+        calibrated_draft = self._self_control_calibrated_draft(output)
+        risk_for_user = list(output.risk_for_user)
+        calibration_note = (
+            "已按你的自控风险把草稿压短：只发一条，不解释、不追问、不加码。"
+        )
+        if calibration_note not in risk_for_user:
+            risk_for_user.append(calibration_note)
+        return output.model_copy(
+            update={
+                "drafts": Drafts(
+                    safe=calibrated_draft,
+                    natural=calibrated_draft,
+                    progressive=calibrated_draft,
+                ),
+                "risk_for_user": risk_for_user,
+            }
+        )
+
+    def _has_active_self_control_risk(self, target: Target) -> bool:
+        user_profile = self.repo.get_user_profile()
+        if user_profile is not None:
+            user_risks = self._coerce_list(user_profile.weaknesses)
+            if not user_risks:
+                user_risks = self._coerce_list(user_profile.personality_patterns)
+            if user_risks:
+                return True
+        interaction_events = self.repo.list_recent_interaction_events_for_target(
+            target.id
+        )
+        return self._recent_feedback_self_control_watch(interaction_events) is not None
+
+    def _draft_needs_self_control_calibration(self, draft: str) -> bool:
+        normalized = draft.lower()
+        question_count = draft.count("?") + draft.count("？")
+        if question_count >= 2:
+            return True
+        if len(draft.strip()) > 60 and question_count >= 1:
+            return True
+        pressure_markers = (
+            "解释",
+            "说清楚",
+            "不够清楚",
+            "不是要给你压力",
+            "给你压力",
+            "太突然",
+            "你怎么想",
+            "方便说说",
+            "是不是觉得",
+            "追问",
+            "加码",
+            "over-explain",
+            "explain",
+            "pressure",
+            "too sudden",
+            "what do you think",
+            "how do you feel",
+            "can you tell me",
+        )
+        return len(draft.strip()) > 45 and any(
+            marker in normalized for marker in pressure_markers
+        )
+
+    def _self_control_calibrated_draft(self, output: AgentOutput) -> str:
+        signal_text = " ".join(
+            [
+                output.current_goal,
+                output.strategy,
+                output.drafts.natural,
+                *[fact.text for fact in output.facts],
+            ]
+        ).lower()
+        if any(marker in signal_text for marker in ("哈哈", "haha", "笑", "laugh")):
+            return "哈哈，那我先收着点。"
+        return "那我先不打扰，你方便了再说。"
 
     def _advice_target_profile_depth_guardrail(self, depth: str) -> str | None:
         if depth == "thin":

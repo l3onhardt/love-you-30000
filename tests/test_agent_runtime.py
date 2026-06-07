@@ -469,6 +469,83 @@ def test_runtime_advice_response_omits_self_control_line_without_user_risk(conn)
     assert len(llm.prompts) == 1
 
 
+def test_runtime_advice_calibrates_long_draft_when_user_self_control_risk(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29 and live in Shenzhen. I over-explain when anxious.",
+        structured_profile=user_profile_payload(
+            weaknesses=["over-explains"],
+            strengths=["steady"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    risky_draft = (
+        "我刚才想了很多，其实我不是要给你压力，只是怕自己表达得不够清楚，"
+        "你是不是觉得我太突然了？你现在方便说说你怎么想的吗？"
+    )
+    runtime, llm = _runtime(
+        conn,
+        drafts={
+            "safe": risky_draft,
+            "natural": risky_draft,
+            "progressive": risky_draft,
+        },
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="她回：哈哈")
+
+    advice_row = conn.execute(
+        "SELECT draft_safe, draft_natural, draft_progressive FROM advice_records"
+    ).fetchone()
+    assert "本轮控制点：你容易 over-explains" in response
+    assert "推荐发法\n哈哈，那我先收着点。" in response
+    assert risky_draft not in response
+    assert advice_row["draft_safe"] == "哈哈，那我先收着点。"
+    assert advice_row["draft_natural"] == "哈哈，那我先收着点。"
+    assert advice_row["draft_progressive"] == "哈哈，那我先收着点。"
+    assert len(llm.prompts) == 1
+
+
+def test_runtime_advice_keeps_long_draft_without_self_control_risk(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29 and live in Shenzhen.",
+        structured_profile=user_profile_payload(
+            personality_patterns=[],
+            weaknesses=[],
+            strengths=["steady"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    longer_draft = (
+        "我刚才想了想，这个话题可以慢慢聊，不用急着定下来。"
+        "你如果方便的话，也可以说说你更习惯什么节奏。"
+    )
+    runtime, _llm = _runtime(
+        conn,
+        drafts={
+            "safe": longer_draft,
+            "natural": longer_draft,
+            "progressive": longer_draft,
+        },
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="她回：哈哈")
+
+    advice_row = conn.execute(
+        "SELECT draft_safe, draft_natural, draft_progressive FROM advice_records"
+    ).fetchone()
+    assert longer_draft in response
+    assert "哈哈，那我先收着点。" not in response
+    assert advice_row["draft_safe"] == longer_draft
+    assert advice_row["draft_natural"] == longer_draft
+    assert advice_row["draft_progressive"] == longer_draft
+
+
 def test_runtime_advice_response_shows_thin_target_profile_guardrail(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
