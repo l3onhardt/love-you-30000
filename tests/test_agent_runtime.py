@@ -21482,6 +21482,129 @@ def test_runtime_context_panel_shows_public_profile_evidence_maturity_gap_withou
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_context_panel_shows_direct_profile_next_actions_without_writing(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _update_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "She replied warmly after an online opener.",
+            "relationship_context": {
+                "how_met": "Douyin",
+                "reply_rhythm": "about two hours",
+                "what_happened_so_far": "she answered a coffee opener",
+            },
+            "interest_signals": ["she asked a follow-up about coffee"],
+            "preferences": {"topics": ["coffee"]},
+            "match_assessment": {
+                "desired_next_step": "continue one light coffee thread"
+            },
+            "risk_summary": "Direct reply exists but keep the pace light.",
+            "relationship_stage": RelationshipStage.OPENED.value,
+            "current_strategy": "Continue with one concrete low-pressure topic.",
+        },
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "1. 她对我本人的原话/截图：她回我“这家咖啡我也想试试”，还问我常去哪家。\n"
+            "2. 回复节奏和是否主动延展：大概两小时回，她主动问了我常去哪家。\n"
+            "3. 我们怎么认识、现实约束或共同圈子：抖音认识，还没线下见面。"
+        ),
+    )
+    context_runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+            "target_profile_updates",
+        ]
+    }
+
+    response = context_runtime.handle_text(telegram_user_id=123, text="/context")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "上下文面板" in response
+    assert "下一步动作" in response
+    assert "要回她：直接问我“下一句怎么说”，我会基于刚保存的证据出草稿。" in response
+    assert "要判断投入：用 /status 看关系状态和投入建议。" in response
+    assert "要继续变准：补她下一轮原话、回复速度、是否主动延展。" in response
+    assert "还没具体时间地点前，先别跳到约会准备。" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_context_panel_keeps_public_profile_next_actions_conservative(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _update_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "Public profile clues are available but direct interaction is missing.",
+            "relationship_context": {
+                "how_met": "saw her public Douyin profile",
+                "conversation_status": "no direct chat yet",
+            },
+            "preferences": {"topics": ["coffee", "bookstores"]},
+            "match_assessment": {"desired_next_step": "send a low-pressure opener"},
+            "current_strategy": "Open with the coffee clue lightly.",
+            "evidence_refs": ["current_input"],
+        },
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="补充档案：我在抖音刷到她，她公开主页有咖啡和书店，我们还没有私聊。",
+    )
+    context_runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+            "target_profile_updates",
+        ]
+    }
+
+    response = context_runtime.handle_text(telegram_user_id=123, text="/context")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "上下文面板" in response
+    assert "下一步动作" in response
+    assert "先补她对你本人的直接回应、回复速度、是否主动延展。" in response
+    assert "只有公开资料时先问低压开场，不要直接问长期匹配。" in response
+    assert "要看对象概况：用 /brief；要看完整判断：用 /status。" in response
+    assert "要回她：直接问我“下一句怎么说”" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_context_panel_shows_public_profile_strategy_level_without_writing(
     conn,
 ):

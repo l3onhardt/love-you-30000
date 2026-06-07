@@ -2327,6 +2327,14 @@ class AgentRuntime:
         if memory_summary_lines:
             lines.append("长期记忆摘要")
             lines.extend(memory_summary_lines)
+        next_action_lines = (
+            self._target_profile_next_action_lines(active_target.id)
+            if profile is not None
+            else []
+        )
+        if next_action_lines:
+            lines.extend(["下一步动作"])
+            self._append_list(lines, next_action_lines)
         lines.extend(self._status_self_control_watch_lines(interaction_events))
         lines.append("相关查看：/brief /status /timeline")
         return "\n".join(lines)
