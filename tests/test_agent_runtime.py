@@ -6388,6 +6388,37 @@ def test_runtime_target_profile_prompt_classifies_current_subjective_input(conn)
     assert "No evidence type summary yet." not in prompt
 
 
+def test_runtime_target_profile_calibrates_subjective_interest_claim(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "interest_signals": ["用户猜测她是不是喜欢我"],
+            "hesitation_signals": [],
+            "risk_summary": "She may secretly like the user.",
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她是不是喜欢我，还是只是礼貌？我怎么回",
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == []
+    assert "主观判断边界：用户猜测她是不是喜欢我" in profile.hesitation_signals
+    assert (
+        profile.risk_summary
+        == "用户主观求助/猜测不是女方投入证据；先补她的直接回应或线下互动。"
+    )
+    assert "对象档案 1" in response
+    assert len(llm.target_profile_prompts) == 1
+    assert "用户求助/主观判断：1 条" in llm.target_profile_prompts[0]
+
+
 def test_runtime_target_profile_extraction_failure_keeps_advice_memory(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

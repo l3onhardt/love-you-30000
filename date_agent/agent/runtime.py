@@ -11311,6 +11311,9 @@ class AgentRuntime:
             recent_evidence=recent_evidence or [],
             current_input=current_input,
         )
+        guard_subjective_interest = self._should_guard_subjective_interest(
+            current_input=current_input,
+        )
 
         for signal in interest_signals:
             if self._has_explicit_rejection_signal(signal.lower()):
@@ -11370,6 +11373,10 @@ class AgentRuntime:
                 single_date_boundary = f"单次见面边界：{signal}"
                 if single_date_boundary not in calibrated_hesitation:
                     calibrated_hesitation.append(single_date_boundary)
+            elif guard_subjective_interest:
+                subjective_boundary = f"主观判断边界：{signal}"
+                if subjective_boundary not in calibrated_hesitation:
+                    calibrated_hesitation.append(subjective_boundary)
             else:
                 calibrated_interest.append(signal)
 
@@ -11400,6 +11407,10 @@ class AgentRuntime:
             guard_public_profile_interest,
             calibrated_risk,
         )
+        calibrated_risk = self._calibrated_subjective_interest_risk_summary(
+            guard_subjective_interest,
+            calibrated_risk,
+        )
         if (
             calibrated_interest == interest_signals
             and calibrated_hesitation == hesitation_signals
@@ -11419,6 +11430,18 @@ class AgentRuntime:
         if calibrated_risk != profile_update.get("risk_summary"):
             calibrated["risk_summary"] = calibrated_risk
         return calibrated
+
+    def _should_guard_subjective_interest(self, *, current_input: str) -> bool:
+        return self._is_subjective_attribution_text(current_input)
+
+    def _calibrated_subjective_interest_risk_summary(
+        self,
+        guard_subjective_interest: bool,
+        current_risk_summary: str,
+    ) -> str:
+        if not guard_subjective_interest:
+            return current_risk_summary
+        return "用户主观求助/猜测不是女方投入证据；先补她的直接回应或线下互动。"
 
     def _should_guard_single_date_conclusion(
         self,
