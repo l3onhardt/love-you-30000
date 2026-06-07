@@ -1399,6 +1399,12 @@ class AgentRuntime:
                 parts.append(f"层：{evidence_type_marker}")
             if self._target_strategy_level_line(target) is not None:
                 parts.append("策略：公开资料层")
+            next_action_marker = self._target_list_next_action_marker(
+                target.id,
+                profile,
+            )
+            if next_action_marker is not None:
+                parts.append(f"动作：{next_action_marker}")
             parts.append(
                 "判断："
                 + self._target_list_judgment_confidence_marker(
@@ -2974,6 +2980,25 @@ class AgentRuntime:
                 "还没具体时间地点前，先别跳到约会准备。",
             ]
         return ["要看对象概况：用 /brief；要看完整判断：用 /status。"]
+
+    def _target_list_next_action_marker(
+        self,
+        target_id: str,
+        profile: TargetProfile | None,
+    ) -> str | None:
+        if profile is None:
+            return None
+        next_action_lines = self._target_profile_next_action_lines(target_id)
+        if any(line.startswith("要回她：") for line in next_action_lines):
+            return "回她"
+        if any(
+            line.startswith("先补她对你本人的直接回应")
+            for line in next_action_lines
+        ):
+            return "补直聊"
+        if next_action_lines:
+            return "看状态"
+        return None
 
     def _target_profile_still_lacks_direct_interaction(self, target_id: str) -> bool:
         profile = self.repo.get_target_profile(target_id)
