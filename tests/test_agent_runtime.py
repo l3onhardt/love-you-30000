@@ -13125,6 +13125,64 @@ def test_runtime_use_returns_context_confirmation_for_active_target(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_use_shows_public_profile_maturity_gap_without_direct_interaction(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    old_target = repo.create_target(alias="old-target", source="telegram")
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, old_target.id)
+    runtime, _update_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "Public profile clues are available but direct interaction is missing.",
+            "relationship_context": {
+                "how_met": "saw her public Douyin profile",
+                "conversation_status": "no direct chat yet",
+            },
+            "preferences": {"topics": ["coffee", "bookstores"]},
+            "match_assessment": {"desired_next_step": "send a low-pressure opener"},
+            "current_strategy": "Open with the coffee clue lightly.",
+            "evidence_refs": ["current_input"],
+        },
+    )
+    repo.set_active_target(123, target.id)
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="补充档案：我在抖音刷到她，她公开主页有咖啡和书店，我们还没有私聊。",
+    )
+    repo.set_active_target(123, old_target.id)
+    use_runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = use_runtime.handle_text(telegram_user_id=123, text="/use target-a")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "已切换到对象：target-a" in response
+    assert "证据缺口：女方直接互动 0 条" in response
+    assert "下一条最该补：她对你本人的直接回应、回复速度、是否主动延续，或一次真实线下互动复盘。" in response
+    assert "公开资料只适合找话题和避雷" in response
+    active_target = repo.get_active_target(123)
+    assert active_target is not None
+    assert active_target.id == target.id
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_use_reminds_open_pending_target_creation(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -1231,6 +1231,7 @@ class AgentRuntime:
         next_context_lines = self._target_profile_next_context_lines(target, profile)
         if next_context_lines:
             lines.append(next_context_lines[0])
+        lines.extend(self._brief_evidence_maturity_gap_lines(target))
         memory_summary_lines = self._status_memory_summary_lines(target.id)
         if memory_summary_lines:
             lines.append("长期记忆摘要")
