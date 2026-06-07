@@ -11955,6 +11955,7 @@ Strategy: {latest_advice.strategy}
 Natural draft: {latest_advice.draft_natural or ""}
 {self._last_advice_self_control_calibration_context(latest_advice)}
 {self._last_advice_strength_calibration_context(latest_advice)}
+{self._last_advice_reality_calibration_context(latest_advice)}
 </last_advice>
 
 <feedback ref="current_feedback">
@@ -11987,6 +11988,19 @@ Natural draft: {latest_advice.draft_natural or ""}
         if not notes:
             return "Strength calibration notes: none"
         return "Strength calibration notes: " + self._format_collection(notes)
+
+    def _last_advice_reality_calibration_context(
+        self,
+        advice: AdviceRecord,
+    ) -> str:
+        notes = [
+            note
+            for note in advice.observe_after_send
+            if str(note).startswith("现实校准：")
+        ]
+        if not notes:
+            return "Reality calibration notes: none"
+        return "Reality calibration notes: " + self._format_collection(notes)
 
     def _user_summary(self) -> str:
         profile = self.repo.get_user_profile()
@@ -13163,6 +13177,11 @@ Rules:
         )
         if strength_calibration_line is not None:
             lines.append(strength_calibration_line)
+        reality_calibration_line = self._feedback_reality_calibration_line(
+            latest_advice
+        )
+        if reality_calibration_line is not None:
+            lines.append(reality_calibration_line)
         if feedback.target_strategy_adjustment is not None:
             lines.append(f"策略更新：{feedback.target_strategy_adjustment}")
         lines.extend(
@@ -13203,6 +13222,22 @@ Rules:
         if not notes:
             return None
         return "上一条优势校准：" + self._format_collection(notes[:2])
+
+    def _feedback_reality_calibration_line(
+        self,
+        latest_advice: AdviceRecord | None,
+    ) -> str | None:
+        if latest_advice is None:
+            return None
+        notes = [
+            str(note).removeprefix("现实校准：").strip()
+            for note in latest_advice.observe_after_send
+            if str(note).startswith("现实校准：")
+        ]
+        notes = [note for note in notes if note]
+        if not notes:
+            return None
+        return "上一条现实校准：" + self._format_collection(notes[:2])
 
     def _feedback_resource_boundary_line(
         self,

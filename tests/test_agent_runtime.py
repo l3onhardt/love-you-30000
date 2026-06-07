@@ -824,6 +824,57 @@ def test_runtime_feedback_prompt_includes_strength_calibration_notes(conn):
     assert boastful_draft not in prompt
 
 
+def test_runtime_feedback_prompt_includes_reality_calibration_notes(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work as an engineer, but income is private for now.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["收入范围先不说"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    wealth_draft = (
+        "下次我开私人飞机带你去海边喝咖啡，顺便安排一个高级餐厅。"
+    )
+    advice_runtime, _advice_llm = _runtime(
+        conn,
+        risk_for_user=[],
+        drafts={
+            "safe": wealth_draft,
+            "natural": wealth_draft,
+            "progressive": wealth_draft,
+        },
+        observe_after_send=[],
+    )
+    advice_runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近想喝咖啡，我怎么接？",
+    )
+    feedback_runtime, llm = _runtime(conn, feedback_overrides={})
+
+    feedback_runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback 我发了自然稿，她说可以下次看看。",
+    )
+
+    assert len(llm.feedback_prompts) == 1
+    prompt = llm.feedback_prompts[0]
+    assert '<last_advice ref="last_advice">' in prompt
+    assert "Natural draft: 那下次找个顺路的咖啡店，轻松坐一会儿。" in prompt
+    assert "Reality calibration notes:" in prompt
+    assert (
+        "现实校准：不使用未披露的收入、资产、消费能力或身份地位做人设。"
+        in prompt
+    )
+    assert wealth_draft not in prompt
+
+
 def test_runtime_advice_keeps_long_draft_without_self_control_risk(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -6615,6 +6666,51 @@ def test_runtime_feedback_response_shows_strength_calibration_context(conn):
     assert "上一条优势校准：" in response
     assert "把优势落到低压、具体的小动作里，不直接自夸稳定、真诚或靠谱。" in response
     assert boastful_draft not in response
+    assert len(llm.feedback_prompts) == 1
+
+
+def test_runtime_feedback_response_shows_reality_calibration_context(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work as an engineer, but income is private for now.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["收入范围先不说"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    wealth_draft = (
+        "下次我开私人飞机带你去海边喝咖啡，顺便安排一个高级餐厅。"
+    )
+    advice_runtime, _advice_llm = _runtime(
+        conn,
+        risk_for_user=[],
+        drafts={
+            "safe": wealth_draft,
+            "natural": wealth_draft,
+            "progressive": wealth_draft,
+        },
+        observe_after_send=[],
+    )
+    advice_runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近想喝咖啡，我怎么接？",
+    )
+    feedback_runtime, llm = _runtime(conn, feedback_overrides={})
+
+    response = feedback_runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback 我发了自然稿，她说可以下次看看。",
+    )
+
+    assert "上一条现实校准：" in response
+    assert "不使用未披露的收入、资产、消费能力或身份地位做人设。" in response
+    assert wealth_draft not in response
     assert len(llm.feedback_prompts) == 1
 
 
