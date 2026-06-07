@@ -1214,6 +1214,9 @@ class AgentRuntime:
         ]
         user_profile = self.repo.get_user_profile()
         lines.extend(self._brief_user_profile_lines(user_profile))
+        pending_strength_line = self._pending_strength_discovery_line()
+        if pending_strength_line is not None:
+            lines.append(pending_strength_line)
         investment_signal_summary = self._investment_signal_summary(
             self._recent_evidence(target.id)
         )
