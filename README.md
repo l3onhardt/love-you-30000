@@ -505,6 +505,11 @@ python -m date_agent --config config.yaml
   progress. The same emotional-support signal appears in `/status`, `/brief`,
   `/context`, and later advice prompts as a boundary context, not as interest
   escalation.
+- Ordinary advice also guards public-profile reads: if the user asks whether a
+  homepage, video, bio, or comment clue means she likes him, the bot returns a
+  read-only public-profile boundary reminder, includes the current evidence
+  maturity gap, and asks for her direct reply, reply timing, active
+  continuation, or a real offline interaction review before judging investment.
 - Ordinary advice also guards jealousy attribution: if the user asks whether a
   mention of an ex, other men, or suitors means she wants him jealous, pressured,
   or competing, the bot returns a read-only boundary reminder and does not write
