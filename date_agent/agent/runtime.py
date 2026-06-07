@@ -1774,6 +1774,9 @@ class AgentRuntime:
                 + self._display_target_profile_depth_action(target_profile_depth)
             ),
         ]
+        strategy_level_line = self._target_strategy_level_line(active_target)
+        if strategy_level_line is not None:
+            lines.append(strategy_level_line)
         post_date_quality_line = self._brief_post_offline_review_quality_line(
             interaction_events=interaction_events,
             evidence_items=evidence_items,
@@ -2007,6 +2010,9 @@ class AgentRuntime:
         )
         if evidence_type_marker is not None:
             lines.append("证据层：" + evidence_type_marker)
+        strategy_level_line = self._target_strategy_level_line(active_target)
+        if strategy_level_line is not None:
+            lines.append(strategy_level_line)
         lines.extend(self._brief_evidence_maturity_gap_lines(active_target))
         brief_post_date_line = self._brief_post_offline_review_quality_line(
             interaction_events=interaction_events,
@@ -2819,6 +2825,14 @@ class AgentRuntime:
             "下一条最该补：她对你本人的直接回应、回复速度、是否主动延续，或一次真实线下互动复盘。",
             "公开资料只适合找话题和避雷，不能替代她对你的实际投入。",
         ]
+
+    def _target_strategy_level_line(self, target: Target) -> str | None:
+        if self._deep_context_evidence_maturity_gap_counts(target) is None:
+            return None
+        return (
+            "策略层级：公开资料层；只做低压开场、话题和避雷，"
+            "先补她对你本人的真实回应。"
+        )
 
     def _brief_post_offline_review_quality_line(
         self,

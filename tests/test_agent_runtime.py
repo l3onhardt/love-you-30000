@@ -18025,6 +18025,61 @@ def test_runtime_status_warns_when_public_profile_evidence_lacks_direct_interact
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_brief_and_status_show_public_profile_strategy_level(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target.id)
+    social_profile = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (social_profile): coffee and travel.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=social_profile.id,
+        target_id=target.id,
+        raw_content=social_profile.raw_content or "",
+        extracted_facts={
+            "source_kind": "social_profile",
+            "extracted_facts": ["Her public profile mentions coffee and travel."],
+        },
+        agent_observations=[],
+    )
+    repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="Other target direct interaction must not affect strategy level.",
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    brief = runtime.handle_text(telegram_user_id=123, text="/brief")
+    status = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    expected = (
+        "策略层级：公开资料层；只做低压开场、话题和避雷，"
+        "先补她对你本人的真实回应。"
+    )
+    assert expected in brief
+    assert expected in status
+    assert "Other target direct interaction must not affect strategy level" not in brief
+    assert "Other target direct interaction must not affect strategy level" not in status
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_status_shows_public_profile_date_prepare_pending_gap(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
