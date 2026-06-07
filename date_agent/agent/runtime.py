@@ -2652,6 +2652,11 @@ class AgentRuntime:
         if user_profile is not None:
             lines.extend(["", "用户基线", "User grounding"])
             self._append_list(lines, self._deep_report_user_grounding(user_profile))
+            thin_baseline_lines = self._deep_report_thin_user_baseline_lines(
+                user_profile
+            )
+            if thin_baseline_lines:
+                self._append_list(lines, thin_baseline_lines)
             user_risk_lines = self._deep_report_user_risk_lines(user_profile)
             if user_risk_lines:
                 lines.extend(["", "用户风险视角", "User risk lens"])
@@ -7285,6 +7290,32 @@ class AgentRuntime:
                 "boundaries: " + self._format_collection(profile.boundaries)
             )
         return grounding
+
+    def _deep_report_thin_user_baseline_lines(
+        self,
+        profile: UserProfile,
+    ) -> list[str]:
+        missing_fields = self._user_profile_missing_fields(profile)
+        if not missing_fields:
+            return []
+
+        missing_labels = [
+            USER_PROFILE_DISPLAY_GAP_PROMPTS[field].split("：", 1)[0]
+            for field in missing_fields
+            if field in USER_PROFILE_DISPLAY_GAP_PROMPTS
+        ]
+        missing_text = "；".join(missing_labels)
+        return [
+            "用户基线偏薄：/me 里还可以补：" + missing_text,
+            (
+                "边界：这些缺口还不能替你补成稳定优势、生活方式或长期关系目标；"
+                "长期匹配判断会更保守。"
+            ),
+            (
+                "Thin user baseline: use /me to add the missing baseline. "
+                "Deep fit judgments stay conservative until those gaps are grounded."
+            ),
+        ]
 
     def _deep_report_user_risk_lines(self, profile: UserProfile) -> list[str]:
         risk_lines = []

@@ -3482,6 +3482,92 @@ def test_runtime_deep_report_shows_user_constraints_and_real_advantages(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_deep_report_marks_thin_user_baseline_as_provisional(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am shy and I do not know what my strengths are.",
+        structured_profile=user_profile_payload(
+            summary="A shy user with little grounded baseline yet.",
+            basic_facts={},
+            dating_goals=[],
+            communication_style=[],
+            strengths=[],
+            constraints=[],
+            boundaries=[],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have warm but still early rapport.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            relationship_context={
+                "how_met": "offline colleague",
+                "current_status": "light warm chatting after two coffee breaks",
+                "sensitive_context": "shared workplace, avoid gossip pressure",
+            },
+            interest_signals=["she asks follow-up questions"],
+            hesitation_signals=["slow replies after work"],
+            boundaries_and_taboo=["avoid workplace gossip and pressure"],
+            match_assessment={
+                "fit": "promising but unproven",
+                "desired_next_step": "low-pressure lunch invitation",
+            },
+            risk_summary="Shared workplace context makes heavy pursuit risky.",
+            open_questions=["Does she initiate outside work context?"],
+            current_strategy="Keep the next move light and respectful.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She asked about my weekend and accepted a coffee break.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Coffee break stayed warm and low pressure.",
+        evidence_ids=[evidence.id],
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "user_profile",
+            "user_profile_evidence",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她适不适合长期发展？匹配程度怎么样？",
+    )
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "深度关系判断：target-a" in response
+    assert "用户基线" in response
+    assert "用户基线偏薄" in response
+    assert "Thin user baseline" in response
+    assert "/me" in response
+    assert "基础信息；恋爱目标；沟通风格；真实优势；现实限制；边界" in response
+    assert "还不能替你补成稳定优势、生活方式或长期关系目标" in response
+    assert "Deep fit judgments stay conservative" in response
+    assert "匹配边界：这些影响匹配判断，但不能替你编身份" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_deep_read_marks_confidence_provisional_without_direct_evidence(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
