@@ -304,6 +304,10 @@ python -m date_agent --config config.yaml
   for key logistics, relationship stage, known preferences, risk areas, and the
   user's goal before generating advice. The follow-up is merged into the
   original preparation request, and `/undo` can reopen that pending preparation.
+  If the only available context is public-profile/comment evidence with no
+  direct interaction from her, date preparation is also held as a pending action:
+  the bot asks for her direct reply or a real interaction first instead of
+  planning an unsupported invite.
 - Natural-language date reviews for offline meetings: messages that ask to
   review a meeting/date are stored as target-scoped `date_review` evidence,
   recorded as interaction events, shown in `/timeline`, and can update the
