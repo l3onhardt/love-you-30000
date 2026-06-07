@@ -10638,6 +10638,83 @@ def test_runtime_attachment_vision_generates_advice_from_screenshot(conn, tmp_pa
     assert "She replied with humor." in llm.prompts[0]
 
 
+def test_runtime_attachment_advice_prompt_includes_active_calibration_memory_layer_only(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_a.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Self-control layer:\n"
+            "recent_feedback_risk: 推进太快\n"
+            "calibration_note: 截图回复建议要短，不追问不解释。\n"
+            "Voice style calibration layer:\n"
+            "voice_style_calibration_note: 截图建议已去掉机器人感，改成用户平时会发的短句。\n"
+            "Reality calibration layer:\n"
+            "reality_calibration_note: 截图建议不使用未披露的身份、收入或消费能力。\n"
+            "Strength calibration layer:\n"
+            "strength_calibration_note: 截图建议把稳和细心落到低压动作，不自夸。"
+        ),
+        covered_event_ids=[1],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_b.id,
+        content=(
+            "Rolling target summary for target-b.\n"
+            "Self-control layer:\n"
+            "calibration_note: Other target screenshot self-control memory must not leak.\n"
+            "Voice style calibration layer:\n"
+            "voice_style_calibration_note: Other target screenshot voice memory must not leak.\n"
+            "Reality calibration layer:\n"
+            "reality_calibration_note: Other target screenshot reality memory must not leak.\n"
+            "Strength calibration layer:\n"
+            "strength_calibration_note: Other target screenshot strength memory must not leak."
+        ),
+        covered_event_ids=[2],
+    )
+    repo.set_active_target(123, target_a.id)
+    local_path = tmp_path / "chat.jpg"
+    local_path.write_bytes(b"fake image bytes")
+    runtime, llm = _runtime(
+        conn,
+        attachment_vision_overrides={},
+        target_profile_overrides={},
+    )
+
+    runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="Chat screenshot.",
+    )
+
+    prompt = llm.prompts[0]
+    assert "Calibration Memory Layer" in prompt
+    assert "<calibration_memory>" in prompt
+    assert "self_control_calibration_memory: present" in prompt
+    assert "voice_style_calibration_memory: present" in prompt
+    assert "reality_calibration_memory: present" in prompt
+    assert "strength_calibration_memory: present" in prompt
+    assert "calibration_memory_boundary: same-target calibration only" in prompt
+    assert "截图回复建议要短，不追问不解释。" in prompt
+    assert "截图建议已去掉机器人感，改成用户平时会发的短句。" in prompt
+    assert "截图建议不使用未披露的身份、收入或消费能力。" in prompt
+    assert "截图建议把稳和细心落到低压动作，不自夸。" in prompt
+    assert "Other target screenshot self-control memory must not leak." not in prompt
+    assert "Other target screenshot voice memory must not leak." not in prompt
+    assert "Other target screenshot reality memory must not leak." not in prompt
+    assert "Other target screenshot strength memory must not leak." not in prompt
+
+
 def test_runtime_attachment_advice_prompt_includes_post_review_state(
     conn,
     tmp_path,

@@ -345,7 +345,9 @@ python -m date_agent --config config.yaml
   evidence of the target's investment in the user.
 - When image vision succeeds, the extracted screenshot evidence can directly
   trigger advice generation with facts, risks, strategy, and safe/natural/
-  progressive draft variants.
+  progressive draft variants. Screenshot advice prompts also receive same-target
+  calibration memory so generated replies can keep prior pacing, voice, reality,
+  and strength boundaries without importing another target's context.
 - Target-scoped text evidence, recent target context, advice records, insights,
   and structured target profiles.
 - `/profile` and later advice prompts include long-term target relationship
