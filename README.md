@@ -830,7 +830,7 @@ The app currently uses the real OpenAI-compatible client:
   psychological assessment, adaptive interview, or definitive relationship
   verdict.
 - If a `user_profile_clarification` is still waiting specifically for real
-  strengths, `/brief`, `/status`, and `/context` show `优势发现待补` with concrete
+  strengths, `/me`, `/brief`, `/status`, and `/context` show `优势发现待补` with concrete
   prompts such as what others have praised, what the user has reliably done
   well, and what role the user usually plays with friends or coworkers. This
   helps discover grounded advantages without inventing a persona.
