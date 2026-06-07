@@ -2783,6 +2783,76 @@ def test_runtime_advice_prompt_context_audit_counts_reality_calibration_memory(c
     assert "Other target reality memory must not leak." not in prompt
 
 
+def test_runtime_advice_prompt_includes_active_calibration_memory_layer_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_a.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Self-control layer:\n"
+            "recent_feedback_risk: 推进太快\n"
+            "calibration_note: 当前输入含有没回/解释/追问信号，已把草稿压成一条低压短句。\n"
+            "Voice style calibration layer:\n"
+            "voice_style_calibration_note: 已去掉通用 AI/油腻/戏剧化表达，改成更像用户平时会发的短句。\n"
+            "Reality calibration layer:\n"
+            "reality_calibration_note: 不使用未披露的收入、资产、消费能力或身份地位做人设。\n"
+            "Strength calibration layer:\n"
+            "strength_calibration_note: 把优势落到低压、具体的小动作里，不直接自夸稳定、真诚或靠谱。"
+        ),
+        covered_event_ids=[1],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_b.id,
+        content=(
+            "Rolling target summary for target-b.\n"
+            "Self-control layer:\n"
+            "calibration_note: Other target self-control memory must not leak.\n"
+            "Voice style calibration layer:\n"
+            "voice_style_calibration_note: Other target voice memory must not leak.\n"
+            "Reality calibration layer:\n"
+            "reality_calibration_note: Other target reality memory must not leak.\n"
+            "Strength calibration layer:\n"
+            "strength_calibration_note: Other target strength memory must not leak."
+        ),
+        covered_event_ids=[2],
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她回了哈哈，我怎么接？",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Calibration Memory Layer" in prompt
+    assert "<calibration_memory>" in prompt
+    assert "self_control_calibration_memory: present" in prompt
+    assert "voice_style_calibration_memory: present" in prompt
+    assert "reality_calibration_memory: present" in prompt
+    assert "strength_calibration_memory: present" in prompt
+    assert (
+        "calibration_memory_boundary: same-target calibration only; "
+        "not a new evidence ref and not target evidence"
+    ) in prompt
+    assert "当前输入含有没回/解释/追问信号，已把草稿压成一条低压短句。" in prompt
+    assert "已去掉通用 AI/油腻/戏剧化表达，改成更像用户平时会发的短句。" in prompt
+    assert "不使用未披露的收入、资产、消费能力或身份地位做人设。" in prompt
+    assert "把优势落到低压、具体的小动作里，不直接自夸稳定、真诚或靠谱。" in prompt
+    assert "Other target self-control memory must not leak." not in prompt
+    assert "Other target voice memory must not leak." not in prompt
+    assert "Other target reality memory must not leak." not in prompt
+    assert "Other target strength memory must not leak." not in prompt
+
+
 def test_runtime_advice_context_audit_shows_user_voice_calibration_status(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

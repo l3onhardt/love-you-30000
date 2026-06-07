@@ -412,7 +412,10 @@ python -m date_agent --config config.yaml
   instead of turning anxiety into a hostile certainty.
 - Target memory writes refresh a target-scoped rolling summary in
   `memory_summaries`; later advice prompts include that summary as a compact
-  long-term context layer, feedback analysis prompts include that summary,
+  long-term context layer. Later advice prompts also include a separate
+  calibration-memory layer for same-target voice-style, reality, strength, and
+  self-control reminders, explicitly marked as calibration rather than target
+  evidence. Feedback analysis prompts include the rolling summary,
   deterministic judgment confidence, and the investment-signal boundary layer
   boundary before judging the latest outcome, target-profile extraction prompts
   include that summary, the latest advice outcome, deterministic judgment

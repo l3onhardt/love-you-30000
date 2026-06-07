@@ -3965,6 +3965,9 @@ class AgentRuntime:
             user_advantage_summary=self._user_advantage_summary(),
             target_summary=self._target_summary(active_target),
             memory_summary=memory_summary,
+            calibration_memory_summary=self._prompt_calibration_memory_summary(
+                active_target.id
+            ),
             relationship_state_summary=relationship_state_summary,
             evidence_type_summary=evidence_type_summary,
             pending_feedback_summary=self._prompt_pending_feedback_summary(
@@ -12264,6 +12267,24 @@ Natural draft: {latest_advice.draft_natural or ""}
             if add_line(line):
                 return lines
         return lines
+
+    def _prompt_calibration_memory_summary(self, target_id: str) -> str:
+        return "\n".join(
+            [
+                (
+                    "calibration_memory_boundary: same-target calibration only; "
+                    "not a new evidence ref and not target evidence"
+                ),
+                "Self-Control Calibration:",
+                self._feedback_self_control_calibration_memory_context(target_id),
+                "Voice Style Calibration:",
+                self._feedback_voice_style_calibration_memory_context(target_id),
+                "Reality Calibration:",
+                self._feedback_reality_calibration_memory_context(target_id),
+                "Strength Calibration:",
+                self._feedback_strength_calibration_memory_context(target_id),
+            ]
+        )
 
     def _last_advice_self_control_calibration_context(
         self,

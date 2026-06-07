@@ -19,6 +19,7 @@ class ContextBuilder:
         pending_feedback_summary: str | None = None,
         self_control_watch_summary: str | None = None,
         relationship_boundary_timeline: str | None = None,
+        calibration_memory_summary: str | None = None,
     ) -> str:
         events = (
             "\n".join(
@@ -79,6 +80,12 @@ class ContextBuilder:
             and relationship_boundary_timeline.strip()
             else "No reopened relationship boundary timeline yet."
         )
+        calibration_memory = (
+            calibration_memory_summary.strip()
+            if calibration_memory_summary
+            and calibration_memory_summary.strip()
+            else "No calibration memory summary yet."
+        )
         return f"""
 Stable Layer:
 {STABLE_DATING_RULES}
@@ -125,6 +132,12 @@ Use <memory_summary> as compact prior context, not as a new evidence ref.
 <memory_summary>
 {memory}
 </memory_summary>
+
+Calibration Memory Layer:
+Use <calibration_memory> as same-target calibration only, not as a new evidence ref or target evidence.
+<calibration_memory>
+{calibration_memory}
+</calibration_memory>
 
 Timeline Layer:
 <timeline>
