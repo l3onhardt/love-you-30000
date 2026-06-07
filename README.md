@@ -124,7 +124,8 @@ python -m date_agent --config config.yaml
   target archive management. `/targets` includes compact user-profile grounding,
   shows each target's current stage, compact profile maturity, and next missing
   context so thin archives are visible before asking for advice, shows compact
-  judgment-confidence labels, marks targets with profile-update evidence audits,
+  judgment-confidence labels, marks targets whose evidence is mostly public
+  profile context and still lacks direct interaction, marks targets with profile-update evidence audits,
   rolling memory summaries plus a derived-context boundary reminder when any
   memory summary or completed learning marker is present, plus a pending
   `/feedback` marker when a target's latest advice has no outcome yet and a
@@ -391,7 +392,8 @@ python -m date_agent --config config.yaml
   target: current stage, suggested stage, compact investment signals, next move,
   compact judgment-confidence marker, compact target-profile maturity with the
   most important missing context when thin plus a direct-reply hint for filling
-  the file, the latest profile-update evidence anchor when present, compact
+  the file, a compact evidence maturity gap when public profile clues still lack
+  direct interaction, the latest profile-update evidence anchor when present, compact
   user-profile grounding such as missing `/me` context or usable real strengths,
   compact user-voice reminders or anti-AI voice boundaries learned from feedback,
   a compact relationship-boundary reopen reminder when a later target-initiated
