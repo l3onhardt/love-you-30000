@@ -6753,6 +6753,75 @@ def test_runtime_date_prepare_creates_event_advice_and_target_profile_update(con
     assert "date_prepare" in llm.target_profile_prompts[0]
 
 
+def test_runtime_target_event_advice_prompt_includes_active_calibration_memory_layer_only(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_a.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Self-control layer:\n"
+            "recent_feedback_risk: 约会前推进太快\n"
+            "calibration_note: 约会准备建议要给空间，不提前绑定结果。\n"
+            "Voice style calibration layer:\n"
+            "voice_style_calibration_note: 约会准备话术要像用户平时说话，不要模板感。\n"
+            "Reality calibration layer:\n"
+            "reality_calibration_note: 约会准备不使用未披露的收入、资产或身份地位。\n"
+            "Strength calibration layer:\n"
+            "strength_calibration_note: 约会准备把优势落到准时、照顾节奏和具体安排。"
+        ),
+        covered_event_ids=[1],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_b.id,
+        content=(
+            "Rolling target summary for target-b.\n"
+            "Self-control layer:\n"
+            "calibration_note: Other target event self-control memory must not leak.\n"
+            "Voice style calibration layer:\n"
+            "voice_style_calibration_note: Other target event voice memory must not leak.\n"
+            "Reality calibration layer:\n"
+            "reality_calibration_note: Other target event reality memory must not leak.\n"
+            "Strength calibration layer:\n"
+            "strength_calibration_note: Other target event strength memory must not leak."
+        ),
+        covered_event_ids=[2],
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn, target_profile_overrides={})
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="明天要和她吃饭，帮我准备一下约会。她喜欢咖啡，也说最近工作累。",
+    )
+
+    prompt = llm.prompts[0]
+    assert "date_prepare" in prompt
+    assert "Calibration Memory Layer" in prompt
+    assert "<calibration_memory>" in prompt
+    assert "self_control_calibration_memory: present" in prompt
+    assert "voice_style_calibration_memory: present" in prompt
+    assert "reality_calibration_memory: present" in prompt
+    assert "strength_calibration_memory: present" in prompt
+    assert "calibration_memory_boundary: same-target calibration only" in prompt
+    assert "约会准备建议要给空间，不提前绑定结果。" in prompt
+    assert "约会准备话术要像用户平时说话，不要模板感。" in prompt
+    assert "约会准备不使用未披露的收入、资产或身份地位。" in prompt
+    assert "约会准备把优势落到准时、照顾节奏和具体安排。" in prompt
+    assert "Other target event self-control memory must not leak." not in prompt
+    assert "Other target event voice memory must not leak." not in prompt
+    assert "Other target event reality memory must not leak." not in prompt
+    assert "Other target event strength memory must not leak." not in prompt
+
+
 def test_runtime_date_prepare_response_shows_grounding_points(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -808,17 +808,21 @@ The app currently uses the real OpenAI-compatible client:
   preparation-point block in the reply. Very thin preparation requests trigger a
   simple follow-up prompt and pending-action state, but it does not yet have a
   full adaptive questionnaire, calendar, location planner, or structured
-  checklist output.
+  checklist output. Preparation advice prompts receive same-target calibration
+  memory so plans can reuse learned pacing, voice, reality, and strength
+  boundaries without mixing object files.
 - Offline/date review support is a basic free-text loop. It stores a
   target-scoped event, creates advice from the current review, can refresh the
   active target profile, and can show the extracted object-change block in the
   reply. Very thin review requests trigger a simple follow-up prompt and
   pending-action state, but it does not yet have a full adaptive questionnaire,
-  calendar/location context, or date-preparation workflow.
+  calendar/location context, or date-preparation workflow. Review advice uses
+  the same same-target calibration boundary.
 - Conflict repair support is a basic free-text loop. It stores a target-scoped
   event, creates de-escalation advice, and can show the extracted repair-change
   block in the reply, but it does not yet have a dedicated safety classifier,
-  multi-turn mediation flow, or structured repair plan schema.
+  multi-turn mediation flow, or structured repair plan schema. Repair advice
+  also keeps calibration memory target-scoped and separate from evidence.
 - User voice samples are collected from `/me` input and `/feedback` learning.
   This is still lightweight list-based voice memory, not a full style-learning
   or voice-imitation algorithm.
