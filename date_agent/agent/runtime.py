@@ -4085,6 +4085,25 @@ class AgentRuntime:
             "不要临场表白、追问关系、加码身体接触。"
         )
 
+    def _date_review_post_offline_followup_block(
+        self,
+        *,
+        task: str,
+        event: InteractionEvent,
+        interaction_events: list[InteractionEvent],
+        evidence_items: list[EvidenceItem],
+    ) -> str | None:
+        if task != "date_review":
+            return None
+        lines = self._status_post_offline_review_followup_lines(
+            event=event,
+            interaction_events=interaction_events,
+            evidence_items=evidence_items,
+        )
+        if not lines:
+            return None
+        return "\n".join(lines)
+
     def _task_relationship_state_summary(
         self,
         *,
@@ -4290,6 +4309,14 @@ class AgentRuntime:
         )
         if offline_self_control_action is not None:
             response_parts.append(offline_self_control_action)
+        post_review_followup = self._date_review_post_offline_followup_block(
+            task=task,
+            event=event,
+            interaction_events=interaction_events,
+            evidence_items=recent_evidence,
+        )
+        if post_review_followup is not None:
+            response_parts.append(post_review_followup)
         response_parts.append(
             self._format_response(
                 output,
