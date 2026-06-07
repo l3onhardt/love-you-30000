@@ -6914,6 +6914,10 @@ class AgentRuntime:
                     "memory_summary/latest_advice_outcome are "
                     "calibration context only, not evidence_refs"
                 ),
+                (
+                    "calibration_memory_boundary: calibration_memory is "
+                    "calibration context only, not evidence_refs"
+                ),
                 "derived_context_forbidden_evidence_refs: "
                 + ", ".join(sorted(DERIVED_CONTEXT_REFS)),
                 "relationship_state: "

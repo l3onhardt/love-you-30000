@@ -1894,6 +1894,7 @@ def test_runtime_advice_prompt_includes_active_context_audit_only(conn):
         "derived_context_boundary: memory_summary/latest_advice_outcome are "
         "calibration context only, not evidence_refs"
     ) in prompt
+    assert "calibration_memory is calibration context only" in prompt
     assert (
         "derived_context_forbidden_evidence_refs: "
         "calibration_memory, investment_signal_summary, judgment_confidence, "
