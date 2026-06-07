@@ -452,6 +452,10 @@ python -m date_agent --config config.yaml
   progress. The same emotional-support signal appears in `/status`, `/brief`,
   `/context`, and later advice prompts as a boundary context, not as interest
   escalation.
+- Ordinary advice also guards jealousy attribution: if the user asks whether a
+  mention of an ex, other men, or suitors means she wants him jealous, pressured,
+  or competing, the bot returns a read-only boundary reminder and does not write
+  advice memory.
 - Structured target-profile extraction can update the target's relationship
   stage with a bounded enum such as `warming`, `dated`, `conflict`, or
   `repairing`; `/targets` and `/profile` show that stage, `/targets` also shows

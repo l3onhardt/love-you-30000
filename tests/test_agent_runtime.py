@@ -16451,6 +16451,40 @@ def test_runtime_advice_guard_stops_emotional_support_as_intimacy_evidence(conn)
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_advice_guard_stops_jealousy_bait_as_interest_evidence(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近有别的男生追她，还提到前任，是不是想让我吃醋或者刺激我？我怎么回",
+    )
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "吃醋归因边界提醒" in response
+    assert "提到前任、其他男生或有人追她，不能直接当成好感或投入证据" in response
+    assert "不要用吃醋、竞争或证明价值来回应" in response
+    assert "可以轻轻接住信息本身，不追问细节、不比较、不表态竞争" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_status_shows_polite_low_information_reply_signal(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

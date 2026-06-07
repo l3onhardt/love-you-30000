@@ -3580,6 +3580,13 @@ class AgentRuntime:
         )
         if emotional_support_guard is not None:
             return emotional_support_guard
+        jealousy_attribution_guard = self._jealousy_attribution_advice_guard(
+            active_target,
+            recent_evidence,
+            text,
+        )
+        if jealousy_attribution_guard is not None:
+            return jealousy_attribution_guard
         reply_boundary_guard = self._reply_boundary_advice_guard(
             active_target,
             recent_evidence,
@@ -7613,6 +7620,50 @@ class AgentRuntime:
         )
         return "\n".join(lines)
 
+    def _jealousy_attribution_advice_guard(
+        self,
+        target: Target,
+        recent_evidence: list[EvidenceItem],
+        text: str,
+    ) -> str | None:
+        if not self._is_jealousy_attribution_request(text):
+            return None
+
+        evidence_items = self._evidence_items_with_current_chat_text(
+            target_id=target.id,
+            recent_evidence=recent_evidence,
+            text=text,
+        )
+        lines: list[str] = []
+        grounding_lines = self._advice_grounding_lines(
+            target,
+            investment_evidence_items=evidence_items,
+        )
+        for line in self._current_read_only_evidence_marker_lines(
+            target_id=target.id,
+            evidence_items=evidence_items,
+        ):
+            if line not in grounding_lines:
+                grounding_lines.append(line)
+        if grounding_lines:
+            lines.append("本轮立足点")
+            self._append_list(lines, grounding_lines)
+            lines.append("")
+
+        lines.extend(
+            [
+                "吃醋归因边界提醒",
+                "- 吃醋/刺激你只是归因假设；提到前任、其他男生或有人追她，不能直接当成好感或投入证据。",
+                "- 先看她是否对你本人主动延续、尊重边界、给出具体安排，或只是随口分享/比较/寻求情绪支持。",
+                "- 不要用吃醋、竞争或证明价值来回应。",
+                "",
+                "下一步",
+                "- 可以轻轻接住信息本身，不追问细节、不比较、不表态竞争。",
+                "- 如果她愿意继续聊，再把话题带回你们之间的真实互动和具体安排。",
+            ]
+        )
+        return "\n".join(lines)
+
     def _reply_boundary_advice_guard(
         self,
         target: Target,
@@ -8041,6 +8092,51 @@ class AgentRuntime:
             "told me her problems",
         )
         return any(marker in text.lower() for marker in markers)
+
+    def _is_jealousy_attribution_request(self, text: str) -> bool:
+        normalized = text.lower()
+        other_people_markers = (
+            "前任",
+            "前男友",
+            "ex",
+            "ex boyfriend",
+            "别的男生",
+            "别的男人",
+            "其他男生",
+            "其他男人",
+            "别的人追",
+            "别人追",
+            "有人追",
+            "追她",
+            "追求者",
+            "竞争者",
+            "another guy",
+            "other guy",
+            "other men",
+            "someone chasing her",
+            "suitor",
+        )
+        attribution_markers = (
+            "吃醋",
+            "嫉妒",
+            "刺激我",
+            "让我急",
+            "危机感",
+            "竞争",
+            "测试我",
+            "试探我",
+            "让我在意",
+            "让我紧张",
+            "jealous",
+            "jealousy",
+            "make me jealous",
+            "testing me",
+            "test me",
+            "bait",
+        )
+        return any(marker in normalized for marker in other_people_markers) and any(
+            marker in normalized for marker in attribution_markers
+        )
 
     def _should_guard_current_rejection_or_boundary_advice_request(
         self,
