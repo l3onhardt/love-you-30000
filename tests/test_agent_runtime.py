@@ -21976,6 +21976,61 @@ def test_runtime_date_review_profile_update_keeps_post_date_continuity_signals(c
     assert profile.risk_summary == "有约后延续，可以更积极但仍不要过度推进。"
 
 
+def test_runtime_public_profile_update_blocks_deep_match_and_hidden_taboo_claims(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "They only have public Douyin profile clues so far.",
+            "relationship_context": {
+                "how_met": "saw her public Douyin profile",
+                "conversation_status": "no direct chat yet",
+            },
+            "interest_signals": [
+                "她主页喜欢咖啡和旅行，说明她会被我这种慢热稳定的人吸引。",
+            ],
+            "hesitation_signals": [],
+            "preferences": {"topics": ["coffee", "travel"]},
+            "boundaries_and_taboo": [
+                "她真正的雷区是不能接受慢热的人。",
+            ],
+            "match_assessment": {
+                "fit": "高度适合长期发展",
+                "hidden_taboo": "不能接受慢热",
+            },
+            "risk_summary": "公开主页已经能判断她适合长期匹配。",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "补充档案：我在抖音刷到她，她公开主页里有咖啡、旅行和书店，"
+            "我们还没有私聊。"
+        ),
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == []
+    assert profile.preferences == {"topics": ["coffee", "travel"]}
+    assert profile.hesitation_signals == [
+        "公开资料边界：她主页喜欢咖啡和旅行，说明她会被我这种慢热稳定的人吸引。"
+    ]
+    assert profile.boundaries_and_taboo == []
+    assert profile.match_assessment == {
+        "fit": "暂定：公开资料只能作为开场和偏好线索，不能支撑长期匹配或隐藏雷区结论。"
+    }
+    assert profile.risk_summary == (
+        "公开资料是低权重线索；还不能判断她对你本人的稳定兴趣、隐藏雷区或长期匹配。"
+    )
+
+
 def test_runtime_target_profile_update_moves_public_profile_interest_to_hesitation(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

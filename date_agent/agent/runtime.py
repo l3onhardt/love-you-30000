@@ -10999,13 +10999,28 @@ class AgentRuntime:
             profile_update,
             guard_single_date_conclusion,
         )
+        calibrated_match = self._calibrated_public_profile_match_assessment(
+            profile_update,
+            guard_public_profile_interest,
+            calibrated_match,
+        )
         calibrated_boundaries = self._calibrated_single_date_boundaries(
             profile_update,
             guard_single_date_conclusion,
         )
+        calibrated_boundaries = self._calibrated_public_profile_boundaries(
+            profile_update,
+            guard_public_profile_interest,
+            calibrated_boundaries,
+        )
         calibrated_risk = self._calibrated_single_date_risk_summary(
             profile_update,
             guard_single_date_conclusion,
+        )
+        calibrated_risk = self._calibrated_public_profile_risk_summary(
+            profile_update,
+            guard_public_profile_interest,
+            calibrated_risk,
         )
         if (
             calibrated_interest == interest_signals
@@ -11095,7 +11110,9 @@ class AgentRuntime:
             "长期发展",
             "长期适合",
             "隐藏雷区",
+            "真正的雷区",
             "真正雷区",
+            "真实的雷区",
             "真实雷区",
             "stable attraction",
             "stable attracted",
@@ -11122,6 +11139,20 @@ class AgentRuntime:
             "fit": "暂定：单次线下复盘不能支撑长期匹配结论，先看约后延续。"
         }
 
+    def _calibrated_public_profile_match_assessment(
+        self,
+        profile_update: dict[str, object],
+        guard_public_profile_interest: bool,
+        current_match_assessment: dict[str, object],
+    ) -> dict[str, object]:
+        if not guard_public_profile_interest:
+            return current_match_assessment
+        if not self._has_single_date_deep_conclusion(current_match_assessment):
+            return current_match_assessment
+        return {
+            "fit": "暂定：公开资料只能作为开场和偏好线索，不能支撑长期匹配或隐藏雷区结论。"
+        }
+
     def _calibrated_single_date_boundaries(
         self,
         profile_update: dict[str, object],
@@ -11133,6 +11164,20 @@ class AgentRuntime:
         return [
             boundary
             for boundary in boundaries
+            if not self._has_single_date_deep_conclusion(boundary)
+        ]
+
+    def _calibrated_public_profile_boundaries(
+        self,
+        profile_update: dict[str, object],
+        guard_public_profile_interest: bool,
+        current_boundaries: list[str],
+    ) -> list[str]:
+        if not guard_public_profile_interest:
+            return current_boundaries
+        return [
+            boundary
+            for boundary in current_boundaries
             if not self._has_single_date_deep_conclusion(boundary)
         ]
 
@@ -11156,6 +11201,26 @@ class AgentRuntime:
         return (
             "一次线下见面是有效互动证据，但还不能判断稳定吸引、隐藏雷区或长期匹配；"
             "先观察约后是否继续回应、主动延展或确认具体下一步。"
+        )
+
+    def _calibrated_public_profile_risk_summary(
+        self,
+        profile_update: dict[str, object],
+        guard_public_profile_interest: bool,
+        current_risk_summary: str,
+    ) -> str:
+        if not guard_public_profile_interest:
+            return current_risk_summary
+        if not self._has_single_date_deep_conclusion(
+            {
+                "risk_summary": current_risk_summary,
+                "match_assessment": profile_update.get("match_assessment"),
+                "boundaries_and_taboo": profile_update.get("boundaries_and_taboo"),
+            }
+        ):
+            return current_risk_summary
+        return (
+            "公开资料是低权重线索；还不能判断她对你本人的稳定兴趣、隐藏雷区或长期匹配。"
         )
 
     def _should_guard_public_profile_interest(
