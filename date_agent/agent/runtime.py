@@ -2333,6 +2333,9 @@ class AgentRuntime:
         if voice_lines:
             lines.append("用户语气层")
             lines.extend(voice_lines)
+        pending_strength_line = self._pending_strength_discovery_line()
+        if pending_strength_line is not None:
+            lines.append(pending_strength_line)
         return lines
 
     def _context_pending_action_lines(

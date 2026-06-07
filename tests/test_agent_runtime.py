@@ -22101,6 +22101,57 @@ def test_runtime_context_panel_shows_pending_context_without_writing(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_context_panel_shows_pending_strength_discovery_gap_without_writing(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am shy and still figuring out my strengths.",
+        structured_profile=user_profile_payload(
+            summary="A shy user with little grounded strength evidence yet.",
+            strengths=[],
+            missing_fields=["strengths"],
+        ),
+    )
+    repo.create_pending_action(
+        action_type="user_profile_clarification",
+        payload={
+            "missing_fields": ["strengths"],
+            "original_text": "Private user profile text must not leak.",
+        },
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "user_profile",
+            "user_profile_evidence",
+            "pending_actions",
+            "memory_transactions",
+            "advice_records",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    expected = (
+        "优势发现待补：先补别人夸过你什么、你稳定做成过什么、"
+        "你在朋友或同事里通常承担什么角色。"
+    )
+    assert expected in response
+    assert "用户画像：状态：待补充" in response
+    assert "缺口：真实优势：后续建议要放大的优点" in response
+    assert "Private user profile text must not leak" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_context_panel_shows_event_pending_actions_without_writing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
