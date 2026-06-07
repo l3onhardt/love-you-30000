@@ -1831,6 +1831,57 @@ def test_runtime_advice_response_shows_compact_public_evidence_weight(conn):
     assert len(llm.prompts) == 1
 
 
+def test_runtime_advice_response_shows_public_profile_maturity_gap_next_step(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    social_profile = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (social_profile): coffee and travel.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=social_profile.id,
+        target_id=target.id,
+        raw_content=social_profile.raw_content or "",
+        extracted_facts={
+            "source_kind": "social_profile",
+            "extracted_facts": ["Her profile mentions coffee and travel."],
+        },
+        agent_observations=[],
+    )
+    comment_thread = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (comment_thread): relaxed chat.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=comment_thread.id,
+        target_id=target.id,
+        raw_content=comment_thread.raw_content or "",
+        extracted_facts={
+            "source_kind": "comment_thread",
+            "extracted_facts": ["She told someone else she likes relaxed chat."],
+        },
+        agent_observations=[],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="我只看到她主页和评论区，还没私聊，怎么开场？",
+    )
+
+    assert "本轮立足点" in response
+    assert "本轮证据权重：公开多/直聊少" in response
+    assert "证据缺口：女方直接互动 0 条" in response
+    assert "下一条最该补：她对你本人的直接回应、回复速度、是否主动延续，或一次真实线下互动复盘。" in response
+    assert "公开资料只适合找话题和避雷，不能替代她对你的实际投入。" in response
+    assert "推荐发法" in response
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_advice_prompt_includes_active_context_audit_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

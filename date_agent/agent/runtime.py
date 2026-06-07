@@ -12989,6 +12989,7 @@ Rules:
         )
         if evidence_type_marker is not None:
             lines.append("本轮证据层：" + evidence_type_marker)
+        lines.extend(self._brief_evidence_maturity_gap_lines(target))
         evidence_type_lines = self._status_evidence_type_lines(
             recent_evidence
         )
