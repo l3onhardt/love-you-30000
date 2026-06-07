@@ -2474,7 +2474,7 @@ def test_runtime_advice_context_audit_counts_strength_calibration_memory(conn):
     assert "上下文审计：当前对象 target-a" in response
     assert "优势=有" in response
     assert "长期记忆=有" in response
-    assert "长期记忆：优势记忆：" in response
+    assert "长期记忆：优势校准：把优势落到低压、具体的小动作里，不直接自夸稳定、真诚或靠谱。" in response
     assert len(llm.prompts) == 1
 
 
@@ -2504,7 +2504,55 @@ def test_runtime_advice_context_audit_counts_reality_calibration_memory(conn):
     assert "上下文审计：当前对象 target-a" in response
     assert "现实=有" in response
     assert "长期记忆=有" in response
-    assert "长期记忆：现实记忆：" in response
+    assert "长期记忆：现实校准：不使用未披露的收入、资产、消费能力或身份地位做人设。" in response
+    assert len(llm.prompts) == 1
+
+
+def test_runtime_advice_memory_summary_prioritizes_reality_calibration_over_generic_lines(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She likes calm practical messages.\n"
+            "Recent events: chat_text: She said coffee sounds good.\n"
+            "Reality calibration layer:\n"
+            "reality_calibration_note: 不使用未披露的收入、资产、消费能力或身份地位做人设。\n"
+            "reality_action: keep drafts grounded in disclosed facts and low-cost concrete actions"
+        ),
+        covered_event_ids=[1, 2],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=other_target.id,
+        content=(
+            "Rolling target summary for target-b.\n"
+            "Reality calibration layer:\n"
+            "reality_calibration_note: Other target reality memory must not leak."
+        ),
+        covered_event_ids=[3],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近想喝咖啡，我怎么接？",
+    )
+
+    assert "上下文审计：当前对象 target-a" in response
+    assert "现实=有" in response
+    assert "长期记忆=有" in response
+    assert "长期记忆：现实校准：不使用未披露的收入、资产、消费能力或身份地位做人设。" in response
+    assert "Reality calibration layer:" not in response
+    assert "reality_calibration_note:" not in response
+    assert "Other target reality memory must not leak." not in response
     assert len(llm.prompts) == 1
 
 

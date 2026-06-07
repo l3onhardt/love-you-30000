@@ -1583,6 +1583,12 @@ class AgentRuntime:
         ]
         memory_lines = self._non_empty_memory_summary_lines(memory_lines)
         preferred_prefixes = (
+            "现实校准：",
+            "现实动作：",
+            "自控校准：",
+            "自控动作：",
+            "优势校准：",
+            "优势动作：",
             "档案摘要：",
             "近期事件：",
             "兴趣信号：",
@@ -1590,14 +1596,9 @@ class AgentRuntime:
             "风险摘要：",
             "记忆策略：",
             "阶段记忆：",
-            "自控校准：",
-            "自控动作：",
-            "优势记忆：",
-            "优势校准：",
-            "优势动作：",
             "现实记忆：",
-            "现实校准：",
-            "现实动作：",
+            "自控记忆：",
+            "优势记忆：",
         )
         preferred_lines: list[str] = []
         for prefix in preferred_prefixes:
