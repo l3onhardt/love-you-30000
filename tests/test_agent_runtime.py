@@ -29074,6 +29074,9 @@ def test_runtime_help_lists_available_commands(conn):
     assert "隐私边界：只处理授权用户的 Telegram 私聊" in response
     assert "群聊消息会忽略" in response
     assert "Date Agent commands" not in response
+    assert "derived_context_forbidden_evidence_refs:" in response
+    assert "latest_advice_outcome" in response
+    assert "relationship_boundary_timeline" in response
     for command in [
         "/new",
         "/use",
