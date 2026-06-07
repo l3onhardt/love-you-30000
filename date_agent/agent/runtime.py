@@ -11994,6 +11994,7 @@ Rules:
 - Use <voice_style_calibration_memory> as same-target voice/style calibration only, not as target evidence.
 - Use <reality_calibration_memory> as same-target grounding calibration only; do not invent identity, income, assets, status, or experiences.
 - Use <strength_calibration_memory> as user-baseline/same-target calibration only; do not self-boast or treat strengths as target evidence.
+- Use <self_control_calibration_memory> as same-target pacing calibration only; do not treat it as target evidence.
 - Use <evidence_type_summary> as context for evidence weight.
 - Use <investment_signal_summary> as context for pacing and reciprocity, not as a new evidence ref.
 - Use <relationship_boundary_timeline> as derived calibration context, not as a new evidence ref.
@@ -12046,6 +12047,11 @@ Strength Calibration Memory Layer:
 <strength_calibration_memory>
 {self._feedback_strength_calibration_memory_context(target.id)}
 </strength_calibration_memory>
+
+Self-Control Calibration Memory Layer:
+<self_control_calibration_memory>
+{self._feedback_self_control_calibration_memory_context(target.id)}
+</self_control_calibration_memory>
 
 Evidence Type Layer:
 <evidence_type_summary>
@@ -12175,6 +12181,89 @@ Natural draft: {latest_advice.draft_natural or ""}
                 ),
             ]
         )
+
+    def _feedback_self_control_calibration_memory_context(
+        self,
+        target_id: str,
+    ) -> str:
+        lines = self._recent_self_control_memory_context_lines(target_id)
+        boundary = (
+            "self_control_calibration_boundary: same-target pacing "
+            "calibration only; not target evidence"
+        )
+        if not lines:
+            return "\n".join(
+                [
+                    "self_control_calibration_memory: absent",
+                    boundary,
+                ]
+            )
+        return "\n".join(
+            [
+                "self_control_calibration_memory: present",
+                *lines,
+                boundary,
+                (
+                    "self_control_action: keep feedback strategy low-pressure, "
+                    "brief, and do not chase, justify, or escalate"
+                ),
+            ]
+        )
+
+    def _recent_self_control_memory_context_lines(
+        self,
+        target_id: str,
+        *,
+        limit: int = 4,
+    ) -> list[str]:
+        lines: list[str] = []
+        seen: set[str] = set()
+
+        def add_line(line: str) -> bool:
+            line = line.strip()
+            if not line or line in seen:
+                return False
+            seen.add(line)
+            lines.append(self._compact_text(line))
+            return len(lines) >= limit
+
+        for note in self._recent_self_control_calibration_notes(target_id):
+            if add_line(f"self_control_calibration_note: {note}"):
+                return lines
+
+        summary = self._target_memory_summary_record(target_id)
+        if summary is None:
+            return lines
+        in_self_control_layer = False
+        for raw_line in summary.content.splitlines():
+            line = raw_line.strip()
+            if not line:
+                continue
+            if line == "Self-control layer:":
+                in_self_control_layer = True
+                continue
+            if line.endswith(" layer:") and line != "Self-control layer:":
+                in_self_control_layer = False
+            if not in_self_control_layer:
+                continue
+            if line.startswith("calibration_note: "):
+                line = "self_control_calibration_note: " + line.removeprefix(
+                    "calibration_note: "
+                ).strip()
+            elif line.startswith(
+                (
+                    "recent_feedback_risk: ",
+                    "risk_note: ",
+                    "source_event: ",
+                    "self_control_action: ",
+                )
+            ):
+                pass
+            else:
+                continue
+            if add_line(line):
+                return lines
+        return lines
 
     def _last_advice_self_control_calibration_context(
         self,

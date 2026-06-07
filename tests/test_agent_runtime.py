@@ -8628,6 +8628,81 @@ def test_runtime_feedback_prompt_includes_active_strength_calibration_memory_onl
     assert "Other target strategy must not leak." not in prompt
 
 
+def test_runtime_feedback_prompt_includes_active_self_control_calibration_memory_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_a.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Self-control layer:\n"
+            "recent_feedback_risk: 推进太快\n"
+            "calibration_note: 当前输入含有没回/解释/追问信号，已把草稿压成一条低压短句。\n"
+            "self_control_action: keep next drafts short, low-pressure, and do not explain, chase, or escalate."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_b.id,
+        content=(
+            "Rolling target summary for target-b.\n"
+            "Self-control layer:\n"
+            "calibration_note: Other target self-control memory must not leak."
+        ),
+        covered_event_ids=[2],
+    )
+    trigger_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She replied haha.",
+    )
+    trigger_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="Other target replied.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target_a.id,
+        trigger_evidence_id=trigger_a.id,
+        strategy="Reply lightly.",
+        draft_natural="哈哈，那我收着点。",
+    )
+    _insert_advice(
+        conn,
+        target_id=target_b.id,
+        trigger_evidence_id=trigger_b.id,
+        strategy="Other target strategy must not leak.",
+        draft_natural="Other target draft must not leak.",
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn, feedback_overrides={})
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She laughed.",
+    )
+
+    prompt = llm.feedback_prompts[0]
+    assert "Self-Control Calibration Memory Layer" in prompt
+    assert "<self_control_calibration_memory>" in prompt
+    assert "self_control_calibration_memory: present" in prompt
+    assert (
+        "self_control_calibration_boundary: same-target pacing calibration "
+        "only; not target evidence"
+    ) in prompt
+    assert "当前输入含有没回/解释/追问信号，已把草稿压成一条低压短句。" in prompt
+    assert "推进太快" in prompt
+    assert "Other target self-control memory must not leak." not in prompt
+    assert "Other target strategy must not leak." not in prompt
+
+
 def test_runtime_feedback_refreshes_target_memory_summary(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
