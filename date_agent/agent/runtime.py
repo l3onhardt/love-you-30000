@@ -4217,9 +4217,15 @@ class AgentRuntime:
         if self._date_prepare_needs_clarification(text):
             return self._date_prepare_clarification_prompt(still_thin=True)
         original_text = str(pending_action.payload.get("original_text") or "").strip()
+        combined_text = self._combined_date_prepare_text(original_text, text)
+        if self._date_prepare_from_public_profile_needs_clarification(
+            active_target,
+            combined_text,
+        ):
+            return self._date_prepare_public_profile_boundary_prompt(active_target)
         return self._complete_date_prepare(
             target=active_target,
-            text=self._combined_date_prepare_text(original_text, text),
+            text=combined_text,
             response_prefix="约会准备已保存，已合并你补充的细节。",
             pending_action=pending_action,
         )
