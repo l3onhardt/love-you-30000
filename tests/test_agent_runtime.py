@@ -528,6 +528,30 @@ def test_runtime_advice_response_shows_ready_target_profile_guardrail(conn):
     assert len(llm.prompts) == 1
 
 
+def test_runtime_advice_response_shows_ready_target_profile_action_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="她回：哈哈")
+
+    assert "本轮立足点" in response
+    assert "对象档案：可用于策略" in response
+    assert (
+        "策略动作约束：可用对象档案做节奏和草稿；深层判断要绑定当前证据和不确定性；"
+        "不要写操控、施压或单向追逐的话术。"
+        in response
+    )
+    assert "推荐发法" in response
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_advice_response_shows_target_profile_source_coverage(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

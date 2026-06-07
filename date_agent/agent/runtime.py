@@ -11863,6 +11863,10 @@ Rules:
         )
         if target_profile_depth_guardrail is not None:
             lines.append(target_profile_depth_guardrail)
+            lines.append(
+                "策略动作约束："
+                + self._display_target_profile_depth_action(target_profile_depth)
+            )
         acknowledged_unknown_line = (
             self._target_profile_acknowledged_unknown_grounding_line(target_profile)
         )
