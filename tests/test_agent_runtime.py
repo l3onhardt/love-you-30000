@@ -14846,6 +14846,84 @@ def test_runtime_brief_status_is_concise_and_read_only(conn):
     assert _table_count(conn, "memory_transactions") == 0
 
 
+def test_runtime_brief_status_shows_vague_post_date_continuity_quality(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    review = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content="We had coffee after work and she said maybe next time.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Coffee was warm but still a single meeting.",
+        evidence_ids=[review.id],
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="After coffee she replied: 最近忙，下次吧。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "状态速览：target-a" in response
+    assert "约后：模糊延后，未落具体安排" in response
+    assert "不要当明确推进" in response
+    assert "约后：具体安排" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
+def test_runtime_brief_status_shows_concrete_post_date_continuity_quality(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    review = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content="We had coffee after work and she asked about the weekend.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Coffee was warm but still early.",
+        evidence_ids=[review.id],
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="After coffee she replied: 下周六下午可以，还问去哪家店。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+
+    assert "状态速览：target-a" in response
+    assert "约后：具体安排；可稍积极，但仍不是长期结论。" in response
+    assert "约后：模糊延后" not in response
+    assert llm.prompts == []
+
+
 def test_runtime_brief_reminds_open_pending_target_creation(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

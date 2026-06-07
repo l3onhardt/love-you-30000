@@ -1856,6 +1856,12 @@ class AgentRuntime:
         )
         if evidence_type_marker is not None:
             lines.append("证据层：" + evidence_type_marker)
+        brief_post_date_line = self._brief_post_offline_review_quality_line(
+            interaction_events=interaction_events,
+            evidence_items=evidence_items,
+        )
+        if brief_post_date_line is not None:
+            lines.append(brief_post_date_line)
         lines.append(
             "判断置信度："
             + self._brief_judgment_confidence_marker(
@@ -2557,6 +2563,37 @@ class AgentRuntime:
             f"关系边界：边界后重开，{count_phrase}；"
             "可低压回应，但不是稳定吸引或长期匹配结论。"
         )
+
+    def _brief_post_offline_review_quality_line(
+        self,
+        *,
+        interaction_events: list[InteractionEvent],
+        evidence_items: list[EvidenceItem],
+    ) -> str | None:
+        event = next(
+            (
+                item
+                for item in interaction_events
+                if item.event_type == "date_review"
+            ),
+            None,
+        )
+        if event is None:
+            return None
+        continuity_text = "\n".join(
+            self._post_offline_review_direct_interaction_texts(
+                event=event,
+                interaction_events=interaction_events,
+                evidence_items=evidence_items,
+            )
+        )
+        if not continuity_text.strip():
+            return "约后：无新证据；先看她是否继续回应或主动延展。"
+        if self._has_no_alternative_time_boundary_signal(continuity_text):
+            return "约后：模糊延后，未落具体安排；不要当明确推进。"
+        if self._has_concrete_alternative_time_signal(continuity_text.lower()):
+            return "约后：具体安排；可稍积极，但仍不是长期结论。"
+        return "约后：有新回应但质量待观察；看是否主动延展或落具体安排。"
 
     def _brief_user_profile_lines(
         self,
