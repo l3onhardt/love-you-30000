@@ -12663,26 +12663,26 @@ Rules:
         current_input: str,
     ) -> AgentOutput:
         user_profile = self.repo.get_user_profile()
-        if user_profile is None or not self._has_undisclosed_financial_boundary(
-            user_profile.boundaries
-        ):
+        if user_profile is None:
             return output
+        boundary_kind = self._reality_boundary_kind(user_profile.boundaries)
+        if boundary_kind is None:
+            return output
+        drafts = (
+            output.drafts.safe,
+            output.drafts.natural,
+            output.drafts.progressive,
+        )
         if not any(
             self._draft_needs_reality_boundary_calibration(draft)
-            for draft in (
-                output.drafts.safe,
-                output.drafts.natural,
-                output.drafts.progressive,
-            )
+            for draft in drafts
         ):
             return output
 
         calibrated_draft = self._reality_boundary_calibrated_draft(current_input)
         risk_for_user = list(output.risk_for_user)
         observe_after_send = list(output.observe_after_send)
-        calibration_note = (
-            "现实校准：不使用未披露的收入、资产、消费能力或身份地位做人设。"
-        )
+        calibration_note = self._reality_boundary_calibration_note(boundary_kind)
         if calibration_note not in risk_for_user:
             risk_for_user.append(calibration_note)
         if calibration_note not in observe_after_send:
@@ -12698,6 +12698,62 @@ Rules:
                 "observe_after_send": observe_after_send,
             }
         )
+
+    def _reality_boundary_kind(self, boundaries: list[str]) -> str | None:
+        if self._has_undisclosed_financial_boundary(boundaries):
+            return "financial"
+        if self._has_undisclosed_identity_boundary(boundaries):
+            return "identity"
+        return None
+
+    def _has_undisclosed_identity_boundary(self, boundaries: list[str]) -> bool:
+        boundary_text = "\n".join(str(boundary).lower() for boundary in boundaries)
+        return any(
+            marker in boundary_text
+            for marker in (
+                "education",
+                "school",
+                "degree",
+                "work",
+                "job",
+                "company",
+                "profession",
+                "career",
+                "identity",
+                "experience",
+                "relationship experience",
+                "学历",
+                "学校",
+                "毕业院校",
+                "工作",
+                "职业",
+                "公司",
+                "职位",
+                "身份",
+                "经历",
+                "阅历",
+                "状态",
+            )
+        ) and any(
+            marker in boundary_text
+            for marker in (
+                "private",
+                "undisclosed",
+                "declined",
+                "prefer not",
+                "rather not",
+                "先不说",
+                "不想说",
+                "暂时不说",
+                "不透露",
+                "保密",
+            )
+        )
+
+    def _reality_boundary_calibration_note(self, boundary_kind: str) -> str:
+        if boundary_kind == "identity":
+            return "现实校准：不使用未披露的学历、职业、身份、经历或状态做人设。"
+        return "现实校准：不使用未披露的收入、资产、消费能力或身份地位做人设。"
 
     def _draft_needs_reality_boundary_calibration(self, draft: str) -> bool:
         normalized = draft.lower()
@@ -12726,11 +12782,36 @@ Rules:
             "高净值",
             "头等舱",
             "vip",
+            "名校",
+            "985",
+            "211",
+            "清华",
+            "北大",
+            "哈佛",
+            "斯坦福",
+            "医生",
+            "律师",
+            "高管",
+            "总监",
+            "ceo",
+            "founder",
+            "executive",
+            "doctor",
+            "lawyer",
+            "elite school",
+            "prestigious university",
+            "情感专家",
+            "恋爱经验丰富",
         )
         return any(marker in normalized for marker in wealth_or_status_markers)
 
     def _reality_boundary_calibrated_draft(self, current_input: str) -> str:
         normalized = current_input.lower()
+        if any(
+            marker in normalized
+            for marker in ("累", "疲惫", "辛苦", "tired", "exhausted")
+        ):
+            return "那你先好好缓一缓，晚点轻松点了再聊。"
         if any(
             marker in normalized
             for marker in ("咖啡", "coffee", "cafe", "拿铁", "美式")

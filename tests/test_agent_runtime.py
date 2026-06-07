@@ -502,6 +502,52 @@ def test_runtime_advice_calibrates_undisclosed_wealth_draft_to_realistic_action(
     assert advice_row["draft_progressive"] == grounded_draft
 
 
+def test_runtime_advice_calibrates_undisclosed_identity_draft_to_realistic_action(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I live in Shenzhen, but I prefer not to share education or work yet.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["学历先不说", "工作信息先不说"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    identity_draft = (
+        "我以前在名校读书，现在是医生，也做过高管，你跟我聊会很有安全感。"
+    )
+    runtime, _llm = _runtime(
+        conn,
+        risk_for_user=[],
+        drafts={
+            "safe": identity_draft,
+            "natural": identity_draft,
+            "progressive": identity_draft,
+        },
+        observe_after_send=[],
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近有点累，我怎么接？",
+    )
+
+    advice_row = conn.execute(
+        "SELECT draft_safe, draft_natural, draft_progressive FROM advice_records"
+    ).fetchone()
+    grounded_draft = "那你先好好缓一缓，晚点轻松点了再聊。"
+    assert "现实校准：不使用未披露的学历、职业、身份、经历或状态做人设。" in response
+    assert f"推荐发法\n{grounded_draft}" in response
+    assert identity_draft not in response
+    assert advice_row["draft_safe"] == grounded_draft
+    assert advice_row["draft_natural"] == grounded_draft
+    assert advice_row["draft_progressive"] == grounded_draft
+
+
 def test_runtime_advice_response_omits_self_control_line_without_user_risk(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -6711,6 +6757,53 @@ def test_runtime_feedback_response_shows_reality_calibration_context(conn):
     assert "上一条现实校准：" in response
     assert "不使用未披露的收入、资产、消费能力或身份地位做人设。" in response
     assert wealth_draft not in response
+    assert len(llm.feedback_prompts) == 1
+
+
+def test_runtime_feedback_response_shows_identity_reality_calibration_context(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I live in Shenzhen, but I prefer not to share education or work yet.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["学历先不说", "工作信息先不说"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    identity_draft = (
+        "我以前在名校读书，现在是医生，也做过高管，你跟我聊会很有安全感。"
+    )
+    advice_runtime, _advice_llm = _runtime(
+        conn,
+        risk_for_user=[],
+        drafts={
+            "safe": identity_draft,
+            "natural": identity_draft,
+            "progressive": identity_draft,
+        },
+        observe_after_send=[],
+    )
+    advice_runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近有点累，我怎么接？",
+    )
+    feedback_runtime, llm = _runtime(conn, feedback_overrides={})
+
+    response = feedback_runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback 我发了自然稿，她说谢谢。",
+    )
+
+    assert "上一条现实校准：" in response
+    assert "不使用未披露的学历、职业、身份、经历或状态做人设。" in response
+    assert identity_draft not in response
+    assert "Reality calibration notes:" in llm.feedback_prompts[0]
+    assert "现实校准：不使用未披露的学历、职业、身份、经历或状态做人设。" in llm.feedback_prompts[0]
     assert len(llm.feedback_prompts) == 1
 
 
@@ -14613,6 +14706,36 @@ def test_runtime_status_shows_reality_calibration_memory_without_raw_labels(conn
     assert "reality_calibration_note:" not in response
     assert "reality_action:" not in response
     assert "other target note must not leak" not in response
+    assert llm.prompts == []
+
+
+def test_runtime_status_shows_identity_reality_calibration_memory(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Reality calibration layer:\n"
+            "reality_calibration_note: 不使用未披露的学历、职业、身份、经历或状态做人设。\n"
+            "reality_action: keep drafts grounded in disclosed facts and low-cost concrete actions\n"
+            "Recent events: none recorded"
+        ),
+        covered_event_ids=[],
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "长期记忆摘要" in response
+    assert "现实记忆：" in response
+    assert "现实校准：不使用未披露的学历、职业、身份、经历或状态做人设。" in response
+    assert "Reality calibration layer:" not in response
+    assert "reality_calibration_note:" not in response
     assert llm.prompts == []
 
 
