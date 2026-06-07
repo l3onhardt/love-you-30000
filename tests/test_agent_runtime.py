@@ -415,6 +415,7 @@ def test_runtime_advice_response_shows_user_advantage_grounding(conn):
 
     assert "本轮立足点" in response
     assert "可用优势：steady; good listener" in response
+    assert "优势打法：用 steady; good listener 做低压、具体、真实的推进；不要编人设或硬撩。" in response
     assert "你的边界：no fake wealth or status" in response
     assert "要避开的边界/雷区：avoid pressure; do not over-read slow replies" in response
     assert "推荐发法" in response
