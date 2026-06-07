@@ -633,7 +633,10 @@ class AgentRuntime:
             if maturity_guard is not None:
                 return maturity_guard
             if self._looks_like_deep_context_request(text):
-                return self._handle_deep_context_report(active_target_for_deep_guard)
+                return self._handle_deep_context_report(
+                    active_target=active_target_for_deep_guard,
+                    request_text=text,
+                )
         pending_user_profile = self._open_user_profile_clarification()
         if (
             pending_user_profile is not None
@@ -2590,7 +2593,11 @@ class AgentRuntime:
             )
         return "\n".join(lines)
 
-    def _handle_deep_context_report(self, active_target: Target) -> str:
+    def _handle_deep_context_report(
+        self,
+        active_target: Target,
+        request_text: str = "",
+    ) -> str:
         profile = self.repo.get_target_profile(active_target.id)
         user_profile = self.repo.get_user_profile()
         evidence_items = self._recent_evidence(active_target.id)
@@ -2686,6 +2693,10 @@ class AgentRuntime:
                     ),
                 ]
             )
+
+        if self._looks_like_high_risk_attribution_request(request_text):
+            lines.extend(["", "高风险归因提醒", "High-risk attribution caution"])
+            self._append_list(lines, self._deep_report_high_risk_attribution_lines())
 
         evidence_type_lines = self._status_evidence_type_lines(evidence_items)
         if evidence_type_lines:
@@ -7314,6 +7325,23 @@ class AgentRuntime:
             (
                 "Thin user baseline: use /me to add the missing baseline. "
                 "Deep fit judgments stay conservative until those gaps are grounded."
+            ),
+        ]
+
+    def _deep_report_high_risk_attribution_lines(self) -> list[str]:
+        return [
+            (
+                "不要直接给她贴吊着、养鱼、备胎、拜金、骗钱、利用或套路标签；"
+                "这些只能作为风险假设，不能当作结论。"
+            ),
+            (
+                "先看可验证证据：资源/金钱请求、是否只在需要帮忙时出现、"
+                "是否长期不给替代方案、是否明确拒绝或边界，以及你是否越界施压。"
+            ),
+            (
+                "High-risk attribution caution: avoid labeling her as "
+                "manipulative; treat it as a risk hypothesis and verify concrete "
+                "patterns first."
             ),
         ]
 
