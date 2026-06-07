@@ -2207,6 +2207,9 @@ class AgentRuntime:
             interaction_events=interaction_events,
         )
         lines.append("证据层：" + (evidence_type_marker or "暂无"))
+        strategy_level_line = self._target_strategy_level_line(active_target)
+        if strategy_level_line is not None:
+            lines.append(strategy_level_line)
         evidence_maturity_gap_lines = self._deep_context_evidence_maturity_gap_lines(
             active_target
         )
