@@ -13388,6 +13388,9 @@ def test_runtime_status_prompts_me_onboarding_when_user_profile_missing(conn):
     assert "基础信息" in response
     assert "真实优势" in response
     assert "不能替你编身份、收入、状态或经历" in response
+    assert "匹配基线边界：用户画像未建立" in response
+    assert "匹配评估只能先看她的证据" in response
+    assert "用 /me 补你的基础信息、真实优势、沟通风格和不能伪装的边界" in response
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.user_profile_prompts == []
@@ -13459,6 +13462,9 @@ def test_runtime_status_prompts_user_profile_gaps_when_profile_is_thin(conn):
     assert "稳定做成过什么" in response
     assert "朋友或同事关系里通常承担什么角色" in response
     assert "不能替你编优势、生活方式、限制或恋爱目标" in response
+    assert "匹配基线边界：用户画像偏薄" in response
+    assert "长期匹配和节奏判断会更保守" in response
+    assert "基础信息；恋爱目标；沟通风格；真实优势" in response
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.user_profile_prompts == []

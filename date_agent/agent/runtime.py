@@ -1747,8 +1747,9 @@ class AgentRuntime:
                 evidence_items=evidence_items,
                 interaction_events=interaction_events,
             ),
-            f"风险摘要：{profile.risk_summary or '证据还不够'}",
         ]
+        status_lines.extend(self._status_user_match_baseline_boundary_lines(user_profile))
+        status_lines.append(f"风险摘要：{profile.risk_summary or '证据还不够'}")
         status_lines.extend(self._status_target_boundary_lines(profile))
         status_lines.extend(self._status_user_advantage_lines(user_profile))
         status_lines.extend(self._status_user_voice_lines(user_profile))
@@ -10432,6 +10433,36 @@ class AgentRuntime:
         if self._user_profile_missing_fields_include_strengths(missing_fields):
             lines.append(self._user_profile_strength_evidence_hint())
         return lines
+
+    def _status_user_match_baseline_boundary_lines(
+        self,
+        user_profile: UserProfile | None,
+    ) -> list[str]:
+        if user_profile is None or not user_profile.summary.strip():
+            return [
+                (
+                    "匹配基线边界：用户画像未建立；匹配评估只能先看她的证据，"
+                    "还不能稳定判断你们长期是否合适。"
+                ),
+                (
+                    "用 /me 补你的基础信息、真实优势、沟通风格和不能伪装的边界，"
+                    "再看长期匹配会更准。"
+                ),
+            ]
+
+        missing_fields = self._user_profile_display_gap_lines(user_profile)
+        if not missing_fields:
+            return []
+        missing_summary = "；".join(
+            field.split("：", 1)[0] for field in missing_fields[:4]
+        )
+        return [
+            (
+                "匹配基线边界：用户画像偏薄；"
+                "长期匹配和节奏判断会更保守。"
+            ),
+            "还缺：" + missing_summary,
+        ]
 
     def _status_subjective_attribution_lines(
         self,
