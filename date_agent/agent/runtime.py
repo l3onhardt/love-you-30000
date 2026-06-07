@@ -6943,6 +6943,17 @@ class AgentRuntime:
                     "self_control_calibration_boundary: same-target memory "
                     "calibration only; not target evidence"
                 ),
+                "reality_calibration_memory: "
+                + (
+                    "present"
+                    if self._has_reality_calibration_memory_summary(target.id)
+                    else "absent"
+                ),
+                (
+                    "reality_calibration_boundary: same-target calibration only; "
+                    "do not invent or imply undisclosed income, assets, spending "
+                    "power, identity, or status"
+                ),
                 "guardrail: do not use memory from inactive targets",
             ]
         )
@@ -12918,6 +12929,11 @@ Rules:
             or self._has_strength_calibration_memory_summary(target.id)
             else "无"
         )
+        reality_status = (
+            "有"
+            if self._has_reality_calibration_memory_summary(target.id)
+            else "无"
+        )
         memory_status = "有" if memory_summary_line is not None else "无"
         return (
             f"上下文审计：当前对象 {target.alias}；"
@@ -12926,6 +12942,7 @@ Rules:
             f"自控={self_control_status}；"
             f"语气={voice_status}；"
             f"优势={strength_status}；"
+            f"现实={reality_status}；"
             f"长期记忆={memory_status}"
         )
 
@@ -12938,6 +12955,9 @@ Rules:
 
     def _has_strength_calibration_memory_summary(self, target_id: str) -> bool:
         return bool(self._recent_strength_calibration_notes(target_id, limit=1))
+
+    def _has_reality_calibration_memory_summary(self, target_id: str) -> bool:
+        return bool(self._recent_reality_calibration_notes(target_id, limit=1))
 
     def _advice_pending_feedback_grounding_line(
         self,

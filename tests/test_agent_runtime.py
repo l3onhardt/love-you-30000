@@ -1212,7 +1212,7 @@ def test_runtime_advice_context_audit_counts_self_control_calibration_memory(con
     )
 
     assert (
-        "上下文审计：当前对象 target-a；待反馈=无；闭环=已反馈；自控=有；语气=无；优势=无；长期记忆=有"
+        "上下文审计：当前对象 target-a；待反馈=无；闭环=已反馈；自控=有；语气=无；优势=无；现实=无；长期记忆=有"
         in response
     )
     assert "自控校准：当前输入含有没回/解释/追问信号" in response
@@ -2199,6 +2199,52 @@ def test_runtime_advice_prompt_context_audit_counts_strength_calibration_memory(
     assert "Other target strength memory must not leak." not in prompt
 
 
+def test_runtime_advice_prompt_context_audit_counts_reality_calibration_memory(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_a.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Reality calibration layer:\n"
+            "reality_calibration_note: 不使用未披露的收入、资产、消费能力或身份地位做人设。"
+        ),
+        covered_event_ids=[1],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_b.id,
+        content=(
+            "Rolling target summary for target-b.\n"
+            "Reality calibration layer:\n"
+            "reality_calibration_note: Other target reality memory must not leak."
+        ),
+        covered_event_ids=[2],
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近想喝咖啡，我怎么接？",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Context Audit Layer" in prompt
+    assert "reality_calibration_memory: present" in prompt
+    assert (
+        "reality_calibration_boundary: same-target calibration only; "
+        "do not invent or imply undisclosed income, assets, spending power, identity, or status"
+    ) in prompt
+    assert "Other target reality memory must not leak." not in prompt
+
+
 def test_runtime_advice_context_audit_shows_user_voice_calibration_status(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -2220,7 +2266,7 @@ def test_runtime_advice_context_audit_shows_user_voice_calibration_status(conn):
     )
 
     assert (
-        "上下文审计：当前对象 target-a；待反馈=无；闭环=无；自控=无；语气=有；优势=无；长期记忆=有"
+        "上下文审计：当前对象 target-a；待反馈=无；闭环=无；自控=无；语气=有；优势=无；现实=无；长期记忆=有"
         in response
     )
     assert "保留语气：short, dry replies" in response
@@ -2250,7 +2296,7 @@ def test_runtime_advice_context_audit_shows_user_strength_calibration_status(con
     )
 
     assert (
-        "上下文审计：当前对象 target-a；待反馈=无；闭环=无；自控=无；语气=有；优势=有；长期记忆=有"
+        "上下文审计：当前对象 target-a；待反馈=无；闭环=无；自控=无；语气=有；优势=有；现实=无；长期记忆=有"
         in response
     )
     assert "可用优势：steady; sincere" in response
@@ -2293,6 +2339,36 @@ def test_runtime_advice_context_audit_counts_strength_calibration_memory(conn):
     assert "优势=有" in response
     assert "长期记忆=有" in response
     assert "长期记忆：优势记忆：" in response
+    assert len(llm.prompts) == 1
+
+
+def test_runtime_advice_context_audit_counts_reality_calibration_memory(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Reality calibration layer:\n"
+            "reality_calibration_note: 不使用未披露的收入、资产、消费能力或身份地位做人设。"
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近想喝咖啡，我怎么接？",
+    )
+
+    assert "上下文审计：当前对象 target-a" in response
+    assert "现实=有" in response
+    assert "长期记忆=有" in response
+    assert "长期记忆：现实记忆：" in response
     assert len(llm.prompts) == 1
 
 
@@ -2413,7 +2489,7 @@ def test_runtime_advice_response_shows_context_audit_grounding_only(conn):
 
     assert "本轮立足点" in response
     assert (
-        "上下文审计：当前对象 target-a；待反馈=有；闭环=待反馈；自控=有；语气=无；优势=无；长期记忆=有"
+        "上下文审计：当前对象 target-a；待反馈=有；闭环=待反馈；自控=有；语气=无；优势=无；现实=无；长期记忆=有"
         in response
     )
     assert (
@@ -2517,7 +2593,7 @@ def test_runtime_advice_response_shows_closed_feedback_loop_grounding(conn):
     )
 
     assert (
-        "上下文审计：当前对象 target-a；待反馈=无；闭环=已反馈；自控=无；语气=无；优势=无；长期记忆=有"
+        "上下文审计：当前对象 target-a；待反馈=无；闭环=已反馈；自控=无；语气=无；优势=无；现实=无；长期记忆=有"
         in response
     )
     assert "target-b" not in response
