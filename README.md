@@ -510,6 +510,10 @@ python -m date_agent --config config.yaml
   read-only public-profile boundary reminder, includes the current evidence
   maturity gap, and asks for her direct reply, reply timing, active
   continuation, or a real offline interaction review before judging investment.
+  If public-profile evidence is still the main context and no direct
+  interaction exists, over-escalating draft variants are downgraded into
+  low-pressure openers instead of letting public clues imply mutual attraction
+  or a meeting invite.
 - Ordinary advice also guards jealousy attribution: if the user asks whether a
   mention of an ex, other men, or suitors means she wants him jealous, pressured,
   or competing, the bot returns a read-only boundary reminder and does not write
