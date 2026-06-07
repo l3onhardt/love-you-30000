@@ -15101,6 +15101,54 @@ def test_runtime_status_shows_strength_calibration_memory_without_raw_labels(con
     assert llm.prompts == []
 
 
+def test_runtime_status_shows_voice_style_calibration_memory_without_raw_labels(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Stage: unknown\n"
+            "Current strategy: not set\n"
+            "Profile: not set\n"
+            "Voice style calibration layer:\n"
+            "voice_style_calibration_note: 已去掉通用 AI/油腻/戏剧化表达，改成更像用户平时会发的短句。\n"
+            "voice_style_action: keep next drafts short, plain, and close to the user's natural voice\n"
+            "Recent events: none recorded"
+        ),
+        covered_event_ids=[],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=other_target.id,
+        content=(
+            "Voice style calibration layer:\n"
+            "voice_style_calibration_note: other target note must not leak."
+        ),
+        covered_event_ids=[1],
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "长期记忆摘要" in response
+    assert "对象：target-a" in response
+    assert "语气记忆：" in response
+    assert "语气校准：已去掉通用 AI/油腻/戏剧化表达，改成更像用户平时会发的短句。" in response
+    assert "语气动作：keep next drafts short, plain, and close to the user's natural voice" in response
+    assert "Voice style calibration layer:" not in response
+    assert "voice_style_calibration_note:" not in response
+    assert "voice_style_action:" not in response
+    assert "other target note must not leak" not in response
+    assert llm.prompts == []
+
+
 def test_runtime_status_shows_reality_calibration_memory_without_raw_labels(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -18392,6 +18440,49 @@ def test_runtime_brief_status_shows_strength_calibration_memory(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_brief_status_shows_voice_style_calibration_memory(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Voice style calibration layer:\n"
+            "voice_style_calibration_note: 已去掉通用 AI/油腻/戏剧化表达，改成更像用户平时会发的短句。\n"
+            "voice_style_action: keep next drafts short, plain, and close to the user's natural voice\n"
+            "Recent events: none recorded"
+        ),
+        covered_event_ids=[],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=other_target.id,
+        content=(
+            "Voice style calibration layer:\n"
+            "voice_style_calibration_note: other target note must not leak."
+        ),
+        covered_event_ids=[1],
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+
+    assert "长期记忆摘要" in response
+    assert "语气记忆：" in response
+    assert "语气校准：已去掉通用 AI/油腻/戏剧化表达，改成更像用户平时会发的短句。" in response
+    assert "Voice style calibration layer:" not in response
+    assert "voice_style_calibration_note:" not in response
+    assert "other target note must not leak" not in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_brief_status_shows_reality_calibration_memory(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -18782,6 +18873,68 @@ def test_runtime_context_panel_shows_strength_calibration_memory_without_writing
     assert "优势校准：把优势落到低压、具体的小动作里，不直接自夸稳定、真诚或靠谱。" in response
     assert "Strength calibration layer:" not in response
     assert "strength_calibration_note:" not in response
+    assert "other target note must not leak" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_context_panel_shows_voice_style_calibration_memory_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Voice style calibration layer:\n"
+            "voice_style_calibration_note: 已去掉通用 AI/油腻/戏剧化表达，改成更像用户平时会发的短句。\n"
+            "voice_style_action: keep next drafts short, plain, and close to the user's natural voice\n"
+            "Recent events: none recorded"
+        ),
+        covered_event_ids=[],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=other_target.id,
+        content=(
+            "Voice style calibration layer:\n"
+            "voice_style_calibration_note: other target note must not leak."
+        ),
+        covered_event_ids=[1],
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "上下文面板" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "长期记忆摘要" in response
+    assert "语气记忆：" in response
+    assert "语气校准：已去掉通用 AI/油腻/戏剧化表达，改成更像用户平时会发的短句。" in response
+    assert "Voice style calibration layer:" not in response
+    assert "voice_style_calibration_note:" not in response
     assert "other target note must not leak" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
