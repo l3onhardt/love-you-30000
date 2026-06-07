@@ -1451,6 +1451,9 @@ class AgentRuntime:
                 interaction_events=interaction_events,
             )
         )
+        pending_strength_line = self._pending_strength_discovery_line()
+        if pending_strength_line is not None:
+            lines.append(pending_strength_line)
         post_date_quality_line = self._brief_post_offline_review_quality_line(
             interaction_events=interaction_events,
             evidence_items=evidence_items,
