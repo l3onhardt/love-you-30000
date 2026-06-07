@@ -449,7 +449,9 @@ python -m date_agent --config config.yaml
   she trusts, depends on, likes, or is investing in him, the bot returns a
   read-only boundary reminder instead of creating an advice memory. It separates
   listening kindly from using endless emotional labor to buy relationship
-  progress.
+  progress. The same emotional-support signal appears in `/status`, `/brief`,
+  `/context`, and later advice prompts as a boundary context, not as interest
+  escalation.
 - Structured target-profile extraction can update the target's relationship
   stage with a bounded enum such as `warming`, `dated`, `conflict`, or
   `repairing`; `/targets` and `/profile` show that stage, `/targets` also shows

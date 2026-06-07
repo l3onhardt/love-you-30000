@@ -179,6 +179,7 @@ class InvestmentSignalSummary:
     alternative_count: int = 0
     no_reply_count: int = 0
     resource_count: int = 0
+    emotional_support_count: int = 0
     polite_low_info_count: int = 0
     light_social_count: int = 0
     reply_timing_count: int = 0
@@ -194,6 +195,7 @@ class InvestmentSignalSummary:
                 self.alternative_count,
                 self.no_reply_count,
                 self.resource_count,
+                self.emotional_support_count,
                 self.polite_low_info_count,
                 self.light_social_count,
                 self.reply_timing_count,
@@ -240,6 +242,12 @@ class InvestmentSignalSummary:
                 "这不是亲密或投入证据；先看她是否也投入时间、回应和具体安排。"
             )
             lines.append("不要用钱、礼物或帮忙去换关系推进。")
+        if self.emotional_support_count:
+            lines.append(f"情绪支持请求：{self.emotional_support_count} 条")
+            lines.append(
+                "倾诉/吐槽/要安慰不是亲密或投入证据；"
+                "先看她是否也关心你、主动延续、尊重边界和给出具体行动。"
+            )
         if self.no_reply_count:
             lines.append(f"回复降温/未回：{self.no_reply_count} 条")
             lines.append(
@@ -7978,31 +7986,6 @@ class AgentRuntime:
 
     def _is_emotional_support_as_intimacy_request(self, text: str) -> bool:
         normalized = text.lower()
-        support_markers = (
-            "倾诉",
-            "吐槽",
-            "抱怨",
-            "诉苦",
-            "安慰",
-            "情绪价值",
-            "陪聊",
-            "跟我说心事",
-            "说心事",
-            "压力",
-            "前任",
-            "难过",
-            "低落",
-            "不开心",
-            "vent",
-            "venting",
-            "complain",
-            "complaining",
-            "emotional support",
-            "comfort",
-            "opened up",
-            "told me about her ex",
-            "told me her problems",
-        )
         intimacy_markers = (
             "是不是说明",
             "是不是代表",
@@ -8025,9 +8008,39 @@ class AgentRuntime:
             "intimacy",
             "investment evidence",
         )
-        return any(marker in normalized for marker in support_markers) and any(
+        return self._has_emotional_support_signal(normalized) and any(
             marker in normalized for marker in intimacy_markers
         )
+
+    def _has_emotional_support_signal(self, text: str) -> bool:
+        markers = (
+            "倾诉",
+            "吐槽",
+            "抱怨",
+            "诉苦",
+            "安慰",
+            "情绪价值",
+            "陪聊",
+            "跟我说心事",
+            "说心事",
+            "工作压力",
+            "生活压力",
+            "压力",
+            "前任",
+            "难过",
+            "低落",
+            "不开心",
+            "vent",
+            "venting",
+            "complain",
+            "complaining",
+            "emotional support",
+            "comfort",
+            "opened up",
+            "told me about her ex",
+            "told me her problems",
+        )
+        return any(marker in text.lower() for marker in markers)
 
     def _should_guard_current_rejection_or_boundary_advice_request(
         self,
@@ -8229,6 +8242,7 @@ class AgentRuntime:
             if self._has_initiative_signal(text)
             and not self._has_explicit_rejection_signal(text)
             and not self._has_resource_request_signal(text)
+            and not self._has_emotional_support_signal(text)
             and not self._has_light_social_action_signal(text)
         )
         alternative_count = sum(
@@ -8244,6 +8258,11 @@ class AgentRuntime:
             1
             for text in direct_evidence_texts
             if self._has_resource_request_signal(text)
+        )
+        emotional_support_count = sum(
+            1
+            for text in direct_evidence_texts
+            if self._has_emotional_support_signal(text)
         )
         polite_low_info_count = sum(
             1
@@ -8282,6 +8301,7 @@ class AgentRuntime:
             alternative_count=alternative_count,
             no_reply_count=no_reply_count,
             resource_count=resource_count,
+            emotional_support_count=emotional_support_count,
             polite_low_info_count=polite_low_info_count,
             light_social_count=light_social_count,
             reply_timing_count=reply_timing_count,

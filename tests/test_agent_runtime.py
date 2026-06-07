@@ -15962,6 +15962,38 @@ def test_runtime_status_treats_help_request_as_resource_signal(conn):
     assert llm.prompts == []
 
 
+def test_runtime_status_shows_emotional_support_as_one_sided_signal(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="The chat includes repeated venting and comfort seeking.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=[],
+            hesitation_signals=["seeks emotional support without reciprocal context"],
+            current_strategy="Listen kindly but keep boundaries around emotional labor.",
+        ),
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她找我倾诉工作压力，还一直吐槽前任，但没有关心我的情况。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "投入信号层" in response
+    assert "情绪支持请求：1 条" in response
+    assert "倾诉/吐槽/要安慰不是亲密或投入证据" in response
+    assert "主动延续：1 条" not in response
+    assert "也关心你、主动延续、尊重边界和给出具体行动" in response
+    assert llm.prompts == []
+
+
 def test_runtime_advice_guard_stops_resource_payment_as_progress(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -18774,6 +18806,30 @@ def test_runtime_advice_prompt_includes_resource_request_investment_boundary(con
     assert "资源/帮忙请求：1 条" in prompt
     assert "主动延续：1 条" not in prompt
     assert "不要用钱、礼物或帮忙去换关系推进" in prompt
+
+
+def test_runtime_advice_prompt_includes_emotional_support_investment_boundary(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她找我倾诉工作压力，还一直吐槽前任，但没有关心我的情况。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(telegram_user_id=123, text="我该怎么接住比较好？")
+
+    prompt = llm.prompts[0]
+    assert "Relationship State Layer" in prompt
+    assert "投入信号层" in prompt
+    assert "情绪支持请求：1 条" in prompt
+    assert "倾诉/吐槽/要安慰不是亲密或投入证据" in prompt
+    assert "主动延续：1 条" not in prompt
 
 
 def test_runtime_advice_prompt_includes_decline_without_alternative_signal(conn):
