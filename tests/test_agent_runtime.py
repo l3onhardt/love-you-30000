@@ -1012,6 +1012,73 @@ def test_runtime_advice_response_shows_self_control_calibration_memory(conn):
     assert len(llm.prompts) == 1
 
 
+def test_runtime_advice_context_audit_counts_self_control_calibration_memory(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She had not replied.",
+    )
+    outcome = repo.add_evidence(
+        target_id=target.id,
+        source_type="user_feedback",
+        raw_content="I used the short draft; outcome recorded.",
+    )
+    other_trigger = repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="Other target context.",
+    )
+    advice_id = _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Keep it short.",
+        draft_natural="那我先不打扰，你方便了再说。",
+        observe_after_send=[
+            "自控校准依据：当前输入含有没回/解释/追问信号，已把草稿压成一条低压短句。"
+        ],
+    )
+    conn.execute(
+        """
+        UPDATE advice_records
+        SET outcome_summary = ?,
+            outcome_evidence_id = ?
+        WHERE id = ?
+        """,
+        ("I used the short draft; outcome recorded.", outcome.id, advice_id),
+    )
+    _insert_advice(
+        conn,
+        target_id=other_target.id,
+        trigger_evidence_id=other_trigger.id,
+        strategy="Other target strategy.",
+        draft_natural="Other target draft.",
+        observe_after_send=[
+            "自控校准依据：other target note must not leak."
+        ],
+    )
+    conn.commit()
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她刚回了个哈哈，我怎么接？",
+    )
+
+    assert (
+        "上下文审计：当前对象 target-a；待反馈=无；闭环=已反馈；自控=有；长期记忆=有"
+        in response
+    )
+    assert "自控校准：当前输入含有没回/解释/追问信号" in response
+    assert "other target note must not leak" not in response
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_advice_response_shows_thin_user_profile_grounding(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

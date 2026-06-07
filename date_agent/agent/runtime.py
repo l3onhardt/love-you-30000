@@ -12555,8 +12555,12 @@ Rules:
         )
         self_control_status = (
             "有"
-            if self._recent_feedback_self_control_watch(interaction_events)
-            is not None
+            if (
+                self._recent_feedback_self_control_watch(interaction_events)
+                is not None
+                or self._has_self_control_memory_summary(target.id)
+                or self._recent_self_control_calibration_notes(target.id)
+            )
             else "无"
         )
         memory_status = "有" if memory_summary_line is not None else "无"
@@ -12566,6 +12570,13 @@ Rules:
             f"闭环={self._display_feedback_loop_status(feedback_loop_status)}；"
             f"自控={self_control_status}；"
             f"长期记忆={memory_status}"
+        )
+
+    def _has_self_control_memory_summary(self, target_id: str) -> bool:
+        memory_lines = self._status_memory_summary_lines(target_id)
+        return any(
+            line.startswith(("自控记忆：", "自控校准：", "自控动作："))
+            for line in memory_lines
         )
 
     def _advice_pending_feedback_grounding_line(
