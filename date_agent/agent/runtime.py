@@ -7662,8 +7662,7 @@ class AgentRuntime:
                     "calibration_memory_boundary: calibration_memory is "
                     "calibration context only, not evidence_refs"
                 ),
-                "derived_context_forbidden_evidence_refs: "
-                + ", ".join(sorted(DERIVED_CONTEXT_REFS)),
+                self._derived_context_forbidden_evidence_refs_line(),
                 "relationship_state: "
                 + (
                     "present"
@@ -7834,6 +7833,12 @@ class AgentRuntime:
         ):
             return "present"
         return "pending"
+
+    def _derived_context_forbidden_evidence_refs_line(self) -> str:
+        return (
+            "derived_context_forbidden_evidence_refs: "
+            + ", ".join(sorted(DERIVED_CONTEXT_REFS))
+        )
 
     def _display_feedback_loop_status(self, status: str) -> str:
         return {
@@ -12708,6 +12713,7 @@ Rules:
 - Use <investment_signal_summary> as context for pacing and reciprocity, not as a new evidence ref.
 - Use <relationship_boundary_timeline> as derived calibration context, not as a new evidence ref.
 - Use <judgment_confidence> as a deterministic maturity label, not as a compatibility verdict.
+- {self._derived_context_forbidden_evidence_refs_line()}
 - Pending clarification details are focus notes, not evidence.
 - Do not infer private facts, diagnosis, wealth, or intentions beyond evidence.
 - Keep uncertain claims cautious.
@@ -12919,6 +12925,7 @@ Rules:
 - Use <investment_signal_summary> as context for pacing and reciprocity, not as a new evidence ref.
 - Use <relationship_boundary_timeline> as derived calibration context, not as a new evidence ref.
 - Use <judgment_confidence> as a deterministic maturity label, not as a compatibility verdict.
+- {self._derived_context_forbidden_evidence_refs_line()}
 - Use only current_feedback and last_advice as evidence_refs.
 - Treat the feedback as outcome tracking and voice learning, not as proof of deep intent.
 - Keep strategy adjustments conservative, authentic, consent-aware, and non-manipulative.

@@ -9104,6 +9104,37 @@ def test_runtime_feedback_prompt_includes_reopened_boundary_timeline(conn):
     assert "evidence_refs may only use current_feedback and last_advice" in prompt
 
 
+def test_runtime_feedback_prompt_lists_action_markers_as_forbidden_refs(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She asked whether coffee next week works.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Keep it light.",
+        draft_natural="下周哪天你比较轻松？",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn, feedback_overrides={})
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She replied that Thursday works.",
+    )
+
+    prompt = llm.feedback_prompts[0]
+    assert "derived_context_forbidden_evidence_refs:" in prompt
+    assert "current_action" in prompt
+    assert "next_action" in prompt
+    assert "evidence_refs may only use current_feedback and last_advice" in prompt
+
+
 def test_runtime_feedback_prompt_includes_active_target_memory_summary_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -28043,6 +28074,25 @@ def test_runtime_target_profile_prompt_includes_reopened_boundary_timeline(conn)
         "Use <relationship_boundary_timeline> as derived calibration context, "
         "not as a new evidence ref."
     ) in prompt
+    assert "evidence_refs may only use current_input or timeline_event_N" in prompt
+
+
+def test_runtime_target_profile_prompt_lists_action_markers_as_forbidden_refs(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn, target_profile_overrides={})
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="补充档案：她回我说这家咖啡她也想试试。",
+    )
+
+    prompt = llm.target_profile_prompts[0]
+    assert "derived_context_forbidden_evidence_refs:" in prompt
+    assert "current_action" in prompt
+    assert "next_action" in prompt
     assert "evidence_refs may only use current_input or timeline_event_N" in prompt
 
 
