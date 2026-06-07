@@ -1473,6 +1473,12 @@ def test_runtime_advice_prompt_includes_active_self_control_watch_only(conn):
     assert "<self_control_watch>" in prompt
     assert "source_event: The user pushed too fast and she said it felt pressured." in prompt
     assert "Keep the next advice low-pressure" in prompt
+    assert (
+        "self_control_action: because recent feedback risk is 推进太快, make the "
+        "next draft one light closing or steadying move; do not ask multiple "
+        "questions, chase, justify, or escalate."
+        in prompt
+    )
     assert "self_control_watch: present" in prompt
     assert "Other target pressure feedback must not leak." not in prompt
 

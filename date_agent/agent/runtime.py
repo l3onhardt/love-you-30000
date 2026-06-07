@@ -7505,6 +7505,12 @@ class AgentRuntime:
                             "instruction: Keep the next advice low-pressure, "
                             "brief, evidence-based, and do not escalate pursuit."
                         ),
+                        (
+                            "self_control_action: because recent feedback risk is "
+                            f"{risk}, make the next draft one light closing or "
+                            "steadying move; do not ask multiple questions, chase, "
+                            "justify, or escalate."
+                        ),
                     ]
                 )
         return None
