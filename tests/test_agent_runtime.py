@@ -756,6 +756,57 @@ def test_runtime_advice_keeps_unprofiled_grounded_draft_about_target_identity(co
     assert advice_row["draft_progressive"] == grounded_draft
 
 
+def test_runtime_advice_calibrates_public_profile_escalation_draft_to_low_pressure_opener(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    social_profile = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (social_profile): coffee and travel.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=social_profile.id,
+        target_id=target.id,
+        raw_content=social_profile.raw_content or "",
+        extracted_facts={
+            "source_kind": "social_profile",
+            "extracted_facts": ["Her profile mentions coffee and travel."],
+        },
+        agent_observations=[],
+    )
+    repo.set_active_target(123, target.id)
+    overread_draft = "看你也喜欢咖啡和旅行，感觉我们会很有缘，要不要这周见一面？"
+    runtime, _llm = _runtime(
+        conn,
+        risk_for_user=[],
+        drafts={
+            "safe": overread_draft,
+            "natural": overread_draft,
+            "progressive": overread_draft,
+        },
+        observe_after_send=[],
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="我还没和她私聊，只看到她主页喜欢咖啡和旅行，怎么开场？",
+    )
+
+    advice_row = conn.execute(
+        "SELECT draft_safe, draft_natural, draft_progressive FROM advice_records"
+    ).fetchone()
+    grounded_draft = "看到你也喜欢咖啡，最近有喝到不错的吗？"
+    assert "公开资料校准：公开主页/评论区线索只能做低压开场，不假定她对你有好感。" in response
+    assert f"推荐发法\n{grounded_draft}" in response
+    assert overread_draft not in response
+    assert advice_row["draft_safe"] == grounded_draft
+    assert advice_row["draft_natural"] == grounded_draft
+    assert advice_row["draft_progressive"] == grounded_draft
+
+
 def test_runtime_advice_response_omits_self_control_line_without_user_risk(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -11325,6 +11376,46 @@ def test_runtime_attachment_advice_response_shows_grounding_points(conn, tmp_pat
     assert "你的边界：no fake wealth or status" in response
     assert "要避开的边界/雷区：avoid pressure from one playful screenshot" in response
     assert "Haha, I will take that as a tiny compliment." in response
+    assert len(llm.prompts) == 1
+
+
+def test_runtime_social_profile_attachment_advice_shows_evidence_maturity_gap(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "profile.jpg"
+    local_path.write_bytes(b"fake image bytes")
+    runtime, llm = _runtime(
+        conn,
+        attachment_vision_overrides={
+            "source_kind": "social_profile",
+            "summary": "A profile screenshot with coffee and travel clues.",
+            "visible_text": ["Coffee, travel, weekend markets"],
+            "extracted_facts": ["Her profile mentions coffee and travel."],
+            "observations": ["These are public profile clues, not direct replies."],
+            "uncertainties": ["No direct interaction with the user is visible."],
+        },
+        target_profile_overrides={},
+    )
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="Douyin profile screenshot.",
+    )
+
+    assert "图片已保存" in response
+    assert "本轮立足点" in response
+    assert "本轮证据层：公开" in response
+    assert "证据缺口：女方直接互动 0 条" in response
+    assert "下一条最该补：她对你本人的直接回应、回复速度、是否主动延续，或一次真实线下互动复盘。" in response
+    assert "公开资料只适合找话题和避雷，不能替代她对你的实际投入。" in response
+    assert "推荐发法" in response
     assert len(llm.prompts) == 1
 
 

@@ -4055,6 +4055,11 @@ class AgentRuntime:
             output,
             current_input=text,
         )
+        output = self._calibrated_advice_output_for_public_profile_boundary(
+            output,
+            target=active_target,
+            current_input=text,
+        )
         target_profile_update = self._extract_target_profile_update(
             target=active_target,
             recent_evidence=recent_evidence,
@@ -13257,6 +13262,84 @@ Rules:
                 "observe_after_send": observe_after_send,
             }
         )
+
+    def _calibrated_advice_output_for_public_profile_boundary(
+        self,
+        output: AgentOutput,
+        *,
+        target: Target,
+        current_input: str,
+    ) -> AgentOutput:
+        if self._deep_context_evidence_maturity_gap_counts(target) is None:
+            return output
+        if not self._looks_like_public_profile_context_text(current_input):
+            return output
+        if not any(
+            self._draft_overreads_public_profile_context(draft)
+            for draft in (
+                output.drafts.safe,
+                output.drafts.natural,
+                output.drafts.progressive,
+            )
+        ):
+            return output
+
+        calibrated_draft = self._public_profile_boundary_calibrated_draft(
+            current_input
+        )
+        risk_for_user = list(output.risk_for_user)
+        observe_after_send = list(output.observe_after_send)
+        calibration_note = (
+            "公开资料校准：公开主页/评论区线索只能做低压开场，不假定她对你有好感。"
+        )
+        if calibration_note not in risk_for_user:
+            risk_for_user.append(calibration_note)
+        if calibration_note not in observe_after_send:
+            observe_after_send.append(calibration_note)
+        return output.model_copy(
+            update={
+                "drafts": Drafts(
+                    safe=calibrated_draft,
+                    natural=calibrated_draft,
+                    progressive=calibrated_draft,
+                ),
+                "risk_for_user": risk_for_user,
+                "observe_after_send": observe_after_send,
+            }
+        )
+
+    def _draft_overreads_public_profile_context(self, draft: str) -> bool:
+        normalized = draft.lower()
+        escalation_markers = (
+            "有缘",
+            "缘分",
+            "好感",
+            "喜欢我",
+            "喜欢你",
+            "对我有意思",
+            "对你有意思",
+            "命中注定",
+            "见一面",
+            "约你",
+            "约会",
+            "date",
+            "crush",
+            "like me",
+            "like you",
+            "chemistry",
+            "destiny",
+        )
+        return any(marker in normalized for marker in escalation_markers)
+
+    def _public_profile_boundary_calibrated_draft(self, current_input: str) -> str:
+        normalized = current_input.lower()
+        if any(marker in normalized for marker in ("咖啡", "coffee")):
+            return "看到你也喜欢咖啡，最近有喝到不错的吗？"
+        if any(marker in normalized for marker in ("旅行", "travel", "徒步", "hiking")):
+            return "看到你也喜欢到处走走，最近有去到舒服的地方吗？"
+        if any(marker in normalized for marker in ("书", "book", "阅读", "书店")):
+            return "看到你也喜欢逛书店，最近有看到不错的书吗？"
+        return "看到你主页里这个点挺有意思，想问问背后有什么故事？"
 
     def _draft_needs_voice_style_calibration(
         self,
