@@ -399,7 +399,7 @@ python -m date_agent --config config.yaml
   also records whether this layer is present and repeats the same evidence-ref
   boundary. That layer includes reminders that
   resource/help requests, polite low-information replies, vague deferrals, and
-  light social actions such as likes/follows/profile views are not durable
+  light social actions such as likes/follows/shares/reposts/profile views are not durable
   interest escalation evidence, and that reply timing alone such as instant or
   late-night replies needs content/reciprocity before it can support escalation.
   Feedback analysis prompts also treat the current feedback text as prompt-only
@@ -432,7 +432,7 @@ python -m date_agent --config config.yaml
   vague deferral without a concrete alternative
   time as interest, the runtime records it as a `无替代时间边界` hesitation signal
   instead; if it treats light social actions such as likes, follows, saved
-  posts, or profile views as interest, the runtime records them as a
+  posts, shares, reposts, or profile views as interest, the runtime records them as a
   `轻社交边界` hesitation signal instead; if it treats reply timing alone, such
   as instant replies or late-night replies without initiative, as interest, the
   runtime records it as a `回复时机边界` hesitation signal instead; if

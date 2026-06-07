@@ -8390,6 +8390,8 @@ class AgentRuntime:
             "点了赞",
             "关注",
             "收藏",
+            "转发",
+            "分享",
             "看了我的主页",
             "看我主页",
             "浏览我的主页",
@@ -8406,6 +8408,10 @@ class AgentRuntime:
             "checked my profile",
             "saved my post",
             "favorited my post",
+            "shared my post",
+            "shared my story",
+            "reposted my post",
+            "reposted my story",
         )
         return any(marker in text for marker in markers)
 

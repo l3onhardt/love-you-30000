@@ -16211,6 +16211,39 @@ def test_runtime_advice_guard_stops_light_social_as_interest(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_advice_guard_stops_share_or_repost_as_interest(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她转发了我的动态还分享给朋友，是不是对我有好感？我怎么回",
+    )
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "轻社交边界提醒" in response
+    assert "轻社交动作：1 条" in response
+    assert "点赞/关注/看主页不是兴趣升温证据" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_advice_guard_stops_reply_timing_as_interest(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
