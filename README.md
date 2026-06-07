@@ -216,8 +216,12 @@ python -m date_agent --config config.yaml
 - Advice generation has lightweight draft-style guardrails that calibrate
   obvious generic AI romantic copy, dramatic soul-language, high-value persona
   scripts, and chase-style pickup jargon into short plain drafts before memory
-  is written. The voice-style calibration is also carried into `/feedback`, so
-  the next turn can learn from the fact that a draft was de-oiled before use.
+  is written. The same calibration chain is shared by ordinary chat advice,
+  screenshot advice, date preparation/review, and conflict repair, so real
+  identity/resource boundaries are preserved no matter which Telegram entry the
+  user comes through. The voice-style calibration is also carried into
+  `/feedback`, so the next turn can learn from the fact that a draft was
+  de-oiled before use.
   If the user profile explicitly shows a poetic or romantic natural voice, the
   runtime preserves that disclosed style instead of flattening it into generic
   short replies; pickup jargon such as high-value framing, control, or push-pull
