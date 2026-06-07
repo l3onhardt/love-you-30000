@@ -1474,6 +1474,7 @@ class AgentRuntime:
             lines,
             self._recent_feedback_learning_lines(active_target.id),
         )
+        lines.extend(self._status_self_control_watch_lines(interaction_events))
         latest_advice_outcome_lines = self._latest_advice_outcome_lines(
             active_target.id
         )
