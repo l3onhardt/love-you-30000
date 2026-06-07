@@ -13317,6 +13317,78 @@ def test_runtime_status_shows_latest_offline_review_summary(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_status_shows_active_target_post_date_quality(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="offline")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+
+    review_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="date_review",
+        raw_content="We had coffee after work and the conversation felt warm.",
+    )
+    repo.add_interaction_event(
+        target_id=target_a.id,
+        event_type="date_review",
+        summary="Coffee was warm but still a single meeting.",
+        evidence_ids=[review_a.id],
+    )
+    repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="After coffee she replied: haha, thanks.",
+    )
+
+    review_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="date_review",
+        raw_content="Other target had a coffee date.",
+    )
+    repo.add_interaction_event(
+        target_id=target_b.id,
+        event_type="date_review",
+        summary="Other target confirmed another meetup.",
+        evidence_ids=[review_b.id],
+    )
+    repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="After coffee she replied: 下周六下午可以，还问去哪家店。",
+    )
+
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+            "memory_summaries",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "关系状态：target-a" in response
+    assert "约后：有新回应但质量待观察；看是否主动延展或落具体安排。" in response
+    assert "约后：具体安排" not in response
+    assert "target-b" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_status_shows_cooling_observation_after_awkward_offline_review(
     conn,
 ):

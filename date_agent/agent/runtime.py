@@ -1670,6 +1670,12 @@ class AgentRuntime:
                 + self._display_target_profile_depth_action(target_profile_depth)
             ),
         ]
+        post_date_quality_line = self._brief_post_offline_review_quality_line(
+            interaction_events=interaction_events,
+            evidence_items=evidence_items,
+        )
+        if post_date_quality_line is not None:
+            lines.append(post_date_quality_line)
         acknowledged_unknown_line = (
             self._target_profile_acknowledged_unknown_grounding_line(profile)
         )
