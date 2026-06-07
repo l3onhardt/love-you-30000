@@ -19322,6 +19322,40 @@ def test_runtime_target_profile_update_moves_timing_only_interest_to_hesitation(
     ]
 
 
+def test_runtime_target_profile_update_moves_jealousy_attribution_interest_to_hesitation(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "interest_signals": [
+                "她提到前任和别的男生是在刺激我吃醋，说明她对我有好感。",
+            ],
+            "hesitation_signals": [],
+            "risk_summary": "吃醋归因需要先看真实投入。",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "补充档案：她说最近有别的男生追她，还提到前任，"
+            "但没有对我主动延续或给具体安排。"
+        ),
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == []
+    assert profile.hesitation_signals == [
+        "吃醋归因边界：她提到前任和别的男生是在刺激我吃醋，说明她对我有好感。"
+    ]
+
+
 def test_runtime_target_profile_update_keeps_fast_reply_interest_when_initiative_exists(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

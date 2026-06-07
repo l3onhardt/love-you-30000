@@ -10211,6 +10211,10 @@ class AgentRuntime:
                 timing_boundary = f"回复时机边界：{signal}"
                 if timing_boundary not in calibrated_hesitation:
                     calibrated_hesitation.append(timing_boundary)
+            elif self._is_jealousy_attribution_request(signal):
+                jealousy_boundary = f"吃醋归因边界：{signal}"
+                if jealousy_boundary not in calibrated_hesitation:
+                    calibrated_hesitation.append(jealousy_boundary)
             elif self._has_feedback_polite_low_information_signal(signal):
                 polite_boundary = f"礼貌边界：{signal}"
                 if polite_boundary not in calibrated_hesitation:

@@ -439,7 +439,9 @@ python -m date_agent --config config.yaml
   posts, shares, reposts, or profile views as interest, the runtime records them as a
   `轻社交边界` hesitation signal instead; if it treats reply timing alone, such
   as instant replies or late-night replies without initiative, as interest, the
-  runtime records it as a `回复时机边界` hesitation signal instead; if
+  runtime records it as a `回复时机边界` hesitation signal instead; if it treats
+  mentions of an ex, other men, or suitors as jealousy/competition evidence,
+  the runtime records it as a `吃醋归因边界` hesitation signal instead; if
   public-profile, video, or comment clues are present without
   direct interaction from her, public clues can stay as preferences/topics but
   any mistaken `interest_signals` are recorded as a `公开资料边界` hesitation signal
