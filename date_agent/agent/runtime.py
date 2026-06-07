@@ -1228,6 +1228,9 @@ class AgentRuntime:
                 "不要用钱、礼物或帮忙去换关系推进。"
             )
         self._append_pending_target_creation_reminder(lines)
+        pending_date_prepare_line = self._brief_pending_date_prepare_line(target)
+        if pending_date_prepare_line is not None:
+            lines.append(pending_date_prepare_line)
         next_context_lines = self._target_profile_next_context_lines(target, profile)
         if next_context_lines:
             lines.append(next_context_lines[0])

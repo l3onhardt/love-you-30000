@@ -13864,6 +13864,69 @@ def test_runtime_use_shows_public_profile_maturity_gap_without_direct_interactio
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_use_shows_public_profile_date_prepare_pending_gap(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    old_target = repo.create_target(alias="old-target", source="telegram")
+    target = repo.create_target(alias="target-a", source="telegram")
+    social_profile = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (social_profile): coffee and travel.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=social_profile.id,
+        target_id=target.id,
+        raw_content=social_profile.raw_content or "",
+        extracted_facts={
+            "source_kind": "social_profile",
+            "extracted_facts": ["Her profile mentions coffee and travel."],
+        },
+        agent_observations=[],
+    )
+    repo.create_pending_action(
+        action_type="date_prepare_clarification",
+        payload={
+            "target_id": target.id,
+            "original_text": "target-a public profile date prep should stay private.",
+            "public_profile_boundary": True,
+        },
+    )
+    repo.create_pending_action(
+        action_type="date_prepare_clarification",
+        payload={
+            "target_id": old_target.id,
+            "original_text": "old target pending date prep should not leak.",
+            "public_profile_boundary": True,
+        },
+    )
+    repo.set_active_target(123, old_target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/use target-a")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "已切换到对象：target-a" in response
+    assert "待补约会准备：先补她对你本人的直接回应，再合并约会准备。" in response
+    assert "公开资料只适合找话题和避雷" in response
+    assert "target-a public profile date prep should stay private" not in response
+    assert "old target pending date prep should not leak" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_use_reminds_open_pending_target_creation(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
