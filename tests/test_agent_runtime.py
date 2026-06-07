@@ -19576,6 +19576,11 @@ def test_runtime_advice_prompt_includes_user_voice_samples(conn):
     prompt = llm.prompts[0]
     assert "User Advantage Layer" in prompt
     assert f"Voice samples: {voice_sample}" in prompt
+    assert (
+        "Voice action: match the latest voice sample's rhythm, length, and "
+        "plainness; do not copy it verbatim."
+        in prompt
+    )
     assert "Keep wording close to the user's observed voice samples" in prompt
     assert "Use voice samples for rhythm, length, and plainness" in prompt
     assert "Do not copy a voice sample verbatim" in prompt

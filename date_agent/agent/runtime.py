@@ -11436,6 +11436,10 @@ Natural draft: {latest_advice.draft_natural or ""}
             lines.append(
                 "Voice samples: " + self._format_collection(profile.voice_samples[-3:])
             )
+            lines.append(
+                "Voice action: match the latest voice sample's rhythm, length, "
+                "and plainness; do not copy it verbatim."
+            )
         if profile.coaching_preference:
             lines.append(f"Coaching preference: {profile.coaching_preference}")
         lines.append(
