@@ -11993,6 +11993,7 @@ Rules:
 - Use <memory_summary> as compact prior context, not as a new evidence ref.
 - Use <voice_style_calibration_memory> as same-target voice/style calibration only, not as target evidence.
 - Use <reality_calibration_memory> as same-target grounding calibration only; do not invent identity, income, assets, status, or experiences.
+- Use <strength_calibration_memory> as user-baseline/same-target calibration only; do not self-boast or treat strengths as target evidence.
 - Use <evidence_type_summary> as context for evidence weight.
 - Use <investment_signal_summary> as context for pacing and reciprocity, not as a new evidence ref.
 - Use <relationship_boundary_timeline> as derived calibration context, not as a new evidence ref.
@@ -12040,6 +12041,11 @@ Reality Calibration Memory Layer:
 <reality_calibration_memory>
 {self._feedback_reality_calibration_memory_context(target.id)}
 </reality_calibration_memory>
+
+Strength Calibration Memory Layer:
+<strength_calibration_memory>
+{self._feedback_strength_calibration_memory_context(target.id)}
+</strength_calibration_memory>
 
 Evidence Type Layer:
 <evidence_type_summary>
@@ -12138,6 +12144,34 @@ Natural draft: {latest_advice.draft_natural or ""}
                 (
                     "reality_action: keep feedback strategy grounded in "
                     "disclosed facts and low-cost concrete actions"
+                ),
+            ]
+        )
+
+    def _feedback_strength_calibration_memory_context(
+        self,
+        target_id: str,
+    ) -> str:
+        notes = self._recent_strength_calibration_notes(target_id)
+        boundary = (
+            "strength_calibration_boundary: same-target/user-baseline "
+            "calibration only; do not self-boast or treat strengths as target evidence"
+        )
+        if not notes:
+            return "\n".join(
+                [
+                    "strength_calibration_memory: absent",
+                    boundary,
+                ]
+            )
+        return "\n".join(
+            [
+                "strength_calibration_memory: present",
+                *(f"strength_calibration_note: {note}" for note in notes),
+                boundary,
+                (
+                    "strength_action: convert user strengths into low-pressure "
+                    "concrete actions"
                 ),
             ]
         )
