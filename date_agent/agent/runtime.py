@@ -9454,6 +9454,11 @@ class AgentRuntime:
                     "当前约后延续没有落具体安排："
                     "不要把“下次吧/有空再说”当成明确推进。"
                 )
+            elif self._has_concrete_alternative_time_signal(current_input):
+                lines.append(
+                    "具体约后安排：她已经把下一次落到相对具体的时间/安排。"
+                    "可以稍微积极一点，但这仍不是稳定吸引或长期匹配结论。"
+                )
             return lines
         if not self._has_post_offline_review_direct_interaction(
             event=event,

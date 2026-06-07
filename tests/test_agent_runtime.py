@@ -4929,6 +4929,8 @@ def test_runtime_date_review_response_uses_current_post_date_continuity(conn):
 
     assert "约会复盘已保存" in response
     assert "约后延续：本轮输入提供了复盘后的新直接互动证据。" in response
+    assert "具体约后安排：她已经把下一次落到相对具体的时间/安排。" in response
+    assert "可以稍微积极一点，但这仍不是稳定吸引或长期匹配结论。" in response
     assert "观察点：她是否继续回应你、是否主动延展、是否愿意把下一次安排落到具体时间地点。" in response
     assert "约后延续：还没有看到复盘后的新直接互动证据。" not in response
     assert "下一条优先补：见面后她有没有继续回应" not in response
