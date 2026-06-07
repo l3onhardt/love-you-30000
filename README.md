@@ -126,7 +126,8 @@ python -m date_agent --config config.yaml
   shows each target's current stage, compact profile maturity, and next missing
   context so thin archives are visible before asking for advice, shows compact
   judgment-confidence labels, marks targets whose evidence is mostly public
-  profile context and still lacks direct interaction, marks targets with profile-update evidence audits,
+  profile context and still lacks direct interaction, adds a compact public-profile
+  strategy marker for those rows, marks targets with profile-update evidence audits,
   rolling memory summaries plus a derived-context boundary reminder when any
   memory summary or completed learning marker is present, plus a pending
   `/feedback` marker when a target's latest advice has no outcome yet and a
@@ -839,8 +840,8 @@ The app currently uses the real OpenAI-compatible client:
   well, and what role the user usually plays with friends or coworkers. This
   helps discover grounded advantages without inventing a persona.
 - When an active target only has public-profile/video/comment clues and no
-  direct interaction from her, `/use`, `/profile`, `/brief`, `/status`,
-  `/context`, and `/timeline` may show
+  direct interaction from her, `/use`, `/targets`, `/profile`, `/brief`,
+  `/status`, `/context`, and `/timeline` may show
   `策略层级：公开资料层`. That line is a strategy downgrade: public clues can help
   choose a topic or avoid a mistake, but they are not evidence of her interest
   in the user.
