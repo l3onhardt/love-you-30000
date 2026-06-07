@@ -12663,9 +12663,11 @@ Rules:
         current_input: str,
     ) -> AgentOutput:
         user_profile = self.repo.get_user_profile()
-        if user_profile is None:
-            return output
-        boundary_kind = self._reality_boundary_kind(user_profile.boundaries)
+        boundary_kind = (
+            "unprofiled"
+            if user_profile is None
+            else self._reality_boundary_kind(user_profile.boundaries)
+        )
         if boundary_kind is None:
             return output
         drafts = (
@@ -12751,6 +12753,8 @@ Rules:
         )
 
     def _reality_boundary_calibration_note(self, boundary_kind: str) -> str:
+        if boundary_kind == "unprofiled":
+            return "现实校准：用户画像未建立，不能使用未证实的财富、学历、职业、身份或经历做人设。"
         if boundary_kind == "identity":
             return "现实校准：不使用未披露的学历、职业、身份、经历或状态做人设。"
         return "现实校准：不使用未披露的收入、资产、消费能力或身份地位做人设。"

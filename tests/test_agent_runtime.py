@@ -548,6 +548,45 @@ def test_runtime_advice_calibrates_undisclosed_identity_draft_to_realistic_actio
     assert advice_row["draft_progressive"] == grounded_draft
 
 
+def test_runtime_advice_calibrates_unprofiled_fake_persona_draft_to_realistic_action(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    persona_draft = (
+        "我开私人飞机过去接你吧，其实我也是医生和高管，这点小事我安排。"
+    )
+    runtime, _llm = _runtime(
+        conn,
+        risk_for_user=[],
+        drafts={
+            "safe": persona_draft,
+            "natural": persona_draft,
+            "progressive": persona_draft,
+        },
+        observe_after_send=[],
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近想喝咖啡，我怎么接？",
+    )
+
+    advice_row = conn.execute(
+        "SELECT draft_safe, draft_natural, draft_progressive FROM advice_records"
+    ).fetchone()
+    grounded_draft = "那下次找个顺路的咖啡店，轻松坐一会儿。"
+    assert (
+        "现实校准：用户画像未建立，不能使用未证实的财富、学历、职业、身份或经历做人设。"
+        in response
+    )
+    assert f"推荐发法\n{grounded_draft}" in response
+    assert persona_draft not in response
+    assert advice_row["draft_safe"] == grounded_draft
+    assert advice_row["draft_natural"] == grounded_draft
+    assert advice_row["draft_progressive"] == grounded_draft
+
+
 def test_runtime_advice_response_omits_self_control_line_without_user_risk(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -6804,6 +6843,46 @@ def test_runtime_feedback_response_shows_identity_reality_calibration_context(co
     assert identity_draft not in response
     assert "Reality calibration notes:" in llm.feedback_prompts[0]
     assert "现实校准：不使用未披露的学历、职业、身份、经历或状态做人设。" in llm.feedback_prompts[0]
+    assert len(llm.feedback_prompts) == 1
+
+
+def test_runtime_feedback_response_shows_unprofiled_reality_calibration_context(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    persona_draft = (
+        "我开私人飞机过去接你吧，其实我也是医生和高管，这点小事我安排。"
+    )
+    advice_runtime, _advice_llm = _runtime(
+        conn,
+        risk_for_user=[],
+        drafts={
+            "safe": persona_draft,
+            "natural": persona_draft,
+            "progressive": persona_draft,
+        },
+        observe_after_send=[],
+    )
+    advice_runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近想喝咖啡，我怎么接？",
+    )
+    feedback_runtime, llm = _runtime(conn, feedback_overrides={})
+
+    response = feedback_runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback 我发了自然稿，她说下次可以。",
+    )
+
+    assert "上一条现实校准：" in response
+    assert "用户画像未建立，不能使用未证实的财富、学历、职业、身份或经历做人设。" in response
+    assert persona_draft not in response
+    assert "Reality calibration notes:" in llm.feedback_prompts[0]
+    assert (
+        "现实校准：用户画像未建立，不能使用未证实的财富、学历、职业、身份或经历做人设。"
+        in llm.feedback_prompts[0]
+    )
     assert len(llm.feedback_prompts) == 1
 
 
