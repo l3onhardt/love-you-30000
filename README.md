@@ -457,7 +457,8 @@ python -m date_agent --config config.yaml
   investment signals, deterministic judgment-confidence label, profile-update
   anchors, pending feedback, latest advice outcome, recent feedback trend,
   target rolling memory summary, derived-context evidence boundary,
-  self-control watch, and pending actions.
+  self-control watch, pending strength-discovery reminders, and pending
+  actions.
 - Natural questions such as "Should I keep investing?", "她这么冷，我还要继续追吗",
   "她对我有兴趣吗", "她喜欢我吗", "我是不是没戏了", "她为什么突然冷了",
   "她是不是只是礼貌", "她是不是只把我当朋友", or "她是不是在试探我" route to
@@ -828,6 +829,11 @@ The app currently uses the real OpenAI-compatible client:
   compact audit trail for the recommendation, not an exhaustive timeline,
   psychological assessment, adaptive interview, or definitive relationship
   verdict.
+- If a `user_profile_clarification` is still waiting specifically for real
+  strengths, `/brief`, `/status`, and `/context` show `优势发现待补` with concrete
+  prompts such as what others have praised, what the user has reliably done
+  well, and what role the user usually plays with friends or coworkers. This
+  helps discover grounded advantages without inventing a persona.
 - When an active target only has public-profile/video/comment clues and no
   direct interaction from her, `/brief`, `/status`, and `/context` may show
   `策略层级：公开资料层`. That line is a strategy downgrade: public clues can help
