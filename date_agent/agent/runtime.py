@@ -1360,6 +1360,8 @@ class AgentRuntime:
                 parts.append(f"自控：{recent_feedback_risk}")
             if evidence_type_marker is not None:
                 parts.append(f"层：{evidence_type_marker}")
+            if self._target_strategy_level_line(target) is not None:
+                parts.append("策略：公开资料层")
             parts.append(
                 "判断："
                 + self._target_list_judgment_confidence_marker(

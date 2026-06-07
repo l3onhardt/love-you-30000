@@ -15262,6 +15262,7 @@ def test_runtime_targets_marks_public_profile_maturity_gap_without_direct_intera
     }
     assert "- target-a（当前） | 来源：telegram | 阶段：unknown | 档案：可用于策略" in response
     assert "证据：公开资料为主，缺直接互动" in response
+    assert "策略：公开资料层" in response
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.target_profile_prompts == []
