@@ -7612,6 +7612,31 @@ def test_runtime_conflict_repair_creates_event_advice_and_target_profile_update(
     assert "conflict_repair" in llm.target_profile_prompts[0]
 
 
+def test_runtime_conflict_repair_response_shows_low_pressure_repair_checklist(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她因为我语气太冲有点生气，现在不太理我，帮我修复一下。",
+    )
+
+    assert "冲突修复已保存" in response
+    assert "修复清单" in response
+    assert "先承认影响：只说你具体哪里做得不好，不急着解释动机。" in response
+    assert "只发一次：表达歉意和愿意调整后，停止连续追问或补充小作文。" in response
+    assert "给空间：允许她慢一点回复，不把沉默解读成必须马上修好。" in response
+    assert "看边界：如果她明确拒绝、只想做朋友或只谈工作，就尊重边界。" in response
+    assert "回传结果：她回复后用 /feedback 记录她怎么说、多久回、你发了哪版。" in response
+    assert _table_count(conn, "evidence_items") == 1
+    assert _table_count(conn, "interaction_events") == 1
+    assert _table_count(conn, "advice_records") == 1
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_conflict_repair_requires_active_target(conn):
     runtime, llm = _runtime(conn)
 

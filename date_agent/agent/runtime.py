@@ -4436,6 +4436,20 @@ class AgentRuntime:
             ]
         )
 
+    def _conflict_repair_checklist_block(self, task: str) -> str | None:
+        if task != "conflict_repair":
+            return None
+        return "\n".join(
+            [
+                "修复清单",
+                "- 先承认影响：只说你具体哪里做得不好，不急着解释动机。",
+                "- 只发一次：表达歉意和愿意调整后，停止连续追问或补充小作文。",
+                "- 给空间：允许她慢一点回复，不把沉默解读成必须马上修好。",
+                "- 看边界：如果她明确拒绝、只想做朋友或只谈工作，就尊重边界。",
+                "- 回传结果：她回复后用 /feedback 记录她怎么说、多久回、你发了哪版。",
+            ]
+        )
+
     def _date_review_post_offline_followup_block(
         self,
         *,
@@ -4675,6 +4689,9 @@ class AgentRuntime:
         )
         if date_prepare_checklist is not None:
             response_parts.append(date_prepare_checklist)
+        conflict_repair_checklist = self._conflict_repair_checklist_block(task)
+        if conflict_repair_checklist is not None:
+            response_parts.append(conflict_repair_checklist)
         post_review_followup = self._date_review_post_offline_followup_block(
             task=task,
             event=event,
