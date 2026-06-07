@@ -3445,19 +3445,25 @@ class AgentRuntime:
         lines: list[str] = []
         for update in updates:
             evidence_parts: list[str] = []
+            has_public_profile_anchor = False
             for evidence_id in update.evidence_ids[:2]:
                 evidence = self.repo.get_evidence(evidence_id)
+                if self._is_public_profile_evidence(evidence):
+                    has_public_profile_anchor = True
                 evidence_parts.append(
                     f"{evidence.source_type}｜"
                     + self._compact_text(self._evidence_event_text(evidence))
                 )
             if evidence_parts:
-                lines.append(
-                    f"任务：{update.task}；依据："
-                    + "；".join(evidence_parts)
-                )
+                line = f"任务：{update.task}；依据：" + "；".join(evidence_parts)
             else:
-                lines.append(f"任务：{update.task}；依据：暂无可显示证据")
+                line = f"任务：{update.task}；依据：暂无可显示证据"
+            if has_public_profile_anchor:
+                line += (
+                    "；依据边界：公开资料只能作为开场和偏好线索，"
+                    "不能支撑长期匹配或隐藏雷区结论。"
+                )
+            lines.append(line)
         return lines
 
     def _timeline_advice_text(self, advice: AdviceRecord) -> str:
