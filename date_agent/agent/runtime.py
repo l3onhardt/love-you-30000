@@ -4092,6 +4092,7 @@ class AgentRuntime:
         event: InteractionEvent,
         interaction_events: list[InteractionEvent],
         evidence_items: list[EvidenceItem],
+        current_input: str | None = None,
     ) -> str | None:
         if task != "date_review":
             return None
@@ -4099,6 +4100,7 @@ class AgentRuntime:
             event=event,
             interaction_events=interaction_events,
             evidence_items=evidence_items,
+            current_input=current_input,
         )
         if not lines:
             return None
@@ -4314,6 +4316,7 @@ class AgentRuntime:
             event=event,
             interaction_events=interaction_events,
             evidence_items=recent_evidence,
+            current_input=text,
         )
         if post_review_followup is not None:
             response_parts.append(post_review_followup)

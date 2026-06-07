@@ -4891,6 +4891,50 @@ def test_runtime_date_review_creates_event_advice_and_target_profile_update(conn
     assert "date_review" in llm.target_profile_prompts[0]
 
 
+def test_runtime_date_review_response_uses_current_post_date_continuity(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        facts=[
+            {
+                "text": "She asked whether the user got home and confirmed next Saturday.",
+                "evidence_ref": "current_input",
+            }
+        ],
+        inferences=[
+            {
+                "claim": "The review includes post-date continuity, but it still needs follow-up quality checks.",
+                "confidence": 0.62,
+                "evidence_refs": ["current_input"],
+            }
+        ],
+        strategy="Acknowledge the continuity and keep the next move calm.",
+        target_profile_overrides={
+            "summary": "The meeting has post-date continuity from her side.",
+            "interest_signals": ["asked whether the user got home"],
+            "current_strategy": "Keep the next move calm and concrete.",
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "帮我复盘今天见面，我们喝咖啡两个小时，见面后她主动问我到家没，"
+            "还确认下周六可以再见。"
+        ),
+    )
+
+    assert "约会复盘已保存" in response
+    assert "约后延续：本轮输入提供了复盘后的新直接互动证据。" in response
+    assert "观察点：她是否继续回应你、是否主动延展、是否愿意把下一次安排落到具体时间地点。" in response
+    assert "约后延续：还没有看到复盘后的新直接互动证据。" not in response
+    assert "下一条优先补：见面后她有没有继续回应" not in response
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_date_review_prompt_warns_single_meeting_not_long_term_fit(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
