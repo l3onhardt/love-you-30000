@@ -22543,6 +22543,55 @@ def test_runtime_brief_status_summarizes_thin_user_profile_gaps(conn):
     assert _table_count(conn, "memory_transactions") == 0
 
 
+def test_runtime_brief_and_status_show_pending_strength_discovery_gap(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am shy and still figuring out my strengths.",
+        structured_profile=user_profile_payload(
+            summary="A shy user with little grounded strength evidence yet.",
+            strengths=[],
+            missing_fields=["strengths"],
+        ),
+    )
+    repo.create_pending_action(
+        action_type="user_profile_clarification",
+        payload={
+            "missing_fields": ["strengths"],
+            "original_text": "Private user profile text must not leak.",
+        },
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "user_profile",
+            "user_profile_evidence",
+            "pending_actions",
+            "memory_transactions",
+            "advice_records",
+        ]
+    }
+
+    brief = runtime.handle_text(telegram_user_id=123, text="/brief")
+    status = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    expected = (
+        "优势发现待补：先补别人夸过你什么、你稳定做成过什么、"
+        "你在朋友或同事里通常承担什么角色。"
+    )
+    assert expected in brief
+    assert expected in status
+    assert "Private user profile text must not leak" not in brief
+    assert "Private user profile text must not leak" not in status
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+
+
 def test_runtime_brief_status_shows_user_strengths_when_profile_is_usable(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

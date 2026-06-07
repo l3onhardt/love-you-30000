@@ -1901,6 +1901,9 @@ class AgentRuntime:
         status_lines.extend(self._status_user_advantage_lines(user_profile))
         status_lines.extend(self._status_user_voice_lines(user_profile))
         status_lines.extend(self._status_user_profile_gap_lines(user_profile))
+        pending_strength_line = self._pending_strength_discovery_line()
+        if pending_strength_line is not None:
+            status_lines.append(pending_strength_line)
         status_lines.extend(self._status_subjective_attribution_lines(current_question))
         status_lines.extend(
             self._status_self_control_watch_lines(interaction_events)
@@ -2066,6 +2069,9 @@ class AgentRuntime:
         if acknowledged_unknown_line is not None:
             lines.append(acknowledged_unknown_line)
         lines.extend(self._brief_user_profile_lines(user_profile))
+        pending_strength_line = self._pending_strength_discovery_line()
+        if pending_strength_line is not None:
+            lines.append(pending_strength_line)
         brief_match_baseline_line = self._brief_user_match_baseline_line(user_profile)
         if brief_match_baseline_line is not None:
             lines.append(brief_match_baseline_line)
@@ -2885,6 +2891,20 @@ class AgentRuntime:
         if self._user_profile_display_gap_lines(user_profile):
             return "匹配基线：你的画像偏薄，长期判断先保守。"
         return None
+
+    def _pending_strength_discovery_line(self) -> str | None:
+        pending = self.repo.get_latest_open_pending_action(
+            action_type=USER_PROFILE_CLARIFICATION_ACTION,
+        )
+        if pending is None:
+            return None
+        missing_fields = self._coerce_list(pending.payload.get("missing_fields"))
+        if not self._user_profile_missing_fields_include_strengths(missing_fields):
+            return None
+        return (
+            "优势发现待补：先补别人夸过你什么、你稳定做成过什么、"
+            "你在朋友或同事里通常承担什么角色。"
+        )
 
     def _brief_user_self_control_line(
         self,
