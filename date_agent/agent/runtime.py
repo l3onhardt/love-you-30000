@@ -4142,6 +4142,16 @@ class AgentRuntime:
                 include_onboarding_hint=True,
             )
 
+        if self._date_prepare_from_public_profile_needs_clarification(
+            active_target,
+            text,
+        ):
+            return self._open_date_prepare_clarification(
+                target=active_target,
+                text=text,
+                public_profile_boundary=True,
+            )
+
         if self._date_prepare_needs_clarification(text):
             return self._open_date_prepare_clarification(
                 target=active_target,
@@ -5577,7 +5587,13 @@ class AgentRuntime:
             return any(self._has_meaningful_value(item) for item in value.values())
         return True
 
-    def _open_date_prepare_clarification(self, *, target: Target, text: str) -> str:
+    def _open_date_prepare_clarification(
+        self,
+        *,
+        target: Target,
+        text: str,
+        public_profile_boundary: bool = False,
+    ) -> str:
         with MemoryTransaction(
             self.conn,
             target_id=target.id,
@@ -5593,6 +5609,8 @@ class AgentRuntime:
             )
             transaction.record_created("pending_actions", pending.id)
 
+        if public_profile_boundary:
+            return self._date_prepare_public_profile_boundary_prompt(target)
         return self._date_prepare_clarification_prompt(still_thin=False)
 
     def _date_prepare_clarification_prompt(self, *, still_thin: bool) -> str:
@@ -5613,6 +5631,22 @@ class AgentRuntime:
                 "你直接回复这些细节，我会合并到这次约会准备里。",
             ]
         )
+
+    def _date_prepare_public_profile_boundary_prompt(self, target: Target) -> str:
+        gap_lines = self._brief_evidence_maturity_gap_lines(target)
+        lines = [
+            "这还不能当成约会准备。",
+            "公开主页/评论区线索只能先用于低压开场，不能当成她已经愿意见面或对你有好感。",
+        ]
+        if gap_lines:
+            lines.extend(gap_lines)
+        lines.extend(
+            [
+                "先补她对你本人的直接回应、回复速度、是否主动延续，或一次真实线下互动复盘。",
+                "如果还没开聊，我会先帮你做低压开场；等她有回应后再准备邀约或约会。",
+            ]
+        )
+        return "\n".join(lines)
 
     def _target_profile_clarification_prompt(self, alias: str) -> str:
         return "\n".join(
@@ -5748,6 +5782,35 @@ class AgentRuntime:
             if any(marker in normalized for marker in markers)
         )
         return matched_groups < 2
+
+    def _date_prepare_from_public_profile_needs_clarification(
+        self,
+        target: Target,
+        text: str,
+    ) -> bool:
+        if self._deep_context_evidence_maturity_gap_counts(target) is None:
+            return False
+        return (
+            self._looks_like_public_profile_context_text(text)
+            and self._looks_like_date_prepare_invite_or_meeting_text(text)
+        )
+
+    def _looks_like_date_prepare_invite_or_meeting_text(self, text: str) -> bool:
+        normalized = text.lower()
+        markers = (
+            "约她",
+            "邀约",
+            "约会",
+            "见面",
+            "喝咖啡",
+            "吃饭",
+            "prepare date",
+            "ask her out",
+            "invite her",
+            "meet",
+            "date",
+        )
+        return any(marker in normalized for marker in markers)
 
     def _combined_date_review_text(self, original_text: str, followup_text: str) -> str:
         original = original_text.strip() or "用户请求复盘一次线下见面。"

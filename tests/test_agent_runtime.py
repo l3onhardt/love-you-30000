@@ -7198,6 +7198,55 @@ def test_runtime_thin_date_prepare_asks_for_clarification_without_llm(conn):
     assert action.payload["original_text"] == "明天约会帮我准备"
 
 
+def test_runtime_date_prepare_from_public_profile_without_direct_interaction_asks_clarification(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    social_profile = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (social_profile): coffee and travel.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=social_profile.id,
+        target_id=target.id,
+        raw_content=social_profile.raw_content or "",
+        extracted_facts={
+            "source_kind": "social_profile",
+            "extracted_facts": ["Her profile mentions coffee and travel."],
+        },
+        agent_observations=[],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "我还没和她私聊，只看到她主页喜欢咖啡和旅行，"
+            "想约她周六喝咖啡，帮我准备约会。"
+        ),
+    )
+
+    assert "这还不能当成约会准备" in response
+    assert "公开主页/评论区线索只能先用于低压开场" in response
+    assert "先补她对你本人的直接回应" in response
+    assert "女方直接互动 0 条" in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+    assert _table_count(conn, "pending_actions") == 1
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "interaction_events") == 0
+    action = repo.get_latest_open_pending_action(
+        action_type="date_prepare_clarification",
+        target_id=target.id,
+    )
+    assert action is not None
+    assert action.payload["original_text"].startswith("我还没和她私聊")
+
+
 def test_runtime_date_prepare_followup_completes_pending_prepare(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
