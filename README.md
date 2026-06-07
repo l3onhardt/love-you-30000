@@ -362,7 +362,10 @@ python -m date_agent --config config.yaml
   grounded de-escalation advice that avoids pressure or repeated chasing. When
   profile extraction succeeds, the reply includes a `本次修复提炼到的关系变化`
   block showing the current repair status, hesitation signals, boundaries, and
-  next-step direction.
+  next-step direction. Conflict-repair replies also include a deterministic
+  `修复清单` that keeps the action grounded: acknowledge the concrete impact,
+  send one repair message, give space, respect explicit boundaries, and report
+  the result with `/feedback`.
 - Telegram photo, video, and document messages are downloaded to local attachment
   storage. If an active target exists, the attachment is recorded immediately as
   target-scoped evidence. If no target is active yet, the bot asks for an alias
@@ -879,9 +882,10 @@ The app currently uses the real OpenAI-compatible client:
   same-target calibration boundary.
 - Conflict repair support is a basic free-text loop. It stores a target-scoped
   event, creates de-escalation advice, and can show the extracted repair-change
-  block in the reply, but it does not yet have a dedicated safety classifier,
-  multi-turn mediation flow, or structured repair plan schema. Repair advice
-  also keeps calibration memory target-scoped and separate from evidence.
+  block plus a small low-pressure repair checklist in the reply, but it does
+  not yet have a dedicated safety classifier, multi-turn mediation flow, or
+  full structured repair-plan schema. Repair advice also keeps calibration
+  memory target-scoped and separate from evidence.
 - User voice samples are collected from `/me` input and `/feedback` learning.
   This is still lightweight list-based voice memory, not a full style-learning
   or voice-imitation algorithm.
