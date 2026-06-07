@@ -19764,6 +19764,8 @@ def test_runtime_help_lists_available_commands(conn):
     assert "时间线、投入信号" in response
     assert "长期匹配" in response
     assert "只读、基于证据、暂定" in response
+    assert "直接问“她是不是只是礼貌/在试探我/还要不要继续”" in response
+    assert "只读状态判断，不写新记忆" in response
     assert "不写新记忆" in response
     assert "反馈闭环" in response
     assert "帮我建档" in response
