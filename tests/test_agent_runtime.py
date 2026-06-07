@@ -5423,6 +5423,9 @@ def test_runtime_thin_date_review_asks_for_clarification_without_llm(conn):
     assert "是否单独相处" in response
     assert "分别时" in response
     assert "后续有没有自然延续" in response
+    assert "主动补话题" in response
+    assert "具体下次安排" in response
+    assert "主动补时间" in response
     assert llm.prompts == []
     assert llm.target_profile_prompts == []
     assert _table_count(conn, "pending_actions") == 1
