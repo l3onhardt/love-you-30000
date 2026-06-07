@@ -6297,6 +6297,17 @@ class AgentRuntime:
                     target=active_target,
                     current_input=vision_context,
                 )
+                advice_output = (
+                    self._calibrated_advice_output_for_public_profile_boundary(
+                        advice_output,
+                        target=active_target,
+                        current_input=vision_context,
+                        current_input_is_public_profile=(
+                            vision_output.source_kind
+                            in {"social_profile", "comment_thread"}
+                        ),
+                    )
+                )
             target_profile_update = self._extract_target_profile_update(
                 target=active_target,
                 recent_evidence=recent_evidence,
@@ -13269,10 +13280,20 @@ Rules:
         *,
         target: Target,
         current_input: str,
+        current_input_is_public_profile: bool = False,
     ) -> AgentOutput:
-        if self._deep_context_evidence_maturity_gap_counts(target) is None:
+        if (
+            self._public_profile_boundary_gap_counts(
+                target,
+                current_input_is_public_profile=current_input_is_public_profile,
+            )
+            is None
+        ):
             return output
-        if not self._looks_like_public_profile_context_text(current_input):
+        if not (
+            current_input_is_public_profile
+            or self._looks_like_public_profile_context_text(current_input)
+        ):
             return output
         if not any(
             self._draft_overreads_public_profile_context(draft)
@@ -13307,6 +13328,30 @@ Rules:
                 "observe_after_send": observe_after_send,
             }
         )
+
+    def _public_profile_boundary_gap_counts(
+        self,
+        target: Target,
+        *,
+        current_input_is_public_profile: bool,
+    ) -> tuple[int, int] | None:
+        evidence_items = self._recent_evidence(target.id)
+        public_count = sum(
+            1
+            for evidence in evidence_items
+            if self._is_public_profile_evidence(evidence)
+        )
+        if current_input_is_public_profile:
+            public_count += 1
+        direct_count = sum(
+            1
+            for evidence in evidence_items
+            if self._is_direct_interaction_evidence(evidence)
+            and not self._is_user_side_context_evidence(evidence)
+        )
+        if public_count == 0 or direct_count > 0:
+            return None
+        return public_count, direct_count
 
     def _draft_overreads_public_profile_context(self, draft: str) -> bool:
         normalized = draft.lower()

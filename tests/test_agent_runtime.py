@@ -11419,6 +11419,56 @@ def test_runtime_social_profile_attachment_advice_shows_evidence_maturity_gap(
     assert len(llm.prompts) == 1
 
 
+def test_runtime_social_profile_attachment_calibrates_escalation_draft(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "profile.jpg"
+    local_path.write_bytes(b"fake image bytes")
+    overread_draft = "看你也喜欢咖啡和旅行，感觉我们会很有缘，要不要这周见一面？"
+    runtime, _llm = _runtime(
+        conn,
+        attachment_vision_overrides={
+            "source_kind": "social_profile",
+            "summary": "A profile screenshot with coffee and travel clues.",
+            "visible_text": ["Coffee, travel, weekend markets"],
+            "extracted_facts": ["Her profile mentions coffee and travel."],
+            "observations": ["These are public profile clues, not direct replies."],
+            "uncertainties": ["No direct interaction with the user is visible."],
+        },
+        target_profile_overrides={},
+        risk_for_user=[],
+        drafts={
+            "safe": overread_draft,
+            "natural": overread_draft,
+            "progressive": overread_draft,
+        },
+        observe_after_send=[],
+    )
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="Douyin profile screenshot.",
+    )
+
+    advice_row = conn.execute(
+        "SELECT draft_safe, draft_natural, draft_progressive FROM advice_records"
+    ).fetchone()
+    grounded_draft = "看到你也喜欢咖啡，最近有喝到不错的吗？"
+    assert "公开资料校准：公开主页/评论区线索只能做低压开场，不假定她对你有好感。" in response
+    assert f"推荐发法\n{grounded_draft}" in response
+    assert overread_draft not in response
+    assert advice_row["draft_safe"] == grounded_draft
+    assert advice_row["draft_natural"] == grounded_draft
+    assert advice_row["draft_progressive"] == grounded_draft
+
+
 def test_runtime_attachment_advice_response_shows_user_side_evidence_boundary(
     conn,
     tmp_path,
