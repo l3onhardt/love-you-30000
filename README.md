@@ -213,6 +213,10 @@ python -m date_agent --config config.yaml
   scripts, and chase-style pickup jargon into short plain drafts before memory
   is written. The voice-style calibration is also carried into `/feedback`, so
   the next turn can learn from the fact that a draft was de-oiled before use.
+  If the user profile explicitly shows a poetic or romantic natural voice, the
+  runtime preserves that disclosed style instead of flattening it into generic
+  short replies; pickup jargon such as high-value framing, control, or push-pull
+  tactics is still calibrated out.
 - If structured onboarding finds missing context such as city, income/lifestyle
   constraints, dating goals, or coaching preferences, the bot opens a
   `user_profile_clarification` pending action and asks for a natural follow-up.
