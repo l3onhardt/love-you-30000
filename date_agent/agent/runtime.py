@@ -11791,6 +11791,7 @@ Rules:
 - Task: {task}
 - Use only <timeline> and <current_evidence ref="current_input">.
 - Use <memory_summary> as compact prior context, not as a new evidence ref.
+- Use <calibration_memory> as same-target calibration only, not as a new evidence ref or target evidence.
 - Use <latest_advice_outcome> to calibrate profile updates, not as a new evidence ref.
 - Use <evidence_type_summary> as context for evidence weight.
 - Use <investment_signal_summary> as context for pacing and reciprocity, not as a new evidence ref.
@@ -11828,6 +11829,11 @@ Memory Summary Layer:
 <memory_summary>
 {self._target_memory_summary(target.id) or "No target memory summary yet."}
 </memory_summary>
+
+Calibration Memory Layer:
+<calibration_memory>
+{self._prompt_calibration_memory_summary(target.id)}
+</calibration_memory>
 
 Latest Advice Outcome Layer:
 <latest_advice_outcome>

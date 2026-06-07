@@ -281,6 +281,9 @@ python -m date_agent --config config.yaml
   them, feedback calibration deterministically adds a voice-learning note even
   when the model omitted one, so later drafts avoid generic AI phrasing and stay
   closer to the user's natural voice.
+- Target-profile extraction prompts expose same-target calibration memory in a
+  separate layer, so profile updates can respect prior voice, reality, strength,
+  and pacing fixes without treating those fixes as target facts or new evidence.
 - Natural-language date preparation for upcoming offline meetings: messages
   about preparing for a date are stored as target-scoped `date_prepare`
   evidence, recorded as interaction events, and turned into a grounded prep
