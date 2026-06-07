@@ -3518,6 +3518,11 @@ def test_runtime_guards_deep_judgment_when_profiles_are_thin(conn):
     assert "她怎么回、多久回、是否主动延续话题" in response
     assert "你们怎么认识、是否同事/共同圈子/异地/时间压力" in response
     assert "你的基础情况、真实优势、沟通风格和不能伪装的边界" in response
+    assert "低压补证据模板" in response
+    assert "1. 她对我本人的原话/截图：" in response
+    assert "2. 回复节奏和是否主动延展：" in response
+    assert "3. 我们怎么认识、现实约束或共同圈子：" in response
+    assert "先补事实，不用先下结论。" in response
     assert "Evidence that would raise confidence" in response
     assert "证据趋势提醒：不要把冷淡自动解释成不喜欢" in response
     assert "安全下一步" in response

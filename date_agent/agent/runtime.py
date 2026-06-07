@@ -8145,6 +8145,7 @@ class AgentRuntime:
             self._append_list(lines, user_profile_gap_lines)
         lines.extend(["", "能提高判断置信度的证据"])
         self._append_list(lines, self._deep_context_confidence_evidence_lines())
+        lines.extend(["", self._deep_context_evidence_fill_template()])
         lines.extend(["", "Evidence that would raise confidence"])
         self._append_list(lines, self._deep_context_confidence_evidence_lines_en())
         lines.extend(
@@ -8201,6 +8202,17 @@ class AgentRuntime:
             "偏好边界：她明确喜欢什么、抗拒什么、有没有说过不能碰的话题。",
             "你的基线：你的基础情况、真实优势、沟通风格和不能伪装的边界。",
         ]
+
+    def _deep_context_evidence_fill_template(self) -> str:
+        return "\n".join(
+            [
+                "低压补证据模板",
+                "1. 她对我本人的原话/截图：",
+                "2. 回复节奏和是否主动延展：",
+                "3. 我们怎么认识、现实约束或共同圈子：",
+                "先补事实，不用先下结论。",
+            ]
+        )
 
     def _deep_context_confidence_evidence_lines_en(self) -> list[str]:
         return [
