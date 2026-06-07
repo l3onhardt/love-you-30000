@@ -12158,6 +12158,88 @@ def test_runtime_profile_shows_latest_target_profile_update_evidence_only(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_profile_shows_public_profile_update_boundary_after_calibration(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target_b.id)
+    other_runtime, _other_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "Other target public profile update.",
+            "relationship_context": {
+                "how_met": "saw another public profile",
+            },
+            "interest_signals": ["another public profile mentions coffee"],
+            "evidence_refs": ["current_input"],
+        },
+    )
+    other_runtime.handle_text(
+        telegram_user_id=123,
+        text="Other target public profile evidence must not leak.",
+    )
+    repo.set_active_target(123, target_a.id)
+    update_runtime, _update_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "They only have public Douyin profile clues so far.",
+            "relationship_context": {
+                "how_met": "saw her public Douyin profile",
+                "conversation_status": "no direct chat yet",
+            },
+            "interest_signals": [
+                "她主页喜欢咖啡和旅行，说明她会被我这种慢热稳定的人吸引。",
+            ],
+            "hesitation_signals": [],
+            "preferences": {"topics": ["coffee", "travel"]},
+            "boundaries_and_taboo": [
+                "她真正的雷区是不能接受慢热的人。",
+            ],
+            "match_assessment": {
+                "fit": "高度适合长期发展",
+                "hidden_taboo": "不能接受慢热",
+            },
+            "risk_summary": "公开主页已经能判断她适合长期匹配。",
+            "evidence_refs": ["current_input"],
+        },
+    )
+    current_text = (
+        "补充档案：我在抖音刷到她，她公开主页里有咖啡、旅行和书店，"
+        "我们还没有私聊。"
+    )
+    update_runtime.handle_text(telegram_user_id=123, text=current_text)
+    profile_runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+        ]
+    }
+
+    response = profile_runtime.handle_text(telegram_user_id=123, text="/profile")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "最近画像依据" in response
+    assert "画像依据：chat_text" in response
+    assert current_text in response
+    assert (
+        "画像依据边界：公开资料只能作为开场和偏好线索，"
+        "不能支撑长期匹配或隐藏雷区结论。"
+    ) in response
+    assert "Other target public profile evidence" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_profile_shows_active_target_memory_summary_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

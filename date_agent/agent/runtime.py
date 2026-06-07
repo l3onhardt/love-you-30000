@@ -5136,10 +5136,13 @@ class AgentRuntime:
 
         lines = [f"更新任务：{update.task}"]
         has_resource_request_anchor = False
+        has_public_profile_anchor = False
         for evidence_id in update.evidence_ids[:3]:
             evidence = self.repo.get_evidence(evidence_id)
             if self._has_resource_request_signal(self._evidence_signal_text(evidence)):
                 has_resource_request_anchor = True
+            if self._is_public_profile_evidence(evidence):
+                has_public_profile_anchor = True
             lines.append(
                 "画像依据："
                 f"{evidence.source_type}｜"
@@ -5151,6 +5154,11 @@ class AgentRuntime:
                 "先看她是否也投入时间、回应和具体安排。"
             )
             lines.append("不要用钱、礼物或帮忙去换关系推进。")
+        if has_public_profile_anchor:
+            lines.append(
+                "画像依据边界：公开资料只能作为开场和偏好线索，"
+                "不能支撑长期匹配或隐藏雷区结论。"
+            )
         return lines
 
     def _target_event_profile_boundary_lines(self, task: str) -> list[str]:
