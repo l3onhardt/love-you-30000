@@ -835,9 +835,9 @@ The app currently uses the real OpenAI-compatible client:
   clarification stays open for a richer follow-up. Later follow-ups include the
   existing profile snapshot, pending missing fields, prior target timeline
   evidence, target rolling memory, and latest advice outcome in the
-  profile-extraction prompt; derived memory and outcome context are not allowed
-  as evidence refs, and successful profile-update replies surface the same
-  boundary to the user.
+  profile-extraction prompt; derived memory, outcome context, and current/next
+  action markers are not allowed as evidence refs, and successful
+  profile-update replies surface the same boundary to the user.
 - Natural new-target intake can preserve the first message while asking for an
   alias, but it still needs the user to provide that alias; it does not scrape
   social platforms or infer a private identity automatically.
@@ -876,7 +876,8 @@ The app currently uses the real OpenAI-compatible client:
   preparation. Switching with `/use` and the read-only `/profile`, `/brief`,
   `/status`, and `/context` panels show the same current next-action routing;
   `/timeline` shows the compact `当前动作` marker. These read-only markers do not
-  call the model, write new memory, or become timeline evidence.
+  call the model, write new memory, become timeline evidence, or become valid
+  `evidence_ref` values.
 - `/status` can remind the user when the latest advice is still missing
   `/feedback`, but it does not infer whether that advice worked without an
   actual outcome from the user.
