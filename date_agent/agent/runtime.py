@@ -1623,6 +1623,9 @@ class AgentRuntime:
             "Self-control layer:": "自控记忆：",
             "calibration_note: ": "自控校准：",
             "self_control_action: ": "自控动作：",
+            "Strength calibration layer:": "优势记忆：",
+            "strength_calibration_note: ": "优势校准：",
+            "strength_action: ": "优势动作：",
         }
         for prefix, label in prefix_labels.items():
             if line.startswith(prefix):
@@ -7138,6 +7141,15 @@ class AgentRuntime:
                     "self_control_action: keep next drafts short, low-pressure, "
                     "and do not explain, chase, or escalate."
                 )
+        strength_calibration_notes = self._recent_strength_calibration_notes(target_id)
+        if strength_calibration_notes:
+            lines.append("Strength calibration layer:")
+            for note in strength_calibration_notes:
+                lines.append(f"strength_calibration_note: {note}")
+            lines.append(
+                "strength_action: convert user strengths into low-pressure "
+                "concrete actions"
+            )
         if events:
             lines.append(
                 "Recent events: "
@@ -7870,6 +7882,28 @@ class AgentRuntime:
                 if not note.startswith("自控校准依据："):
                     continue
                 note = note.removeprefix("自控校准依据：").strip()
+                if not note or note in seen:
+                    continue
+                seen.add(note)
+                notes.append(self._compact_text(note))
+                if len(notes) >= limit:
+                    return notes
+        return notes
+
+    def _recent_strength_calibration_notes(
+        self,
+        target_id: str,
+        *,
+        limit: int = 2,
+    ) -> list[str]:
+        notes: list[str] = []
+        seen: set[str] = set()
+        for advice in self.repo.list_recent_advice_for_target(target_id, limit=10):
+            for raw_note in advice.observe_after_send:
+                note = str(raw_note)
+                if not note.startswith("优势校准："):
+                    continue
+                note = note.removeprefix("优势校准：").strip()
                 if not note or note in seen:
                     continue
                 seen.add(note)

@@ -7462,6 +7462,69 @@ def test_runtime_target_memory_summary_preserves_self_control_calibration_notes(
     assert len(llm.prompts) == 1
 
 
+def test_runtime_target_memory_summary_preserves_strength_calibration_notes(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She said work has been busy.",
+    )
+    other_trigger = repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="Other target context.",
+    )
+    strength_note = (
+        "优势校准：把优势落到低压、具体的小动作里，不直接自夸稳定、真诚或靠谱。"
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Use grounded strength through a low-pressure action.",
+        draft_natural="那你先忙，晚点轻松点了再说。",
+        observe_after_send=[strength_note, strength_note],
+        created_at=1.0,
+    )
+    _insert_advice(
+        conn,
+        target_id=other_target.id,
+        trigger_evidence_id=other_trigger.id,
+        strategy="Other target strategy.",
+        draft_natural="Other target draft.",
+        observe_after_send=[
+            "优势校准：other target note must not leak."
+        ],
+        created_at=2.0,
+    )
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="Need a fresh suggestion for her busy-work message.",
+    )
+
+    summary = repo.get_latest_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+    )
+    assert summary is not None
+    assert "Strength calibration layer:" in summary.content
+    assert (
+        "strength_calibration_note: 把优势落到低压、具体的小动作里，不直接自夸稳定、真诚或靠谱。"
+        in summary.content
+    )
+    assert summary.content.count("不直接自夸稳定、真诚或靠谱") == 1
+    assert "strength_action: convert user strengths into low-pressure concrete actions" in summary.content
+    assert "other target note must not leak" not in summary.content
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_target_memory_summary_preserves_evidence_type_boundary(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -13985,6 +14048,54 @@ def test_runtime_status_shows_self_control_calibration_memory_without_empty_plac
     assert "近期事件：none recorded" not in response
     assert "calibration_note:" not in response
     assert "self_control_action:" not in response
+    assert "other target note must not leak" not in response
+    assert llm.prompts == []
+
+
+def test_runtime_status_shows_strength_calibration_memory_without_raw_labels(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Stage: unknown\n"
+            "Current strategy: not set\n"
+            "Profile: not set\n"
+            "Strength calibration layer:\n"
+            "strength_calibration_note: 把优势落到低压、具体的小动作里，不直接自夸稳定、真诚或靠谱。\n"
+            "strength_action: convert user strengths into low-pressure concrete actions\n"
+            "Recent events: none recorded"
+        ),
+        covered_event_ids=[],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=other_target.id,
+        content=(
+            "Strength calibration layer:\n"
+            "strength_calibration_note: other target note must not leak."
+        ),
+        covered_event_ids=[1],
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "长期记忆摘要" in response
+    assert "对象：target-a" in response
+    assert "优势记忆：" in response
+    assert "优势校准：把优势落到低压、具体的小动作里，不直接自夸稳定、真诚或靠谱。" in response
+    assert "优势动作：convert user strengths into low-pressure concrete actions" in response
+    assert "Strength calibration layer:" not in response
+    assert "strength_calibration_note:" not in response
+    assert "strength_action:" not in response
     assert "other target note must not leak" not in response
     assert llm.prompts == []
 
