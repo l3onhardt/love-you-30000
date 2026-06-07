@@ -863,6 +863,13 @@ The app currently uses the real OpenAI-compatible client:
   `策略层级：公开资料层`. That line is a strategy downgrade: public clues can help
   choose a topic or avoid a mistake, but they are not evidence of her interest
   in the user.
+- After a target background/profile update is saved, the reply includes a
+  `下一步动作` block. Direct replies from her point the user toward asking for a
+  grounded next-message draft, checking `/status`, and adding her next round of
+  direct evidence. Public-profile-only or no-direct-chat context stays
+  conservative: first collect her direct response, use low-pressure openers, and
+  inspect `/brief` or `/status` instead of jumping to long-term matching or date
+  preparation.
 - `/status` can remind the user when the latest advice is still missing
   `/feedback`, but it does not infer whether that advice worked without an
   actual outcome from the user.
