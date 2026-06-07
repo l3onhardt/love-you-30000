@@ -6419,6 +6419,37 @@ def test_runtime_target_profile_calibrates_subjective_interest_claim(conn):
     assert "用户求助/主观判断：1 条" in llm.target_profile_prompts[0]
 
 
+def test_runtime_target_profile_calibrates_subjective_deep_profile_claims(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "interest_signals": [],
+            "boundaries_and_taboo": ["真实雷区是她只把我当朋友"],
+            "match_assessment": {"fit": "长期匹配度很高，她在试探我"},
+            "risk_summary": "She secretly likes the user and this is a hidden taboo.",
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她是不是在试探我，还是只把我当朋友？我怎么回",
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.boundaries_and_taboo == []
+    assert profile.match_assessment == {
+        "fit": "暂定：用户主观求助/猜测不能支撑长期匹配、隐藏雷区或深度画像结论。"
+    }
+    assert (
+        profile.risk_summary
+        == "用户主观求助/猜测不是女方投入证据；先补她的直接回应或线下互动。"
+    )
+
+
 def test_runtime_target_profile_extraction_failure_keeps_advice_memory(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

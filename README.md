@@ -483,7 +483,9 @@ python -m date_agent --config config.yaml
   instead. If the current input is the user's subjective worry or attribution
   question, any mistaken interest signal is recorded as a `主观判断边界`
   hesitation signal instead, and the risk summary reminds the user to gather
-  her direct replies or offline interaction before judging investment.
+  her direct replies or offline interaction before judging investment. The same
+  subjective-input guard strips hidden-taboo/boundary claims and downgrades
+  long-term fit or deep-profile conclusions to a provisional note.
 - Ordinary advice also has a deterministic emotional-support guard: if the user
   asks whether venting, complaining, emotional support, or comfort-seeking means
   she trusts, depends on, likes, or is investing in him, the bot returns a

@@ -11389,6 +11389,10 @@ class AgentRuntime:
             guard_public_profile_interest,
             calibrated_match,
         )
+        calibrated_match = self._calibrated_subjective_interest_match_assessment(
+            guard_subjective_interest,
+            calibrated_match,
+        )
         calibrated_boundaries = self._calibrated_single_date_boundaries(
             profile_update,
             guard_single_date_conclusion,
@@ -11396,6 +11400,10 @@ class AgentRuntime:
         calibrated_boundaries = self._calibrated_public_profile_boundaries(
             profile_update,
             guard_public_profile_interest,
+            calibrated_boundaries,
+        )
+        calibrated_boundaries = self._calibrated_subjective_interest_boundaries(
+            guard_subjective_interest,
             calibrated_boundaries,
         )
         calibrated_risk = self._calibrated_single_date_risk_summary(
@@ -11442,6 +11450,32 @@ class AgentRuntime:
         if not guard_subjective_interest:
             return current_risk_summary
         return "用户主观求助/猜测不是女方投入证据；先补她的直接回应或线下互动。"
+
+    def _calibrated_subjective_interest_match_assessment(
+        self,
+        guard_subjective_interest: bool,
+        current_match_assessment: dict[str, object],
+    ) -> dict[str, object]:
+        if not guard_subjective_interest:
+            return current_match_assessment
+        if not self._has_single_date_deep_conclusion(current_match_assessment):
+            return current_match_assessment
+        return {
+            "fit": "暂定：用户主观求助/猜测不能支撑长期匹配、隐藏雷区或深度画像结论。"
+        }
+
+    def _calibrated_subjective_interest_boundaries(
+        self,
+        guard_subjective_interest: bool,
+        current_boundaries: list[str],
+    ) -> list[str]:
+        if not guard_subjective_interest:
+            return current_boundaries
+        return [
+            boundary
+            for boundary in current_boundaries
+            if not self._has_single_date_deep_conclusion(boundary)
+        ]
 
     def _should_guard_single_date_conclusion(
         self,
