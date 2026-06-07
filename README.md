@@ -836,8 +836,8 @@ The app currently uses the real OpenAI-compatible client:
   existing profile snapshot, pending missing fields, prior target timeline
   evidence, target rolling memory, and latest advice outcome in the
   profile-extraction prompt; derived memory, outcome context, and current/next
-  action markers are not allowed as evidence refs, and successful
-  profile-update replies surface the same boundary to the user.
+  action markers are listed as forbidden evidence refs, not merely rejected at
+  write time. Successful profile-update replies surface the same boundary to the user.
 - Natural new-target intake can preserve the first message while asking for an
   alias, but it still needs the user to provide that alias; it does not scrape
   social platforms or infer a private identity automatically.
