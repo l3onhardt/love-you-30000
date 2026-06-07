@@ -1615,6 +1615,7 @@ class AgentRuntime:
             "Recent events: ": "近期事件：",
             "Evidence type layer:": "证据类型记忆：",
             "Investment signal layer:": "投入信号记忆：",
+            "Self-control layer:": "自控记忆：",
         }
         for prefix, label in prefix_labels.items():
             if line.startswith(prefix):
@@ -7021,6 +7022,10 @@ class AgentRuntime:
         if investment_signal_lines:
             lines.append("Investment signal layer:")
             lines.extend(investment_signal_lines)
+        self_control_summary = self._prompt_self_control_watch_summary(events)
+        if self_control_summary:
+            lines.append("Self-control layer:")
+            lines.append(self_control_summary)
         if events:
             lines.append(
                 "Recent events: "

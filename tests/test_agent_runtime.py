@@ -6752,6 +6752,53 @@ def test_runtime_feedback_refreshes_target_memory_summary(conn):
     assert len(llm.feedback_prompts) == 1
 
 
+def test_runtime_target_memory_summary_preserves_feedback_self_control_risk(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She became quieter after a direct invite.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Pause the direct invite and keep the next message light.",
+        draft_natural="No rush, we can see next week.",
+    )
+    runtime, llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": (
+                "The user pushed too fast and she said it felt pressured."
+            ),
+            "target_interest_delta": "decreased",
+            "voice_notes": ["Recent feedback shows pressure risk."],
+            "user_voice_sample": "I pushed too fast and she felt pressured.",
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I pushed too fast and she felt pressured.",
+    )
+
+    summary = repo.get_latest_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+    )
+    assert summary is not None
+    assert "Self-control layer:" in summary.content
+    assert "recent_feedback_risk: 推进太快" in summary.content
+    assert "source_event: The user pushed too fast and she said it felt pressured." in summary.content
+    assert "do not ask multiple questions, chase, justify, or escalate" in summary.content
+    assert len(llm.feedback_prompts) == 1
+
+
 def test_runtime_target_memory_summary_preserves_evidence_type_boundary(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -13088,6 +13135,8 @@ def test_runtime_status_shows_active_target_memory_summary_only(conn):
             "Profile: She likes warm playful banter.\n"
             "Investment signal layer:\n"
             "资源/帮忙请求：1 条\n"
+            "Self-control layer:\n"
+            "recent_feedback_risk: 推进太快\n"
             "Recent events: user_feedback: She laughed and kept the thread open."
         ),
         covered_event_ids=[1, 2],
@@ -13131,12 +13180,12 @@ def test_runtime_status_shows_active_target_memory_summary_only(conn):
     assert "档案摘要：She likes warm playful banter." in response
     assert "投入信号记忆：" in response
     assert "资源/帮忙请求：1 条" in response
-    assert "近期事件：user_feedback: She laughed and kept the thread open." in response
+    assert "自控记忆：" in response
     assert "She likes warm playful banter." in response
-    assert "She laughed and kept the thread open." in response
     assert "Rolling target summary" not in response
     assert "Profile:" not in response
     assert "Investment signal layer:" not in response
+    assert "Self-control layer:" not in response
     assert "Recent events:" not in response
     assert "Other target rolling summary" not in response
     assert before_counts == after_counts
