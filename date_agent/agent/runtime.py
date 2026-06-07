@@ -8966,8 +8966,7 @@ class AgentRuntime:
         alternative_count = sum(
             1
             for text in direct_evidence_texts
-            if self._has_alternative_time_signal(text)
-            and not self._has_no_alternative_signal(text)
+            if self._has_concrete_alternative_time_signal(text)
         )
         no_reply_count = sum(
             1 for text in direct_evidence_texts if self._has_no_reply_signal(text)
@@ -9015,7 +9014,7 @@ class AgentRuntime:
         no_alternative_count = sum(
             1
             for text in direct_evidence_texts
-            if self._has_no_alternative_signal(text)
+            if self._has_no_alternative_time_boundary_signal(text)
         )
         rejection_count = sum(
             1

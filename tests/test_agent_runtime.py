@@ -15093,6 +15093,45 @@ def test_runtime_builds_structured_investment_signal_summary(conn):
     ]
 
 
+def test_runtime_investment_summary_treats_vague_next_time_as_no_alternative(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She replied after a coffee date but did not give a concrete plan.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=[],
+            hesitation_signals=["vague next-time deferral after coffee"],
+            current_strategy="Do not chase the vague deferral; wait for concrete initiative.",
+        ),
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="After coffee she replied: 最近忙，下次吧。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    summary = runtime._investment_signal_summary(
+        repo.list_evidence_for_target(target.id)
+    )
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert summary.has_signals is True
+    assert summary.alternative_count == 0
+    assert summary.no_alternative_count == 1
+    assert summary.suggested_stage is RelationshipStage.COOLING
+    assert "无替代方案/未落具体安排：1 条" in summary.lines
+    assert "替代方案/具体时间：1 条" not in summary.lines
+    assert "投入信号层" in response
+    assert "无替代方案/未落具体安排：1 条" in response
+    assert "替代方案/具体时间：1 条" not in response
+    assert llm.prompts == []
+
+
 def test_runtime_status_shows_no_reply_as_cooling_investment_signal(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
