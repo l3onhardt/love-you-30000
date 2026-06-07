@@ -353,6 +353,9 @@ python -m date_agent --config config.yaml
 - Thin date-review requests are held as pending actions and the bot asks for
   a few concrete follow-up details before generating advice. The follow-up is
   merged into the original review, and `/undo` can reopen that pending review.
+  `/use`, `/targets`, `/brief`, `/status`, and `/timeline` surface a compact
+  pending-review reminder without leaking the original private review text or
+  another target's pending payload.
 - Natural-language conflict repair: messages about arguments, coldness,
   misunderstandings, apologies, or repair are stored as target-scoped
   `conflict_repair` evidence, recorded as interaction events, and turned into
@@ -870,9 +873,10 @@ The app currently uses the real OpenAI-compatible client:
   target-scoped event, creates advice from the current review, can refresh the
   active target profile, and can show the extracted object-change block in the
   reply. Very thin review requests trigger a simple follow-up prompt and
-  pending-action state, but it does not yet have a full adaptive questionnaire,
-  calendar/location context, or date-preparation workflow. Review advice uses
-  the same same-target calibration boundary.
+  pending-action state that is visible in the read-only target/status views,
+  but it does not yet have a full adaptive questionnaire, calendar/location
+  context, or date-preparation workflow. Review advice uses the same
+  same-target calibration boundary.
 - Conflict repair support is a basic free-text loop. It stores a target-scoped
   event, creates de-escalation advice, and can show the extracted repair-change
   block in the reply, but it does not yet have a dedicated safety classifier,
