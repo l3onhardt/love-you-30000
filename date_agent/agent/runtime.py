@@ -605,6 +605,12 @@ class AgentRuntime:
             text=text,
         ):
             return self._handle_user_profile_update(text)
+        if (
+            intent.name == "evidence_ingest"
+            and active_target is None
+            and _looks_like_unscoped_target_background(text)
+        ):
+            return self._handle_target_creation_request(text)
         pending_video_caption = self._active_target_pending_video_caption_followup(
             telegram_user_id
         )
@@ -12409,3 +12415,45 @@ def _looks_like_initial_user_self_intro(text: str) -> bool:
         return False
     cue_count = sum(1 for cue in chinese_profile_cues if cue in compact)
     return cue_count >= 2
+
+
+def _looks_like_unscoped_target_background(text: str) -> bool:
+    compact = text.strip()
+    if len(compact) < 16:
+        return False
+    target_markers = [
+        "她",
+        "这个女生",
+        "这个女孩",
+        "女生",
+        "女孩",
+        "对象",
+    ]
+    if not any(marker in compact for marker in target_markers):
+        return False
+    background_cues = [
+        "同事",
+        "同学",
+        "相亲",
+        "朋友介绍",
+        "线下",
+        "现实",
+        "抖音",
+        "小红书",
+        "朋友圈",
+        "主页",
+        "简介",
+        "评论区",
+        "刷到",
+        "看到",
+        "认识",
+        "见过",
+        "聊过",
+        "吃饭",
+        "午饭",
+        "晚饭",
+        "喝咖啡",
+        "咖啡",
+        "约会",
+    ]
+    return any(cue in compact for cue in background_cues)

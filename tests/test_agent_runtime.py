@@ -8471,6 +8471,29 @@ def test_runtime_natural_douyin_discovery_opens_target_creation(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_offline_target_background_without_active_target_opens_creation(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    runtime, llm = _runtime(conn)
+    text = "她是我同事，今天一起吃了午饭，她提到喜欢咖啡，我想慢慢了解。"
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "给她一个代号" in response
+    assert "刚才这段" in response
+    assert repo.list_targets() == []
+    action = repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    )
+    assert action is not None
+    assert action.payload["original_text"] == text
+    assert _table_count(conn, "evidence_items") == 0
+    assert _table_count(conn, "advice_records") == 0
+    assert llm.user_profile_prompts == []
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_target_creation_alias_followup_creates_target_and_saves_original_context(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
