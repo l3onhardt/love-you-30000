@@ -966,7 +966,8 @@ The app currently uses the real OpenAI-compatible client:
   advice evidence. They are working reads for reflection and next observations,
   not diagnoses, final verdicts, or psychological assessments. Compressed target
   memory and latest advice outcomes are shown as calibration context, not as new
-  raw evidence.
+  raw evidence, and include the same forbidden derived `evidence_ref` list when
+  displayed.
 - Deep-context self-control reminders include a Telegram-facing Chinese line
   plus a stable English marker for tests and debugging.
 - Recent target-scoped feedback can override the static self-control reminder
