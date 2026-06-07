@@ -13357,6 +13357,12 @@ def test_runtime_deep_context_evidence_template_reply_updates_active_target_with
     assert "对象背景已保存" in response
     assert "推荐发法" not in response
     assert "基础档案够用了" in response
+    assert "证据层级更新" in response
+    assert "证据来源细分" in response
+    assert "对象背景补充：1 条" in response
+    assert "女方直接互动：1 条" in response
+    assert "判断置信度：中等；长期匹配仍要随新证据更新" in response
+    assert "这提高的是互动证据成熟度，不是长期匹配或稳定吸引结论。" in response
     evidence = repo.list_evidence_for_target(target_a.id)
     assert len(evidence) == 1
     assert evidence[0].source_type == "target_profile_clarification"

@@ -2880,6 +2880,57 @@ class AgentRuntime:
             "公开资料只适合找话题和避雷，不能替代她对你的实际投入。",
         ]
 
+    def _target_profile_evidence_level_update_lines(self, target_id: str) -> list[str]:
+        evidence_items = self.repo.list_evidence_for_target(target_id)
+        if not evidence_items:
+            return []
+        interaction_events = self.repo.list_recent_interaction_events_for_target(
+            target_id
+        )
+        lines: list[str] = []
+        direct_count = sum(
+            1
+            for evidence in evidence_items
+            if self._is_direct_interaction_evidence(evidence)
+            and not self._is_user_side_context_evidence(evidence)
+        )
+        public_count = sum(
+            1
+            for evidence in evidence_items
+            if self._is_public_profile_evidence(evidence)
+        )
+        user_side_count = sum(
+            1
+            for evidence in evidence_items
+            if self._is_user_side_context_evidence(evidence)
+        )
+        lines.append(f"女方直接互动：{direct_count} 条")
+        if public_count:
+            lines.append(f"公开资料线索：{public_count} 条")
+        if user_side_count:
+            lines.append(f"用户求助/主观判断：{user_side_count} 条")
+        taxonomy_lines = self._evidence_source_taxonomy_lines(evidence_items)
+        if taxonomy_lines:
+            lines.append("证据来源细分")
+            lines.extend(taxonomy_lines)
+        lines.append(
+            "判断置信度："
+            + self._brief_judgment_confidence_marker(
+                evidence_items=evidence_items,
+                interaction_events=interaction_events,
+            )
+        )
+        if self._has_direct_deep_report_evidence(
+            evidence_items=evidence_items,
+            interaction_events=interaction_events,
+        ):
+            lines.append("这提高的是互动证据成熟度，不是长期匹配或稳定吸引结论。")
+        else:
+            lines.append(
+                "还缺她对你本人的直接互动；公开资料仍只能用于开场和避雷。"
+            )
+        return lines
+
     def _target_strategy_level_line(self, target: Target) -> str | None:
         if self._deep_context_evidence_maturity_gap_counts(target) is None:
             return None
@@ -5125,6 +5176,12 @@ class AgentRuntime:
                     ),
                 ]
             self._append_list(lines, boundary_lines)
+            evidence_level_lines = self._target_profile_evidence_level_update_lines(
+                active_target.id
+            )
+            if evidence_level_lines:
+                lines.extend(["", "证据层级更新"])
+                self._append_list(lines, evidence_level_lines)
 
         if target_profile_update is not None and missing_fields:
             lines.extend(
@@ -11040,6 +11097,14 @@ class AgentRuntime:
                     1
                     for evidence in evidence_items
                     if evidence.source_type == "user_feedback"
+                ),
+            ),
+            (
+                "对象背景补充",
+                sum(
+                    1
+                    for evidence in evidence_items
+                    if evidence.source_type == TARGET_PROFILE_CLARIFICATION_ACTION
                 ),
             ),
             (
