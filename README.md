@@ -130,8 +130,8 @@ python -m date_agent --config config.yaml
   profile context and still lacks direct interaction, adds a compact public-profile
   strategy marker for those rows, adds compact next-action markers such as
   `动作：回她`, `动作：补直聊`, or `动作：看状态`, marks targets with profile-update evidence audits,
-  rolling memory summaries plus a derived-context boundary reminder when any
-  memory summary or completed learning marker is present, plus a pending
+  rolling memory summaries plus a derived-context boundary reminder and
+  forbidden derived `evidence_ref` list when any memory summary or completed learning marker is present, plus a pending
   `/feedback` marker when a target's latest advice has no outcome yet and a
   compact self-control marker when recent feedback surfaced a user-side risk.
   It also surfaces the same pending new-object draft reminder as `/use`,
