@@ -430,13 +430,17 @@ python -m date_agent --config config.yaml
   thin. If the only apparent interest comes from public-profile, video, or
   comment clues without direct interaction from her, `/status` keeps investment
   guidance, interest trend, and compatibility radar provisional instead of
-  treating stored profile fields as relationship progress.
+  treating stored profile fields as relationship progress. In that same public-
+  profile-only state, `/status` also shows a compact `策略层级：公开资料层` line so
+  the user knows to stay with low-pressure openers, topics, and evidence
+  gathering until she gives a real reply.
 - `/brief` gives a Telegram-friendly read-only state snapshot for the active
   target: current stage, suggested stage, compact investment signals, next move,
   compact judgment-confidence marker, compact target-profile maturity with the
   most important missing context when thin plus a direct-reply hint for filling
   the file, a compact evidence maturity gap when public profile clues still lack
-  direct interaction, the latest profile-update evidence anchor when present, compact
+  direct interaction, the same compact public-profile strategy level when
+  relevant, the latest profile-update evidence anchor when present, compact
   user-profile grounding such as missing `/me` context or usable real strengths,
   compact user-voice reminders or anti-AI voice boundaries learned from feedback,
   a compact relationship-boundary reopen reminder when a later target-initiated
@@ -823,6 +827,11 @@ The app currently uses the real OpenAI-compatible client:
   compact audit trail for the recommendation, not an exhaustive timeline,
   psychological assessment, adaptive interview, or definitive relationship
   verdict.
+- When an active target only has public-profile/video/comment clues and no
+  direct interaction from her, `/brief` and `/status` may show
+  `策略层级：公开资料层`. That line is a strategy downgrade: public clues can help
+  choose a topic or avoid a mistake, but they are not evidence of her interest
+  in the user.
 - `/status` can remind the user when the latest advice is still missing
   `/feedback`, but it does not infer whether that advice worked without an
   actual outcome from the user.
