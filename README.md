@@ -948,7 +948,9 @@ The app currently uses the real OpenAI-compatible client:
   a full personality assessment.
 - `/new`, `/use`, `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, `/undo`, `/help`, and
   `/start` have dedicated runtime behavior. `/me` has dedicated basic profile
-  behavior. Text advice/evidence works after an active target is selected.
+  behavior. `/help` includes Telegram privacy/sending boundaries, pending-reply
+  prefixes, attachment limits, and a public-profile boundary reminder. Text
+  advice/evidence works after an active target is selected.
 - `/feedback` updates the latest advice outcome fields and lightweight voice
   memory. It still requires a prior advice record for the active target and does
   not infer long-term compatibility from a single feedback item. If full `/me`
