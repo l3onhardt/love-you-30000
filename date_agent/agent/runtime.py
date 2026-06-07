@@ -6683,6 +6683,13 @@ class AgentRuntime:
             if user_profile is not None and bool(user_profile.voice_samples)
             else "absent"
         )
+        user_profile_risks: list[str] = []
+        if user_profile is not None:
+            user_profile_risks = self._coerce_list(user_profile.weaknesses)
+            if not user_profile_risks:
+                user_profile_risks = self._coerce_list(
+                    user_profile.personality_patterns
+                )
         user_profile_evidence_count = self.repo.count_user_profile_evidence()
         latest_advice = self.repo.get_latest_advice_for_target(target.id)
         recent_insights = self.repo.list_recent_insights_for_target(target.id)
@@ -6793,6 +6800,20 @@ class AgentRuntime:
                 ),
                 f"user_profile_evidence_count: {user_profile_evidence_count}",
                 f"user_voice_sample: {user_voice_sample_status}",
+                "user_profile_self_control_risk: "
+                + ("present" if user_profile_risks else "absent"),
+                *(
+                    [
+                        f"user_profile_primary_risk: {user_profile_risks[0]}",
+                        (
+                            "user_profile_self_control_boundary: stable "
+                            "user-profile risk; use to constrain pacing and "
+                            "drafts, not as target evidence"
+                        ),
+                    ]
+                    if user_profile_risks
+                    else []
+                ),
                 "self_control_watch: "
                 + (
                     "present"
