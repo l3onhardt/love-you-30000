@@ -960,6 +960,58 @@ def test_runtime_advice_response_shows_active_target_memory_grounding_only(conn)
     assert len(llm.prompts) == 1
 
 
+def test_runtime_advice_response_shows_self_control_calibration_memory(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She has not replied yet.",
+    )
+    other_trigger = repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="Other target context.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Keep the next message short.",
+        draft_natural="那我先不打扰，你方便了再说。",
+        observe_after_send=[
+            "自控校准依据：当前输入含有没回/解释/追问信号，已把草稿压成一条低压短句。"
+        ],
+    )
+    _insert_advice(
+        conn,
+        target_id=other_target.id,
+        trigger_evidence_id=other_trigger.id,
+        strategy="Other target strategy.",
+        draft_natural="Other target draft.",
+        observe_after_send=[
+            "自控校准依据：other target note must not leak."
+        ],
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她还没回，我是不是要解释一下？",
+    )
+
+    assert "长期记忆：" in response
+    assert "自控校准：当前输入含有没回/解释/追问信号，已把草稿压成一条低压短句。" in response
+    assert "自控动作：keep next drafts short" in response
+    assert "calibration_note:" not in response
+    assert "self_control_action:" not in response
+    assert "other target note must not leak" not in response
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_advice_response_shows_thin_user_profile_grounding(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

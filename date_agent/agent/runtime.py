@@ -1578,6 +1578,13 @@ class AgentRuntime:
             for line in summary.splitlines()
             if line.strip()
         ]
+        memory_lines = [
+            line
+            for line in memory_lines
+            if not line.endswith("：not set")
+            and not line.endswith("：unknown")
+            and not line.endswith("：none recorded")
+        ]
         preferred_prefixes = (
             "档案摘要：",
             "近期事件：",
@@ -1586,6 +1593,8 @@ class AgentRuntime:
             "风险摘要：",
             "记忆策略：",
             "阶段记忆：",
+            "自控校准：",
+            "自控动作：",
         )
         preferred_lines: list[str] = []
         for prefix in preferred_prefixes:
@@ -1617,6 +1626,8 @@ class AgentRuntime:
             "Evidence type layer:": "证据类型记忆：",
             "Investment signal layer:": "投入信号记忆：",
             "Self-control layer:": "自控记忆：",
+            "calibration_note: ": "自控校准：",
+            "self_control_action: ": "自控动作：",
         }
         for prefix, label in prefix_labels.items():
             if line.startswith(prefix):
