@@ -154,8 +154,11 @@ python -m date_agent --config config.yaml
   credentials, jobs, or status claims. The check is boundary-aware: a financial
   privacy boundary blocks undisclosed wealth/status leverage without blocking a
   real work fact already stored in the user profile, and unprofiled users are
-  handled conservatively. It also avoids treating target-side facts, such as
-  "she is a doctor", as fake user identity claims.
+  handled conservatively. If a draft claims a persona that conflicts with the
+  stored user profile, such as turning a saved engineer profile into a doctor or
+  executive, the runtime calibrates it back to grounded action. It also avoids
+  treating target-side facts, such as "she is a doctor", as fake user identity
+  claims.
 - Advice prompts also include the latest advice outcome when present, so the
   next draft can be calibrated from what the user actually sent and how she
   responded, instead of treating every turn as fresh context.
