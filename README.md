@@ -149,6 +149,13 @@ python -m date_agent --config config.yaml
   spending power, that choice is preserved as a user boundary and the
   user-advantage layer explicitly forbids using undisclosed money, assets,
   spending power, or status as attraction material.
+- Runtime reality calibration also rewrites drafts that try to use unsupported
+  resources or persona facts, such as fake wealth, private jets, elite-school
+  credentials, jobs, or status claims. The check is boundary-aware: a financial
+  privacy boundary blocks undisclosed wealth/status leverage without blocking a
+  real work fact already stored in the user profile, and unprofiled users are
+  handled conservatively. It also avoids treating target-side facts, such as
+  "she is a doctor", as fake user identity claims.
 - Advice prompts also include the latest advice outcome when present, so the
   next draft can be calibrated from what the user actually sent and how she
   responded, instead of treating every turn as fresh context.
