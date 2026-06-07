@@ -2519,6 +2519,53 @@ def test_runtime_advice_prompt_context_audit_marks_user_voice_calibration(conn):
     ) in prompt
 
 
+def test_runtime_advice_prompt_context_audit_counts_voice_style_calibration_memory(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_a.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Voice style calibration layer:\n"
+            "voice_style_calibration_note: 已去掉通用 AI/油腻/戏剧化表达，改成更像用户平时会发的短句。"
+        ),
+        covered_event_ids=[1],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_b.id,
+        content=(
+            "Rolling target summary for target-b.\n"
+            "Voice style calibration layer:\n"
+            "voice_style_calibration_note: Other target voice memory must not leak."
+        ),
+        covered_event_ids=[2],
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她回了哈哈，我怎么接？",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Context Audit Layer" in prompt
+    assert "user_voice_calibration: absent" in prompt
+    assert "voice_style_calibration_memory: present" in prompt
+    assert (
+        "voice_style_calibration_boundary: same-target voice/style "
+        "calibration only; not target evidence"
+    ) in prompt
+    assert "Other target voice memory must not leak." not in prompt
+
+
 def test_runtime_advice_prompt_context_audit_marks_user_strength_calibration(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -2671,6 +2718,40 @@ def test_runtime_advice_context_audit_shows_user_voice_calibration_status(conn):
     )
     assert "保留语气：short, dry replies" in response
     assert "语气样本：I speak in short dry replies." in response
+    assert len(llm.prompts) == 1
+
+
+def test_runtime_advice_context_audit_counts_voice_style_calibration_memory(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Voice style calibration layer:\n"
+            "voice_style_calibration_note: 已去掉通用 AI/油腻/戏剧化表达，改成更像用户平时会发的短句。"
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她回了哈哈，我怎么接？",
+    )
+
+    assert (
+        "上下文审计：当前对象 target-a；待反馈=无；闭环=无；自控=无；语气=有；优势=无；现实=无；长期记忆=有"
+        in response
+    )
+    assert (
+        "长期记忆：语气校准：已去掉通用 AI/油腻/戏剧化表达，改成更像用户平时会发的短句。"
+        in response
+    )
     assert len(llm.prompts) == 1
 
 

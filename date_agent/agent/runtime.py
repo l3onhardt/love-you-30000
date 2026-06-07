@@ -6947,6 +6947,16 @@ class AgentRuntime:
                     "user_voice_calibration_boundary: user voice/style "
                     "calibration only; not target evidence"
                 ),
+                "voice_style_calibration_memory: "
+                + (
+                    "present"
+                    if self._has_voice_style_calibration_memory_summary(target.id)
+                    else "absent"
+                ),
+                (
+                    "voice_style_calibration_boundary: same-target voice/style "
+                    "calibration only; not target evidence"
+                ),
                 f"user_strength_calibration: {user_strength_calibration_status}",
                 (
                     "user_strength_calibration_boundary: user baseline "
@@ -13328,11 +13338,14 @@ Rules:
         )
         voice_status = (
             "有"
-            if user_profile is not None
-            and (
-                bool(user_profile.voice_samples)
-                or bool(user_profile.communication_style)
+            if (
+                user_profile is not None
+                and (
+                    bool(user_profile.voice_samples)
+                    or bool(user_profile.communication_style)
+                )
             )
+            or self._has_voice_style_calibration_memory_summary(target.id)
             else "无"
         )
         strength_status = (
@@ -13373,6 +13386,9 @@ Rules:
 
     def _has_reality_calibration_memory_summary(self, target_id: str) -> bool:
         return bool(self._recent_reality_calibration_notes(target_id, limit=1))
+
+    def _has_voice_style_calibration_memory_summary(self, target_id: str) -> bool:
+        return bool(self._recent_voice_style_calibration_notes(target_id, limit=1))
 
     def _advice_pending_feedback_grounding_line(
         self,
