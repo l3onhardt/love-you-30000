@@ -3961,6 +3961,10 @@ class AgentRuntime:
             output,
             current_input=text,
         )
+        output = self._calibrated_advice_output_for_reality_boundaries(
+            output,
+            current_input=text,
+        )
         target_profile_update = self._extract_target_profile_update(
             target=active_target,
             recent_evidence=recent_evidence,
@@ -12572,6 +12576,95 @@ Rules:
                 "observe_after_send": observe_after_send,
             }
         )
+
+    def _calibrated_advice_output_for_reality_boundaries(
+        self,
+        output: AgentOutput,
+        *,
+        current_input: str,
+    ) -> AgentOutput:
+        user_profile = self.repo.get_user_profile()
+        if user_profile is None or not self._has_undisclosed_financial_boundary(
+            user_profile.boundaries
+        ):
+            return output
+        if not any(
+            self._draft_needs_reality_boundary_calibration(draft)
+            for draft in (
+                output.drafts.safe,
+                output.drafts.natural,
+                output.drafts.progressive,
+            )
+        ):
+            return output
+
+        calibrated_draft = self._reality_boundary_calibrated_draft(current_input)
+        risk_for_user = list(output.risk_for_user)
+        observe_after_send = list(output.observe_after_send)
+        calibration_note = (
+            "现实校准：不使用未披露的收入、资产、消费能力或身份地位做人设。"
+        )
+        if calibration_note not in risk_for_user:
+            risk_for_user.append(calibration_note)
+        if calibration_note not in observe_after_send:
+            observe_after_send.append(calibration_note)
+        return output.model_copy(
+            update={
+                "drafts": Drafts(
+                    safe=calibrated_draft,
+                    natural=calibrated_draft,
+                    progressive=calibrated_draft,
+                ),
+                "risk_for_user": risk_for_user,
+                "observe_after_send": observe_after_send,
+            }
+        )
+
+    def _draft_needs_reality_boundary_calibration(self, draft: str) -> bool:
+        normalized = draft.lower()
+        wealth_or_status_markers = (
+            "私人飞机",
+            "private jet",
+            "豪车",
+            "supercar",
+            "跑车",
+            "游艇",
+            "yacht",
+            "高级餐厅",
+            "高端餐厅",
+            "米其林",
+            "包场",
+            "奢侈",
+            "奢华",
+            "豪宅",
+            "别墅",
+            "资产",
+            "消费能力",
+            "身价",
+            "财富",
+            "多金",
+            "有钱",
+            "高净值",
+            "头等舱",
+            "vip",
+        )
+        return any(marker in normalized for marker in wealth_or_status_markers)
+
+    def _reality_boundary_calibrated_draft(self, current_input: str) -> str:
+        normalized = current_input.lower()
+        if any(
+            marker in normalized
+            for marker in ("咖啡", "coffee", "cafe", "拿铁", "美式")
+        ):
+            return "那下次找个顺路的咖啡店，轻松坐一会儿。"
+        if any(
+            marker in normalized
+            for marker in ("吃饭", "餐厅", "晚饭", "午饭", "dinner", "lunch")
+        ):
+            return "那下次找个方便的小店，轻松吃点东西聊一会儿。"
+        if any(marker in normalized for marker in ("见面", "约", "meet", "date")):
+            return "那我们先找个方便的时间，轻松见一会儿。"
+        return "那我们先找个轻松方便的时间，简单聊一会儿。"
 
     def _draft_needs_strength_calibration(self, draft: str) -> bool:
         normalized = draft.lower()
