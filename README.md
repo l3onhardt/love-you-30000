@@ -684,9 +684,10 @@ She replied: "haha, you are kind of funny." How should I answer?
    target message, including relationship context, preferences, match
    assessment, risks, open questions, current strategy, recent feedback
    learning, target rolling memory summary, and latest advice outcome.
-   `/timeline` includes recent advice records with selected variant, send
-   status, outcome when feedback exists, a pending-feedback marker when the
-   latest advice still needs feedback, deterministic judgment-confidence
+   `/timeline` includes a compact current-action marker such as `当前动作：回她`,
+   `当前动作：补直聊`, or `当前动作：看状态`, recent advice records with selected
+   variant, send status, outcome when feedback exists, a pending-feedback marker
+   when the latest advice still needs feedback, deterministic judgment-confidence
    boundary, recent target-profile update anchors, and a derived-context boundary
    reminder when target rolling memory is shown beside raw timeline evidence.
    If public-profile clues still lack direct interaction, `/timeline` also shows
@@ -873,8 +874,9 @@ The app currently uses the real OpenAI-compatible client:
   conservative: first collect her direct response, use low-pressure openers, and
   inspect `/brief` or `/status` instead of jumping to long-term matching or date
   preparation. Switching with `/use` and the read-only `/profile`, `/brief`,
-  `/status`, and `/context` panels also show the same current next-action routing without
-  calling the model or writing new memory.
+  `/status`, and `/context` panels show the same current next-action routing;
+  `/timeline` shows the compact `当前动作` marker. These read-only markers do not
+  call the model, write new memory, or become timeline evidence.
 - `/status` can remind the user when the latest advice is still missing
   `/feedback`, but it does not infer whether that advice worked without an
   actual outcome from the user.
