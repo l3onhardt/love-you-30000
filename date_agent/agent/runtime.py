@@ -678,6 +678,14 @@ class AgentRuntime:
                 text=text,
                 pending_action=pending_target_profile,
             )
+        if (
+            active_target is not None
+            and self._looks_like_deep_context_evidence_template_reply(text)
+        ):
+            return self._handle_target_profile_evidence_fill(
+                telegram_user_id=telegram_user_id,
+                text=text,
+            )
         pending_date_review = self._active_target_pending_date_review(telegram_user_id)
         if pending_date_review is not None and intent.name in {
             "chat_advice",
@@ -4959,6 +4967,31 @@ class AgentRuntime:
         text: str,
         pending_action: PendingAction,
     ) -> str:
+        return self._handle_target_profile_background_update(
+            telegram_user_id=telegram_user_id,
+            text=text,
+            pending_action=pending_action,
+        )
+
+    def _handle_target_profile_evidence_fill(
+        self,
+        *,
+        telegram_user_id: int,
+        text: str,
+    ) -> str:
+        return self._handle_target_profile_background_update(
+            telegram_user_id=telegram_user_id,
+            text=text,
+            pending_action=None,
+        )
+
+    def _handle_target_profile_background_update(
+        self,
+        *,
+        telegram_user_id: int,
+        text: str,
+        pending_action: PendingAction | None,
+    ) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
             return (
@@ -4966,7 +4999,12 @@ class AgentRuntime:
                 "或用 /use <代号> 切换。"
             )
 
-        pending_snapshot = self.repo.get_pending_action_snapshot(pending_action.id)
+        pending_payload = pending_action.payload if pending_action is not None else None
+        pending_snapshot = (
+            self.repo.get_pending_action_snapshot(pending_action.id)
+            if pending_action is not None
+            else None
+        )
         recent_evidence = self._recent_evidence(active_target.id)
         allowed_evidence_refs = {
             *self._evidence_ref_map(recent_evidence),
@@ -4978,7 +5016,7 @@ class AgentRuntime:
             current_input=text,
             task=TARGET_PROFILE_CLARIFICATION_ACTION,
             allowed_evidence_refs=allowed_evidence_refs,
-            pending_clarification=pending_action.payload,
+            pending_clarification=pending_payload,
         )
         acknowledged_unknown_notes: list[str] = []
         missing_fields = self._target_profile_missing_baseline_fields(
@@ -5040,7 +5078,7 @@ class AgentRuntime:
                     evidence_ref_map=self._evidence_ref_map(recent_evidence),
                     current_evidence_id=evidence.id,
                 )
-                if missing_fields:
+                if pending_action is not None and missing_fields:
                     pending_payload = dict(pending_action.payload)
                     pending_payload["missing_fields"] = missing_fields
                     pending_payload["last_evidence_id"] = evidence.id
@@ -5049,13 +5087,14 @@ class AgentRuntime:
                         pending_payload,
                         commit=False,
                     )
-                else:
+                elif pending_action is not None:
                     self.repo.close_pending_action(pending_action.id, commit=False)
-                transaction.record_updated(
-                    "pending_actions",
-                    pending_action.id,
-                    pending_snapshot,
-                )
+                if pending_action is not None and pending_snapshot is not None:
+                    transaction.record_updated(
+                        "pending_actions",
+                        pending_action.id,
+                        pending_snapshot,
+                    )
                 self._refresh_target_memory_summary(active_target.id, transaction)
 
         lines = [
@@ -6917,6 +6956,58 @@ class AgentRuntime:
             "caption",
         ]
         return any(marker in normalized for marker in markers)
+
+    def _looks_like_deep_context_evidence_template_reply(self, text: str) -> bool:
+        stripped = text.strip()
+        if len(stripped) < 24:
+            return False
+        normalized = stripped.lower()
+        groups = [
+            (
+                "她对我本人的原话",
+                "原话/截图",
+                "原话",
+                "截图",
+                "她回我",
+                "she replied",
+                "her exact words",
+                "screenshot",
+            ),
+            (
+                "回复节奏",
+                "主动延展",
+                "多久回",
+                "多长时间回",
+                "几小时回",
+                "几分钟回",
+                "reply rhythm",
+                "reply time",
+                "continued the thread",
+            ),
+            (
+                "怎么认识",
+                "现实约束",
+                "共同圈子",
+                "同事",
+                "朋友介绍",
+                "抖音认识",
+                "小红书认识",
+                "how we met",
+                "shared circle",
+                "real-world context",
+            ),
+        ]
+        matched_groups = sum(
+            1
+            for group in groups
+            if any(marker in normalized for marker in group)
+        )
+        if matched_groups >= 2:
+            return True
+        numbered_template_markers = ("1.", "2.", "3.")
+        return all(marker in stripped for marker in numbered_template_markers) and (
+            "原话" in stripped or "回复节奏" in stripped or "怎么认识" in stripped
+        )
 
     def _video_caption_followup_context(
         self,

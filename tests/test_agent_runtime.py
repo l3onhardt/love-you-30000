@@ -13318,6 +13318,59 @@ def test_runtime_target_profile_clarification_updates_profile_without_advice(con
     assert second_llm.prompts == []
 
 
+def test_runtime_deep_context_evidence_template_reply_updates_active_target_without_advice(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "She replied warmly after an online opener.",
+            "relationship_context": {
+                "how_met": "Douyin",
+                "reply_rhythm": "about two hours",
+                "what_happened_so_far": "she answered a coffee opener",
+            },
+            "interest_signals": ["she asked a follow-up about coffee"],
+            "hesitation_signals": [],
+            "preferences": {"topics": ["coffee"]},
+            "match_assessment": {
+                "desired_next_step": "continue one light coffee thread"
+            },
+            "risk_summary": "Direct reply exists but keep the pace light.",
+            "relationship_stage": RelationshipStage.OPENED.value,
+            "current_strategy": "Continue with one concrete low-pressure topic.",
+        },
+    )
+    text = (
+        "1. 她对我本人的原话/截图：她回我“这家咖啡我也想试试”，还问我常去哪家。\n"
+        "2. 回复节奏和是否主动延展：大概两小时回，她主动问了我常去哪家。\n"
+        "3. 我们怎么认识、现实约束或共同圈子：抖音认识，还没线下见面。"
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "对象背景已保存" in response
+    assert "推荐发法" not in response
+    assert "基础档案够用了" in response
+    evidence = repo.list_evidence_for_target(target_a.id)
+    assert len(evidence) == 1
+    assert evidence[0].source_type == "target_profile_clarification"
+    assert evidence[0].raw_content == text
+    assert len(repo.list_evidence_for_target(target_b.id)) == 0
+    assert _table_count(conn, "target_profile_updates") == 1
+    assert _table_count(conn, "advice_records") == 0
+    profile = repo.get_target_profile(target_a.id)
+    assert profile.summary == "She replied warmly after an online opener."
+    assert repo.get_target(target_a.id).relationship_stage is RelationshipStage.OPENED
+    assert len(llm.target_profile_prompts) == 1
+    assert llm.prompts == []
+
+
 def test_runtime_target_profile_clarification_shows_extracted_target_clues(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
