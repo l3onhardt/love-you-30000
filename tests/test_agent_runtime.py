@@ -13534,6 +13534,10 @@ def test_runtime_status_shows_user_advantage_to_lean_on(conn):
     assert (
         "优势提醒：用这些真实优势，不要编魅力、财富、身份或另一个人格。"
     ) in response
+    assert (
+        "优势转行动：把 steady; sincere 落到低压、具体、可验证的小动作里；"
+        "不要用炫耀、硬撩或虚构身份推进。"
+    ) in response
     assert "over-explains when anxious" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
