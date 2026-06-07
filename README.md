@@ -116,7 +116,7 @@ python -m date_agent --config config.yaml
   compact evidence maturity gaps when public profile clues still lack direct
   interaction, the current `下一步动作` routing, compact user-profile grounding, pending strength-discovery
   reminders, target memory summary with a derived-context boundary reminder
-  when present, pending feedback reminder, and recent self-control reminders
+  and forbidden derived `evidence_ref` list when present, pending feedback reminder, and recent self-control reminders
   learned from feedback, plus quick links back to `/brief` and `/status`.
   If a new-object alias clarification is still open,
   `/use`, `/brief`, and `/status` also show a compact pending-build reminder so
