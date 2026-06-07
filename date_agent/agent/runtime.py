@@ -542,7 +542,11 @@ class AgentRuntime:
         if intent.name == "target_profile_query":
             return self._handle_target_profile(telegram_user_id)
         if intent.name == "target_status_query":
-            return self._handle_target_status(telegram_user_id)
+            current_question = None if text.strip().startswith("/") else text
+            return self._handle_target_status(
+                telegram_user_id,
+                current_question=current_question,
+            )
         if intent.name == "target_brief_status":
             return self._handle_target_brief_status(telegram_user_id)
         if intent.name == "context_panel":
@@ -1550,7 +1554,12 @@ class AgentRuntime:
                 return f"{label}{line.removeprefix(prefix)}"
         return line
 
-    def _handle_target_status(self, telegram_user_id: int) -> str:
+    def _handle_target_status(
+        self,
+        telegram_user_id: int,
+        *,
+        current_question: str | None = None,
+    ) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
             return self._message_with_user_profile_grounding(
@@ -1703,6 +1712,7 @@ class AgentRuntime:
         status_lines.extend(self._status_user_advantage_lines(user_profile))
         status_lines.extend(self._status_user_voice_lines(user_profile))
         status_lines.extend(self._status_user_profile_gap_lines(user_profile))
+        status_lines.extend(self._status_subjective_attribution_lines(current_question))
         status_lines.extend(
             self._status_self_control_watch_lines(interaction_events)
         )
@@ -9798,6 +9808,34 @@ class AgentRuntime:
         if self._user_profile_missing_fields_include_strengths(missing_fields):
             lines.append(self._user_profile_strength_evidence_hint())
         return lines
+
+    def _status_subjective_attribution_lines(
+        self,
+        current_question: str | None,
+    ) -> list[str]:
+        if not self._has_testing_attribution_question(current_question or ""):
+            return []
+        return [
+            (
+                "归因提醒：试探/考验只是解释假设；"
+                "先看她有没有清楚表达需求、主动延续、尊重边界和给出具体行动。"
+            )
+        ]
+
+    def _has_testing_attribution_question(self, text: str) -> bool:
+        normalized = text.lower()
+        markers = (
+            "在试探我",
+            "是不是试探",
+            "考验我",
+            "是不是考验",
+            "测试我",
+            "是不是测试",
+            "testing me",
+            "is she testing me",
+            "test me",
+        )
+        return any(marker in normalized for marker in markers)
 
     def _target_event_summary(self, output: AgentOutput, fallback: str) -> str:
         for fact in output.facts:

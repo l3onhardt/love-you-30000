@@ -380,6 +380,9 @@ python -m date_agent --config config.yaml
   "她对我有兴趣吗", "她喜欢我吗", "我是不是没戏了", "她为什么突然冷了",
   "她是不是只是礼貌", "她是不是只把我当朋友", or "她是不是在试探我" route to
   the same read-only `/status` engine instead of creating a new advice record.
+  Testing/teasing attribution questions also show a visible reminder that
+  "试探/考验" is only an explanatory hypothesis until grounded by clear needs,
+  initiative, boundary respect, or concrete action.
 - High-risk attribution questions such as "她是不是在吊着我", "她是不是在养鱼",
   "她是不是把我当备胎", "她是不是捞女", "她是不是图我钱", or
   "她是不是在利用我" route through the deep-context maturity guard when the

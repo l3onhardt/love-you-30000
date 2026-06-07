@@ -16771,6 +16771,8 @@ def test_runtime_natural_testing_question_uses_read_only_status(conn):
     assert "关系状态：target-a" in response
     assert "兴趣趋势：信号混合或持平（1 vs 1）" in response
     assert "匹配雷达：混合" in response
+    assert "归因提醒：试探/考验只是解释假设" in response
+    assert "先看她有没有清楚表达需求、主动延续、尊重边界和给出具体行动" in response
     assert "Do not frame ambiguous questions as tests without evidence." in response
     assert before_counts == after_counts
     assert llm.prompts == []
