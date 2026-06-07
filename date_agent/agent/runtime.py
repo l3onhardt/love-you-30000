@@ -1918,6 +1918,16 @@ class AgentRuntime:
         )
         if profile_update_anchor is not None:
             lines.append("最近" + profile_update_anchor)
+            profile_update_boundary = next(
+                (
+                    line
+                    for line in profile_update_audit_lines
+                    if line.startswith("画像依据边界：")
+                ),
+                None,
+            )
+            if profile_update_boundary is not None:
+                lines.append("最近" + profile_update_boundary)
         elif profile_update_audit_lines:
             lines.append("最近画像依据：有，见 /context")
         lines.append(f"对象档案深度：{target_profile_depth}")
