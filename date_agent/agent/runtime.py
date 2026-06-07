@@ -7229,6 +7229,17 @@ class AgentRuntime:
                 "reality_action: keep drafts grounded in disclosed facts and "
                 "low-cost concrete actions"
             )
+        voice_style_calibration_notes = (
+            self._recent_voice_style_calibration_notes(target_id)
+        )
+        if voice_style_calibration_notes:
+            lines.append("Voice style calibration layer:")
+            for note in voice_style_calibration_notes:
+                lines.append(f"voice_style_calibration_note: {note}")
+            lines.append(
+                "voice_style_action: keep next drafts short, plain, and close "
+                "to the user's natural voice"
+            )
         if events:
             lines.append(
                 "Recent events: "
@@ -8041,6 +8052,47 @@ class AgentRuntime:
                     line = line.removeprefix("reality_calibration_note: ").strip()
                 elif line.startswith("现实校准："):
                     line = line.removeprefix("现实校准：").strip()
+                else:
+                    continue
+                if add_note(line):
+                    return notes
+        return notes
+
+    def _recent_voice_style_calibration_notes(
+        self,
+        target_id: str,
+        *,
+        limit: int = 2,
+    ) -> list[str]:
+        notes: list[str] = []
+        seen: set[str] = set()
+
+        def add_note(note: str) -> bool:
+            note = note.strip()
+            if not note or note in seen:
+                return False
+            seen.add(note)
+            notes.append(self._compact_text(note))
+            return len(notes) >= limit
+
+        for advice in self.repo.list_recent_advice_for_target(target_id, limit=10):
+            for raw_note in advice.observe_after_send:
+                note = str(raw_note)
+                if not note.startswith("语气校准："):
+                    continue
+                note = note.removeprefix("语气校准：").strip()
+                if add_note(note):
+                    return notes
+        summary = self._target_memory_summary_record(target_id)
+        if summary is not None:
+            for raw_line in summary.content.splitlines():
+                line = raw_line.strip()
+                if line.startswith("voice_style_calibration_note: "):
+                    line = line.removeprefix(
+                        "voice_style_calibration_note: "
+                    ).strip()
+                elif line.startswith("语气校准："):
+                    line = line.removeprefix("语气校准：").strip()
                 else:
                     continue
                 if add_note(line):

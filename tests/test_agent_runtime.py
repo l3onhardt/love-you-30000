@@ -8526,6 +8526,73 @@ def test_runtime_target_memory_summary_preserves_reality_calibration_notes(conn)
     assert len(llm.prompts) == 1
 
 
+def test_runtime_target_memory_summary_preserves_voice_style_calibration_notes(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied with a short laugh.",
+    )
+    other_trigger = repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="Other target context.",
+    )
+    voice_style_note = (
+        "语气校准：已去掉通用 AI/油腻/戏剧化表达，改成更像用户平时会发的短句。"
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Keep the reply plain and low-pressure.",
+        draft_natural="哈哈，那我收着点。",
+        observe_after_send=[voice_style_note, voice_style_note],
+        created_at=1.0,
+    )
+    _insert_advice(
+        conn,
+        target_id=other_target.id,
+        trigger_evidence_id=other_trigger.id,
+        strategy="Other target strategy.",
+        draft_natural="Other target draft.",
+        observe_after_send=[
+            "语气校准：other target note must not leak."
+        ],
+        created_at=2.0,
+    )
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="Need a fresh natural reply to her short laugh.",
+    )
+
+    summary = repo.get_latest_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+    )
+    assert summary is not None
+    assert "Voice style calibration layer:" in summary.content
+    assert (
+        "voice_style_calibration_note: 已去掉通用 AI/油腻/戏剧化表达，改成更像用户平时会发的短句。"
+        in summary.content
+    )
+    assert summary.content.count("已去掉通用 AI/油腻/戏剧化表达") == 1
+    assert (
+        "voice_style_action: keep next drafts short, plain, and close to the "
+        "user's natural voice"
+        in summary.content
+    )
+    assert "other target note must not leak" not in summary.content
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_target_memory_summary_preserves_evidence_type_boundary(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
