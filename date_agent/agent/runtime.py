@@ -3369,14 +3369,14 @@ class AgentRuntime:
         has_derived_context_boundary = False
         if latest_advice_outcome_lines:
             lines.extend(["", "最近建议成效", "Latest advice outcome"])
-            lines.append(self._derived_context_boundary_line())
+            lines.extend(self._derived_context_boundary_lines())
             has_derived_context_boundary = True
             self._append_list(lines, latest_advice_outcome_lines)
         memory_summary_lines = self._status_memory_summary_lines(active_target.id)
         if memory_summary_lines:
             lines.extend(["", "长期记忆摘要"])
             if not has_derived_context_boundary:
-                lines.append(self._derived_context_boundary_line())
+                lines.extend(self._derived_context_boundary_lines())
             self._append_list(lines, memory_summary_lines)
         lines.extend(["", "开放问题", "Open questions"])
         open_question_lines = [
