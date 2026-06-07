@@ -27791,6 +27791,8 @@ def test_runtime_help_lists_available_commands(conn):
     assert "视频" in response
     assert "不会自动猜视频内容" in response
     assert "视频/评论线索只能用来找话题和避雷" in response
+    assert "公开资料边界：主页/视频/评论线索只能做低压开场和避雷" in response
+    assert "先补她对你本人的真实回应" in response
     assert llm.prompts == []
     assert llm.user_profile_prompts == []
     assert _table_count(conn, "user_profile") == 0
