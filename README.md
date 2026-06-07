@@ -254,7 +254,7 @@ python -m date_agent --config config.yaml
   lifestyle, or broad personality claims. When strengths are extracted, the
   `/me` response shows the real advantages found in that turn and reminds the
   user that future advice will use them without inventing a persona. While that
-  strength-discovery follow-up is still open, `/targets`, `/brief`, and `/status` keep a
+  strength-discovery follow-up is still open, `/targets`, `/brief`, `/status`, and `/help` keep a
   compact `优势发现待补` reminder so later advice stays conservative instead of
   inventing charm or attraction capital.
 - `/feedback` for outcome learning after you try a suggested draft: updates the
@@ -835,7 +835,7 @@ The app currently uses the real OpenAI-compatible client:
   psychological assessment, adaptive interview, or definitive relationship
   verdict.
 - If a `user_profile_clarification` is still waiting specifically for real
-  strengths, `/start`, `/me`, `/targets`, `/brief`, `/status`, and `/context` show `优势发现待补` with concrete
+  strengths, `/start`, `/me`, `/targets`, `/brief`, `/status`, `/context`, and `/help` show `优势发现待补` with concrete
   prompts such as what others have praised, what the user has reliably done
   well, and what role the user usually plays with friends or coworkers. This
   helps discover grounded advantages without inventing a persona.
@@ -952,7 +952,8 @@ The app currently uses the real OpenAI-compatible client:
 - `/new`, `/use`, `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, `/undo`, `/help`, and
   `/start` have dedicated runtime behavior. `/me` has dedicated basic profile
   behavior. `/help` includes Telegram privacy/sending boundaries, pending-reply
-  prefixes, attachment limits, and a public-profile boundary reminder. Text
+  prefixes, attachment limits, pending strength-discovery reminders, and a
+  public-profile boundary reminder. Text
   advice/evidence works after an active target is selected.
 - `/feedback` updates the latest advice outcome fields and lightweight voice
   memory. It still requires a prior advice record for the active target and does
