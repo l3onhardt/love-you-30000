@@ -1925,6 +1925,11 @@ class AgentRuntime:
             "下一步：" + self._next_status_move(active_target, profile),
         ]
         self._append_pending_target_creation_reminder(lines)
+        pending_date_prepare_line = self._brief_pending_date_prepare_line(
+            active_target
+        )
+        if pending_date_prepare_line is not None:
+            lines.append(pending_date_prepare_line)
         if signal_summary.resource_count:
             lines.append(
                 "资源边界：资源/帮忙请求不是亲密或投入证据；"
@@ -2057,6 +2062,17 @@ class AgentRuntime:
             lines.append("当前策略：" + active_target.current_strategy)
         lines.append("完整状态：/status")
         return "\n".join(lines)
+
+    def _brief_pending_date_prepare_line(self, target: Target) -> str | None:
+        pending = self.repo.get_latest_open_pending_action(
+            action_type=DATE_PREPARE_CLARIFICATION_ACTION,
+            target_id=target.id,
+        )
+        if pending is None:
+            return None
+        if pending.payload.get("public_profile_boundary") is True:
+            return "待补约会准备：先补她对你本人的直接回应，再合并约会准备。"
+        return "待补约会准备：补时间地点、关系阶段、偏好雷区和你的目标。"
 
     def _append_pending_target_creation_reminder(self, lines: list[str]) -> None:
         pending_target_creation = self._pending_target_creation_clarification()
