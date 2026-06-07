@@ -1886,6 +1886,10 @@ class AgentRuntime:
             "深度约束："
             + self._display_target_profile_depth_guardrail(target_profile_depth)
         )
+        lines.append(
+            "策略动作约束："
+            + self._display_target_profile_depth_action(target_profile_depth)
+        )
         acknowledged_unknown_line = (
             self._target_profile_acknowledged_unknown_grounding_line(profile)
         )
