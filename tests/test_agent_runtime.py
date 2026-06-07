@@ -13659,6 +13659,58 @@ def test_runtime_status_shows_active_target_memory_summary_only(conn):
     assert llm.prompts == []
 
 
+def test_runtime_status_shows_self_control_calibration_memory_without_empty_placeholders(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Stage: unknown\n"
+            "Current strategy: not set\n"
+            "Profile: not set\n"
+            "Self-control layer:\n"
+            "calibration_note: 当前输入含有没回/解释/追问信号，已把草稿压成一条低压短句。\n"
+            "self_control_action: keep next drafts short, low-pressure, "
+            "and do not explain, chase, or escalate.\n"
+            "Recent events: none recorded"
+        ),
+        covered_event_ids=[],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=other_target.id,
+        content=(
+            "Self-control layer:\n"
+            "calibration_note: other target note must not leak."
+        ),
+        covered_event_ids=[1],
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "长期记忆摘要" in response
+    assert "对象：target-a" in response
+    assert "自控记忆：" in response
+    assert "自控校准：当前输入含有没回/解释/追问信号，已把草稿压成一条低压短句。" in response
+    assert "自控动作：keep next drafts short" in response
+    assert "阶段记忆：unknown" not in response
+    assert "记忆策略：not set" not in response
+    assert "档案摘要：not set" not in response
+    assert "近期事件：none recorded" not in response
+    assert "calibration_note:" not in response
+    assert "self_control_action:" not in response
+    assert "other target note must not leak" not in response
+    assert llm.prompts == []
+
+
 def test_runtime_status_uses_chinese_empty_evidence_placeholders(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -1563,7 +1563,8 @@ class AgentRuntime:
             self._format_status_memory_summary_line(line)
             for line in summary.content.splitlines()
             if line.strip()
-        ][:5]
+        ]
+        lines = self._non_empty_memory_summary_lines(lines)[:5]
         lines.append(
             f"记忆来源：覆盖事件 {len(summary.covered_event_ids)} 条"
         )
@@ -1578,13 +1579,7 @@ class AgentRuntime:
             for line in summary.splitlines()
             if line.strip()
         ]
-        memory_lines = [
-            line
-            for line in memory_lines
-            if not line.endswith("：not set")
-            and not line.endswith("：unknown")
-            and not line.endswith("：none recorded")
-        ]
+        memory_lines = self._non_empty_memory_summary_lines(memory_lines)
         preferred_prefixes = (
             "档案摘要：",
             "近期事件：",
@@ -1633,6 +1628,15 @@ class AgentRuntime:
             if line.startswith(prefix):
                 return f"{label}{line.removeprefix(prefix)}"
         return line
+
+    def _non_empty_memory_summary_lines(self, lines: list[str]) -> list[str]:
+        return [
+            line
+            for line in lines
+            if not line.endswith("：not set")
+            and not line.endswith("：unknown")
+            and not line.endswith("：none recorded")
+        ]
 
     def _handle_target_status(
         self,
