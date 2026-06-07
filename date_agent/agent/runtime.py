@@ -1891,6 +1891,9 @@ class AgentRuntime:
         brief_match_baseline_line = self._brief_user_match_baseline_line(user_profile)
         if brief_match_baseline_line is not None:
             lines.append(brief_match_baseline_line)
+        brief_self_control_line = self._brief_user_self_control_line(user_profile)
+        if brief_self_control_line is not None:
+            lines.append(brief_self_control_line)
         lines.extend(self._status_user_voice_lines(user_profile))
         memory_summary_lines = self._status_memory_summary_lines(active_target.id)
         if memory_summary_lines:
@@ -2580,6 +2583,20 @@ class AgentRuntime:
         if self._user_profile_display_gap_lines(user_profile):
             return "匹配基线：你的画像偏薄，长期判断先保守。"
         return None
+
+    def _brief_user_self_control_line(
+        self,
+        user_profile: UserProfile | None,
+    ) -> str | None:
+        if user_profile is None:
+            return None
+        user_risks = self._coerce_list(user_profile.weaknesses)
+        if not user_risks:
+            user_risks = self._coerce_list(user_profile.personality_patterns)
+        if not user_risks:
+            return None
+        risk = str(user_risks[0])
+        return f"控制点：容易 {risk}；只发一条短句，别解释加码。"
 
     def _message_with_user_profile_grounding(
         self,
@@ -10394,7 +10411,25 @@ class AgentRuntime:
                 "财务边界：不要用未披露的收入、资产、消费能力或身份地位"
                 "做人设或推进关系。"
             )
+        self_control_line = self._status_user_self_control_action_line(user_profile)
+        if self_control_line is not None:
+            lines.append(self_control_line)
         return lines
+
+    def _status_user_self_control_action_line(
+        self,
+        user_profile: UserProfile,
+    ) -> str | None:
+        user_risks = self._coerce_list(user_profile.weaknesses)
+        if not user_risks:
+            user_risks = self._coerce_list(user_profile.personality_patterns)
+        if not user_risks:
+            return None
+        risk = str(user_risks[0])
+        return (
+            f"自控转行动：你容易 {risk}；"
+            "本轮只发一条短句，不长篇解释、不追问、不连续加码。"
+        )
 
     def _status_user_voice_lines(
         self,

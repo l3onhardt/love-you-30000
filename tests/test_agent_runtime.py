@@ -3661,7 +3661,8 @@ def test_runtime_deep_report_marks_thin_user_baseline_as_provisional(conn):
     assert "基础信息；恋爱目标；沟通风格；真实优势；现实限制；边界" in response
     assert "还不能替你补成稳定优势、生活方式或长期关系目标" in response
     assert "Deep fit judgments stay conservative" in response
-    assert "匹配边界：这些影响匹配判断，但不能替你编身份" not in response
+    assert "可以用上的真实优势：" not in response
+    assert "自控转行动：你容易 over-explains" in response
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.user_profile_prompts == []
@@ -13563,7 +13564,11 @@ def test_runtime_status_shows_user_advantage_to_lean_on(conn):
         "优势转行动：把 steady; sincere 落到低压、具体、可验证的小动作里；"
         "不要用炫耀、硬撩或虚构身份推进。"
     ) in response
-    assert "over-explains when anxious" not in response
+    assert (
+        "自控转行动：你容易 over-explains when anxious；"
+        "本轮只发一条短句，不长篇解释、不追问、不连续加码。"
+    ) in response
+    assert "需要留意：over-explains when anxious" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
 
@@ -13592,6 +13597,34 @@ def test_runtime_status_shows_declined_income_boundary(conn):
 
     assert "可以用上的真实优势：steady" in response
     assert "财务边界：不要用未披露的收入、资产、消费能力或身份地位做人设或推进关系。" in response
+    assert llm.prompts == []
+
+
+def test_runtime_status_omits_user_self_control_without_user_risk(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, steady, sincere, and looking for a serious relationship.",
+        structured_profile=user_profile_payload(
+            personality_patterns=[],
+            strengths=["steady", "sincere"],
+            weaknesses=[],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            current_strategy="Keep the next move grounded and calm.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "可以用上的真实优势：steady; sincere" in response
+    assert "自控转行动：" not in response
     assert llm.prompts == []
 
 
@@ -16482,12 +16515,44 @@ def test_runtime_brief_status_shows_user_strengths_when_profile_is_usable(conn):
 
     assert "可用优势：steady; sincere" in response
     assert "优势打法：用 steady; sincere 做低压、具体、真实的推进；不要编人设或硬撩。" in response
+    assert "控制点：容易 over-explains when anxious；只发一条短句，别解释加码。" in response
     assert "用户画像：偏薄" not in response
     assert "用户画像：未建立" not in response
     assert "匹配基线：" not in response
     assert llm.prompts == []
     assert llm.user_profile_prompts == []
     assert _table_count(conn, "memory_transactions") == 0
+
+
+def test_runtime_brief_status_omits_self_control_without_user_risk(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, steady, sincere, and looking for a serious relationship.",
+        structured_profile=user_profile_payload(
+            personality_patterns=[],
+            strengths=["steady", "sincere"],
+            weaknesses=[],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have warm but still early rapport.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            current_strategy="Keep the next move grounded and calm.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+
+    assert "可用优势：steady; sincere" in response
+    assert "控制点：" not in response
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
 
 
 def test_runtime_status_shows_decline_without_alternative_signal(conn):
