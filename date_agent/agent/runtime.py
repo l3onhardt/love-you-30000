@@ -1231,6 +1231,9 @@ class AgentRuntime:
         pending_date_prepare_line = self._brief_pending_date_prepare_line(target)
         if pending_date_prepare_line is not None:
             lines.append(pending_date_prepare_line)
+        pending_date_review_line = self._brief_pending_date_review_line(target)
+        if pending_date_review_line is not None:
+            lines.append(pending_date_review_line)
         next_context_lines = self._target_profile_next_context_lines(target, profile)
         if next_context_lines:
             lines.append(next_context_lines[0])
@@ -1327,6 +1330,11 @@ class AgentRuntime:
             )
             if date_prepare_pending_marker is not None:
                 parts.append(f"待补约会：{date_prepare_pending_marker}")
+            date_review_pending_marker = (
+                self._target_list_date_review_pending_marker(target.id)
+            )
+            if date_review_pending_marker is not None:
+                parts.append(f"待补复盘：{date_review_pending_marker}")
             resource_marker = self._target_list_resource_marker(target.id)
             if resource_marker is not None:
                 parts.append(f"资源：{resource_marker}")
@@ -1783,6 +1791,11 @@ class AgentRuntime:
         )
         if pending_date_prepare_line is not None:
             lines.append(pending_date_prepare_line)
+        pending_date_review_line = self._brief_pending_date_review_line(
+            active_target
+        )
+        if pending_date_review_line is not None:
+            lines.append(pending_date_review_line)
         lines.extend(["", "证据锚点"])
         self._append_list(
             lines,
@@ -1943,6 +1956,11 @@ class AgentRuntime:
         )
         if pending_date_prepare_line is not None:
             lines.append(pending_date_prepare_line)
+        pending_date_review_line = self._brief_pending_date_review_line(
+            active_target
+        )
+        if pending_date_review_line is not None:
+            lines.append(pending_date_review_line)
         if signal_summary.resource_count:
             lines.append(
                 "资源边界：资源/帮忙请求不是亲密或投入证据；"
@@ -2086,6 +2104,15 @@ class AgentRuntime:
         if pending.payload.get("public_profile_boundary") is True:
             return "待补约会准备：先补她对你本人的直接回应，再合并约会准备。"
         return "待补约会准备：补时间地点、关系阶段、偏好雷区和你的目标。"
+
+    def _brief_pending_date_review_line(self, target: Target) -> str | None:
+        pending = self.repo.get_latest_open_pending_action(
+            action_type=DATE_REVIEW_CLARIFICATION_ACTION,
+            target_id=target.id,
+        )
+        if pending is None:
+            return None
+        return "待补约会复盘：补见面过程、她的反应、你的感受和下一步困惑。"
 
     def _append_pending_target_creation_reminder(self, lines: list[str]) -> None:
         pending_target_creation = self._pending_target_creation_clarification()
@@ -3634,10 +3661,14 @@ class AgentRuntime:
         return "\n".join(lines)
 
     def _timeline_pending_action_lines(self, target: Target) -> list[str]:
+        lines: list[str] = []
         pending_date_prepare_line = self._brief_pending_date_prepare_line(target)
-        if pending_date_prepare_line is None:
-            return []
-        return [pending_date_prepare_line]
+        if pending_date_prepare_line is not None:
+            lines.append(pending_date_prepare_line)
+        pending_date_review_line = self._brief_pending_date_review_line(target)
+        if pending_date_review_line is not None:
+            lines.append(pending_date_review_line)
+        return lines
 
     def _timeline_target_profile_update_lines(self, target_id: str) -> list[str]:
         updates = self.repo.list_recent_target_profile_updates_for_target(target_id)
@@ -10618,6 +10649,18 @@ class AgentRuntime:
             return None
         if pending.payload.get("public_profile_boundary") is True:
             return "直聊回应"
+        return "细节"
+
+    def _target_list_date_review_pending_marker(
+        self,
+        target_id: str,
+    ) -> str | None:
+        pending = self.repo.get_latest_open_pending_action(
+            action_type=DATE_REVIEW_CLARIFICATION_ACTION,
+            target_id=target_id,
+        )
+        if pending is None:
+            return None
         return "细节"
 
     def _target_list_judgment_confidence_marker(
