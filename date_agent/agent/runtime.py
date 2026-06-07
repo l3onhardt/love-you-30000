@@ -9445,10 +9445,16 @@ class AgentRuntime:
         if current_input and self._current_input_has_post_offline_review_continuity(
             current_input
         ):
-            return [
+            lines = [
                 "约后延续：本轮输入提供了复盘后的新直接互动证据。",
                 "观察点：她是否继续回应你、是否主动延展、是否愿意把下一次安排落到具体时间地点。",
             ]
+            if self._has_no_alternative_time_boundary_signal(current_input):
+                lines.append(
+                    "当前约后延续没有落具体安排："
+                    "不要把“下次吧/有空再说”当成明确推进。"
+                )
+            return lines
         if not self._has_post_offline_review_direct_interaction(
             event=event,
             interaction_events=interaction_events,

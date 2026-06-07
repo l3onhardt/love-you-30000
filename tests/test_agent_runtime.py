@@ -4935,6 +4935,46 @@ def test_runtime_date_review_response_uses_current_post_date_continuity(conn):
     assert len(llm.prompts) == 1
 
 
+def test_runtime_date_review_response_bounds_current_vague_post_date_continuity(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        facts=[
+            {
+                "text": "She replied after the meeting but only said maybe next time without concrete time.",
+                "evidence_ref": "current_input",
+            }
+        ],
+        inferences=[
+            {
+                "claim": "The post-date reply exists, but it is not a concrete next plan.",
+                "confidence": 0.58,
+                "evidence_refs": ["current_input"],
+            }
+        ],
+        strategy="Lower pressure and wait for her to offer a concrete time.",
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "帮我复盘今天见面，见面后她回复我说最近忙，下次吧，"
+            "但没给具体时间。"
+        ),
+    )
+
+    assert "约会复盘已保存" in response
+    assert "约后延续：本轮输入提供了复盘后的新直接互动证据。" in response
+    assert "当前约后延续没有落具体安排" in response
+    assert "不要把“下次吧/有空再说”当成明确推进。" in response
+    assert "行动建议：可以更积极但仍低压" not in response
+    assert "约后延续：还没有看到复盘后的新直接互动证据。" not in response
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_date_review_prompt_warns_single_meeting_not_long_term_fit(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
