@@ -6257,6 +6257,7 @@ class AgentRuntime:
         caption_profile_task = None
         memory_receipt_lines = None
         date_prepare_boundary_note = None
+        date_prepare_direct_interaction_note = None
         if vision_output is not None:
             vision_context = self._attachment_vision_context(vision_output)
             if vision_output.source_kind == "chat_screenshot":
@@ -6299,7 +6300,14 @@ class AgentRuntime:
             relationship_boundary_timeline = self._relationship_boundary_timeline_text(
                 recent_evidence
             )
-            if self._attachment_preserves_public_profile_date_prepare_pending(
+            if self._attachment_resolves_public_profile_date_prepare_pending(
+                target=active_target,
+                vision_output=vision_output,
+            ):
+                date_prepare_direct_interaction_note = (
+                    self._date_prepare_direct_interaction_attachment_prompt()
+                )
+            elif self._attachment_preserves_public_profile_date_prepare_pending(
                 target=active_target,
                 vision_output=vision_output,
                 vision_context=vision_context,
@@ -6546,6 +6554,8 @@ class AgentRuntime:
             response_parts.append(skipped_feedback_note)
         if date_prepare_boundary_note is not None:
             response_parts.append(date_prepare_boundary_note)
+        if date_prepare_direct_interaction_note is not None:
+            response_parts.append(date_prepare_direct_interaction_note)
         if feedback_output is not None:
             response_parts.append(
                 self._format_feedback_response(
@@ -6817,6 +6827,33 @@ class AgentRuntime:
         if self._deep_context_evidence_maturity_gap_counts(target) is None:
             return False
         return self._looks_like_public_profile_context_text(vision_context)
+
+    def _attachment_resolves_public_profile_date_prepare_pending(
+        self,
+        *,
+        target: Target,
+        vision_output: AttachmentVisionOutput,
+    ) -> bool:
+        if vision_output.source_kind != "chat_screenshot":
+            return False
+        if (
+            self.repo.get_latest_open_pending_action(
+                action_type=DATE_PREPARE_CLARIFICATION_ACTION,
+                target_id=target.id,
+            )
+            is None
+        ):
+            return False
+        return self._deep_context_evidence_maturity_gap_counts(target) is not None
+
+    def _date_prepare_direct_interaction_attachment_prompt(self) -> str:
+        return "\n".join(
+            [
+                "直接互动已补上：这张聊天截图可以作为她对你本人的回应证据。",
+                "可以继续补时间、地点、你这次目标和边界；我会把它合并进约会准备。",
+                "如果安排已经明确，也可以直接说：补约会：时间、地点、目标和注意事项。",
+            ]
+        )
 
     def _attachment_vision_clue_lines(
         self,
