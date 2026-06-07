@@ -434,6 +434,8 @@ python -m date_agent --config config.yaml
   lacks direct interaction, `/profile` shows a `证据成熟度缺口` block, a compact
   `策略层级：公开资料层` line, and makes `下一条最该补` ask for her direct reply,
   reply timing, active continuation, or a real offline interaction review.
+  `/profile` also shows the current `下一步动作` routing without calling the
+  model or writing new memory.
 - `/status` gives a read-only relationship-state view for the active target:
   stage, evidence base, investment guidance, interest trend, match assessment,
   deterministic judgment-confidence boundary, compatibility radar, risk summary,
@@ -870,8 +872,8 @@ The app currently uses the real OpenAI-compatible client:
   direct evidence. Public-profile-only or no-direct-chat context stays
   conservative: first collect her direct response, use low-pressure openers, and
   inspect `/brief` or `/status` instead of jumping to long-term matching or date
-  preparation. Switching with `/use` and the read-only `/brief`, `/status`, and
-  `/context` panels also show the same current next-action routing without
+  preparation. Switching with `/use` and the read-only `/profile`, `/brief`,
+  `/status`, and `/context` panels also show the same current next-action routing without
   calling the model or writing new memory.
 - `/status` can remind the user when the latest advice is still missing
   `/feedback`, but it does not infer whether that advice worked without an
