@@ -1392,6 +1392,13 @@ def test_runtime_advice_prompt_context_audit_marks_ready_target_profile_depth(co
         "claims updated with new evidence"
         in prompt
     )
+    assert (
+        "target_profile_action: target profile is ready for strategy; use it for "
+        "evidence-bound pacing and grounded drafts, keep deep claims tied to "
+        "current evidence and uncertainty, and do not write manipulative "
+        "heart-hacking, pressure, or non-reciprocal pursuit tactics."
+        in prompt
+    )
 
 
 def test_runtime_advice_prompt_includes_active_pending_feedback_layer_only(conn):

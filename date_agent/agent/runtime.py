@@ -6746,8 +6746,10 @@ class AgentRuntime:
                 "long-term fit, or deep psychological claims."
             )
         return (
-            "strategy can use the target profile, while keeping deep claims "
-            "bounded to current evidence."
+            "target profile is ready for strategy; use it for evidence-bound "
+            "pacing and grounded drafts, keep deep claims tied to current "
+            "evidence and uncertainty, and do not write manipulative "
+            "heart-hacking, pressure, or non-reciprocal pursuit tactics."
         )
 
     def _display_target_profile_depth_guardrail(self, depth: str) -> str:
