@@ -2307,8 +2307,8 @@ class AgentRuntime:
                     DATE_PREPARE_CLARIFICATION_ACTION,
                     "约会准备",
                     {},
-                    "补充时间地点、关系阶段、她的偏好或雷区、你的目标",
-                    "直接回复这些细节，我会合并到这次约会准备里",
+                    self._context_date_prepare_pending_fallback(pending=None),
+                    None,
                 ),
                 (
                     DATE_REVIEW_CLARIFICATION_ACTION,
@@ -2335,8 +2335,20 @@ class AgentRuntime:
                             label=label,
                             pending_action=pending,
                             missing_field_labels=missing_field_labels,
-                            fallback=fallback,
-                            action_hint=action_hint,
+                            fallback=(
+                                self._context_date_prepare_pending_fallback(
+                                    pending=pending
+                                )
+                                if action_type == DATE_PREPARE_CLARIFICATION_ACTION
+                                else fallback
+                            ),
+                            action_hint=(
+                                self._context_date_prepare_pending_action_hint(
+                                    pending
+                                )
+                                if action_type == DATE_PREPARE_CLARIFICATION_ACTION
+                                else action_hint
+                            ),
                         )
                     )
 
@@ -2370,7 +2382,10 @@ class AgentRuntime:
             "状态：待补充",
             "缺口：" + "；".join(details[:2]),
         ]
-        example = self._context_pending_action_example(pending_action.action_type)
+        example = self._context_pending_action_example(
+            pending_action.action_type,
+            pending_action=pending_action,
+        )
         if example is not None:
             fields.append(f"示例：{example}")
         reply_prefix = self._context_pending_action_reply_prefix(
@@ -2383,7 +2398,37 @@ class AgentRuntime:
         fields.append("边界：只读查看，不会写入新记忆")
         return f"- {label}：" + "；".join(fields)
 
-    def _context_pending_action_example(self, action_type: str) -> str | None:
+    def _context_date_prepare_pending_fallback(
+        self,
+        *,
+        pending: PendingAction | None,
+    ) -> str:
+        if (
+            pending is not None
+            and pending.payload.get("public_profile_boundary") is True
+        ):
+            return "她对你本人的直接回应、回复速度、是否主动延续，或一次真实线下互动复盘"
+        return "补充时间地点、关系阶段、她的偏好或雷区、你的目标"
+
+    def _context_date_prepare_pending_action_hint(
+        self,
+        pending: PendingAction,
+    ) -> str:
+        if pending.payload.get("public_profile_boundary") is True:
+            return "先补她对你本人的直接回应；有真实互动后再合并约会准备"
+        return "直接回复这些细节，我会合并到这次约会准备里"
+
+    def _context_pending_action_example(
+        self,
+        action_type: str,
+        pending_action: PendingAction | None = None,
+    ) -> str | None:
+        if (
+            action_type == DATE_PREPARE_CLARIFICATION_ACTION
+            and pending_action is not None
+            and pending_action.payload.get("public_profile_boundary") is True
+        ):
+            return "她刚回复我说周六下午可以，还反问去哪家店"
         examples = {
             USER_PROFILE_CLARIFICATION_ACTION: (
                 "/me 我在深圳，做后端，平时偏慢热"
@@ -5610,6 +5655,7 @@ class AgentRuntime:
                 payload={
                     "target_id": target.id,
                     "original_text": text.strip(),
+                    "public_profile_boundary": public_profile_boundary,
                 },
                 commit=False,
             )

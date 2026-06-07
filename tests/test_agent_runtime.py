@@ -21691,6 +21691,73 @@ def test_runtime_context_panel_shows_event_pending_actions_without_writing(conn)
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_context_panel_shows_public_profile_date_prepare_direct_interaction_gap(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    social_profile = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (social_profile): coffee and travel.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=social_profile.id,
+        target_id=target.id,
+        raw_content=social_profile.raw_content or "",
+        extracted_facts={
+            "source_kind": "social_profile",
+            "extracted_facts": ["Her profile mentions coffee and travel."],
+        },
+        agent_observations=[],
+    )
+    repo.create_pending_action(
+        action_type="date_prepare_clarification",
+        payload={
+            "target_id": other_target.id,
+            "original_text": "Other target public profile date prep must not leak.",
+            "public_profile_boundary": True,
+        },
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "我还没和她私聊，只看到她主页喜欢咖啡和旅行，"
+            "想约她周六喝咖啡，帮我准备约会。"
+        ),
+    )
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "约会准备：状态：待补充" in response
+    assert "缺口：她对你本人的直接回应、回复速度、是否主动延续，或一次真实线下互动复盘" in response
+    assert "示例：她刚回复我说周六下午可以，还反问去哪家店" in response
+    assert "回复前缀：补约会：" in response
+    assert "下一步：先补她对你本人的直接回应；有真实互动后再合并约会准备" in response
+    assert "补充时间地点、关系阶段、她的偏好或雷区、你的目标" not in response
+    assert "Other target public profile date prep must not leak." not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_context_panel_shows_pending_target_creation_without_leaking_payload(
     conn,
     tmp_path,
