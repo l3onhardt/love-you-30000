@@ -1319,6 +1319,11 @@ class AgentRuntime:
             )
             if post_date_quality_line is not None:
                 parts.append(post_date_quality_line.removesuffix("。"))
+            date_prepare_pending_marker = (
+                self._target_list_date_prepare_pending_marker(target.id)
+            )
+            if date_prepare_pending_marker is not None:
+                parts.append(f"待补约会：{date_prepare_pending_marker}")
             resource_marker = self._target_list_resource_marker(target.id)
             if resource_marker is not None:
                 parts.append(f"资源：{resource_marker}")
@@ -10568,6 +10573,20 @@ class AgentRuntime:
         if not resource_count:
             return None
         return f"{resource_count} 条，别换推进"
+
+    def _target_list_date_prepare_pending_marker(
+        self,
+        target_id: str,
+    ) -> str | None:
+        pending = self.repo.get_latest_open_pending_action(
+            action_type=DATE_PREPARE_CLARIFICATION_ACTION,
+            target_id=target_id,
+        )
+        if pending is None:
+            return None
+        if pending.payload.get("public_profile_boundary") is True:
+            return "直聊回应"
+        return "细节"
 
     def _target_list_judgment_confidence_marker(
         self,
