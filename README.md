@@ -255,8 +255,9 @@ python -m date_agent --config config.yaml
   those facts into modest, evidence-shaped strengths, while still forbidding
   invented identity, status, lifestyle, or broad personality claims. When
   strengths are extracted, the `/me` response shows the real advantages found
-  in that turn and reminds the user that future advice will use them without
-  inventing a persona. While that strength-discovery follow-up is still open,
+  in that turn, reminds the user that future advice will use them without
+  inventing a persona, and turns them into low-pressure, concrete, verifiable
+  actions instead of direct self-praise. While that strength-discovery follow-up is still open,
   `/use`, `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, and `/help` keep a
   compact `优势发现待补` reminder so later advice stays conservative instead of
   inventing charm or attraction capital.
