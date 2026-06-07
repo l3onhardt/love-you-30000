@@ -59,6 +59,28 @@ storage:
         load_config(config_path)
 
 
+def test_load_config_requires_non_empty_telegram_bot_token(tmp_path, monkeypatch):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        """
+telegram:
+  bot_token: "   "
+  allowed_user_ids: [123]
+llm:
+  provider: openai-compatible
+  api_key_env: DATE_AGENT_API_KEY
+  model: test-model
+storage:
+  data_dir: ./data
+""",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("DATE_AGENT_API_KEY", "secret")
+
+    with pytest.raises(ValueError, match="bot_token"):
+        load_config(config_path)
+
+
 @pytest.mark.parametrize("allowed_user_ids", ["[]", "[123, 456]"])
 def test_load_config_requires_exactly_one_allowed_user_id(
     tmp_path, monkeypatch, allowed_user_ids

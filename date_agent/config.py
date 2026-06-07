@@ -11,6 +11,13 @@ class TelegramConfig(BaseModel):
     allowed_user_ids: list[StrictInt]
     mode: Literal["polling"] = "polling"
 
+    @field_validator("bot_token")
+    @classmethod
+    def require_bot_token(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("bot_token must not be empty")
+        return value
+
     @field_validator("allowed_user_ids")
     @classmethod
     def require_single_operator(cls, value: list[int]) -> list[int]:
