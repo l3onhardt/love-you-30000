@@ -1557,7 +1557,7 @@ class AgentRuntime:
             lines.extend([
                 "",
                 "长期记忆摘要",
-                self._derived_context_boundary_line(),
+                *self._derived_context_boundary_lines(),
             ])
             has_derived_context_boundary = True
             self._append_list(lines, memory_summary_lines)
@@ -1602,7 +1602,7 @@ class AgentRuntime:
         )
         lines.extend(["", "最近建议成效"])
         if latest_advice_outcome_lines and not has_derived_context_boundary:
-            lines.append(self._derived_context_boundary_line())
+            lines.extend(self._derived_context_boundary_lines())
         self._append_list(lines, latest_advice_outcome_lines)
         lines.extend(
             [
@@ -2399,6 +2399,12 @@ class AgentRuntime:
 
     def _derived_context_boundary_line(self) -> str:
         return "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。"
+
+    def _derived_context_boundary_lines(self) -> list[str]:
+        return [
+            self._derived_context_boundary_line(),
+            self._derived_context_forbidden_evidence_refs_line(),
+        ]
 
     def _context_user_profile_lines(
         self,

@@ -16651,6 +16651,9 @@ def test_runtime_profile_shows_active_target_memory_summary_only(conn):
     }
     assert "长期记忆摘要" in response
     assert "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。" in response
+    assert "derived_context_forbidden_evidence_refs:" in response
+    assert "current_action" in response
+    assert "next_action" in response
     assert "档案摘要：She likes warm playful banter." in response
     assert "近期事件：date_review: Coffee stayed warm and easy." in response
     assert "风险摘要：Keep workplace pace light." in response
@@ -17260,6 +17263,9 @@ def test_runtime_profile_shows_latest_advice_outcome_for_active_target_only(conn
 
     assert "最近建议成效" in response
     assert "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。" in response
+    assert "derived_context_forbidden_evidence_refs:" in response
+    assert "current_action" in response
+    assert "next_action" in response
     assert "建议策略：Invite lightly." in response
     assert "最近自然稿：Coffee next week?" in response
     assert "用户采用：natural" in response
