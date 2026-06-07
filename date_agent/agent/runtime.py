@@ -11738,12 +11738,26 @@ Relationship Boundary Timeline Layer:
 <last_advice ref="last_advice">
 Strategy: {latest_advice.strategy}
 Natural draft: {latest_advice.draft_natural or ""}
+{self._last_advice_self_control_calibration_context(latest_advice)}
 </last_advice>
 
 <feedback ref="current_feedback">
 {feedback_text}
 </feedback>
 """.strip()
+
+    def _last_advice_self_control_calibration_context(
+        self,
+        advice: AdviceRecord,
+    ) -> str:
+        notes = [
+            note
+            for note in advice.observe_after_send
+            if str(note).startswith("自控校准依据：")
+        ]
+        if not notes:
+            return "Self-control calibration notes: none"
+        return "Self-control calibration notes: " + self._format_collection(notes)
 
     def _user_summary(self) -> str:
         profile = self.repo.get_user_profile()
@@ -12319,6 +12333,7 @@ Rules:
             current_input=current_input,
         )
         risk_for_user = list(output.risk_for_user)
+        observe_after_send = list(output.observe_after_send)
         calibration_note = (
             "已按你的自控风险把草稿压短：只发一条，不解释、不追问、不加码。"
         )
@@ -12334,6 +12349,8 @@ Rules:
             )
             if feedback_anchor_note not in risk_for_user:
                 risk_for_user.append(feedback_anchor_note)
+            if feedback_anchor_note not in observe_after_send:
+                observe_after_send.append(feedback_anchor_note)
         if self._current_input_has_self_control_deescalation_anchor(current_input):
             current_anchor_note = (
                 "自控校准依据：当前输入含有没回/解释/追问信号，"
@@ -12341,6 +12358,8 @@ Rules:
             )
             if current_anchor_note not in risk_for_user:
                 risk_for_user.append(current_anchor_note)
+            if current_anchor_note not in observe_after_send:
+                observe_after_send.append(current_anchor_note)
         return output.model_copy(
             update={
                 "drafts": Drafts(
@@ -12349,6 +12368,7 @@ Rules:
                     progressive=calibrated_draft,
                 ),
                 "risk_for_user": risk_for_user,
+                "observe_after_send": observe_after_send,
             }
         )
 

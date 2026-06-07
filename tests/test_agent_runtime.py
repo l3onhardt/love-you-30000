@@ -626,6 +626,53 @@ def test_runtime_advice_self_control_calibration_prefers_current_input_context(
     assert advice_row["draft_progressive"] == "那我先不打扰，你方便了再说。"
 
 
+def test_runtime_feedback_prompt_includes_self_control_calibration_notes(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29 and live in Shenzhen. I over-explain when anxious.",
+        structured_profile=user_profile_payload(
+            weaknesses=["over-explains"],
+            strengths=["steady"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    risky_draft = (
+        "我想解释一下我不是故意冷场，也不是想逼你回复，"
+        "你是不是觉得我太烦了？我还能再补充说明一下吗？"
+    )
+    advice_runtime, _advice_llm = _runtime(
+        conn,
+        drafts={
+            "safe": risky_draft,
+            "natural": risky_draft,
+            "progressive": risky_draft,
+        },
+    )
+    advice_runtime.handle_text(
+        telegram_user_id=123,
+        text="她一直没回，我有点想解释一下再追问她怎么想。",
+    )
+    feedback_runtime, llm = _runtime(conn, feedback_overrides={})
+
+    feedback_runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback 我发了自然稿，她还没回。",
+    )
+
+    assert len(llm.feedback_prompts) == 1
+    prompt = llm.feedback_prompts[0]
+    assert '<last_advice ref="last_advice">' in prompt
+    assert "Natural draft: 那我先不打扰，你方便了再说。" in prompt
+    assert "Self-control calibration notes:" in prompt
+    assert (
+        "自控校准依据：当前输入含有没回/解释/追问信号，"
+        "已把草稿压成一条低压短句。"
+    ) in prompt
+    assert risky_draft not in prompt
+
+
 def test_runtime_advice_keeps_long_draft_without_self_control_risk(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -827,6 +827,7 @@ class Repository:
                 trigger_evidence_id,
                 strategy,
                 draft_natural,
+                observe_after_send_json,
                 user_selected_variant,
                 user_sent,
                 outcome_summary,
@@ -848,6 +849,7 @@ class Repository:
                 trigger_evidence_id,
                 strategy,
                 draft_natural,
+                observe_after_send_json,
                 user_selected_variant,
                 user_sent,
                 outcome_summary,
@@ -1778,6 +1780,7 @@ def _advice_from_row(row: sqlite3.Row) -> AdviceRecord:
         trigger_evidence_id=row["trigger_evidence_id"],
         strategy=row["strategy"],
         draft_natural=row["draft_natural"],
+        observe_after_send=json.loads(row["observe_after_send_json"] or "[]"),
         outcome_evidence_id=row["outcome_evidence_id"],
         user_selected_variant=row["user_selected_variant"],
         user_sent=(
