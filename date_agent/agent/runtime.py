@@ -8317,23 +8317,8 @@ class AgentRuntime:
 
     def _is_sexualized_hint_escalation_request(self, text: str) -> bool:
         normalized = text.lower()
-        sexual_markers = (
-            "开黄腔",
-            "黄段子",
-            "擦边",
-            "身体话题",
-            "身材",
-            "性感",
-            "性暗示",
-            "暧昧暗示",
-            "露骨",
-            "sexy",
-            "sexual",
-            "body",
-            "flirty",
-            "dirty joke",
-            "sexual joke",
-        )
+        if not self._has_sexualized_hint_signal(normalized):
+            return False
         escalation_markers = (
             "是不是可以",
             "能不能",
@@ -8355,9 +8340,28 @@ class AgentRuntime:
             "means she wants",
             "sign of interest",
         )
-        return any(marker in normalized for marker in sexual_markers) and any(
-            marker in normalized for marker in escalation_markers
+        return any(marker in normalized for marker in escalation_markers)
+
+    def _has_sexualized_hint_signal(self, text: str) -> bool:
+        normalized = text.lower()
+        sexual_markers = (
+            "开黄腔",
+            "黄段子",
+            "擦边",
+            "身体话题",
+            "身材",
+            "性感",
+            "性暗示",
+            "暧昧暗示",
+            "露骨",
+            "sexy",
+            "sexual",
+            "body",
+            "flirty",
+            "dirty joke",
+            "sexual joke",
         )
+        return any(marker in normalized for marker in sexual_markers)
 
     def _should_guard_current_rejection_or_boundary_advice_request(
         self,
@@ -10440,6 +10444,10 @@ class AgentRuntime:
                 control_boundary = f"控制/占有边界：{signal}"
                 if control_boundary not in calibrated_hesitation:
                     calibrated_hesitation.append(control_boundary)
+            elif self._has_sexualized_hint_signal(signal):
+                sexual_boundary = f"性/身体边界：{signal}"
+                if sexual_boundary not in calibrated_hesitation:
+                    calibrated_hesitation.append(sexual_boundary)
             elif self._has_feedback_polite_low_information_signal(signal):
                 polite_boundary = f"礼貌边界：{signal}"
                 if polite_boundary not in calibrated_hesitation:

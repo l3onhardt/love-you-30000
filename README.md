@@ -444,7 +444,9 @@ python -m date_agent --config config.yaml
   the runtime records it as a `吃醋归因边界` hesitation signal instead; if it
   treats checking in, reporting, social restriction, or phone monitoring as
   intimacy or care, the runtime records it as a `控制/占有边界` hesitation signal
-  instead; if
+  instead; if it treats body jokes, sexual jokes, or flirty hints as default
+  consent or stable escalation, the runtime records it as a `性/身体边界`
+  hesitation signal instead; if
   public-profile, video, or comment clues are present without
   direct interaction from her, public clues can stay as preferences/topics but
   any mistaken `interest_signals` are recorded as a `公开资料边界` hesitation signal

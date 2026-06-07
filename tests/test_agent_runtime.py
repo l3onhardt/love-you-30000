@@ -19559,6 +19559,37 @@ def test_runtime_target_profile_update_moves_control_interest_to_hesitation(conn
     ]
 
 
+def test_runtime_target_profile_update_moves_sexualized_hint_interest_to_hesitation(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "interest_signals": [
+                "她开黄腔还说我身材不错，说明她想让我推进身体话题。",
+            ],
+            "hesitation_signals": [],
+            "risk_summary": "性/身体暗示需要确认舒适和同意。",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="补充档案：她跟我开黄腔，还说我身材不错，但没有明确提出下一步。",
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == []
+    assert profile.hesitation_signals == [
+        "性/身体边界：她开黄腔还说我身材不错，说明她想让我推进身体话题。"
+    ]
+
+
 def test_runtime_target_profile_update_keeps_fast_reply_interest_when_initiative_exists(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
