@@ -6814,7 +6814,15 @@ class AgentRuntime:
         vision_output: AttachmentVisionOutput,
         vision_context: str,
     ) -> bool:
-        if vision_output.source_kind not in {"social_profile", "comment_thread"}:
+        is_public_attachment = vision_output.source_kind in {
+            "social_profile",
+            "comment_thread",
+        }
+        is_chat_without_user_direct_reply = (
+            vision_output.source_kind == "chat_screenshot"
+            and self._chat_screenshot_denies_user_direct_interaction(vision_output)
+        )
+        if not is_public_attachment and not is_chat_without_user_direct_reply:
             return False
         if (
             self.repo.get_latest_open_pending_action(
@@ -6826,6 +6834,8 @@ class AgentRuntime:
             return False
         if self._deep_context_evidence_maturity_gap_counts(target) is None:
             return False
+        if is_chat_without_user_direct_reply:
+            return True
         return self._looks_like_public_profile_context_text(vision_context)
 
     def _attachment_resolves_public_profile_date_prepare_pending(
@@ -6844,7 +6854,42 @@ class AgentRuntime:
             is None
         ):
             return False
+        if self._chat_screenshot_denies_user_direct_interaction(vision_output):
+            return False
         return self._deep_context_evidence_maturity_gap_counts(target) is not None
+
+    def _chat_screenshot_denies_user_direct_interaction(
+        self,
+        vision_output: AttachmentVisionOutput,
+    ) -> bool:
+        text = " ".join(
+            [
+                vision_output.summary,
+                *vision_output.extracted_facts,
+                *vision_output.observations,
+                *vision_output.uncertainties,
+            ]
+        ).lower()
+        markers = (
+            "not direct interaction with the user",
+            "not a direct interaction with the user",
+            "no direct interaction with the user",
+            "no direct interaction with the user is visible",
+            "does not show her replying to the user",
+            "does not show them replying to the user",
+            "does not show a reply to the user",
+            "no direct replies from her to the user",
+            "no direct reply from her to the user",
+            "no direct replies are visible",
+            "no direct chat is visible",
+            "不是她对用户的直接回应",
+            "不是她对你的直接回应",
+            "没有她对用户的直接回应",
+            "没有她对你的直接回应",
+            "没有直接回复用户",
+            "没有直接回复你",
+        )
+        return any(marker in text for marker in markers)
 
     def _date_prepare_direct_interaction_attachment_prompt(self) -> str:
         return "\n".join(

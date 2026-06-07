@@ -11870,6 +11870,94 @@ def test_runtime_chat_screenshot_attachment_resolves_public_profile_date_prepare
     assert "Saturday afternoon coffee" in (evidence_items[-1].raw_content or "")
 
 
+def test_runtime_chat_screenshot_without_user_direct_reply_preserves_public_profile_date_prepare_pending(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    social_profile = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (social_profile): coffee and travel.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=social_profile.id,
+        target_id=target.id,
+        raw_content=social_profile.raw_content or "",
+        extracted_facts={
+            "source_kind": "social_profile",
+            "extracted_facts": ["Her profile mentions coffee and travel."],
+        },
+        agent_observations=[],
+    )
+    repo.set_active_target(123, target.id)
+    first_runtime, _first_llm = _runtime(conn)
+    first_runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "我还没和她私聊，只看到她主页喜欢咖啡和旅行，"
+            "想约她周六喝咖啡，帮我准备约会。"
+        ),
+    )
+    local_path = tmp_path / "group-chat.jpg"
+    local_path.write_bytes(b"fake image bytes")
+    runtime, llm = _runtime(
+        conn,
+        attachment_vision_overrides={
+            "source_kind": "chat_screenshot",
+            "summary": (
+                "A group chat screenshot where she talks with other people, "
+                "not a direct interaction with the user."
+            ),
+            "visible_text": [
+                "She: 你们周末有人去喝咖啡吗？",
+                "Other: 我可能有空。",
+            ],
+            "extracted_facts": [
+                "She mentioned coffee in a group chat.",
+                "The screenshot does not show her replying to the user.",
+            ],
+            "observations": [
+                "This is not direct interaction with the user.",
+                "No direct replies from her to the user are visible.",
+            ],
+            "uncertainties": [
+                "Whether she is willing to meet the user individually is unknown."
+            ],
+        },
+        target_profile_overrides={},
+    )
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="这是群聊截图，她提到了咖啡。",
+    )
+
+    assert "图片已保存" in response
+    assert "直接互动已补上" not in response
+    assert "这还不能当成约会准备" in response
+    assert "先补她对你本人的直接回应" in response
+    assert "推荐发法" not in response
+    assert llm.prompts == []
+    assert len(llm.target_profile_prompts) == 1
+    assert _table_count(conn, "pending_actions") == 1
+    action = repo.get_latest_open_pending_action(
+        action_type="date_prepare_clarification",
+        target_id=target.id,
+    )
+    assert action is not None
+    assert action.payload["original_text"].startswith("我还没和她私聊")
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "interaction_events") == 0
+    evidence_items = repo.list_evidence_for_target(target.id)
+    assert len(evidence_items) == 2
+    assert evidence_items[-1].attachment_path == str(local_path)
+
+
 def test_runtime_attachment_advice_response_shows_user_side_evidence_boundary(
     conn,
     tmp_path,
