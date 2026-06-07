@@ -201,7 +201,10 @@ python -m date_agent --config config.yaml
   raise judgment confidence. It also includes a low-pressure evidence fill-in
   template for her direct words/screenshots, reply rhythm, active continuation,
   and real-world context, so the next step is fact gathering rather than a
-  premature verdict.
+  premature verdict. When an active target exists, replying in that template
+  shape is treated as target-background evidence: it updates the active target's
+  timeline/profile without defaulting into advice generation or a date-review
+  workflow.
 - Once both user and target profiles have enough baseline context, those same
   deep-context questions return a read-only relationship report with stage,
   fit, deterministic judgment-confidence labels, evidence anchors,
