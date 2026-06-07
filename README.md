@@ -869,7 +869,8 @@ The app currently uses the real OpenAI-compatible client:
   direct evidence. Public-profile-only or no-direct-chat context stays
   conservative: first collect her direct response, use low-pressure openers, and
   inspect `/brief` or `/status` instead of jumping to long-term matching or date
-  preparation.
+  preparation. The read-only `/context` panel also shows the same current
+  next-action routing without calling the model or writing new memory.
 - `/status` can remind the user when the latest advice is still missing
   `/feedback`, but it does not infer whether that advice worked without an
   actual outcome from the user.
