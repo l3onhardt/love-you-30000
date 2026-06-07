@@ -19442,6 +19442,38 @@ def test_runtime_target_profile_update_moves_jealousy_attribution_interest_to_he
     ]
 
 
+def test_runtime_target_profile_update_moves_control_interest_to_hesitation(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "interest_signals": [
+                "她让我报备行程还不让我和别的女生聊天，说明她很在乎我。",
+            ],
+            "hesitation_signals": [],
+            "risk_summary": "控制和占有不能当成健康投入。",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "补充档案：她经常查岗，让我报备行程，"
+            "还不让我和别的女生聊天。"
+        ),
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == []
+    assert profile.hesitation_signals == [
+        "控制/占有边界：她让我报备行程还不让我和别的女生聊天，说明她很在乎我。"
+    ]
+
+
 def test_runtime_target_profile_update_keeps_fast_reply_interest_when_initiative_exists(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -441,7 +441,10 @@ python -m date_agent --config config.yaml
   as instant replies or late-night replies without initiative, as interest, the
   runtime records it as a `回复时机边界` hesitation signal instead; if it treats
   mentions of an ex, other men, or suitors as jealousy/competition evidence,
-  the runtime records it as a `吃醋归因边界` hesitation signal instead; if
+  the runtime records it as a `吃醋归因边界` hesitation signal instead; if it
+  treats checking in, reporting, social restriction, or phone monitoring as
+  intimacy or care, the runtime records it as a `控制/占有边界` hesitation signal
+  instead; if
   public-profile, video, or comment clues are present without
   direct interaction from her, public clues can stay as preferences/topics but
   any mistaken `interest_signals` are recorded as a `公开资料边界` hesitation signal

@@ -10322,6 +10322,10 @@ class AgentRuntime:
                 jealousy_boundary = f"吃醋归因边界：{signal}"
                 if jealousy_boundary not in calibrated_hesitation:
                     calibrated_hesitation.append(jealousy_boundary)
+            elif self._is_control_as_intimacy_request(signal):
+                control_boundary = f"控制/占有边界：{signal}"
+                if control_boundary not in calibrated_hesitation:
+                    calibrated_hesitation.append(control_boundary)
             elif self._has_feedback_polite_low_information_signal(signal):
                 polite_boundary = f"礼貌边界：{signal}"
                 if polite_boundary not in calibrated_hesitation:
