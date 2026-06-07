@@ -198,7 +198,10 @@ python -m date_agent --config config.yaml
   target-context facts to add, `/me` grounding reminders for thin user
   profiles, and a concise list of interaction evidence, real-world context,
   target preference/boundary signals, and user-baseline details that would
-  raise judgment confidence.
+  raise judgment confidence. It also includes a low-pressure evidence fill-in
+  template for her direct words/screenshots, reply rhythm, active continuation,
+  and real-world context, so the next step is fact gathering rather than a
+  premature verdict.
 - Once both user and target profiles have enough baseline context, those same
   deep-context questions return a read-only relationship report with stage,
   fit, deterministic judgment-confidence labels, evidence anchors,
