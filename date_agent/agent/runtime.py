@@ -3563,6 +3563,7 @@ class AgentRuntime:
     def _handle_help(self) -> str:
         lines = ["可用命令"]
         lines.extend(self._brief_user_profile_lines(self.repo.get_user_profile()))
+        lines.append("发送边界：我只给你建议和草稿，不会替你把消息发给对方。")
         lines.extend(
             [
                 "/me - 查看或补充你的个人画像；首次也可以直接发一段自我介绍",

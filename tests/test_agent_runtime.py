@@ -20538,6 +20538,7 @@ def test_runtime_help_lists_available_commands(conn):
     assert "可用命令" in response
     assert "用户画像：未建立；用 /me 补一段自然自我介绍。" in response
     assert "落地提醒：不能替你编身份、收入、状态或经历。" in response
+    assert "发送边界：我只给你建议和草稿，不会替你把消息发给对方。" in response
     assert "Date Agent commands" not in response
     for command in [
         "/new",
