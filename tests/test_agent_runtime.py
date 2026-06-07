@@ -508,6 +508,116 @@ def test_runtime_advice_calibrates_long_draft_when_user_self_control_risk(conn):
     assert len(llm.prompts) == 1
 
 
+def test_runtime_advice_calibrates_long_draft_for_active_feedback_self_control_risk(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29 and live in Shenzhen.",
+        structured_profile=user_profile_payload(
+            personality_patterns=[],
+            weaknesses=[],
+            strengths=["steady"],
+        ),
+    )
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    evidence_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="user_feedback",
+        raw_content="The user pushed too fast and she said it felt pressured.",
+    )
+    evidence_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="user_feedback",
+        raw_content="Other target pressure feedback must not leak.",
+    )
+    repo.add_interaction_event(
+        target_id=target_a.id,
+        event_type="user_feedback",
+        summary="The user pushed too fast and she said it felt pressured.",
+        evidence_ids=[evidence_a.id],
+    )
+    repo.add_interaction_event(
+        target_id=target_b.id,
+        event_type="user_feedback",
+        summary="Other target pressure feedback must not leak.",
+        evidence_ids=[evidence_b.id],
+    )
+    repo.set_active_target(123, target_a.id)
+    risky_draft = (
+        "我刚才可能太急了，我不是想给你压力，只是想确认一下，"
+        "你是不是觉得我推进太快？你方便说说你现在怎么想的吗？"
+    )
+    runtime, llm = _runtime(
+        conn,
+        drafts={
+            "safe": risky_draft,
+            "natural": risky_draft,
+            "progressive": risky_draft,
+        },
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="她回：哈哈")
+
+    advice_row = conn.execute(
+        "SELECT draft_safe, draft_natural, draft_progressive FROM advice_records"
+    ).fetchone()
+    assert "自控提醒：近期反馈提示：你刚在这个对象上出现过推进太快/给压力的风险。" in response
+    assert "本轮控制点：" not in response
+    assert "推荐发法\n哈哈，那我先收着点。" in response
+    assert risky_draft not in response
+    assert "Other target pressure feedback" not in response
+    assert advice_row["draft_safe"] == "哈哈，那我先收着点。"
+    assert advice_row["draft_natural"] == "哈哈，那我先收着点。"
+    assert advice_row["draft_progressive"] == "哈哈，那我先收着点。"
+    assert len(llm.prompts) == 1
+
+
+def test_runtime_advice_self_control_calibration_prefers_current_input_context(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29 and live in Shenzhen. I over-explain when anxious.",
+        structured_profile=user_profile_payload(
+            weaknesses=["over-explains"],
+            strengths=["steady"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    risky_draft = (
+        "我想解释一下我不是故意冷场，也不是想逼你回复，"
+        "你是不是觉得我太烦了？我还能再补充说明一下吗？"
+    )
+    runtime, _llm = _runtime(
+        conn,
+        drafts={
+            "safe": risky_draft,
+            "natural": risky_draft,
+            "progressive": risky_draft,
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她一直没回，我有点想解释一下再追问她怎么想。",
+    )
+
+    advice_row = conn.execute(
+        "SELECT draft_safe, draft_natural, draft_progressive FROM advice_records"
+    ).fetchone()
+    assert "推荐发法\n那我先不打扰，你方便了再说。" in response
+    assert "哈哈，那我先收着点。" not in response
+    assert risky_draft not in response
+    assert advice_row["draft_safe"] == "那我先不打扰，你方便了再说。"
+    assert advice_row["draft_natural"] == "那我先不打扰，你方便了再说。"
+    assert advice_row["draft_progressive"] == "那我先不打扰，你方便了再说。"
+
+
 def test_runtime_advice_keeps_long_draft_without_self_control_risk(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -3934,6 +3934,7 @@ class AgentRuntime:
         output = self._calibrated_advice_output_for_self_control(
             output,
             target=active_target,
+            current_input=text,
         )
         target_profile_update = self._extract_target_profile_update(
             target=active_target,
@@ -4319,6 +4320,7 @@ class AgentRuntime:
         output = self._calibrated_advice_output_for_self_control(
             output,
             target=target,
+            current_input=text,
         )
         target_profile_update = self._extract_target_profile_update(
             target=target,
@@ -6163,6 +6165,7 @@ class AgentRuntime:
                 advice_output = self._calibrated_advice_output_for_self_control(
                     advice_output,
                     target=active_target,
+                    current_input=vision_context,
                 )
             target_profile_update = self._extract_target_profile_update(
                 target=active_target,
@@ -12297,6 +12300,7 @@ Rules:
         output: AgentOutput,
         *,
         target: Target,
+        current_input: str,
     ) -> AgentOutput:
         if not self._has_active_self_control_risk(target):
             return output
@@ -12310,7 +12314,10 @@ Rules:
         ):
             return output
 
-        calibrated_draft = self._self_control_calibrated_draft(output)
+        calibrated_draft = self._self_control_calibrated_draft(
+            output,
+            current_input=current_input,
+        )
         risk_for_user = list(output.risk_for_user)
         calibration_note = (
             "已按你的自控风险把草稿压短：只发一条，不解释、不追问、不加码。"
@@ -12372,7 +12379,34 @@ Rules:
             marker in normalized for marker in pressure_markers
         )
 
-    def _self_control_calibrated_draft(self, output: AgentOutput) -> str:
+    def _self_control_calibrated_draft(
+        self,
+        output: AgentOutput,
+        *,
+        current_input: str,
+    ) -> str:
+        current_context = current_input.lower()
+        if any(
+            marker in current_context
+            for marker in (
+                "没回",
+                "没有回",
+                "不回",
+                "未回复",
+                "一直没",
+                "沉默",
+                "解释",
+                "追问",
+                "no reply",
+                "hasn't replied",
+                "did not reply",
+                "didn't reply",
+                "silence",
+                "explain",
+                "chase",
+            )
+        ):
+            return "那我先不打扰，你方便了再说。"
         signal_text = " ".join(
             [
                 output.current_goal,
