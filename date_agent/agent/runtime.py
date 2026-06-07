@@ -11407,6 +11407,14 @@ Natural draft: {latest_advice.draft_natural or ""}
                 "Communication style: "
                 + self._format_collection(profile.communication_style)
             )
+            if self._has_ai_or_robotic_voice_complaint(
+                self._format_collection(profile.communication_style)
+            ):
+                lines.append(
+                    "Anti-AI voice action: keep drafts plain, short, and "
+                    "plausible for the user; avoid oily, dramatic, robotic, "
+                    "or generic AI phrasing."
+                )
         if profile.weaknesses:
             lines.append(
                 "Watch risks: " + self._format_collection(profile.weaknesses)

@@ -6706,6 +6706,11 @@ def test_runtime_feedback_adds_ai_voice_boundary_when_model_misses_it(conn):
     assert expected_cn_note in profile.communication_style
     assert expected_note in llm.prompts[0]
     assert expected_cn_note in llm.prompts[0]
+    assert (
+        "Anti-AI voice action: keep drafts plain, short, and plausible for the "
+        "user; avoid oily, dramatic, robotic, or generic AI phrasing."
+        in llm.prompts[0]
+    )
 
 
 def test_runtime_feedback_requires_active_target(conn):
