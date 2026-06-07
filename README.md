@@ -322,10 +322,11 @@ python -m date_agent --config config.yaml
   plan, the same pending action can resolve into normal low-pressure date
   preparation. `/use` shows the pending-date reminder when switching into that
   object, `/targets` marks affected object rows with a compact pending-date
-  marker, `/brief` and `/status` give a short reminder, and `/context` shows
-  this pending state as a direct-interaction gap instead of a generic logistics
-  gap, so the user sees that the missing piece is her response to them rather
-  than more public-profile details.
+  marker, `/brief` and `/status` give a short reminder, `/timeline` shows it in
+  a current-pending block, and `/context` shows this pending state as a
+  direct-interaction gap instead of a generic logistics gap, so the user sees
+  that the missing piece is her response to them rather than more public-profile
+  details.
 - Natural-language date reviews for offline meetings: messages that ask to
   review a meeting/date are stored as target-scoped `date_review` evidence,
   recorded as interaction events, shown in `/timeline`, and can update the
