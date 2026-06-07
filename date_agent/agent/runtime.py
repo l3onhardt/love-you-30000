@@ -12837,8 +12837,12 @@ Rules:
         *,
         current_input: str,
     ) -> AgentOutput:
+        user_profile = self.repo.get_user_profile()
         if not any(
-            self._draft_needs_voice_style_calibration(draft)
+            self._draft_needs_voice_style_calibration(
+                draft,
+                user_profile=user_profile,
+            )
             for draft in (
                 output.drafts.safe,
                 output.drafts.natural,
@@ -12869,9 +12873,23 @@ Rules:
             }
         )
 
-    def _draft_needs_voice_style_calibration(self, draft: str) -> bool:
+    def _draft_needs_voice_style_calibration(
+        self,
+        draft: str,
+        *,
+        user_profile: UserProfile | None = None,
+    ) -> bool:
         normalized = draft.lower()
-        markers = (
+        hard_markers = (
+            "高价值男人",
+            "框架感",
+            "拿捏",
+            "推拉",
+        )
+        if any(marker in normalized for marker in hard_markers):
+            return True
+
+        poetic_markers = (
             "radiant soul",
             "destiny",
             "命中注定",
@@ -12880,12 +12898,58 @@ Rules:
             "宇宙",
             "宿命",
             "soulmate",
-            "高价值男人",
-            "框架感",
-            "拿捏",
-            "推拉",
         )
-        return any(marker in normalized for marker in markers)
+        if not any(marker in normalized for marker in poetic_markers):
+            return False
+        return not self._user_voice_supports_poetic_romantic_style(user_profile)
+
+    def _user_voice_supports_poetic_romantic_style(
+        self,
+        user_profile: UserProfile | None,
+    ) -> bool:
+        if user_profile is None:
+            return False
+        voice_text = " ".join(
+            [
+                *self._coerce_list(user_profile.communication_style),
+                *self._coerce_list(user_profile.voice_samples),
+            ]
+        ).lower()
+        if not voice_text:
+            return False
+        disallow_markers = (
+            "not poetic",
+            "non-poetic",
+            "not romantic",
+            "non-romantic",
+            "avoid poetic",
+            "avoid romantic",
+            "不要诗意",
+            "不诗意",
+            "不要浪漫",
+            "不浪漫",
+        )
+        if any(marker in voice_text for marker in disallow_markers):
+            return False
+        allow_markers = (
+            "poetic",
+            "romantic",
+            "dreamy",
+            "lyrical",
+            "expressive",
+            "destiny",
+            "soul",
+            "诗意",
+            "浪漫",
+            "文艺",
+            "梦幻",
+            "灵魂",
+            "星辰",
+            "宇宙",
+            "宿命",
+            "命运",
+        )
+        return any(marker in voice_text for marker in allow_markers)
 
     def _voice_style_calibrated_draft(self, current_input: str) -> str:
         normalized = current_input.lower()
