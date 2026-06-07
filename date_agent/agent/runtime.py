@@ -2560,8 +2560,14 @@ class AgentRuntime:
                 "落地提醒：不能替你编优势、生活方式、限制或恋爱目标。",
             ]
         if user_profile.strengths:
+            strengths_text = self._format_collection(user_profile.strengths)
             return [
-                "可用优势：" + self._format_collection(user_profile.strengths),
+                "可用优势：" + strengths_text,
+                (
+                    "优势打法：用 "
+                    + strengths_text
+                    + " 做低压、具体、真实的推进；不要编人设或硬撩。"
+                ),
             ]
         return []
 

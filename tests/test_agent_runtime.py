@@ -16452,6 +16452,7 @@ def test_runtime_brief_status_shows_user_strengths_when_profile_is_usable(conn):
     response = runtime.handle_text(telegram_user_id=123, text="/brief")
 
     assert "可用优势：steady; sincere" in response
+    assert "优势打法：用 steady; sincere 做低压、具体、真实的推进；不要编人设或硬撩。" in response
     assert "用户画像：偏薄" not in response
     assert "用户画像：未建立" not in response
     assert "匹配基线：" not in response
