@@ -12705,7 +12705,10 @@ Rules:
             output.drafts.progressive,
         )
         if not any(
-            self._draft_needs_reality_boundary_calibration(draft)
+            self._draft_needs_reality_boundary_calibration(
+                draft,
+                boundary_kind=boundary_kind,
+            )
             for draft in drafts
         ):
             return output
@@ -12788,7 +12791,12 @@ Rules:
             return "现实校准：不使用未披露的学历、职业、身份、经历或状态做人设。"
         return "现实校准：不使用未披露的收入、资产、消费能力或身份地位做人设。"
 
-    def _draft_needs_reality_boundary_calibration(self, draft: str) -> bool:
+    def _draft_needs_reality_boundary_calibration(
+        self,
+        draft: str,
+        *,
+        boundary_kind: str,
+    ) -> bool:
         normalized = draft.lower()
         unsupported_resource_markers = (
             "私人飞机",
@@ -12818,6 +12826,8 @@ Rules:
         )
         if any(marker in normalized for marker in unsupported_resource_markers):
             return True
+        if boundary_kind == "financial":
+            return False
 
         unsupported_persona_markers = (
             "名校",

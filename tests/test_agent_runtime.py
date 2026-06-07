@@ -548,6 +548,49 @@ def test_runtime_advice_calibrates_undisclosed_identity_draft_to_realistic_actio
     assert advice_row["draft_progressive"] == grounded_draft
 
 
+def test_runtime_advice_keeps_disclosed_work_fact_with_financial_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am a doctor in Shenzhen, but my income is private for now.",
+        structured_profile=user_profile_payload(
+            basic_facts={"age": "29", "city": "Shenzhen", "work": "doctor"},
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["收入范围先不说"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    grounded_draft = "我是医生，刚下诊也懂那种累，你先好好缓一缓，晚点轻松点了再聊。"
+    runtime, _llm = _runtime(
+        conn,
+        risk_for_user=[],
+        drafts={
+            "safe": grounded_draft,
+            "natural": grounded_draft,
+            "progressive": grounded_draft,
+        },
+        observe_after_send=[],
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近有点累，我怎么接？",
+    )
+
+    advice_row = conn.execute(
+        "SELECT draft_safe, draft_natural, draft_progressive FROM advice_records"
+    ).fetchone()
+    assert "现实校准：不使用未披露的收入、资产、消费能力或身份地位做人设。" not in response
+    assert f"推荐发法\n{grounded_draft}" in response
+    assert advice_row["draft_safe"] == grounded_draft
+    assert advice_row["draft_natural"] == grounded_draft
+    assert advice_row["draft_progressive"] == grounded_draft
+
+
 def test_runtime_advice_calibrates_unprofiled_fake_persona_draft_to_realistic_action(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
