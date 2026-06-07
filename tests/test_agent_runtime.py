@@ -24790,6 +24790,10 @@ def test_runtime_timeline_shows_public_evidence_weight_reminder(conn):
     assert "时间线：target-a" in response
     assert "证据类型分层" in response
     assert "公开资料线索：2 条" in response
+    assert (
+        "策略层级：公开资料层；只做低压开场、话题和避雷，"
+        "先补她对你本人的真实回应。"
+    ) in response
     assert "证据权重提醒" in response
     assert "公开资料线索较多，但直接互动证据还少" in response
     assert "不要把主页、视频或评论区回复当成她对你的兴趣" in response
