@@ -20057,6 +20057,61 @@ def test_runtime_context_panel_shows_voice_style_calibration_memory_without_writ
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_context_panel_shows_public_profile_evidence_maturity_gap_without_writing(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _update_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "Public profile clues are available but direct interaction is missing.",
+            "relationship_context": {
+                "how_met": "saw her public Douyin profile",
+                "conversation_status": "no direct chat yet",
+            },
+            "preferences": {"topics": ["coffee", "bookstores"]},
+            "match_assessment": {"desired_next_step": "send a low-pressure opener"},
+            "current_strategy": "Open with the coffee clue lightly.",
+            "evidence_refs": ["current_input"],
+        },
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="补充档案：我在抖音刷到她，她公开主页有咖啡和书店，我们还没有私聊。",
+    )
+    context_runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    response = context_runtime.handle_text(telegram_user_id=123, text="/context")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "上下文面板" in response
+    assert "证据层：公开/主观" in response
+    assert "证据成熟度缺口" in response
+    assert "女方直接互动证据：0 条" in response
+    assert "公开资料只适合找话题和避雷，不能替代她对你的实际投入。" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_context_panel_shows_reality_calibration_memory_without_writing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

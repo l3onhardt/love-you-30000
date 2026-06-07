@@ -2139,6 +2139,12 @@ class AgentRuntime:
             interaction_events=interaction_events,
         )
         lines.append("证据层：" + (evidence_type_marker or "暂无"))
+        evidence_maturity_gap_lines = self._deep_context_evidence_maturity_gap_lines(
+            active_target
+        )
+        if evidence_maturity_gap_lines:
+            lines.append("证据成熟度缺口")
+            lines.extend(evidence_maturity_gap_lines)
         lines.append(
             "判断置信度："
             + self._deep_report_confidence_label(
