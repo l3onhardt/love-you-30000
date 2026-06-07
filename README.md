@@ -315,9 +315,12 @@ python -m date_agent --config config.yaml
   interaction context exists. A chat screenshot sent while that boundary is open
   is saved as direct-interaction evidence and tells the user the missing
   interaction layer is now supplied, without creating an advice record until the
-  user completes the date-preparation details. Once the follow-up includes her
-  direct reply, active continuation, or a concrete agreed plan, the same pending
-  action can resolve into normal low-pressure date preparation.
+  user completes the date-preparation details. If the screenshot itself says it
+  is a group/forwarded/non-direct chat, or that it does not show her replying to
+  the user, the boundary stays open and no advice record is created. Once the
+  follow-up includes her direct reply, active continuation, or a concrete agreed
+  plan, the same pending action can resolve into normal low-pressure date
+  preparation.
 - Natural-language date reviews for offline meetings: messages that ask to
   review a meeting/date are stored as target-scoped `date_review` evidence,
   recorded as interaction events, shown in `/timeline`, and can update the
