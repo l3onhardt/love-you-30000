@@ -14788,6 +14788,46 @@ def test_runtime_status_shows_reality_calibration_memory_without_raw_labels(conn
     assert llm.prompts == []
 
 
+def test_runtime_status_keeps_reality_calibration_memory_when_many_layers_exist(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Stage: warming\n"
+            "Current strategy: Keep rapport low-pressure.\n"
+            "Profile: She likes calm practical messages.\n"
+            "Self-control layer:\n"
+            "calibration_note: 当前输入含有没回/解释/追问信号，已把草稿压成一条低压短句。\n"
+            "self_control_action: keep next drafts short, low-pressure, and do not explain, chase, or escalate.\n"
+            "Strength calibration layer:\n"
+            "strength_calibration_note: 把优势落到低压、具体的小动作里，不直接自夸稳定、真诚或靠谱。\n"
+            "strength_action: convert user strengths into low-pressure concrete actions\n"
+            "Reality calibration layer:\n"
+            "reality_calibration_note: 用户画像未建立，不能使用未证实的财富、学历、职业、身份或经历做人设。\n"
+            "reality_action: keep drafts grounded in disclosed facts and low-cost concrete actions\n"
+            "Recent events: none recorded"
+        ),
+        covered_event_ids=[1, 2, 3],
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "长期记忆摘要" in response
+    assert "自控校准：当前输入含有没回/解释/追问信号" in response
+    assert "优势校准：把优势落到低压、具体的小动作里" in response
+    assert "现实校准：用户画像未建立，不能使用未证实的财富、学历、职业、身份或经历做人设。" in response
+    assert "Reality calibration layer:" not in response
+    assert "reality_calibration_note:" not in response
+    assert llm.prompts == []
+
+
 def test_runtime_status_shows_identity_reality_calibration_memory(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

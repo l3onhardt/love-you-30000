@@ -1564,7 +1564,9 @@ class AgentRuntime:
             for line in summary.content.splitlines()
             if line.strip()
         ]
-        lines = self._non_empty_memory_summary_lines(lines)[:5]
+        lines = self._prioritized_status_memory_summary_lines(
+            self._non_empty_memory_summary_lines(lines)
+        )[:7]
         lines.append(
             f"记忆来源：覆盖事件 {len(summary.covered_event_ids)} 条"
         )
@@ -1649,6 +1651,32 @@ class AgentRuntime:
             and not line.endswith("：unknown")
             and not line.endswith("：none recorded")
         ]
+
+    def _prioritized_status_memory_summary_lines(self, lines: list[str]) -> list[str]:
+        priority_prefixes = (
+            "对象：",
+            "现实校准：",
+            "现实动作：",
+            "自控校准：",
+            "自控动作：",
+            "优势校准：",
+            "优势动作：",
+            "现实记忆：",
+            "自控记忆：",
+            "优势记忆：",
+            "档案摘要：",
+            "记忆策略：",
+            "近期事件：",
+        )
+        prioritized: list[str] = []
+        for prefix in priority_prefixes:
+            prioritized.extend(
+                line
+                for line in lines
+                if line.startswith(prefix) and line not in prioritized
+            )
+        prioritized.extend(line for line in lines if line not in prioritized)
+        return prioritized
 
     def _handle_target_status(
         self,
