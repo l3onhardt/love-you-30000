@@ -17,6 +17,7 @@ DERIVED_CONTEXT_REFS = frozenset(
         "judgment_confidence",
         "investment_signal_summary",
         "relationship_boundary_timeline",
+        "calibration_memory",
     }
 )
 

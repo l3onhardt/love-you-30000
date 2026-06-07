@@ -164,6 +164,27 @@ def test_inference_evidence_refs_reject_derived_context_when_refs_are_supplied()
         )
 
 
+def test_calibration_memory_ref_is_rejected_as_derived_context():
+    output = AgentOutput.model_validate(
+        valid_output_payload(
+            inferences=[
+                {
+                    "claim": "Calibration memory proves interest.",
+                    "confidence": 0.66,
+                    "evidence_refs": ["calibration_memory"],
+                }
+            ]
+        )
+    )
+
+    with pytest.raises(ValueError, match="derived context"):
+        validate_agent_output(
+            output,
+            target_resolved=True,
+            allowed_evidence_refs={"current_input"},
+        )
+
+
 def test_agent_output_rejects_unknown_evidence_ref_when_refs_are_supplied():
     output = AgentOutput.model_validate(
         valid_output_payload(

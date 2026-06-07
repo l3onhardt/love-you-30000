@@ -1896,7 +1896,7 @@ def test_runtime_advice_prompt_includes_active_context_audit_only(conn):
     ) in prompt
     assert (
         "derived_context_forbidden_evidence_refs: "
-        "investment_signal_summary, judgment_confidence, "
+        "calibration_memory, investment_signal_summary, judgment_confidence, "
         "latest_advice_outcome, memory_summary, relationship_boundary_timeline"
     ) in prompt
     assert "pending_feedback: none" in prompt
@@ -6406,6 +6406,37 @@ def test_runtime_target_profile_extraction_failure_keeps_advice_memory(conn):
     assert _table_count(conn, "advice_records") == 1
     profile = repo.get_target_profile(target.id)
     assert profile.summary == ""
+
+
+def test_runtime_target_profile_rejects_calibration_memory_as_evidence_ref(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "Calibration memory should not become profile evidence.",
+            "interest_signals": ["calibration memory says stay low pressure"],
+            "evidence_refs": ["current_input", "calibration_memory"],
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha but usually takes half a day to answer.",
+    )
+
+    assert "推荐发法" in response
+    assert "对象档案 1" not in response
+    assert _table_count(conn, "evidence_items") == 1
+    assert _table_count(conn, "advice_records") == 1
+    assert _table_count(conn, "target_profile_updates") == 0
+    profile = repo.get_target_profile(target.id)
+    assert profile.summary == ""
+    assert profile.interest_signals == []
+    assert len(llm.target_profile_prompts) == 1
+    assert "<calibration_memory>" in llm.target_profile_prompts[0]
 
 
 def test_runtime_date_review_creates_event_advice_and_target_profile_update(conn):
