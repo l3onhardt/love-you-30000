@@ -4391,6 +4391,20 @@ class AgentRuntime:
             "不要临场表白、追问关系、加码身体接触。"
         )
 
+    def _date_prepare_low_pressure_checklist_block(self, task: str) -> str | None:
+        if task != "date_prepare":
+            return None
+        return "\n".join(
+            [
+                "约会准备清单",
+                "- 确认安排：时间、地点、交通、预算和备用方案先自己核一遍。",
+                "- 边界感：这次只做低压了解，不临场表白、不追问关系、不加码身体接触。",
+                "- 话题：准备 2-3 个轻话题，优先接她已表达的兴趣和当天状态。",
+                "- 观察：看她是否主动延续、反问、确认下次，而不是只看礼貌回复。",
+                "- 收尾：结束前给她可退出的空间，回家后再用 /feedback 记录结果。",
+            ]
+        )
+
     def _date_review_post_offline_followup_block(
         self,
         *,
@@ -4625,6 +4639,11 @@ class AgentRuntime:
         )
         if offline_self_control_action is not None:
             response_parts.append(offline_self_control_action)
+        date_prepare_checklist = self._date_prepare_low_pressure_checklist_block(
+            task
+        )
+        if date_prepare_checklist is not None:
+            response_parts.append(date_prepare_checklist)
         post_review_followup = self._date_review_post_offline_followup_block(
             task=task,
             event=event,

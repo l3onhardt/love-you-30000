@@ -7055,6 +7055,34 @@ def test_runtime_date_prepare_response_shows_grounding_points(conn):
     assert len(llm.prompts) == 1
 
 
+def test_runtime_date_prepare_response_shows_structured_low_pressure_checklist(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "周六下午和她去书店喝咖啡，帮我准备约会。"
+            "她喜欢小说，我这次目标是自然熟悉一点，不要推进太快。"
+        ),
+    )
+
+    assert "约会准备已保存" in response
+    assert "约会准备清单" in response
+    assert "确认安排：时间、地点、交通、预算和备用方案先自己核一遍。" in response
+    assert "边界感：这次只做低压了解，不临场表白、不追问关系、不加码身体接触。" in response
+    assert "话题：准备 2-3 个轻话题，优先接她已表达的兴趣和当天状态。" in response
+    assert "观察：看她是否主动延续、反问、确认下次，而不是只看礼貌回复。" in response
+    assert "收尾：结束前给她可退出的空间，回家后再用 /feedback 记录结果。" in response
+    assert _table_count(conn, "evidence_items") == 1
+    assert _table_count(conn, "interaction_events") == 1
+    assert _table_count(conn, "advice_records") == 1
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_date_prepare_calibrates_undisclosed_wealth_draft(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
