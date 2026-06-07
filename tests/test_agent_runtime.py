@@ -10832,6 +10832,104 @@ def test_runtime_targets_show_each_target_profile_maturity(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_targets_show_target_scoped_post_date_quality(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="offline")
+    target_c = repo.create_target(alias="target-c", source="offline")
+
+    review_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="date_review",
+        raw_content="We had coffee after work and she asked about next weekend.",
+    )
+    repo.add_interaction_event(
+        target_id=target_a.id,
+        event_type="date_review",
+        summary="Coffee was warm but still a single meeting.",
+        evidence_ids=[review_a.id],
+    )
+    repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="After coffee she replied: 下周六下午可以，还问去哪家店。",
+    )
+
+    review_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="date_review",
+        raw_content="We had coffee after work and she said maybe next time.",
+    )
+    repo.add_interaction_event(
+        target_id=target_b.id,
+        event_type="date_review",
+        summary="Coffee stayed polite and light.",
+        evidence_ids=[review_b.id],
+    )
+    repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="After coffee she replied: 最近忙，下次吧。",
+    )
+
+    review_c = repo.add_evidence(
+        target_id=target_c.id,
+        source_type="date_review",
+        raw_content="We had coffee after work and the conversation was calm.",
+    )
+    repo.add_interaction_event(
+        target_id=target_c.id,
+        event_type="date_review",
+        summary="Coffee was calm but post-date continuity is unknown.",
+        evidence_ids=[review_c.id],
+    )
+
+    repo.set_active_target(123, target_b.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/targets")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    target_a_line = next(
+        line for line in response.splitlines() if line.startswith("- target-a |")
+    )
+    target_b_line = next(
+        line for line in response.splitlines() if line.startswith("- target-b（当前）")
+    )
+    target_c_line = next(
+        line for line in response.splitlines() if line.startswith("- target-c |")
+    )
+    assert "约后：具体安排" in target_a_line
+    assert "约后：模糊延后" not in target_a_line
+    assert "约后：无新证据" not in target_a_line
+    assert "约后：模糊延后" in target_b_line
+    assert "约后：具体安排" not in target_b_line
+    assert "约后：无新证据" not in target_b_line
+    assert "约后：无新证据" in target_c_line
+    assert "约后：具体安排" not in target_c_line
+    assert "约后：模糊延后" not in target_c_line
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_targets_reminds_open_pending_target_creation(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

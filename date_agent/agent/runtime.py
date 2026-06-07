@@ -1298,6 +1298,12 @@ class AgentRuntime:
                 target.id,
                 interaction_events,
             )
+            post_date_quality_line = self._brief_post_offline_review_quality_line(
+                interaction_events=interaction_events,
+                evidence_items=self._recent_evidence(target.id),
+            )
+            if post_date_quality_line is not None:
+                parts.append(post_date_quality_line.removesuffix("。"))
             resource_marker = self._target_list_resource_marker(target.id)
             if resource_marker is not None:
                 parts.append(f"资源：{resource_marker}")
