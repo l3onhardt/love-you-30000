@@ -8482,6 +8482,79 @@ def test_runtime_feedback_prompt_includes_active_voice_style_calibration_memory_
     assert "Other target strategy must not leak." not in prompt
 
 
+def test_runtime_feedback_prompt_includes_active_reality_calibration_memory_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_a.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Reality calibration layer:\n"
+            "reality_calibration_note: 不使用未披露的收入、资产、消费能力或身份地位做人设。\n"
+            "reality_action: keep drafts grounded in disclosed facts and low-cost concrete actions"
+        ),
+        covered_event_ids=[1],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_b.id,
+        content=(
+            "Rolling target summary for target-b.\n"
+            "Reality calibration layer:\n"
+            "reality_calibration_note: Other target reality memory must not leak."
+        ),
+        covered_event_ids=[2],
+    )
+    trigger_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She replied haha.",
+    )
+    trigger_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="Other target replied.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target_a.id,
+        trigger_evidence_id=trigger_a.id,
+        strategy="Reply lightly.",
+        draft_natural="哈哈，那我收着点。",
+    )
+    _insert_advice(
+        conn,
+        target_id=target_b.id,
+        trigger_evidence_id=trigger_b.id,
+        strategy="Other target strategy must not leak.",
+        draft_natural="Other target draft must not leak.",
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn, feedback_overrides={})
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She laughed.",
+    )
+
+    prompt = llm.feedback_prompts[0]
+    assert "Reality Calibration Memory Layer" in prompt
+    assert "<reality_calibration_memory>" in prompt
+    assert "reality_calibration_memory: present" in prompt
+    assert (
+        "reality_calibration_boundary: same-target calibration only; "
+        "do not invent or imply undisclosed income, assets, spending power, identity, or status"
+    ) in prompt
+    assert "不使用未披露的收入、资产、消费能力或身份地位做人设。" in prompt
+    assert "Other target reality memory must not leak." not in prompt
+    assert "Other target strategy must not leak." not in prompt
+
+
 def test_runtime_feedback_refreshes_target_memory_summary(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
