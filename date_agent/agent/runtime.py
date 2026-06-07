@@ -3829,6 +3829,12 @@ class AgentRuntime:
         insights = self.repo.list_recent_insights_for_target(active_target.id)
         advice_records = self.repo.list_recent_advice_for_target(active_target.id)
         lines = [f"时间线：{active_target.alias}", "", "近期证据"]
+        current_action_marker = self._target_list_next_action_marker(
+            active_target.id,
+            self.repo.get_target_profile(active_target.id),
+        )
+        if current_action_marker is not None:
+            lines.insert(1, f"当前动作：{current_action_marker}")
         self._append_list(
             lines, [self._evidence_event_text(item) for item in evidence_items]
         )

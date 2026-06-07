@@ -25144,6 +25144,123 @@ def test_runtime_timeline_shows_recent_active_target_history_only(conn):
     assert llm.prompts == []
 
 
+def test_runtime_timeline_marks_direct_profile_current_action_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _update_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "She replied warmly after an online opener.",
+            "relationship_context": {
+                "how_met": "Douyin",
+                "reply_rhythm": "about two hours",
+                "what_happened_so_far": "she answered a coffee opener",
+            },
+            "interest_signals": ["she asked a follow-up about coffee"],
+            "preferences": {"topics": ["coffee"]},
+            "match_assessment": {
+                "desired_next_step": "continue one light coffee thread"
+            },
+            "risk_summary": "Direct reply exists but keep the pace light.",
+            "relationship_stage": RelationshipStage.OPENED.value,
+            "current_strategy": "Continue with one concrete low-pressure topic.",
+        },
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "1. 她对我本人的原话/截图：她回我“这家咖啡我也想试试”，还问我常去哪家。\n"
+            "2. 回复节奏和是否主动延展：大概两小时回，她主动问了我常去哪家。\n"
+            "3. 我们怎么认识、现实约束或共同圈子：抖音认识，还没线下见面。"
+        ),
+    )
+    timeline_runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+            "target_profile_updates",
+        ]
+    }
+
+    response = timeline_runtime.handle_text(telegram_user_id=123, text="/timeline")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "时间线：target-a" in response
+    assert "当前动作：回她" in response
+    assert "当前动作：补直聊" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_timeline_marks_public_profile_current_action_conservative(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _update_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "Public profile clues are available but direct interaction is missing.",
+            "relationship_context": {
+                "how_met": "saw her public Douyin profile",
+                "conversation_status": "no direct chat yet",
+            },
+            "preferences": {"topics": ["coffee", "bookstores"]},
+            "match_assessment": {"desired_next_step": "send a low-pressure opener"},
+            "current_strategy": "Open with the coffee clue lightly.",
+            "evidence_refs": ["current_input"],
+        },
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="补充档案：我在抖音刷到她，她公开主页有咖啡和书店，我们还没有私聊。",
+    )
+    timeline_runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+            "target_profile_updates",
+        ]
+    }
+
+    response = timeline_runtime.handle_text(telegram_user_id=123, text="/timeline")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "时间线：target-a" in response
+    assert "当前动作：补直聊" in response
+    assert "当前动作：回她" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_timeline_shows_pending_strength_discovery_gap(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
