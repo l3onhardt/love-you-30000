@@ -790,7 +790,9 @@ The app currently uses the real OpenAI-compatible client:
   runs structured user-profile extraction. It now has a basic missing-field
   follow-up loop with field-specific "why this matters" reminders and a natural
   one-paragraph example. It can also guide users who do not know their strengths
-  by asking for concrete facts first, then instructing extraction to turn
+  by asking for concrete facts first; when there is no active target and no
+  stored user profile yet, clear self-focused strength/charm insecurity can
+  enter this flow even without the `/me` command. Extraction then turns
   compliments, stable achievements, or social-role facts into cautious strengths.
   The save response can show those extracted strengths immediately, and open
   strength-discovery gaps stay visible in `/use`, `/targets`, `/profile`,
