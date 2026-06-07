@@ -175,14 +175,17 @@ python -m date_agent --config config.yaml
   conflict-repair replies include a small grounded "本轮立足点" section when
   stored user strengths, user boundaries, or target boundaries are available,
   so the user can see what real advantages, constraints, and judgment-confidence
-  level the draft is leaning on. If that section includes compressed target
-  memory or a recent completed advice outcome, the reply also labels it as
-  calibration context rather than raw evidence. It also shows the latest
-  same-target profile-update anchors when available, including resource/help
-  request boundaries, so ordinary advice stays tied to auditable object-file
-  changes. If the user's profile says financial details are private, this
-  grounding section also reminds the user not to use undisclosed income, assets,
-  spending power, or status as persona material or relationship leverage.
+  level the draft is leaning on. The same section also shows compact evidence
+  type/weight markers and, when public profile or comment clues still lack any
+  direct interaction from her, a concrete next-evidence prompt instead of
+  treating public clues as relationship progress. If that section includes
+  compressed target memory or a recent completed advice outcome, the reply also
+  labels it as calibration context rather than raw evidence. It also shows the
+  latest same-target profile-update anchors when available, including
+  resource/help request boundaries, so ordinary advice stays tied to auditable
+  object-file changes. If the user's profile says financial details are private,
+  this grounding section also reminds the user not to use undisclosed income,
+  assets, spending power, or status as persona material or relationship leverage.
 - Deep-context questions about long-term fit, compatibility, hidden taboo, or
   a target's real red flags, including short natural questions such as
   "她适合我吗" or "我们合适吗", are guarded by profile maturity checks. If the
