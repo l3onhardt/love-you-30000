@@ -6740,8 +6740,10 @@ class AgentRuntime:
             )
         if depth == "partial":
             return (
-                "use only known profile facts for small next moves; ask for "
-                "missing baseline before deep psychological or fit claims."
+                "target profile is partial; use only known profile facts for "
+                "small next moves, ask for missing baseline, and do not turn "
+                "scattered preferences or signals into hidden-taboo, investment, "
+                "long-term fit, or deep psychological claims."
             )
         return (
             "strategy can use the target profile, while keeping deep claims "

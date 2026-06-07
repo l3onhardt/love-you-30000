@@ -1348,6 +1348,13 @@ def test_runtime_advice_prompt_context_audit_marks_partial_target_profile_depth(
         "ask for missing baseline before deep claims"
         in prompt
     )
+    assert (
+        "target_profile_action: target profile is partial; use only known "
+        "profile facts for small next moves, ask for missing baseline, and do "
+        "not turn scattered preferences or signals into hidden-taboo, "
+        "investment, long-term fit, or deep psychological claims."
+        in prompt
+    )
 
 
 def test_runtime_advice_prompt_context_audit_marks_ready_target_profile_depth(conn):
