@@ -17741,6 +17741,55 @@ def test_runtime_status_shows_resource_request_as_one_sided_signal(conn):
     assert llm.prompts == []
 
 
+@pytest.mark.parametrize(
+    ("raw_content", "expected_line"),
+    [
+        ("她说明天能不能先转她 500，应急一下。", "资源/帮忙请求：1 条"),
+        ("她说今晚很崩溃，想找我倾诉前任的事。", "情绪支持请求：1 条"),
+        ("她说明天开始让我报备行程，不要和异性聊天。", "控制/占有信号：1 条"),
+        ("她说下周也不要再约我了，我们就当普通朋友吧。", "明确拒绝/边界：1 条"),
+    ],
+)
+def test_runtime_investment_summary_does_not_treat_boundary_timing_as_plan(
+    conn,
+    raw_content,
+    expected_line,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="The chat includes a resource request with a concrete deadline.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=[],
+            hesitation_signals=["resource request before reciprocal context is clear"],
+            current_strategy="Keep the resource boundary separate from dating progress.",
+        ),
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content=raw_content,
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    summary = runtime._investment_signal_summary(
+        repo.list_evidence_for_target(target.id)
+    )
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert summary.has_signals is True
+    assert summary.alternative_count == 0
+    assert expected_line in summary.lines
+    assert "替代方案/具体时间：1 条" not in summary.lines
+    assert expected_line in response
+    assert "替代方案/具体时间：1 条" not in response
+    assert llm.prompts == []
+
+
 def test_runtime_status_treats_help_request_as_resource_signal(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

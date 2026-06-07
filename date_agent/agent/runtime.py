@@ -8967,6 +8967,7 @@ class AgentRuntime:
             1
             for text in direct_evidence_texts
             if self._has_concrete_alternative_time_signal(text)
+            and not self._has_non_reciprocal_boundary_signal(text)
         )
         no_reply_count = sum(
             1 for text in direct_evidence_texts if self._has_no_reply_signal(text)
@@ -9099,6 +9100,17 @@ class AgentRuntime:
         if initiative_count and alternative_count:
             return RelationshipStage.INVITING
         return None
+
+    def _has_non_reciprocal_boundary_signal(self, text: str) -> bool:
+        return (
+            self._has_explicit_rejection_signal(text)
+            or self._has_resource_request_signal(text)
+            or self._has_emotional_support_signal(text)
+            or self._has_control_or_possessive_signal(text)
+            or self._is_jealousy_attribution_request(text)
+            or self._has_sexualized_hint_signal(text)
+            or self._has_light_social_action_signal(text)
+        )
 
     def _evidence_signal_text(self, evidence: EvidenceItem) -> str:
         return "\n".join(
