@@ -232,6 +232,7 @@ def _insert_advice(
     trigger_evidence_id: int,
     strategy: str,
     draft_natural: str,
+    observe_after_send: list[str] | None = None,
     created_at: float = 1.0,
 ) -> int:
     cur = conn.execute(
@@ -243,12 +244,21 @@ def _insert_advice(
           draft_safe,
           draft_natural,
           draft_progressive,
+          observe_after_send_json,
           created_at,
           updated_at
         )
-        VALUES (?, ?, ?, 'safe', ?, 'progressive', ?, ?)
+        VALUES (?, ?, ?, 'safe', ?, 'progressive', ?, ?, ?)
         """,
-        (target_id, trigger_evidence_id, strategy, draft_natural, created_at, created_at),
+        (
+            target_id,
+            trigger_evidence_id,
+            strategy,
+            draft_natural,
+            json.dumps(observe_after_send or [], ensure_ascii=False),
+            created_at,
+            created_at,
+        ),
     )
     conn.commit()
     return cur.lastrowid
@@ -7039,6 +7049,87 @@ def test_runtime_target_memory_summary_preserves_feedback_self_control_risk(conn
     assert "source_event: The user pushed too fast and she said it felt pressured." in summary.content
     assert "do not ask multiple questions, chase, justify, or escalate" in summary.content
     assert len(llm.feedback_prompts) == 1
+
+
+def test_runtime_target_memory_summary_preserves_self_control_calibration_notes(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She has not replied yet.",
+    )
+    other_trigger = repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="Other target context.",
+    )
+    current_anchor_note = (
+        "自控校准依据：当前输入含有没回/解释/追问信号，"
+        "已把草稿压成一条低压短句。"
+    )
+    feedback_anchor_note = (
+        "自控校准依据：这个对象近期反馈出现推进太快风险，"
+        "已把草稿压成一条低压短句。"
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Keep the next message short.",
+        draft_natural="那我先不打扰，你方便了再说。",
+        observe_after_send=[current_anchor_note, current_anchor_note],
+        created_at=1.0,
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Pause escalation.",
+        draft_natural="那我先收着点。",
+        observe_after_send=[feedback_anchor_note],
+        created_at=2.0,
+    )
+    _insert_advice(
+        conn,
+        target_id=other_target.id,
+        trigger_evidence_id=other_trigger.id,
+        strategy="Other target strategy.",
+        draft_natural="Other target draft.",
+        observe_after_send=[
+            "自控校准依据：other target note must not leak."
+        ],
+        created_at=3.0,
+    )
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她还没回，我是不是要再解释一下？",
+    )
+
+    summary = repo.get_latest_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+    )
+    assert summary is not None
+    assert "Self-control layer:" in summary.content
+    assert (
+        "calibration_note: 当前输入含有没回/解释/追问信号，已把草稿压成一条低压短句。"
+        in summary.content
+    )
+    assert (
+        "calibration_note: 这个对象近期反馈出现推进太快风险，已把草稿压成一条低压短句。"
+        in summary.content
+    )
+    assert summary.content.count("当前输入含有没回/解释/追问信号") == 1
+    assert "other target note must not leak" not in summary.content
+    assert "self_control_action: keep next drafts short" in summary.content
+    assert len(llm.prompts) == 1
 
 
 def test_runtime_target_memory_summary_preserves_evidence_type_boundary(conn):

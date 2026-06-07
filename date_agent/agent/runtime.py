@@ -7069,9 +7069,20 @@ class AgentRuntime:
             lines.append("Investment signal layer:")
             lines.extend(investment_signal_lines)
         self_control_summary = self._prompt_self_control_watch_summary(events)
-        if self_control_summary:
+        self_control_calibration_notes = (
+            self._recent_self_control_calibration_notes(target_id)
+        )
+        if self_control_summary or self_control_calibration_notes:
             lines.append("Self-control layer:")
-            lines.append(self_control_summary)
+            if self_control_summary:
+                lines.append(self_control_summary)
+            for note in self_control_calibration_notes:
+                lines.append(f"calibration_note: {note}")
+            if self_control_calibration_notes:
+                lines.append(
+                    "self_control_action: keep next drafts short, low-pressure, "
+                    "and do not explain, chase, or escalate."
+                )
         if events:
             lines.append(
                 "Recent events: "
@@ -7789,6 +7800,28 @@ class AgentRuntime:
                     ]
                 )
         return None
+
+    def _recent_self_control_calibration_notes(
+        self,
+        target_id: str,
+        *,
+        limit: int = 2,
+    ) -> list[str]:
+        notes: list[str] = []
+        seen: set[str] = set()
+        for advice in self.repo.list_recent_advice_for_target(target_id, limit=10):
+            for raw_note in advice.observe_after_send:
+                note = str(raw_note)
+                if not note.startswith("自控校准依据："):
+                    continue
+                note = note.removeprefix("自控校准依据：").strip()
+                if not note or note in seen:
+                    continue
+                seen.add(note)
+                notes.append(self._compact_text(note))
+                if len(notes) >= limit:
+                    return notes
+        return notes
 
     def _recent_feedback_risk_note(self, risk: str) -> str:
         for known_risk, note, _markers in RECENT_FEEDBACK_SELF_CONTROL_RISKS:
