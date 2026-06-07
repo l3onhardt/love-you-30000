@@ -3594,6 +3594,13 @@ class AgentRuntime:
         )
         if control_boundary_guard is not None:
             return control_boundary_guard
+        sexual_boundary_guard = self._sexualized_hint_advice_guard(
+            active_target,
+            recent_evidence,
+            text,
+        )
+        if sexual_boundary_guard is not None:
+            return sexual_boundary_guard
         reply_boundary_guard = self._reply_boundary_advice_guard(
             active_target,
             recent_evidence,
@@ -7717,6 +7724,50 @@ class AgentRuntime:
         )
         return "\n".join(lines)
 
+    def _sexualized_hint_advice_guard(
+        self,
+        target: Target,
+        recent_evidence: list[EvidenceItem],
+        text: str,
+    ) -> str | None:
+        if not self._is_sexualized_hint_escalation_request(text):
+            return None
+
+        evidence_items = self._evidence_items_with_current_chat_text(
+            target_id=target.id,
+            recent_evidence=recent_evidence,
+            text=text,
+        )
+        lines: list[str] = []
+        grounding_lines = self._advice_grounding_lines(
+            target,
+            investment_evidence_items=evidence_items,
+        )
+        for line in self._current_read_only_evidence_marker_lines(
+            target_id=target.id,
+            evidence_items=evidence_items,
+        ):
+            if line not in grounding_lines:
+                grounding_lines.append(line)
+        if grounding_lines:
+            lines.append("本轮立足点")
+            self._append_list(lines, grounding_lines)
+            lines.append("")
+
+        lines.extend(
+            [
+                "性/身体边界提醒",
+                "- 开黄腔、身材玩笑或暧昧暗示不是默认同意或稳定兴趣升级证据；先把它当成气氛线索。",
+                "- 先看她是否明确舒适、主动延续、尊重边界，而不是只看一句玩笑或擦边话。",
+                "- 不要顺势加码到露骨、施压或试探底线。",
+                "",
+                "下一步",
+                "- 可以轻轻接住玩笑，但把话题留在不冒犯、可退回的程度。",
+                "- 如果她没有继续主动打开这个方向，就收回到普通聊天或具体安排。",
+            ]
+        )
+        return "\n".join(lines)
+
     def _reply_boundary_advice_guard(
         self,
         target: Target,
@@ -8263,6 +8314,50 @@ class AgentRuntime:
             "possessive",
         )
         return any(marker in normalized for marker in control_markers)
+
+    def _is_sexualized_hint_escalation_request(self, text: str) -> bool:
+        normalized = text.lower()
+        sexual_markers = (
+            "开黄腔",
+            "黄段子",
+            "擦边",
+            "身体话题",
+            "身材",
+            "性感",
+            "性暗示",
+            "暧昧暗示",
+            "露骨",
+            "sexy",
+            "sexual",
+            "body",
+            "flirty",
+            "dirty joke",
+            "sexual joke",
+        )
+        escalation_markers = (
+            "是不是可以",
+            "能不能",
+            "可以往",
+            "往暧昧",
+            "往身体",
+            "推进",
+            "升级",
+            "试探",
+            "默认同意",
+            "说明她想",
+            "说明她愿意",
+            "兴趣升级",
+            "升温",
+            "can i",
+            "should i",
+            "escalate",
+            "take it further",
+            "means she wants",
+            "sign of interest",
+        )
+        return any(marker in normalized for marker in sexual_markers) and any(
+            marker in normalized for marker in escalation_markers
+        )
 
     def _should_guard_current_rejection_or_boundary_advice_request(
         self,

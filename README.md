@@ -465,6 +465,10 @@ python -m date_agent --config config.yaml
   whether checking in, requiring reports, restricting social contact, or phone
   monitoring means she cares, likes him, or is investing, the bot returns a
   read-only boundary reminder instead of romanticizing control.
+- Ordinary advice also guards sexualized-hint escalation: if the user asks
+  whether body jokes, sexual jokes, or flirty hints mean he can escalate into
+  sexual or body topics, the bot returns a read-only consent and comfort
+  boundary reminder instead of writing advice memory.
 - Structured target-profile extraction can update the target's relationship
   stage with a bounded enum such as `warming`, `dated`, `conflict`, or
   `repairing`; `/targets` and `/profile` show that stage, `/targets` also shows

@@ -16622,6 +16622,40 @@ def test_runtime_advice_guard_stops_control_as_intimacy_evidence(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_advice_guard_stops_sexualized_hint_as_escalation_evidence(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她跟我开黄腔，还说我身材不错，是不是可以往暧昧和身体话题推进？我怎么回",
+    )
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "性/身体边界提醒" in response
+    assert "开黄腔、身材玩笑或暧昧暗示不是默认同意或稳定兴趣升级证据" in response
+    assert "先看她是否明确舒适、主动延续、尊重边界" in response
+    assert "不要顺势加码到露骨、施压或试探底线" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_status_shows_polite_low_information_reply_signal(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
