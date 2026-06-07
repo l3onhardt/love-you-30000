@@ -320,9 +320,10 @@ python -m date_agent --config config.yaml
   the user, the boundary stays open and no advice record is created. Once the
   follow-up includes her direct reply, active continuation, or a concrete agreed
   plan, the same pending action can resolve into normal low-pressure date
-  preparation. `/context` shows this pending state as a direct-interaction gap
-  instead of a generic logistics gap, so the user sees that the missing piece is
-  her response to them rather than more public-profile details.
+  preparation. `/brief` gives a short pending-date reminder, and `/context`
+  shows this pending state as a direct-interaction gap instead of a generic
+  logistics gap, so the user sees that the missing piece is her response to them
+  rather than more public-profile details.
 - Natural-language date reviews for offline meetings: messages that ask to
   review a meeting/date are stored as target-scoped `date_review` evidence,
   recorded as interaction events, shown in `/timeline`, and can update the
