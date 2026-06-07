@@ -181,8 +181,10 @@ python -m date_agent --config config.yaml
   stored user strengths, user boundaries, or target boundaries are available,
   so the user can see what real advantages, constraints, and judgment-confidence
   level the draft is leaning on. The same section also shows compact evidence
-  type/weight markers and, when public profile or comment clues still lack any
-  direct interaction from her, a concrete next-evidence prompt instead of
+  type/weight markers, a derived-context boundary plus the forbidden derived
+  `evidence_ref` list when long-term memory or the latest advice outcome is
+  shown, and, when public profile or comment clues still lack any direct
+  interaction from her, a concrete next-evidence prompt instead of
   treating public clues as relationship progress. If that section includes
   compressed target memory or a recent completed advice outcome, the reply also
   labels it as calibration context rather than raw evidence. It also shows the
