@@ -824,6 +824,101 @@ def test_runtime_advice_calibrates_boastful_strength_draft_to_grounded_action(co
     assert advice_row["draft_progressive"] == grounded_draft
 
 
+def test_runtime_advice_calibrates_generic_ai_romantic_draft_to_plain_voice(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I prefer short, plain, non-oily replies.",
+        structured_profile=user_profile_payload(
+            communication_style=["short, plain, not oily"],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    ai_draft = (
+        "You are such a radiant soul, like destiny quietly arranged this "
+        "moment for us."
+    )
+    runtime, _llm = _runtime(
+        conn,
+        risk_for_user=[],
+        drafts={
+            "safe": ai_draft,
+            "natural": ai_draft,
+            "progressive": ai_draft,
+        },
+        observe_after_send=[],
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她回了哈哈哈，我怎么接？",
+    )
+
+    advice_row = conn.execute(
+        "SELECT draft_safe, draft_natural, draft_progressive FROM advice_records"
+    ).fetchone()
+    grounded_draft = "哈哈，那我收着点。"
+    assert "语气校准：已去掉通用 AI/油腻/戏剧化表达，改成更像用户平时会发的短句。" in response
+    assert f"推荐发法\n{grounded_draft}" in response
+    assert ai_draft not in response
+    assert advice_row["draft_safe"] == grounded_draft
+    assert advice_row["draft_natural"] == grounded_draft
+    assert advice_row["draft_progressive"] == grounded_draft
+
+
+def test_runtime_feedback_response_shows_voice_style_calibration_context(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I prefer short, plain, non-oily replies.",
+        structured_profile=user_profile_payload(
+            communication_style=["short, plain, not oily"],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    ai_draft = (
+        "You are such a radiant soul, like destiny quietly arranged this "
+        "moment for us."
+    )
+    advice_runtime, _advice_llm = _runtime(
+        conn,
+        risk_for_user=[],
+        drafts={
+            "safe": ai_draft,
+            "natural": ai_draft,
+            "progressive": ai_draft,
+        },
+        observe_after_send=[],
+    )
+    advice_runtime.handle_text(
+        telegram_user_id=123,
+        text="她回了哈哈哈，我怎么接？",
+    )
+    feedback_runtime, llm = _runtime(conn, feedback_overrides={})
+
+    response = feedback_runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback 我发了自然稿，她回了个表情。",
+    )
+
+    assert "上一条语气校准：" in response
+    assert "已去掉通用 AI/油腻/戏剧化表达，改成更像用户平时会发的短句。" in response
+    assert ai_draft not in response
+    assert "Voice style calibration notes:" in llm.feedback_prompts[0]
+    assert (
+        "语气校准：已去掉通用 AI/油腻/戏剧化表达，改成更像用户平时会发的短句。"
+        in llm.feedback_prompts[0]
+    )
+
+
 def test_runtime_advice_calibrates_long_draft_when_user_self_control_risk(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

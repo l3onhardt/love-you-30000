@@ -3996,6 +3996,10 @@ class AgentRuntime:
             output,
             current_input=text,
         )
+        output = self._calibrated_advice_output_for_voice_style(
+            output,
+            current_input=text,
+        )
         output = self._calibrated_advice_output_for_reality_boundaries(
             output,
             current_input=text,
@@ -11985,6 +11989,7 @@ Natural draft: {latest_advice.draft_natural or ""}
 {self._last_advice_self_control_calibration_context(latest_advice)}
 {self._last_advice_strength_calibration_context(latest_advice)}
 {self._last_advice_reality_calibration_context(latest_advice)}
+{self._last_advice_voice_style_calibration_context(latest_advice)}
 </last_advice>
 
 <feedback ref="current_feedback">
@@ -12030,6 +12035,19 @@ Natural draft: {latest_advice.draft_natural or ""}
         if not notes:
             return "Reality calibration notes: none"
         return "Reality calibration notes: " + self._format_collection(notes)
+
+    def _last_advice_voice_style_calibration_context(
+        self,
+        advice: AdviceRecord,
+    ) -> str:
+        notes = [
+            note
+            for note in advice.observe_after_send
+            if str(note).startswith("语气校准：")
+        ]
+        if not notes:
+            return "Voice style calibration notes: none"
+        return "Voice style calibration notes: " + self._format_collection(notes)
 
     def _user_summary(self) -> str:
         profile = self.repo.get_user_profile()
@@ -12742,6 +12760,75 @@ Rules:
             }
         )
 
+    def _calibrated_advice_output_for_voice_style(
+        self,
+        output: AgentOutput,
+        *,
+        current_input: str,
+    ) -> AgentOutput:
+        if not any(
+            self._draft_needs_voice_style_calibration(draft)
+            for draft in (
+                output.drafts.safe,
+                output.drafts.natural,
+                output.drafts.progressive,
+            )
+        ):
+            return output
+
+        calibrated_draft = self._voice_style_calibrated_draft(current_input)
+        risk_for_user = list(output.risk_for_user)
+        observe_after_send = list(output.observe_after_send)
+        calibration_note = (
+            "语气校准：已去掉通用 AI/油腻/戏剧化表达，改成更像用户平时会发的短句。"
+        )
+        if calibration_note not in risk_for_user:
+            risk_for_user.append(calibration_note)
+        if calibration_note not in observe_after_send:
+            observe_after_send.append(calibration_note)
+        return output.model_copy(
+            update={
+                "drafts": Drafts(
+                    safe=calibrated_draft,
+                    natural=calibrated_draft,
+                    progressive=calibrated_draft,
+                ),
+                "risk_for_user": risk_for_user,
+                "observe_after_send": observe_after_send,
+            }
+        )
+
+    def _draft_needs_voice_style_calibration(self, draft: str) -> bool:
+        normalized = draft.lower()
+        markers = (
+            "radiant soul",
+            "destiny",
+            "命中注定",
+            "灵魂",
+            "星辰",
+            "宇宙",
+            "宿命",
+            "soulmate",
+            "高价值男人",
+            "框架感",
+            "拿捏",
+            "推拉",
+        )
+        return any(marker in normalized for marker in markers)
+
+    def _voice_style_calibrated_draft(self, current_input: str) -> str:
+        normalized = current_input.lower()
+        if any(marker in normalized for marker in ("哈哈", "haha", "笑")):
+            return "哈哈，那我收着点。"
+        if any(
+            marker in normalized
+            for marker in ("累", "疲惫", "辛苦", "tired", "exhausted")
+        ):
+            return "那你先好好缓一缓，晚点轻松点了再聊。"
+        if any(marker in normalized for marker in ("忙", "工作", "busy", "work")):
+            return "那你先忙，晚点轻松点了再说。"
+        return "那我先不打扰，你方便了再说。"
+
     def _reality_boundary_kind(self, boundaries: list[str]) -> str | None:
         if self._has_undisclosed_financial_boundary(boundaries):
             return "financial"
@@ -13435,6 +13522,11 @@ Rules:
         )
         if reality_calibration_line is not None:
             lines.append(reality_calibration_line)
+        voice_style_calibration_line = self._feedback_voice_style_calibration_line(
+            latest_advice
+        )
+        if voice_style_calibration_line is not None:
+            lines.append(voice_style_calibration_line)
         if feedback.target_strategy_adjustment is not None:
             lines.append(f"策略更新：{feedback.target_strategy_adjustment}")
         lines.extend(
@@ -13491,6 +13583,22 @@ Rules:
         if not notes:
             return None
         return "上一条现实校准：" + self._format_collection(notes[:2])
+
+    def _feedback_voice_style_calibration_line(
+        self,
+        latest_advice: AdviceRecord | None,
+    ) -> str | None:
+        if latest_advice is None:
+            return None
+        notes = [
+            str(note).removeprefix("语气校准：").strip()
+            for note in latest_advice.observe_after_send
+            if str(note).startswith("语气校准：")
+        ]
+        notes = [note for note in notes if note]
+        if not notes:
+            return None
+        return "上一条语气校准：" + self._format_collection(notes[:2])
 
     def _feedback_resource_boundary_line(
         self,
