@@ -2052,6 +2052,57 @@ def test_runtime_advice_prompt_context_audit_marks_user_strength_calibration(con
     ) in prompt
 
 
+def test_runtime_advice_prompt_context_audit_counts_strength_calibration_memory(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am still figuring out my strengths.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=[],
+            weaknesses=[],
+        ),
+    )
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_a.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Strength calibration layer:\n"
+            "strength_calibration_note: 把优势落到低压、具体的小动作里，不直接自夸稳定、真诚或靠谱。"
+        ),
+        covered_event_ids=[1],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_b.id,
+        content=(
+            "Rolling target summary for target-b.\n"
+            "Strength calibration layer:\n"
+            "strength_calibration_note: Other target strength memory must not leak."
+        ),
+        covered_event_ids=[2],
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她回了哈哈哈，我怎么接？",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Context Audit Layer" in prompt
+    assert "user_strength_calibration: present" in prompt
+    assert "Other target strength memory must not leak." not in prompt
+
+
 def test_runtime_advice_context_audit_shows_user_voice_calibration_status(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -2107,6 +2158,45 @@ def test_runtime_advice_context_audit_shows_user_strength_calibration_status(con
         in response
     )
     assert "可用优势：steady; sincere" in response
+    assert len(llm.prompts) == 1
+
+
+def test_runtime_advice_context_audit_counts_strength_calibration_memory(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am still figuring out my strengths.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=[],
+            weaknesses=[],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Strength calibration layer:\n"
+            "strength_calibration_note: 把优势落到低压、具体的小动作里，不直接自夸稳定、真诚或靠谱。"
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她回了哈哈哈，我怎么接？",
+    )
+
+    assert "上下文审计：当前对象 target-a" in response
+    assert "优势=有" in response
+    assert "长期记忆=有" in response
+    assert "长期记忆：优势记忆：" in response
     assert len(llm.prompts) == 1
 
 

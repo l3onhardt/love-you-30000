@@ -1590,6 +1590,9 @@ class AgentRuntime:
             "阶段记忆：",
             "自控校准：",
             "自控动作：",
+            "优势记忆：",
+            "优势校准：",
+            "优势动作：",
         )
         preferred_lines: list[str] = []
         for prefix in preferred_prefixes:
@@ -6763,7 +6766,11 @@ class AgentRuntime:
         )
         user_strength_calibration_status = (
             "present"
-            if user_profile is not None and bool(user_profile.strengths)
+            if (
+                user_profile is not None
+                and bool(user_profile.strengths)
+            )
+            or self._has_strength_calibration_memory_summary(target.id)
             else "absent"
         )
         user_profile_risks: list[str] = []
@@ -7898,17 +7905,34 @@ class AgentRuntime:
     ) -> list[str]:
         notes: list[str] = []
         seen: set[str] = set()
+
+        def add_note(note: str) -> bool:
+            note = note.strip()
+            if not note or note in seen:
+                return False
+            seen.add(note)
+            notes.append(self._compact_text(note))
+            return len(notes) >= limit
+
         for advice in self.repo.list_recent_advice_for_target(target_id, limit=10):
             for raw_note in advice.observe_after_send:
                 note = str(raw_note)
                 if not note.startswith("优势校准："):
                     continue
                 note = note.removeprefix("优势校准：").strip()
-                if not note or note in seen:
+                if add_note(note):
+                    return notes
+        summary = self._target_memory_summary_record(target_id)
+        if summary is not None:
+            for raw_line in summary.content.splitlines():
+                line = raw_line.strip()
+                if line.startswith("strength_calibration_note: "):
+                    line = line.removeprefix("strength_calibration_note: ").strip()
+                elif line.startswith("优势校准："):
+                    line = line.removeprefix("优势校准：").strip()
+                else:
                     continue
-                seen.add(note)
-                notes.append(self._compact_text(note))
-                if len(notes) >= limit:
+                if add_note(line):
                     return notes
         return notes
 
@@ -12726,7 +12750,11 @@ Rules:
         )
         strength_status = (
             "有"
-            if user_profile is not None and bool(user_profile.strengths)
+            if (
+                user_profile is not None
+                and bool(user_profile.strengths)
+            )
+            or self._has_strength_calibration_memory_summary(target.id)
             else "无"
         )
         memory_status = "有" if memory_summary_line is not None else "无"
@@ -12746,6 +12774,9 @@ Rules:
             line.startswith(("自控记忆：", "自控校准：", "自控动作："))
             for line in memory_lines
         )
+
+    def _has_strength_calibration_memory_summary(self, target_id: str) -> bool:
+        return bool(self._recent_strength_calibration_notes(target_id, limit=1))
 
     def _advice_pending_feedback_grounding_line(
         self,
