@@ -113,9 +113,10 @@ python -m date_agent --config config.yaml
   prompts use the completed target profile and target timeline.
 - `/use <alias>` to switch active targets and immediately echo the selected
   target's stage, profile maturity, current strategy, next missing context,
-  compact user-profile grounding, target memory summary with a derived-context
-  boundary reminder when present, pending feedback reminder, and recent
-  self-control reminders learned from feedback, plus quick links back to
+  compact evidence maturity gaps when public profile clues still lack direct
+  interaction, compact user-profile grounding, target memory summary with a
+  derived-context boundary reminder when present, pending feedback reminder,
+  and recent self-control reminders learned from feedback, plus quick links back to
   `/brief` and `/status`. If a new-object alias clarification is still open,
   `/use`, `/brief`, and `/status` also show a compact pending-build reminder so
   later attachments do not surprise the user by going into the pending
