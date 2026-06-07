@@ -22194,6 +22194,8 @@ def test_runtime_advice_guard_stops_public_profile_as_interest(conn):
     }
     assert "公开资料边界提醒" in response
     assert "公开资料线索：1 条" in response
+    assert "证据缺口：女方直接互动 0 条" in response
+    assert "下一条最该补：她对你本人的直接回应、回复速度、是否主动延续，或一次真实线下互动复盘。" in response
     assert "公开资料不是兴趣升温证据" in response
     assert before_counts == after_counts
     assert llm.prompts == []

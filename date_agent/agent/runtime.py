@@ -8909,7 +8909,43 @@ class AgentRuntime:
         )
         if evidence_type_marker is not None:
             lines.append("本轮证据层：" + evidence_type_marker)
+        lines.extend(
+            self._compact_evidence_maturity_gap_lines_from_items(
+                evidence_items=evidence_items,
+                interaction_events=interaction_events,
+            )
+        )
         return lines
+
+    def _compact_evidence_maturity_gap_lines_from_items(
+        self,
+        *,
+        evidence_items: list[EvidenceItem],
+        interaction_events: list[InteractionEvent],
+    ) -> list[str]:
+        public_count = sum(
+            1
+            for evidence in evidence_items
+            if self._is_public_profile_evidence(evidence)
+        )
+        direct_count = sum(
+            1
+            for evidence in evidence_items
+            if self._is_direct_interaction_evidence(evidence)
+            and not self._is_user_side_context_evidence(evidence)
+        )
+        direct_count += sum(
+            1
+            for event in interaction_events
+            if self._is_direct_interaction_event(event)
+        )
+        if public_count == 0 or direct_count > 0:
+            return []
+        return [
+            f"证据缺口：女方直接互动 {direct_count} 条",
+            "下一条最该补：她对你本人的直接回应、回复速度、是否主动延续，或一次真实线下互动复盘。",
+            "公开资料只适合找话题和避雷，不能替代她对你的实际投入。",
+        ]
 
     def _has_shared_circle_politeness_interest_read(
         self,
