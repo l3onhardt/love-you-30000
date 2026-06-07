@@ -181,6 +181,7 @@ class InvestmentSignalSummary:
     resource_count: int = 0
     emotional_support_count: int = 0
     control_count: int = 0
+    jealousy_attribution_count: int = 0
     sexualized_hint_count: int = 0
     polite_low_info_count: int = 0
     light_social_count: int = 0
@@ -199,6 +200,7 @@ class InvestmentSignalSummary:
                 self.resource_count,
                 self.emotional_support_count,
                 self.control_count,
+                self.jealousy_attribution_count,
                 self.sexualized_hint_count,
                 self.polite_low_info_count,
                 self.light_social_count,
@@ -257,6 +259,12 @@ class InvestmentSignalSummary:
             lines.append(
                 "查岗、要求报备、限制社交或看手机不是健康亲密或投入证据；"
                 "先看她是否尊重边界、信任你、愿意沟通不安。"
+            )
+        if self.jealousy_attribution_count:
+            lines.append(f"吃醋归因信号：{self.jealousy_attribution_count} 条")
+            lines.append(
+                "提到前任、其他男生或有人追她不是兴趣升温证据；"
+                "不要用竞争或证明价值来回应。"
             )
         if self.sexualized_hint_count:
             lines.append(f"性/身体信号：{self.sexualized_hint_count} 条")
@@ -1797,6 +1805,11 @@ class AgentRuntime:
                 "控制边界：查岗、要求报备、限制社交或看手机不是健康亲密或投入证据；"
                 "先看她是否尊重边界、信任你、愿意沟通不安。"
             )
+        if signal_summary.jealousy_attribution_count:
+            lines.append(
+                "吃醋归因边界：提到前任、其他男生或有人追她不是兴趣升温证据；"
+                "不要用竞争或证明价值来回应。"
+            )
         if signal_summary.sexualized_hint_count:
             lines.append(
                 "性/身体边界：开黄腔、身材玩笑或暧昧暗示不是默认同意或稳定兴趣升级证据；"
@@ -2453,6 +2466,8 @@ class AgentRuntime:
             parts.append(f"资源/帮忙请求：{summary.resource_count} 条")
         if summary.control_count:
             parts.append(f"控制/占有信号：{summary.control_count} 条")
+        if summary.jealousy_attribution_count:
+            parts.append(f"吃醋归因信号：{summary.jealousy_attribution_count} 条")
         if summary.sexualized_hint_count:
             parts.append(f"性/身体信号：{summary.sexualized_hint_count} 条")
         if summary.no_reply_count:
@@ -8596,6 +8611,7 @@ class AgentRuntime:
             and not self._has_resource_request_signal(text)
             and not self._has_emotional_support_signal(text)
             and not self._has_control_or_possessive_signal(text)
+            and not self._is_jealousy_attribution_request(text)
             and not self._has_sexualized_hint_signal(text)
             and not self._has_light_social_action_signal(text)
         )
@@ -8622,6 +8638,11 @@ class AgentRuntime:
             1
             for text in direct_evidence_texts
             if self._has_control_or_possessive_signal(text)
+        )
+        jealousy_attribution_count = sum(
+            1
+            for text in direct_evidence_texts
+            if self._is_jealousy_attribution_request(text)
         )
         sexualized_hint_count = sum(
             1
@@ -8667,6 +8688,7 @@ class AgentRuntime:
             resource_count=resource_count,
             emotional_support_count=emotional_support_count,
             control_count=control_count,
+            jealousy_attribution_count=jealousy_attribution_count,
             sexualized_hint_count=sexualized_hint_count,
             polite_low_info_count=polite_low_info_count,
             light_social_count=light_social_count,
