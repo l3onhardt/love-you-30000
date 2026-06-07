@@ -17565,6 +17565,68 @@ def test_runtime_context_panel_shows_active_memory_layers_without_writing(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_context_panel_shows_strength_calibration_memory_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Strength calibration layer:\n"
+            "strength_calibration_note: 把优势落到低压、具体的小动作里，不直接自夸稳定、真诚或靠谱。\n"
+            "strength_action: convert user strengths into low-pressure concrete actions\n"
+            "Recent events: none recorded"
+        ),
+        covered_event_ids=[],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=other_target.id,
+        content=(
+            "Strength calibration layer:\n"
+            "strength_calibration_note: other target note must not leak."
+        ),
+        covered_event_ids=[1],
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "上下文面板" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "长期记忆摘要" in response
+    assert "优势记忆：" in response
+    assert "优势校准：把优势落到低压、具体的小动作里，不直接自夸稳定、真诚或靠谱。" in response
+    assert "Strength calibration layer:" not in response
+    assert "strength_calibration_note:" not in response
+    assert "other target note must not leak" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_context_panel_shows_deep_judgment_confidence_without_writing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
