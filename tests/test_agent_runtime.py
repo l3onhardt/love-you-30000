@@ -5204,6 +5204,52 @@ def test_runtime_feedback_downgrades_resource_request_interest_increase(conn):
     assert "interest_delta=uncertain" in events[0].summary
 
 
+def test_runtime_feedback_downgrades_emotional_support_interest_increase(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她找我倾诉工作压力，还一直吐槽前任。",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Listen kindly without treating emotional labor as escalation.",
+        draft_natural="听起来你最近真的挺累的。你想先说说最烦的是哪一块吗？",
+    )
+    runtime, _llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": "She kept venting and asked me for emotional support.",
+            "target_interest_delta": "increased",
+            "target_strategy_adjustment": "Keep support warm but watch reciprocity.",
+            "voice_notes": [],
+            "user_voice_sample": None,
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She kept venting and asked me for emotional support.",
+    )
+
+    assert "兴趣变化：uncertain" in response
+    assert "兴趣变化：increased" not in response
+    assert "情绪支持边界：" in response
+    assert "倾诉/吐槽/要安慰不是兴趣升温证据" in response
+    assert "不要用情绪价值换关系推进" in response
+    target_profile = repo.get_target_profile(target.id)
+    assert target_profile.interest_signals == []
+    assert target_profile.hesitation_signals == []
+    events = repo.list_recent_interaction_events_for_target(target.id)
+    assert events[0].event_type == "user_feedback"
+    assert "interest_delta=uncertain" in events[0].summary
+
+
 def test_runtime_feedback_downgrades_no_reply_interest_increase(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -19608,6 +19654,37 @@ def test_runtime_target_profile_update_moves_resource_interest_to_hesitation(con
     assert profile.interest_signals == []
     assert profile.hesitation_signals == [
         "资源/帮忙边界：她问我能不能先转她 500，这说明她信任我。"
+    ]
+
+
+def test_runtime_target_profile_update_moves_emotional_support_interest_to_hesitation(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "interest_signals": [
+                "她一直找我倾诉工作压力和吐槽前任，这说明她喜欢我。",
+            ],
+            "hesitation_signals": [],
+            "risk_summary": "情绪支持请求需要看互惠。",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="补充档案：她找我倾诉工作压力，还一直吐槽前任，但没有关心我的情况。",
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == []
+    assert profile.hesitation_signals == [
+        "情绪支持边界：她一直找我倾诉工作压力和吐槽前任，这说明她喜欢我。"
     ]
 
 

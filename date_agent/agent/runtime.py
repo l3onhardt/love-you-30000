@@ -5447,6 +5447,7 @@ class AgentRuntime:
             return feedback.model_copy(update={"target_interest_delta": "decreased"})
         if not (
             self._has_resource_request_signal(signal_text)
+            or self._has_emotional_support_signal(signal_text)
             or self._has_no_reply_signal(signal_text)
             or self._has_no_alternative_time_boundary_signal(
                 feedback_text,
@@ -10507,6 +10508,10 @@ class AgentRuntime:
                 jealousy_boundary = f"吃醋归因边界：{signal}"
                 if jealousy_boundary not in calibrated_hesitation:
                     calibrated_hesitation.append(jealousy_boundary)
+            elif self._has_emotional_support_signal(signal.lower()):
+                emotional_boundary = f"情绪支持边界：{signal}"
+                if emotional_boundary not in calibrated_hesitation:
+                    calibrated_hesitation.append(emotional_boundary)
             elif self._has_control_or_possessive_signal(signal):
                 control_boundary = f"控制/占有边界：{signal}"
                 if control_boundary not in calibrated_hesitation:
@@ -11870,6 +11875,12 @@ Rules:
         )
         if resource_boundary is not None:
             lines.append(resource_boundary)
+        emotional_boundary = self._feedback_emotional_support_boundary_line(
+            feedback=feedback,
+            feedback_evidence=feedback_evidence,
+        )
+        if emotional_boundary is not None:
+            lines.append(emotional_boundary)
         reply_boundary = self._feedback_no_reply_boundary_line(
             feedback=feedback,
             feedback_evidence=feedback_evidence,
@@ -11965,6 +11976,29 @@ Rules:
         return (
             "资源边界：资源/帮忙请求不是兴趣升温证据；"
             "不要用钱、礼物或帮忙去换关系推进。"
+        )
+
+    def _feedback_emotional_support_boundary_line(
+        self,
+        *,
+        feedback: FeedbackOutput,
+        feedback_evidence: EvidenceItem | None,
+    ) -> str | None:
+        texts = [feedback.outcome_summary]
+        if feedback_evidence is not None:
+            texts.extend(
+                text
+                for text in (
+                    feedback_evidence.raw_content,
+                    feedback_evidence.caption,
+                )
+                if text
+            )
+        if not self._has_emotional_support_signal("\n".join(texts).lower()):
+            return None
+        return (
+            "情绪支持边界：倾诉/吐槽/要安慰不是兴趣升温证据；"
+            "不要用情绪价值换关系推进。"
         )
 
     def _feedback_no_reply_boundary_line(
