@@ -5718,7 +5718,7 @@ class AgentRuntime:
     def _target_profile_update_evidence_boundary_lines(self) -> list[str]:
         return [
             "画像依据：当前输入和同对象时间线。",
-            "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。",
+            *self._derived_context_boundary_lines(),
         ]
 
     def _record_target_profile_update_audit(

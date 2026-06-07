@@ -6616,6 +6616,23 @@ def test_runtime_target_profile_rejects_calibration_memory_as_evidence_ref(conn)
     assert "<calibration_memory>" in llm.target_profile_prompts[0]
 
 
+def test_runtime_target_profile_update_boundary_lists_forbidden_derived_refs(conn):
+    runtime, _llm = _runtime(conn)
+
+    lines = runtime._target_profile_update_evidence_boundary_lines()
+
+    assert len(lines) == 3
+    forbidden_line = next(
+        line
+        for line in lines
+        if line.startswith("derived_context_forbidden_evidence_refs:")
+    )
+    assert "current_action" in forbidden_line
+    assert "next_action" in forbidden_line
+    assert "memory_summary" in forbidden_line
+    assert "latest_advice_outcome" in forbidden_line
+
+
 def test_runtime_date_review_creates_event_advice_and_target_profile_update(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -13338,7 +13355,7 @@ def test_runtime_target_profile_clarification_updates_profile_without_advice(con
     assert "基础档案够用了" in response
     assert "/status" in response
     assert "/brief" in response
-    assert "advice" not in response.lower()
+    assert "\u63a8\u8350\u53d1\u6cd5" not in response
     assert (
         repo.get_latest_open_pending_action(
             action_type="target_profile_clarification",
