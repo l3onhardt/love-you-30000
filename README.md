@@ -299,7 +299,10 @@ python -m date_agent --config config.yaml
   strategy using the user profile, active target profile, and recent timeline.
   When profile extraction succeeds, the reply includes a
   `本次准备提炼到的约会要点` block showing confirmed plans, known interests,
-  boundaries, and next-step direction.
+  boundaries, and next-step direction. Completed date-preparation replies also
+  include a deterministic low-pressure checklist for confirming logistics,
+  keeping boundaries, choosing light topics, observing continuity, and sending
+  `/feedback` after the meeting.
 - Thin date-preparation requests are held as pending actions and the bot asks
   for key logistics, relationship stage, known preferences, risk areas, and the
   user's goal before generating advice. The follow-up is merged into the
@@ -857,12 +860,12 @@ The app currently uses the real OpenAI-compatible client:
   `/feedback` text to record what happened after a draft was sent.
 - Offline/date preparation support is a basic free-text loop. It creates a
   target-scoped preparation event and advice record, and can show the extracted
-  preparation-point block in the reply. Very thin preparation requests trigger a
-  simple follow-up prompt and pending-action state, but it does not yet have a
-  full adaptive questionnaire, calendar, location planner, or structured
-  checklist output. Preparation advice prompts receive same-target calibration
-  memory so plans can reuse learned pacing, voice, reality, and strength
-  boundaries without mixing object files.
+  preparation-point block plus a small low-pressure checklist in the reply.
+  Very thin preparation requests trigger a simple follow-up prompt and
+  pending-action state, but it does not yet have a full adaptive questionnaire,
+  calendar planner, or location planner. Preparation advice prompts receive
+  same-target calibration memory so plans can reuse learned pacing, voice,
+  reality, and strength boundaries without mixing object files.
 - Offline/date review support is a basic free-text loop. It stores a
   target-scoped event, creates advice from the current review, can refresh the
   active target profile, and can show the extracted object-change block in the
