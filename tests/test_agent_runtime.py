@@ -5537,6 +5537,57 @@ def test_runtime_feedback_downgrades_jealousy_attribution_interest_increase(conn
     assert "interest_delta=uncertain" in events[0].summary
 
 
+def test_runtime_feedback_downgrades_control_interest_increase(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她要求我报备行程，还不让我和异性聊天。",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Keep boundaries clear and do not romanticize control.",
+        draft_natural="我理解你会不安，但报备和限制社交这个方式我不太舒服。我们可以好好聊边界。",
+    )
+    runtime, _llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": (
+                "She asked me to report my schedule and not chat with other women."
+            ),
+            "target_interest_delta": "increased",
+            "target_strategy_adjustment": "Name the boundary and observe respect.",
+            "voice_notes": [],
+            "user_voice_sample": None,
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "/feedback I sent natural. She asked me to report my schedule "
+            "and not chat with other women."
+        ),
+    )
+
+    assert "兴趣变化：uncertain" in response
+    assert "兴趣变化：increased" not in response
+    assert "控制/占有边界：" in response
+    assert "查岗、报备、限制社交或看手机不是兴趣升温证据" in response
+    assert "先看她是否尊重边界和愿意沟通不安" in response
+    target_profile = repo.get_target_profile(target.id)
+    assert target_profile.interest_signals == []
+    assert target_profile.hesitation_signals == []
+    events = repo.list_recent_interaction_events_for_target(target.id)
+    assert events[0].event_type == "user_feedback"
+    assert "interest_delta=uncertain" in events[0].summary
+
+
 def test_runtime_feedback_downgrades_rejection_interest_increase(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

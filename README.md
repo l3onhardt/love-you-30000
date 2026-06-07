@@ -842,6 +842,11 @@ The app currently uses the real OpenAI-compatible client:
   feedback treats mentions of an ex, other men, or suitors as a sign that she
   wants him jealous, an `increased` interest delta is downgraded to `uncertain`,
   and the saved-feedback reply reminds the user not to compete or prove value.
+- Feedback writes also downgrade control-as-care attribution: if the feedback
+  treats checking in, reporting, social restriction, or phone monitoring as
+  interest escalation, an `increased` interest delta is downgraded to
+  `uncertain`, and the saved-feedback reply reminds the user to watch whether
+  boundaries and insecurity can be discussed respectfully.
 - If feedback text or the model outcome summary contains an explicit rejection
   or "just friends" boundary, an erroneous `increased` interest delta is
   downgraded to `decreased`, the reply shows a rejection-boundary reminder, and
