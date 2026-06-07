@@ -5505,9 +5505,14 @@ class AgentRuntime:
             "Avoid generic AI or robotic phrasing; keep drafts closer to "
             "the user's natural voice."
         )
-        if note in feedback.voice_notes:
+        cn_note = "避免油腻、戏剧化或机器人腔；草稿要更像用户平时会说的话。"
+        voice_notes = list(feedback.voice_notes)
+        for item in (note, cn_note):
+            if item not in voice_notes:
+                voice_notes.append(item)
+        if voice_notes == feedback.voice_notes:
             return feedback
-        return feedback.model_copy(update={"voice_notes": [*feedback.voice_notes, note]})
+        return feedback.model_copy(update={"voice_notes": voice_notes})
 
     def _has_ai_or_robotic_voice_complaint(self, text: str) -> bool:
         normalized = text.lower()

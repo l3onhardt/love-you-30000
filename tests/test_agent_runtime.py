@@ -6418,7 +6418,7 @@ def test_runtime_feedback_adds_ai_voice_boundary_when_model_misses_it(conn):
 
     response = runtime.handle_text(
         telegram_user_id=123,
-        text="/feedback I did not send it. It sounded too AI, robotic, and unlike me.",
+        text="/feedback 我没发，太油、太戏剧化了，不像我的语气。",
     )
     runtime.handle_text(
         telegram_user_id=123,
@@ -6430,10 +6430,16 @@ def test_runtime_feedback_adds_ai_voice_boundary_when_model_misses_it(conn):
         "the user's natural voice."
     )
     assert "语气学习：" + expected_note in response
+    expected_cn_note = (
+        "避免油腻、戏剧化或机器人腔；草稿要更像用户平时会说的话。"
+    )
+    assert expected_cn_note in response
     profile = repo.get_user_profile()
     assert profile is not None
     assert expected_note in profile.communication_style
+    assert expected_cn_note in profile.communication_style
     assert expected_note in llm.prompts[0]
+    assert expected_cn_note in llm.prompts[0]
 
 
 def test_runtime_feedback_requires_active_target(conn):
