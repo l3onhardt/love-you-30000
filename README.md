@@ -142,7 +142,9 @@ python -m date_agent --config config.yaml
   onboarding prompt includes a one-paragraph Chinese example so the user can
   answer naturally instead of filling a rigid form. If `/start` is used after a
   very thin profile already exists, it welcomes the user back but keeps the next
-  step focused on filling the most important `/me` gaps before generic help.
+  step focused on filling the most important `/me` gaps before generic help,
+  including the same strength-discovery reminder when real strengths are still
+  pending.
 - Advice prompts include a dedicated user-advantage layer that tells the model
   to use the user's real strengths, communication style, constraints, boundaries,
   and voice samples first, while avoiding invented charm, wealth, status,
@@ -832,7 +834,7 @@ The app currently uses the real OpenAI-compatible client:
   psychological assessment, adaptive interview, or definitive relationship
   verdict.
 - If a `user_profile_clarification` is still waiting specifically for real
-  strengths, `/me`, `/brief`, `/status`, and `/context` show `优势发现待补` with concrete
+  strengths, `/start`, `/me`, `/brief`, `/status`, and `/context` show `优势发现待补` with concrete
   prompts such as what others have praised, what the user has reliably done
   well, and what role the user usually plays with friends or coworkers. This
   helps discover grounded advantages without inventing a persona.
