@@ -19528,6 +19528,32 @@ def test_runtime_advice_prompt_includes_structured_user_profile(conn):
     assert "Boundaries: no fake wealth or status" in llm.prompts[0]
 
 
+def test_runtime_advice_prompt_includes_user_self_control_action_point(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29 and live in Shenzhen.",
+        structured_profile=user_profile_payload(
+            weaknesses=["over-explains"],
+            personality_patterns=["over-explains when anxious"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="她回：哈哈")
+
+    prompt = llm.prompts[0]
+    assert "Watch risks: over-explains" in prompt
+    assert (
+        "Self-control action: user risk over-explains; keep this round to one "
+        "short message; do not over-explain, chase, or escalate."
+        in prompt
+    )
+    assert "本轮控制点：你容易 over-explains；这轮只发一条短句，别长篇解释、追问或加码。" in response
+
+
 def test_runtime_advice_prompt_includes_user_voice_samples(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

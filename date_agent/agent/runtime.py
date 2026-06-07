@@ -11411,6 +11411,14 @@ Natural draft: {latest_advice.draft_natural or ""}
             lines.append(
                 "Watch risks: " + self._format_collection(profile.weaknesses)
             )
+        user_risks = self._coerce_list(profile.weaknesses)
+        if not user_risks:
+            user_risks = self._coerce_list(profile.personality_patterns)
+        if user_risks:
+            lines.append(
+                f"Self-control action: user risk {user_risks[0]}; keep this round "
+                "to one short message; do not over-explain, chase, or escalate."
+            )
         if profile.constraints:
             lines.append(
                 "Respect constraints: " + self._format_collection(profile.constraints)
