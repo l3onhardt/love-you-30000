@@ -204,7 +204,10 @@ python -m date_agent --config config.yaml
   premature verdict. When an active target exists, replying in that template
   shape is treated as target-background evidence: it updates the active target's
   timeline/profile without defaulting into advice generation or a date-review
-  workflow.
+  workflow, then echoes an evidence-level update with source taxonomy,
+  judgment-confidence status, and a boundary that direct interaction improves
+  evidence maturity but is still not a long-term-fit or stable-attraction
+  verdict.
 - Once both user and target profiles have enough baseline context, those same
   deep-context questions return a read-only relationship report with stage,
   fit, deterministic judgment-confidence labels, evidence anchors,
