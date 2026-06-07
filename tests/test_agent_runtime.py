@@ -5429,7 +5429,7 @@ def test_runtime_feedback_downgrades_light_social_action_interest_increase(conn)
     assert "兴趣变化：uncertain" in response
     assert "兴趣变化：increased" not in response
     assert "轻社交边界：" in response
-    assert "点赞/关注/看主页不是兴趣升温证据" in response
+    assert "点赞/关注/分享/转发/看主页不是兴趣升温证据" in response
     assert "先看她是否对你本人投入回应" in response
     target_profile = repo.get_target_profile(target.id)
     assert target_profile.interest_signals == []
@@ -5794,7 +5794,7 @@ def test_runtime_feedback_prompt_includes_light_social_boundary(conn):
     assert "Investment Signal Layer" in prompt
     assert "投入信号层" in prompt
     assert "轻社交动作：1 条" in prompt
-    assert "点赞、关注、收藏或看主页只能作为触达线索" in prompt
+    assert "点赞、关注、分享、转发、收藏或看主页只能作为触达线索" in prompt
     assert "还不能当成她对你本人的投入或升温" in prompt
     assert "主动延续：1 条" not in prompt
 
@@ -16205,7 +16205,7 @@ def test_runtime_advice_guard_stops_light_social_as_interest(conn):
     }
     assert "轻社交边界提醒" in response
     assert "轻社交动作：1 条" in response
-    assert "点赞/关注/看主页不是兴趣升温证据" in response
+    assert "点赞/关注/分享/转发/看主页不是兴趣升温证据" in response
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.target_profile_prompts == []
@@ -16238,7 +16238,7 @@ def test_runtime_advice_guard_stops_share_or_repost_as_interest(conn):
     }
     assert "轻社交边界提醒" in response
     assert "轻社交动作：1 条" in response
-    assert "点赞/关注/看主页不是兴趣升温证据" in response
+    assert "点赞/关注/分享/转发/看主页不是兴趣升温证据" in response
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.target_profile_prompts == []
@@ -18930,7 +18930,7 @@ def test_runtime_target_profile_prompt_includes_light_social_boundary(conn):
     assert "Investment Signal Layer" in prompt
     assert "投入信号层" in prompt
     assert "轻社交动作：1 条" in prompt
-    assert "点赞、关注、收藏或看主页只能作为触达线索" in prompt
+    assert "点赞、关注、分享、转发、收藏或看主页只能作为触达线索" in prompt
     assert "还不能当成她对你本人的投入或升温" in prompt
     assert "主动延续：1 条" not in prompt
 

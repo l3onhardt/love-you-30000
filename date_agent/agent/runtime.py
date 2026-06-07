@@ -225,7 +225,7 @@ class InvestmentSignalSummary:
         if self.light_social_count:
             lines.append(f"轻社交动作：{self.light_social_count} 条")
             lines.append(
-                "点赞、关注、收藏或看主页只能作为触达线索，"
+                "点赞、关注、分享、转发、收藏或看主页只能作为触达线索，"
                 "还不能当成她对你本人的投入或升温。"
             )
         if self.reply_timing_count:
@@ -7674,7 +7674,7 @@ class AgentRuntime:
         if light_social_count:
             lines.append(f"轻社交动作：{light_social_count} 条")
             lines.append(
-                "点赞、关注、收藏或看主页只能作为触达线索，"
+                "点赞、关注、分享、转发、收藏或看主页只能作为触达线索，"
                 "还不能当成她对你本人的投入或升温。"
             )
         if reply_timing_count:
@@ -7763,7 +7763,7 @@ class AgentRuntime:
             lines.extend(
                 [
                     "轻社交边界提醒",
-                    "- 点赞/关注/看主页不是兴趣升温证据；它更适合作为低压力触达线索。",
+                    "- 点赞/关注/分享/转发/看主页不是兴趣升温证据；它更适合作为低压力触达线索。",
                     "- 不要把公开或半公开动作直接解释成她对你本人有强好感。",
                     "",
                     "下一步",
@@ -11490,7 +11490,7 @@ Rules:
         if not self._has_light_social_action_signal("\n".join(texts).lower()):
             return None
         return (
-            "轻社交边界：点赞/关注/看主页不是兴趣升温证据；"
+            "轻社交边界：点赞/关注/分享/转发/看主页不是兴趣升温证据；"
             "先看她是否对你本人投入回应。"
         )
 
