@@ -17771,6 +17771,27 @@ def test_runtime_status_shows_resource_request_as_one_sided_signal(conn):
     assert llm.prompts == []
 
 
+def test_runtime_status_omits_zero_positive_investment_counts(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她说最近缺钱，问我能不能先转她 500，还没有回应我的邀约。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "投入信号层" in response
+    assert "资源/帮忙请求：1 条" in response
+    assert "主动延续：0 条" not in response
+    assert "替代方案/具体时间：0 条" not in response
+    assert llm.prompts == []
+
+
 @pytest.mark.parametrize(
     ("raw_content", "expected_line"),
     [

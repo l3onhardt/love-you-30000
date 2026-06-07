@@ -215,10 +215,11 @@ class InvestmentSignalSummary:
         if not self.has_signals:
             return []
 
-        lines = [
-            f"主动延续：{self.initiative_count} 条",
-            f"替代方案/具体时间：{self.alternative_count} 条",
-        ]
+        lines = []
+        if self.initiative_count:
+            lines.append(f"主动延续：{self.initiative_count} 条")
+        if self.alternative_count:
+            lines.append(f"替代方案/具体时间：{self.alternative_count} 条")
         if self.rejection_count:
             lines.append(f"明确拒绝/边界：{self.rejection_count} 条")
             lines.append("尊重边界，不继续推进、不反复解释、不用压力换回应。")
