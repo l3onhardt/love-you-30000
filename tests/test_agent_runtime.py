@@ -8410,6 +8410,9 @@ def test_runtime_new_opens_target_profile_clarification(conn):
     assert "边界" in response
     assert "下一步" in response
     assert "不用像填表" in response
+    assert "也可以直接发截图、主页、评论区回复或聊天记录" in response
+    assert "信息少时我会先保守" in response
+    assert "不会把公开主页线索当成她对你的好感" in response
     action = repo.get_latest_open_pending_action(
         action_type="target_profile_clarification",
         target_id=target.id,
