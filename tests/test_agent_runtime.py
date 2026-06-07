@@ -1946,6 +1946,38 @@ def test_runtime_advice_prompt_context_audit_marks_self_control_calibration_memo
     assert "Other target calibration must not leak." not in prompt
 
 
+def test_runtime_advice_prompt_context_audit_marks_user_voice_calibration(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I speak in short dry replies.",
+        structured_profile=user_profile_payload(
+            communication_style=[
+                "避免油腻、戏剧化或机器人腔；草稿要更像用户平时会说的话。"
+            ],
+            voice_samples=["哈哈行，那我收着点。"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她回了哈哈，我怎么接？",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Context Audit Layer" in prompt
+    assert "user_voice_sample: present" in prompt
+    assert "user_voice_calibration: present" in prompt
+    assert (
+        "user_voice_calibration_boundary: user voice/style calibration only; "
+        "not target evidence"
+    ) in prompt
+
+
 def test_runtime_advice_response_shows_active_self_control_grounding_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

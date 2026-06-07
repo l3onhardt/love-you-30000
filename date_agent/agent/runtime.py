@@ -6745,6 +6745,15 @@ class AgentRuntime:
             if user_profile is not None and bool(user_profile.voice_samples)
             else "absent"
         )
+        user_voice_calibration_status = (
+            "present"
+            if user_profile is not None
+            and (
+                bool(user_profile.voice_samples)
+                or bool(user_profile.communication_style)
+            )
+            else "absent"
+        )
         user_profile_risks: list[str] = []
         if user_profile is not None:
             user_profile_risks = self._coerce_list(user_profile.weaknesses)
@@ -6862,6 +6871,11 @@ class AgentRuntime:
                 ),
                 f"user_profile_evidence_count: {user_profile_evidence_count}",
                 f"user_voice_sample: {user_voice_sample_status}",
+                f"user_voice_calibration: {user_voice_calibration_status}",
+                (
+                    "user_voice_calibration_boundary: user voice/style "
+                    "calibration only; not target evidence"
+                ),
                 "user_profile_self_control_risk: "
                 + ("present" if user_profile_risks else "absent"),
                 *(
