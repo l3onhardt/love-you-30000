@@ -3913,7 +3913,7 @@ class AgentRuntime:
         memory_summary_lines = self._status_memory_summary_lines(active_target.id)
         if memory_summary_lines:
             lines.extend(["", "长期记忆摘要"])
-            lines.append(self._derived_context_boundary_line())
+            lines.extend(self._derived_context_boundary_lines())
             self._append_list(lines, memory_summary_lines)
         lines.extend(["", "近期判断"])
         self._append_list(
