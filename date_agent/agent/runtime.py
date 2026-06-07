@@ -5411,6 +5411,7 @@ class AgentRuntime:
             or self._has_reply_timing_only_signal(signal_text)
             or self._is_jealousy_attribution_request(signal_text)
             or self._has_control_or_possessive_signal(signal_text)
+            or self._has_sexualized_hint_signal(signal_text)
             or self._has_feedback_polite_low_information_signal(
                 feedback_text,
                 feedback.outcome_summary,
@@ -11839,6 +11840,12 @@ Rules:
         )
         if control_boundary is not None:
             lines.append(control_boundary)
+        sexual_boundary = self._feedback_sexualized_hint_boundary_line(
+            feedback=feedback,
+            feedback_evidence=feedback_evidence,
+        )
+        if sexual_boundary is not None:
+            lines.append(sexual_boundary)
         rejection_boundary = self._feedback_rejection_boundary_line(
             feedback=feedback,
             feedback_evidence=feedback_evidence,
@@ -12030,6 +12037,29 @@ Rules:
         return (
             "控制/占有边界：查岗、报备、限制社交或看手机不是兴趣升温证据；"
             "先看她是否尊重边界和愿意沟通不安。"
+        )
+
+    def _feedback_sexualized_hint_boundary_line(
+        self,
+        *,
+        feedback: FeedbackOutput,
+        feedback_evidence: EvidenceItem | None,
+    ) -> str | None:
+        texts = [feedback.outcome_summary]
+        if feedback_evidence is not None:
+            texts.extend(
+                text
+                for text in (
+                    feedback_evidence.raw_content,
+                    feedback_evidence.caption,
+                )
+                if text
+            )
+        if not self._has_sexualized_hint_signal("\n".join(texts).lower()):
+            return None
+        return (
+            "性/身体边界：开黄腔、身材玩笑或暧昧暗示不是兴趣升温证据；"
+            "先看她是否明确舒适、主动延续和尊重边界。"
         )
 
     def _feedback_rejection_boundary_line(

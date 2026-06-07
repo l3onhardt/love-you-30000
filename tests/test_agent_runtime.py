@@ -5588,6 +5588,55 @@ def test_runtime_feedback_downgrades_control_interest_increase(conn):
     assert "interest_delta=uncertain" in events[0].summary
 
 
+def test_runtime_feedback_downgrades_sexualized_hint_interest_increase(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她跟我开黄腔，还说我身材不错。",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Keep the tone light and do not escalate without consent.",
+        draft_natural="哈哈你这句有点突然，我先当夸奖收下。",
+    )
+    runtime, _llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": "She made a dirty joke and said my body looked good.",
+            "target_interest_delta": "increased",
+            "target_strategy_adjustment": "Stay light and check comfort.",
+            "voice_notes": [],
+            "user_voice_sample": None,
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "/feedback I sent natural. She made a dirty joke and said my body "
+            "looked good."
+        ),
+    )
+
+    assert "兴趣变化：uncertain" in response
+    assert "兴趣变化：increased" not in response
+    assert "性/身体边界：" in response
+    assert "开黄腔、身材玩笑或暧昧暗示不是兴趣升温证据" in response
+    assert "先看她是否明确舒适、主动延续和尊重边界" in response
+    target_profile = repo.get_target_profile(target.id)
+    assert target_profile.interest_signals == []
+    assert target_profile.hesitation_signals == []
+    events = repo.list_recent_interaction_events_for_target(target.id)
+    assert events[0].event_type == "user_feedback"
+    assert "interest_delta=uncertain" in events[0].summary
+
+
 def test_runtime_feedback_downgrades_rejection_interest_increase(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

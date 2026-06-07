@@ -853,6 +853,11 @@ The app currently uses the real OpenAI-compatible client:
   interest escalation, an `increased` interest delta is downgraded to
   `uncertain`, and the saved-feedback reply reminds the user to watch whether
   boundaries and insecurity can be discussed respectfully.
+- Feedback writes also downgrade sexualized-hint escalation: if the feedback
+  treats body jokes, sexual jokes, or flirty hints as interest escalation or
+  default consent, an `increased` interest delta is downgraded to `uncertain`,
+  and the saved-feedback reply reminds the user to watch comfort, consent, and
+  boundary respect.
 - If feedback text or the model outcome summary contains an explicit rejection
   or "just friends" boundary, an erroneous `increased` interest delta is
   downgraded to `decreased`, the reply shows a rejection-boundary reminder, and
