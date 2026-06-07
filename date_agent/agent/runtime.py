@@ -6883,6 +6883,17 @@ class AgentRuntime:
                     and self_control_watch_summary.strip()
                     else "absent"
                 ),
+                "self_control_calibration_memory: "
+                + (
+                    "present"
+                    if self._has_self_control_memory_summary(target.id)
+                    or self._recent_self_control_calibration_notes(target.id)
+                    else "absent"
+                ),
+                (
+                    "self_control_calibration_boundary: same-target memory "
+                    "calibration only; not target evidence"
+                ),
                 "guardrail: do not use memory from inactive targets",
             ]
         )

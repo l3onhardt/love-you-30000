@@ -1899,6 +1899,53 @@ def test_runtime_advice_prompt_includes_active_self_control_watch_only(conn):
     assert "Other target pressure feedback must not leak." not in prompt
 
 
+def test_runtime_advice_prompt_context_audit_marks_self_control_calibration_memory(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_a.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Self-control layer:\n"
+            "calibration_note: 当前输入含有没回/解释/追问信号，已把草稿压成一条低压短句。"
+        ),
+        covered_event_ids=[1],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_b.id,
+        content=(
+            "Rolling target summary for target-b.\n"
+            "Self-control layer:\n"
+            "calibration_note: Other target calibration must not leak."
+        ),
+        covered_event_ids=[2],
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她回了哈哈，我怎么接？",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Context Audit Layer" in prompt
+    assert "self_control_watch: absent" in prompt
+    assert "self_control_calibration_memory: present" in prompt
+    assert (
+        "self_control_calibration_boundary: same-target memory calibration "
+        "only; not target evidence"
+    ) in prompt
+    assert "Other target calibration must not leak." not in prompt
+
+
 def test_runtime_advice_response_shows_active_self_control_grounding_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
