@@ -406,6 +406,7 @@ python -m date_agent --config config.yaml
   present, and a pointer back to `/status` for the full report.
 - `/context` gives a read-only audit panel for the active target's prompt
   layers: user grounding, target maturity, evidence type and weight, investment
+  maturity gaps when public clues still lack direct interaction, investment
   signals, deterministic judgment-confidence label, profile-update anchors,
   pending feedback, latest advice outcome, recent feedback trend, target rolling
   memory summary, derived-context evidence boundary, self-control watch, and
