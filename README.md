@@ -128,7 +128,8 @@ python -m date_agent --config config.yaml
   context so thin archives are visible before asking for advice, shows compact
   judgment-confidence labels, marks targets whose evidence is mostly public
   profile context and still lacks direct interaction, adds a compact public-profile
-  strategy marker for those rows, marks targets with profile-update evidence audits,
+  strategy marker for those rows, adds compact next-action markers such as
+  `动作：回她`, `动作：补直聊`, or `动作：看状态`, marks targets with profile-update evidence audits,
   rolling memory summaries plus a derived-context boundary reminder when any
   memory summary or completed learning marker is present, plus a pending
   `/feedback` marker when a target's latest advice has no outcome yet and a
