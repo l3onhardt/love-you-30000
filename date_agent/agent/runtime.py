@@ -4052,6 +4052,9 @@ class AgentRuntime:
     def _handle_help(self) -> str:
         lines = ["可用命令"]
         lines.extend(self._brief_user_profile_lines(self.repo.get_user_profile()))
+        pending_strength_line = self._pending_strength_discovery_line()
+        if pending_strength_line is not None:
+            lines.append(pending_strength_line)
         lines.append("发送边界：我只给你建议和草稿，不会替你把消息发给对方。")
         lines.append("隐私边界：只处理授权用户的 Telegram 私聊；群聊消息会忽略。")
         lines.extend(
