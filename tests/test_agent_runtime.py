@@ -18058,6 +18058,44 @@ def test_runtime_me_without_profile_returns_onboarding_prompt(conn):
     assert llm.prompts == []
 
 
+def test_runtime_start_shows_first_use_short_path_without_profile(conn):
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "user_profile",
+            "user_profile_evidence",
+            "targets",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/start")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "user_profile",
+            "user_profile_evidence",
+            "targets",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "先补你自己" in response
+    assert "/me" in response
+    assert "再建对象" in response
+    assert "/new 小A" in response
+    assert "然后发截图、聊天记录或约会复盘" in response
+    assert "发送边界：我只给你建议和草稿，不会替你把消息发给对方。" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+
+
 def test_runtime_start_prompts_profile_gaps_when_existing_profile_is_thin(conn):
     repo = Repository(conn)
     repo.save_user_profile_intro(

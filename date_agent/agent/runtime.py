@@ -3325,7 +3325,16 @@ class AgentRuntime:
     def _handle_start(self) -> str:
         profile = self.repo.get_user_profile()
         if profile is None or not profile.summary.strip():
-            return self._onboarding_prompt()
+            return "\n".join(
+                [
+                    "先补你自己：用 /me 发一段自然自我介绍，我会建立你的真实画像。",
+                    "再建对象：用 /new 小A 建一个独立对象档案。",
+                    "然后发截图、聊天记录或约会复盘，我会基于证据给建议和草稿。",
+                    "发送边界：我只给你建议和草稿，不会替你把消息发给对方。",
+                    "",
+                    self._onboarding_prompt(),
+                ]
+            )
         missing_fields = self._user_profile_display_gap_lines(profile)
         if len(missing_fields) >= 4:
             return "\n".join(
