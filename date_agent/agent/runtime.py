@@ -1424,7 +1424,7 @@ class AgentRuntime:
                 " | ".join(parts)
             )
         if has_derived_context_marker:
-            lines.append(self._derived_context_boundary_line())
+            lines.extend(self._derived_context_boundary_lines())
         lines.extend(target_lines)
         return "\n".join(lines)
 
