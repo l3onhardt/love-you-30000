@@ -20671,6 +20671,9 @@ def test_runtime_help_lists_available_commands(conn):
     assert "反馈闭环" in response
     assert "帮我建档" in response
     assert "照片" in response or "截图" in response
+    assert "视频" in response
+    assert "不会自动猜视频内容" in response
+    assert "视频/评论线索只能用来找话题和避雷" in response
     assert llm.prompts == []
     assert llm.user_profile_prompts == []
     assert _table_count(conn, "user_profile") == 0
