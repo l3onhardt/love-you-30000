@@ -1415,6 +1415,10 @@ class AgentRuntime:
             "深度约束："
             + self._display_target_profile_depth_guardrail(target_profile_depth)
         )
+        lines.append(
+            "策略动作约束："
+            + self._display_target_profile_depth_action(target_profile_depth)
+        )
         investment_signal_lines = self._investment_signal_lines(evidence_items)
         if investment_signal_lines:
             lines.extend(["", "投入信号层"])
