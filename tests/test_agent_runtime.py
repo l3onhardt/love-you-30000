@@ -8902,6 +8902,9 @@ def test_runtime_natural_douyin_discovery_opens_target_creation(conn):
     assert "给她一个代号" in response
     assert "抖音咖啡女生" in response
     assert "刚才这段" in response
+    assert "公开资料边界" in response
+    assert "漂亮、主页、视频和评论区线索只能先用于找话题和避雷" in response
+    assert "不能当成她对你的好感或投入证据" in response
     assert repo.list_targets() == []
     action = repo.get_latest_open_pending_action(
         action_type="target_creation_clarification"
