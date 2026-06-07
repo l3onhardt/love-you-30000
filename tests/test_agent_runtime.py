@@ -7761,6 +7761,10 @@ def test_runtime_video_caption_followup_updates_target_profile(conn, tmp_path):
     )
 
     assert "补一句视频里她说了什么" in first_response
+    assert "低压力补充模板" in first_response
+    assert "视频里她说/展示了：" in first_response
+    assert "评论区重点：" in first_response
+    assert "我想判断的是：" in first_response
     assert "视频边界：我不会自动猜视频内容。" in first_response
     assert "视频/评论线索只能用来找话题和避雷，不能当成她对你的投入。" in first_response
     assert (
