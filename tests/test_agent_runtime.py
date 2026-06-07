@@ -1306,6 +1306,13 @@ def test_runtime_advice_prompt_context_audit_marks_thin_target_profile_depth(con
         "or deep profile claims"
         in prompt
     )
+    assert (
+        "target_profile_action: target profile is thin; draft only a low-pressure "
+        "opener, evidence-gathering question, or observation step; do not write "
+        "deep psychological reads, long-term fit claims, hidden-taboo claims, or "
+        "heart-piercing strategy lines."
+        in prompt
+    )
 
 
 def test_runtime_advice_prompt_context_audit_marks_partial_target_profile_depth(conn):

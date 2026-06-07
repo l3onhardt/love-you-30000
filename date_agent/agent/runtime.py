@@ -6628,6 +6628,10 @@ class AgentRuntime:
                 + self._prompt_target_profile_depth_guardrail(
                     target_profile_depth
                 ),
+                "target_profile_action: "
+                + self._prompt_target_profile_depth_action(
+                    target_profile_depth
+                ),
                 f"user_profile_evidence_count: {user_profile_evidence_count}",
                 f"user_voice_sample: {user_voice_sample_status}",
                 "self_control_watch: "
@@ -6725,6 +6729,24 @@ class AgentRuntime:
                 "before deep claims"
             )
         return "strategy use allowed; keep long-term claims updated with new evidence"
+
+    def _prompt_target_profile_depth_action(self, depth: str) -> str:
+        if depth == "thin":
+            return (
+                "target profile is thin; draft only a low-pressure opener, "
+                "evidence-gathering question, or observation step; do not write "
+                "deep psychological reads, long-term fit claims, hidden-taboo "
+                "claims, or heart-piercing strategy lines."
+            )
+        if depth == "partial":
+            return (
+                "use only known profile facts for small next moves; ask for "
+                "missing baseline before deep psychological or fit claims."
+            )
+        return (
+            "strategy can use the target profile, while keeping deep claims "
+            "bounded to current evidence."
+        )
 
     def _display_target_profile_depth_guardrail(self, depth: str) -> str:
         if depth == "thin":
