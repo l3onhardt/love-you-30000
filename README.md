@@ -412,9 +412,9 @@ python -m date_agent --config config.yaml
   as stable attraction or a long-term fit verdict. When the latest advice has
   no outcome yet, `/profile` asks the user to close the loop with `/feedback`.
   If the object file is mostly public-profile/video/comment context and still
-  lacks direct interaction, `/profile` shows a `证据成熟度缺口` block and makes
-  `下一条最该补` ask for her direct reply, reply timing, active continuation, or
-  a real offline interaction review.
+  lacks direct interaction, `/profile` shows a `证据成熟度缺口` block, a compact
+  `策略层级：公开资料层` line, and makes `下一条最该补` ask for her direct reply,
+  reply timing, active continuation, or a real offline interaction review.
 - `/status` gives a read-only relationship-state view for the active target:
   stage, evidence base, investment guidance, interest trend, match assessment,
   deterministic judgment-confidence boundary, compatibility radar, risk summary,
@@ -835,7 +835,7 @@ The app currently uses the real OpenAI-compatible client:
   well, and what role the user usually plays with friends or coworkers. This
   helps discover grounded advantages without inventing a persona.
 - When an active target only has public-profile/video/comment clues and no
-  direct interaction from her, `/brief`, `/status`, and `/context` may show
+  direct interaction from her, `/profile`, `/brief`, `/status`, and `/context` may show
   `策略层级：公开资料层`. That line is a strategy downgrade: public clues can help
   choose a topic or avoid a mistake, but they are not evidence of her interest
   in the user.
