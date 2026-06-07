@@ -208,9 +208,11 @@ python -m date_agent --config config.yaml
   and undisclosed-finance boundary as compatibility grounding, while reminding
   that these cannot be used to invent identity, resources, education, income, or
   another persona.
-- Advice generation has lightweight draft-style guardrails that reject obvious
-  generic AI romantic copy, dramatic soul-language, high-value persona scripts,
-  and chase-style pickup jargon before memory is written.
+- Advice generation has lightweight draft-style guardrails that calibrate
+  obvious generic AI romantic copy, dramatic soul-language, high-value persona
+  scripts, and chase-style pickup jargon into short plain drafts before memory
+  is written. The voice-style calibration is also carried into `/feedback`, so
+  the next turn can learn from the fact that a draft was de-oiled before use.
 - If structured onboarding finds missing context such as city, income/lifestyle
   constraints, dating goals, or coaching preferences, the bot opens a
   `user_profile_clarification` pending action and asks for a natural follow-up.
@@ -828,8 +830,10 @@ The app currently uses the real OpenAI-compatible client:
   merely replies, it keeps the read cautious and avoids upgrading that reply into
   stable attraction or long-term fit.
 - Draft-style validation is a small deterministic guardrail for obvious
-  AI-template or pickup-script phrasing. It is not a nuanced style scorer and
-  may need more user-specific feedback data before it can judge subtle voice fit.
+  AI-template or pickup-script phrasing. It can rewrite the most obvious generic
+  romantic templates into plain low-pressure drafts, but it is not a nuanced
+  style scorer and still needs user-specific feedback data to judge subtle voice
+  fit.
 - The user-advantage layer is a prompt-level steering layer over the structured
   user profile. It does not yet score strengths, rank attraction capital, or run
   a full personality assessment.
