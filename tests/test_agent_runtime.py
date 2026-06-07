@@ -25079,6 +25079,13 @@ def test_runtime_start_prompts_profile_gaps_when_existing_profile_is_thin(conn):
             boundaries=[],
         ),
     )
+    repo.create_pending_action(
+        action_type="user_profile_clarification",
+        payload={
+            "missing_fields": ["strengths"],
+            "original_text": "Private user profile text must not leak.",
+        },
+    )
     runtime, llm = _runtime(conn)
     before_counts = {
         table: _table_count(conn, table)
@@ -25106,6 +25113,11 @@ def test_runtime_start_prompts_profile_gaps_when_existing_profile_is_thin(conn):
     assert "欢迎回来" in response
     assert "你的用户画像还偏薄" in response
     assert "/me 里还可以补：基础信息；恋爱目标；沟通风格；真实优势" in response
+    assert (
+        "优势发现待补：先补别人夸过你什么、你稳定做成过什么、"
+        "你在朋友或同事里通常承担什么角色。"
+    ) in response
+    assert "Private user profile text must not leak" not in response
     assert "不能替你编优势、生活方式、限制或恋爱目标" in response
     assert "/new <代号>" in response
     assert "/help" in response

@@ -3800,16 +3800,22 @@ class AgentRuntime:
             )
         missing_fields = self._user_profile_display_gap_lines(profile)
         if len(missing_fields) >= 4:
-            return "\n".join(
+            lines = [
+                "欢迎回来。",
+                "你的用户画像还偏薄；/me 里还可以补："
+                + "；".join(self._user_profile_gap_labels(missing_fields)[:4])
+                + "。",
+            ]
+            pending_strength_line = self._pending_strength_discovery_line()
+            if pending_strength_line is not None:
+                lines.append(pending_strength_line)
+            lines.extend(
                 [
-                    "欢迎回来。",
-                    "你的用户画像还偏薄；/me 里还可以补："
-                    + "；".join(self._user_profile_gap_labels(missing_fields)[:4])
-                    + "。",
                     "落地提醒：这些不补，我会更保守；不能替你编优势、生活方式、限制或恋爱目标。",
                     "也可以先用 /new <代号> 建对象档案，或用 /help 看完整命令。",
                 ]
             )
+            return "\n".join(lines)
         return self._handle_help()
 
     def _should_treat_as_initial_user_profile(
