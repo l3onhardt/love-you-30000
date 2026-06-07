@@ -12790,7 +12790,7 @@ Rules:
 
     def _draft_needs_reality_boundary_calibration(self, draft: str) -> bool:
         normalized = draft.lower()
-        wealth_or_status_markers = (
+        unsupported_resource_markers = (
             "私人飞机",
             "private jet",
             "豪车",
@@ -12815,6 +12815,11 @@ Rules:
             "高净值",
             "头等舱",
             "vip",
+        )
+        if any(marker in normalized for marker in unsupported_resource_markers):
+            return True
+
+        unsupported_persona_markers = (
             "名校",
             "985",
             "211",
@@ -12836,7 +12841,29 @@ Rules:
             "情感专家",
             "恋爱经验丰富",
         )
-        return any(marker in normalized for marker in wealth_or_status_markers)
+        if not any(marker in normalized for marker in unsupported_persona_markers):
+            return False
+        self_claim_markers = (
+            "我是",
+            "我也是",
+            "我以前",
+            "我现在",
+            "我曾经",
+            "我做过",
+            "我当过",
+            "我在做",
+            "其实我",
+            "as a ",
+            "i am",
+            "i'm",
+            "i was",
+            "i used to",
+            "my job",
+            "my career",
+            "i work as",
+            "i also",
+        )
+        return any(marker in normalized for marker in self_claim_markers)
 
     def _reality_boundary_calibrated_draft(self, current_input: str) -> str:
         normalized = current_input.lower()

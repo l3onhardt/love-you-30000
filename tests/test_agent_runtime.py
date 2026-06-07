@@ -587,6 +587,41 @@ def test_runtime_advice_calibrates_unprofiled_fake_persona_draft_to_realistic_ac
     assert advice_row["draft_progressive"] == grounded_draft
 
 
+def test_runtime_advice_keeps_unprofiled_grounded_draft_about_target_identity(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    grounded_draft = "你医生工作这么累，先好好缓一缓，晚点轻松点了再聊。"
+    runtime, _llm = _runtime(
+        conn,
+        risk_for_user=[],
+        drafts={
+            "safe": grounded_draft,
+            "natural": grounded_draft,
+            "progressive": grounded_draft,
+        },
+        observe_after_send=[],
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她说今天下诊很累，我怎么回？",
+    )
+
+    advice_row = conn.execute(
+        "SELECT draft_safe, draft_natural, draft_progressive FROM advice_records"
+    ).fetchone()
+    assert (
+        "现实校准：用户画像未建立，不能使用未证实的财富、学历、职业、身份或经历做人设。"
+        not in response
+    )
+    assert f"推荐发法\n{grounded_draft}" in response
+    assert advice_row["draft_safe"] == grounded_draft
+    assert advice_row["draft_natural"] == grounded_draft
+    assert advice_row["draft_progressive"] == grounded_draft
+
+
 def test_runtime_advice_response_omits_self_control_line_without_user_risk(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
