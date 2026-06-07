@@ -2149,6 +2149,14 @@ class AgentRuntime:
         lines.extend(
             self._status_self_control_watch_lines(interaction_events)
         )
+        next_action_lines = (
+            self._target_profile_next_action_lines(active_target.id)
+            if profile is not None
+            else []
+        )
+        if next_action_lines:
+            lines.append("下一步动作")
+            self._append_list(lines, next_action_lines)
         if active_target.current_strategy:
             lines.append("当前策略：" + active_target.current_strategy)
         lines.append("完整状态：/status")
