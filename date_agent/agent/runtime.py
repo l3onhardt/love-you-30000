@@ -1302,6 +1302,12 @@ class AgentRuntime:
             )
             if evidence_marker is not None:
                 parts.append(f"证据：{evidence_marker}")
+            else:
+                evidence_maturity_marker = (
+                    self._target_list_evidence_maturity_marker(target)
+                )
+                if evidence_maturity_marker is not None:
+                    parts.append(f"证据：{evidence_maturity_marker}")
             evidence_type_marker = self._target_list_evidence_type_marker(
                 target.id,
                 interaction_events,
@@ -10259,6 +10265,14 @@ class AgentRuntime:
             evidence_items=self._recent_evidence(target_id),
             interaction_events=interaction_events,
         )
+
+    def _target_list_evidence_maturity_marker(
+        self,
+        target: Target,
+    ) -> str | None:
+        if self._deep_context_evidence_maturity_gap_counts(target) is None:
+            return None
+        return "公开资料为主，缺直接互动"
 
     def _target_list_resource_marker(self, target_id: str) -> str | None:
         resource_count = self._investment_signal_summary(
