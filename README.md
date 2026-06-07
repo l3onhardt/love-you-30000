@@ -245,17 +245,19 @@ python -m date_agent --config config.yaml
   age, city, or work, the bot stores that as a boundary and explains how future
   advice will stay more conservative instead of using undisclosed status,
   spending power, credentials, location, or job details as persona material.
-- If the user says they do not know their strengths or feels they have no charm,
-  `/me` adds a strength-discovery prompt that asks for concrete facts such as
-  past compliments, stable achievements, and the user's usual role with friends
-  or coworkers. It also includes a low-pressure three-line fill-in template so
-  the user can add facts without having to summarize their own charm. The
-  user-profile extraction prompt can then turn those facts into modest,
-  evidence-shaped strengths, while still forbidding invented identity, status,
-  lifestyle, or broad personality claims. When strengths are extracted, the
-  `/me` response shows the real advantages found in that turn and reminds the
-  user that future advice will use them without inventing a persona. While that
-  strength-discovery follow-up is still open, `/use`, `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, and `/help` keep a
+- If the user says they do not know their strengths, does not know how to show
+  their advantages, cannot locate their charm points, or feels they have no
+  charm/attraction, `/me` adds a strength-discovery prompt that asks for
+  concrete facts such as past compliments, stable achievements, and the user's
+  usual role with friends or coworkers. It also includes a low-pressure
+  three-line fill-in template so the user can add facts without having to
+  summarize their own charm. The user-profile extraction prompt can then turn
+  those facts into modest, evidence-shaped strengths, while still forbidding
+  invented identity, status, lifestyle, or broad personality claims. When
+  strengths are extracted, the `/me` response shows the real advantages found
+  in that turn and reminds the user that future advice will use them without
+  inventing a persona. While that strength-discovery follow-up is still open,
+  `/use`, `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, and `/help` keep a
   compact `优势发现待补` reminder so later advice stays conservative instead of
   inventing charm or attraction capital.
 - `/feedback` for outcome learning after you try a suggested draft: updates the
