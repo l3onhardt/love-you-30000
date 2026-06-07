@@ -6254,6 +6254,7 @@ class AgentRuntime:
         caption_context = None
         caption_profile_task = None
         memory_receipt_lines = None
+        date_prepare_boundary_note = None
         if vision_output is not None:
             vision_context = self._attachment_vision_context(vision_output)
             if vision_output.source_kind == "chat_screenshot":
@@ -6296,48 +6297,57 @@ class AgentRuntime:
             relationship_boundary_timeline = self._relationship_boundary_timeline_text(
                 recent_evidence
             )
-            try:
-                advice_output = self.llm.complete(
-                    self.context_builder.build(
-                        user_summary=self._user_summary(),
-                        user_advantage_summary=self._user_advantage_summary(),
-                        target_summary=self._target_summary(active_target),
-                        memory_summary=memory_summary,
-                        calibration_memory_summary=self._prompt_calibration_memory_summary(
-                            active_target.id
-                        ),
-                        relationship_state_summary=relationship_state_summary,
-                        evidence_type_summary=evidence_type_summary,
-                        pending_feedback_summary=self._prompt_pending_feedback_summary(
-                            active_target.id
-                        ),
-                        latest_advice_outcome_summary=self._prompt_latest_advice_outcome_summary(
-                            active_target.id
-                        ),
-                        self_control_watch_summary=self_control_watch_summary,
-                        relationship_boundary_timeline=relationship_boundary_timeline,
-                        context_audit_summary=self._prompt_context_audit_summary(
-                            target=active_target,
-                            recent_evidence=recent_evidence,
-                            task="attachment_advice",
+            if self._attachment_preserves_public_profile_date_prepare_pending(
+                target=active_target,
+                vision_output=vision_output,
+                vision_context=vision_context,
+            ):
+                date_prepare_boundary_note = (
+                    self._date_prepare_public_profile_boundary_prompt(active_target)
+                )
+            else:
+                try:
+                    advice_output = self.llm.complete(
+                        self.context_builder.build(
+                            user_summary=self._user_summary(),
+                            user_advantage_summary=self._user_advantage_summary(),
+                            target_summary=self._target_summary(active_target),
                             memory_summary=memory_summary,
+                            calibration_memory_summary=self._prompt_calibration_memory_summary(
+                                active_target.id
+                            ),
                             relationship_state_summary=relationship_state_summary,
                             evidence_type_summary=evidence_type_summary,
+                            pending_feedback_summary=self._prompt_pending_feedback_summary(
+                                active_target.id
+                            ),
+                            latest_advice_outcome_summary=self._prompt_latest_advice_outcome_summary(
+                                active_target.id
+                            ),
                             self_control_watch_summary=self_control_watch_summary,
-                        ),
-                        recent_events=[
-                            self._evidence_event_text(evidence)
-                            for evidence in recent_evidence
-                        ],
-                        current_input=self._attachment_advice_current_input(
-                            vision_context=vision_context,
-                            feedback=feedback_output,
-                        ),
-                        task="attachment_advice",
+                            relationship_boundary_timeline=relationship_boundary_timeline,
+                            context_audit_summary=self._prompt_context_audit_summary(
+                                target=active_target,
+                                recent_evidence=recent_evidence,
+                                task="attachment_advice",
+                                memory_summary=memory_summary,
+                                relationship_state_summary=relationship_state_summary,
+                                evidence_type_summary=evidence_type_summary,
+                                self_control_watch_summary=self_control_watch_summary,
+                            ),
+                            recent_events=[
+                                self._evidence_event_text(evidence)
+                                for evidence in recent_evidence
+                            ],
+                            current_input=self._attachment_advice_current_input(
+                                vision_context=vision_context,
+                                feedback=feedback_output,
+                            ),
+                            task="attachment_advice",
+                        )
                     )
-                )
-            except Exception as exc:
-                advice_error = exc
+                except Exception as exc:
+                    advice_error = exc
             if advice_output is not None:
                 validate_agent_output(
                     advice_output,
@@ -6532,6 +6542,8 @@ class AgentRuntime:
             response_parts.append("\n".join(formatted_clues))
         if skipped_feedback_note is not None:
             response_parts.append(skipped_feedback_note)
+        if date_prepare_boundary_note is not None:
+            response_parts.append(date_prepare_boundary_note)
         if feedback_output is not None:
             response_parts.append(
                 self._format_feedback_response(
@@ -6782,6 +6794,27 @@ class AgentRuntime:
         ).splitlines()
         lines.extend(["", "截图内容：", vision_context])
         return "\n".join(lines)
+
+    def _attachment_preserves_public_profile_date_prepare_pending(
+        self,
+        *,
+        target: Target,
+        vision_output: AttachmentVisionOutput,
+        vision_context: str,
+    ) -> bool:
+        if vision_output.source_kind not in {"social_profile", "comment_thread"}:
+            return False
+        if (
+            self.repo.get_latest_open_pending_action(
+                action_type=DATE_PREPARE_CLARIFICATION_ACTION,
+                target_id=target.id,
+            )
+            is None
+        ):
+            return False
+        if self._deep_context_evidence_maturity_gap_counts(target) is None:
+            return False
+        return self._looks_like_public_profile_context_text(vision_context)
 
     def _attachment_vision_clue_lines(
         self,
