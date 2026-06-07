@@ -1940,6 +1940,85 @@ def test_runtime_deep_guard_blocks_public_only_evidence_with_complete_profiles(c
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_deep_report_marks_missing_user_baseline_as_provisional(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have warm but still early rapport.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            relationship_context={
+                "how_met": "offline colleague",
+                "current_status": "light warm chatting after two coffee breaks",
+                "sensitive_context": "shared workplace, avoid gossip pressure",
+            },
+            interest_signals=[
+                "she asks follow-up questions",
+                "she accepted a light coffee break",
+            ],
+            hesitation_signals=["slow replies after work"],
+            preferences={"topics": ["coffee", "novels"], "pace": "slow"},
+            boundaries_and_taboo=["avoid workplace gossip and pressure"],
+            match_assessment={
+                "fit": "promising but unproven",
+                "desired_next_step": "low-pressure lunch invitation",
+            },
+            risk_summary="Shared workplace context makes heavy pursuit risky.",
+            open_questions=["Does she initiate outside work context?"],
+            current_strategy="Keep the next move light and respectful.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She asked about my weekend and accepted a coffee break.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Coffee break stayed warm and low pressure.",
+        evidence_ids=[evidence.id],
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "user_profile",
+            "user_profile_evidence",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她适不适合长期发展？匹配程度怎么样？",
+    )
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "深度关系判断：target-a" in response
+    assert "上下文成熟度提醒" not in response
+    assert "用户基线不足" in response
+    assert "Missing user baseline" in response
+    assert "/me" in response
+    assert "缺少你的基础信息、真实优势、沟通风格和不能伪装的边界" in response
+    assert "长期匹配判断会更保守" in response
+    assert "Deep fit judgments stay more conservative" in response
+    assert "用户风险视角" not in response
+    assert "User risk lens" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_deep_guard_catches_short_fit_question(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

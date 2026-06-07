@@ -2663,6 +2663,24 @@ class AgentRuntime:
             )
             if self_control_reminder:
                 lines.extend(["", *self_control_reminder])
+        else:
+            lines.extend(
+                [
+                    "",
+                    "用户基线不足",
+                    "Missing user baseline",
+                    "- 先用 /me 补一段自然自我介绍。",
+                    (
+                        "- 缺少你的基础信息、真实优势、沟通风格和不能伪装的边界；"
+                        "长期匹配判断会更保守。"
+                    ),
+                    (
+                        "- Deep fit judgments stay more conservative until your "
+                        "basic facts, real strengths, communication style, and "
+                        "non-fakeable boundaries are grounded."
+                    ),
+                ]
+            )
 
         evidence_type_lines = self._status_evidence_type_lines(evidence_items)
         if evidence_type_lines:
@@ -7089,7 +7107,7 @@ class AgentRuntime:
         evidence_maturity_gaps = self._deep_context_evidence_maturity_gap_lines(
             target
         )
-        if not target_gaps and not user_gaps and not evidence_maturity_gaps:
+        if not target_gaps and not evidence_maturity_gaps:
             return None
 
         lines = [
