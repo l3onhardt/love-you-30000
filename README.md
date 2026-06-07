@@ -469,8 +469,8 @@ python -m date_agent --config config.yaml
   a compact relationship-boundary reopen reminder when a later target-initiated
   personal window appears after a work-only/private-topic boundary,
   the active target rolling memory summary plus a derived-context boundary
-  reminder when present, pending `/feedback` reminders when the latest advice
-  has no outcome yet or recent feedback trends when completed outcomes exist,
+  reminder and forbidden derived `evidence_ref` list when present, pending
+  `/feedback` reminders when the latest advice has no outcome yet or recent feedback trends when completed outcomes exist,
   recent self-control reminders learned from feedback, current strategy when
   present, and a pointer back to `/status` for the full report.
 - `/context` gives a read-only audit panel for the active target's prompt
