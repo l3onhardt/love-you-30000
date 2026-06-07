@@ -4479,6 +4479,7 @@ class AgentRuntime:
             lines.append(
                 "你可以继续发截图、她的回复，或者直接问我下一句怎么说。"
             )
+            lines.append("也可以用 /status 看关系判断，或用 /brief 看手机短版建议。")
         return "\n".join(lines)
 
     def _handle_video_caption_followup(

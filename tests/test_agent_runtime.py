@@ -9192,6 +9192,8 @@ def test_runtime_target_profile_clarification_updates_profile_without_advice(con
 
     assert "对象背景已保存" in response
     assert "基础档案够用了" in response
+    assert "/status" in response
+    assert "/brief" in response
     assert "advice" not in response.lower()
     assert (
         repo.get_latest_open_pending_action(
