@@ -24303,6 +24303,54 @@ def test_runtime_timeline_shows_recent_active_target_history_only(conn):
     assert llm.prompts == []
 
 
+def test_runtime_timeline_shows_pending_strength_discovery_gap(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am a cautious Shenzhen engineer.",
+        structured_profile=user_profile_payload(
+            strengths=[],
+            missing_fields=["strengths"],
+        ),
+    )
+    repo.create_pending_action(
+        action_type="user_profile_clarification",
+        payload={
+            "missing_fields": ["strengths"],
+            "original_text": "Private user profile text must not leak.",
+        },
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+            "user_profile",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/timeline")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert (
+        "优势发现待补：先补别人夸过你什么、你稳定做成过什么、"
+        "你在朋友或同事里通常承担什么角色。"
+    ) in response
+    assert "Private user profile text must not leak" not in response
+    assert "时间线：target-a" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_timeline_reminds_open_pending_target_creation(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
