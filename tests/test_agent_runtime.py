@@ -16537,6 +16537,40 @@ def test_runtime_advice_guard_stops_jealousy_bait_as_interest_evidence(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_advice_guard_stops_control_as_intimacy_evidence(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她经常查岗，让我报备行程，还不让我和别的女生聊天，是不是说明她很在乎我或者喜欢我？我怎么回",
+    )
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "控制/占有边界提醒" in response
+    assert "查岗、要求报备、限制社交或看手机不是健康亲密或投入证据" in response
+    assert "先看她是否尊重你的边界、信任你、愿意沟通不安" in response
+    assert "不要用被控制来证明自己被喜欢" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_status_shows_polite_low_information_reply_signal(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

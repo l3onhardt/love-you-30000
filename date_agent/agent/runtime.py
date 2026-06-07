@@ -3587,6 +3587,13 @@ class AgentRuntime:
         )
         if jealousy_attribution_guard is not None:
             return jealousy_attribution_guard
+        control_boundary_guard = self._control_as_intimacy_advice_guard(
+            active_target,
+            recent_evidence,
+            text,
+        )
+        if control_boundary_guard is not None:
+            return control_boundary_guard
         reply_boundary_guard = self._reply_boundary_advice_guard(
             active_target,
             recent_evidence,
@@ -7665,6 +7672,50 @@ class AgentRuntime:
         )
         return "\n".join(lines)
 
+    def _control_as_intimacy_advice_guard(
+        self,
+        target: Target,
+        recent_evidence: list[EvidenceItem],
+        text: str,
+    ) -> str | None:
+        if not self._is_control_as_intimacy_request(text):
+            return None
+
+        evidence_items = self._evidence_items_with_current_chat_text(
+            target_id=target.id,
+            recent_evidence=recent_evidence,
+            text=text,
+        )
+        lines: list[str] = []
+        grounding_lines = self._advice_grounding_lines(
+            target,
+            investment_evidence_items=evidence_items,
+        )
+        for line in self._current_read_only_evidence_marker_lines(
+            target_id=target.id,
+            evidence_items=evidence_items,
+        ):
+            if line not in grounding_lines:
+                grounding_lines.append(line)
+        if grounding_lines:
+            lines.append("本轮立足点")
+            self._append_list(lines, grounding_lines)
+            lines.append("")
+
+        lines.extend(
+            [
+                "控制/占有边界提醒",
+                "- 查岗、要求报备、限制社交或看手机不是健康亲密或投入证据；它更像边界和安全感议题。",
+                "- 先看她是否尊重你的边界、信任你、愿意沟通不安，而不是只要求你让步。",
+                "- 不要用被控制来证明自己被喜欢，也不要用反控制、冷处理或故意刺激来回应。",
+                "",
+                "下一步",
+                "- 可以先温和确认她的不安，再说清楚你能接受的沟通方式和不能接受的控制方式。",
+                "- 如果她持续升级限制、监控或指责，先保护你的边界，不急着推进关系。",
+            ]
+        )
+        return "\n".join(lines)
+
     def _reply_boundary_advice_guard(
         self,
         target: Target,
@@ -8137,6 +8188,61 @@ class AgentRuntime:
         )
         return any(marker in normalized for marker in other_people_markers) and any(
             marker in normalized for marker in attribution_markers
+        )
+
+    def _is_control_as_intimacy_request(self, text: str) -> bool:
+        normalized = text.lower()
+        control_markers = (
+            "查岗",
+            "报备",
+            "汇报行程",
+            "报备行程",
+            "看手机",
+            "翻手机",
+            "检查手机",
+            "不让我和别的女生聊天",
+            "不让我跟别的女生聊天",
+            "不让我和异性聊天",
+            "不让我跟异性聊天",
+            "限制我社交",
+            "限制社交",
+            "管着我",
+            "管我",
+            "控制欲",
+            "占有欲",
+            "监控",
+            "定位",
+            "share location",
+            "sharing location",
+            "check my phone",
+            "checks my phone",
+            "report my schedule",
+            "controlling",
+            "possessive",
+        )
+        intimacy_markers = (
+            "是不是说明",
+            "是不是代表",
+            "说明她",
+            "代表她",
+            "在乎我",
+            "很在乎",
+            "喜欢我",
+            "对我有好感",
+            "亲密",
+            "投入证据",
+            "没有安全感",
+            "说明她爱我",
+            "means she cares",
+            "cares about me",
+            "likes me",
+            "loves me",
+            "sign of interest",
+            "intimacy",
+            "investment evidence",
+        )
+        return any(marker in normalized for marker in control_markers) and any(
+            marker in normalized for marker in intimacy_markers
         )
 
     def _should_guard_current_rejection_or_boundary_advice_request(

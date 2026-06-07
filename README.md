@@ -458,6 +458,10 @@ python -m date_agent --config config.yaml
   mention of an ex, other men, or suitors means she wants him jealous, pressured,
   or competing, the bot returns a read-only boundary reminder and does not write
   advice memory.
+- Ordinary advice also guards control-as-intimacy reads: if the user asks
+  whether checking in, requiring reports, restricting social contact, or phone
+  monitoring means she cares, likes him, or is investing, the bot returns a
+  read-only boundary reminder instead of romanticizing control.
 - Structured target-profile extraction can update the target's relationship
   stage with a bounded enum such as `warming`, `dated`, `conflict`, or
   `repairing`; `/targets` and `/profile` show that stage, `/targets` also shows
