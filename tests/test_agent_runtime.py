@@ -5129,6 +5129,9 @@ def test_runtime_thin_date_prepare_asks_for_clarification_without_llm(conn):
     assert "准备信息有点薄" in response
     assert "地点" in response
     assert "关系阶段" in response
+    assert "这次目标" in response
+    assert "边界/敏感背景" in response
+    assert "同事、共同圈子、异地、预算或不能越过的线" in response
     assert llm.prompts == []
     assert llm.target_profile_prompts == []
     assert _table_count(conn, "pending_actions") == 1
