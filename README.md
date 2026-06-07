@@ -114,10 +114,11 @@ python -m date_agent --config config.yaml
 - `/use <alias>` to switch active targets and immediately echo the selected
   target's stage, profile maturity, current strategy, next missing context,
   compact evidence maturity gaps when public profile clues still lack direct
-  interaction, compact user-profile grounding, target memory summary with a
-  derived-context boundary reminder when present, pending feedback reminder,
-  and recent self-control reminders learned from feedback, plus quick links back to
-  `/brief` and `/status`. If a new-object alias clarification is still open,
+  interaction, compact user-profile grounding, pending strength-discovery
+  reminders, target memory summary with a derived-context boundary reminder
+  when present, pending feedback reminder, and recent self-control reminders
+  learned from feedback, plus quick links back to `/brief` and `/status`.
+  If a new-object alias clarification is still open,
   `/use`, `/brief`, and `/status` also show a compact pending-build reminder so
   later attachments do not surprise the user by going into the pending
   new-object draft first.
@@ -254,7 +255,7 @@ python -m date_agent --config config.yaml
   lifestyle, or broad personality claims. When strengths are extracted, the
   `/me` response shows the real advantages found in that turn and reminds the
   user that future advice will use them without inventing a persona. While that
-  strength-discovery follow-up is still open, `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, and `/help` keep a
+  strength-discovery follow-up is still open, `/use`, `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, and `/help` keep a
   compact `优势发现待补` reminder so later advice stays conservative instead of
   inventing charm or attraction capital.
 - `/feedback` for outcome learning after you try a suggested draft: updates the
@@ -790,7 +791,8 @@ The app currently uses the real OpenAI-compatible client:
   by asking for concrete facts first, then instructing extraction to turn
   compliments, stable achievements, or social-role facts into cautious strengths.
   The save response can show those extracted strengths immediately, and open
-  strength-discovery gaps stay visible in `/brief` and `/status`. It is not yet
+  strength-discovery gaps stay visible in `/use`, `/targets`, `/profile`,
+  `/brief`, `/status`, `/timeline`, `/context`, and `/help`. It is not yet
   a full adaptive questionnaire, attraction-capital scorer, or personality
   assessment workflow.
 - Advice facts are persisted into `extracted_facts_json` on the evidence item
@@ -837,7 +839,7 @@ The app currently uses the real OpenAI-compatible client:
   psychological assessment, adaptive interview, or definitive relationship
   verdict.
 - If a `user_profile_clarification` is still waiting specifically for real
-  strengths, `/start`, `/me`, `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, `/context`, and `/help` show `优势发现待补` with concrete
+  strengths, `/start`, `/me`, `/use`, `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, `/context`, and `/help` show `优势发现待补` with concrete
   prompts such as what others have praised, what the user has reliably done
   well, and what role the user usually plays with friends or coworkers. This
   helps discover grounded advantages without inventing a persona.
