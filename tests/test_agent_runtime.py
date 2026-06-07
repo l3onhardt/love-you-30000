@@ -416,6 +416,7 @@ def test_runtime_advice_response_shows_user_advantage_grounding(conn):
     assert "本轮立足点" in response
     assert "可用优势：steady; good listener" in response
     assert "优势打法：用 steady; good listener 做低压、具体、真实的推进；不要编人设或硬撩。" in response
+    assert "本轮控制点：你容易 over-explains；这轮只发一条短句，别长篇解释、追问或加码。" in response
     assert "你的边界：no fake wealth or status" in response
     assert "要避开的边界/雷区：avoid pressure; do not over-read slow replies" in response
     assert "推荐发法" in response
@@ -441,6 +442,29 @@ def test_runtime_advice_response_shows_declined_income_boundary_grounding(conn):
     assert "本轮立足点" in response
     assert "你的边界：收入范围先不说" in response
     assert "财务边界：不要用未披露的收入、资产、消费能力或身份地位做人设或推进关系。" in response
+    assert "推荐发法" in response
+    assert len(llm.prompts) == 1
+
+
+def test_runtime_advice_response_omits_self_control_line_without_user_risk(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29 and live in Shenzhen.",
+        structured_profile=user_profile_payload(
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="她回：哈哈")
+
+    assert "可用优势：steady" in response
+    assert "本轮控制点：" not in response
     assert "推荐发法" in response
     assert len(llm.prompts) == 1
 

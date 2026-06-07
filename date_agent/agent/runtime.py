@@ -11712,6 +11712,9 @@ Rules:
                     "保留语气："
                     + self._format_collection(user_profile.communication_style)
                 )
+            self_control_line = self._advice_user_self_control_line(user_profile)
+            if self_control_line is not None:
+                lines.append(self_control_line)
             if user_profile.voice_samples:
                 lines.append(
                     "语气样本："
@@ -11849,6 +11852,21 @@ Rules:
             lines.append("最近画像依据")
             lines.extend(profile_update_audit_lines)
         return lines
+
+    def _advice_user_self_control_line(
+        self,
+        user_profile: UserProfile,
+    ) -> str | None:
+        user_risks = self._coerce_list(user_profile.weaknesses)
+        if not user_risks:
+            user_risks = self._coerce_list(user_profile.personality_patterns)
+        if not user_risks:
+            return None
+        risk = str(user_risks[0])
+        return (
+            f"本轮控制点：你容易 {risk}；"
+            "这轮只发一条短句，别长篇解释、追问或加码。"
+        )
 
     def _advice_target_profile_depth_guardrail(self, depth: str) -> str | None:
         if depth == "thin":
