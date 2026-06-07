@@ -12262,6 +12262,11 @@ Rules:
         )
         if feedback.voice_notes:
             lines.append("语气学习：" + self._format_collection(feedback.voice_notes))
+        feedback_self_control_action = self._feedback_self_control_action_line(
+            feedback
+        )
+        if feedback_self_control_action is not None:
+            lines.append(feedback_self_control_action)
         receipt_line = self._feedback_memory_receipt_line(
             target_alias=target_alias,
             feedback_apply_result=feedback_apply_result,
@@ -12294,6 +12299,25 @@ Rules:
             "资源边界：资源/帮忙请求不是兴趣升温证据；"
             "不要用钱、礼物或帮忙去换关系推进。"
         )
+
+    def _feedback_self_control_action_line(
+        self,
+        feedback: FeedbackOutput,
+    ) -> str | None:
+        texts = [
+            feedback.outcome_summary,
+            *self._coerce_list(feedback.voice_notes),
+        ]
+        if feedback.user_voice_sample is not None:
+            texts.append(feedback.user_voice_sample)
+        normalized = "\n".join(str(text) for text in texts).lower()
+        for risk, _note, markers in RECENT_FEEDBACK_SELF_CONTROL_RISKS:
+            if any(marker in normalized for marker in markers):
+                return (
+                    f"下一轮自控动作：因为本次反馈暴露了{risk}风险；"
+                    "下一条只做轻收或稳住，不追问、不解释、不加码。"
+                )
+        return None
 
     def _feedback_emotional_support_boundary_line(
         self,

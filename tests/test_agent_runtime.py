@@ -5546,6 +5546,46 @@ def test_runtime_feedback_updates_latest_advice_without_creating_new_advice(conn
     assert '<last_advice ref="last_advice">' in llm.feedback_prompts[0]
 
 
+def test_runtime_feedback_response_shows_next_self_control_action(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She became quieter after a direct invite.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Pause the direct invite and keep the next message light.",
+        draft_natural="No rush, we can see next week.",
+    )
+    runtime, llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": (
+                "The user pushed too fast and she said it felt pressured."
+            ),
+            "target_interest_delta": "decreased",
+            "voice_notes": ["Recent feedback shows pressure risk."],
+            "user_voice_sample": "I pushed too fast and she felt pressured.",
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I pushed too fast and she felt pressured.",
+    )
+
+    assert "反馈已保存" in response
+    assert "下一轮自控动作：因为本次反馈暴露了推进太快风险" in response
+    assert "下一条只做轻收或稳住，不追问、不解释、不加码。" in response
+    assert len(llm.feedback_prompts) == 1
+
+
 def test_runtime_feedback_downgrades_resource_request_interest_increase(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
