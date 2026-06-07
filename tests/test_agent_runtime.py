@@ -5096,6 +5096,55 @@ def test_runtime_date_prepare_response_shows_grounding_points(conn):
     assert len(llm.prompts) == 1
 
 
+def test_runtime_date_prepare_shows_recent_feedback_offline_self_control_action(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She became quieter after a direct invite.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Pause the direct invite and keep the next message light.",
+        draft_natural="No rush, we can see next week.",
+    )
+    feedback_runtime, _feedback_llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": (
+                "The user pushed too fast and she said it felt pressured."
+            ),
+            "target_interest_delta": "decreased",
+            "voice_notes": ["Recent feedback shows pressure risk."],
+            "user_voice_sample": "I pushed too fast and she felt pressured.",
+        },
+    )
+    feedback_runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I pushed too fast and she felt pressured.",
+    )
+    prepare_runtime, llm = _runtime(conn)
+
+    response = prepare_runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "周六下午和她去书店喝咖啡，帮我准备约会。"
+            "第一次单独见面，她喜欢小说，我这次目标是自然熟悉一点。"
+        ),
+    )
+
+    assert "约会准备已保存" in response
+    assert "线下自控动作：因为近期反馈暴露了推进太快风险" in response
+    assert "这次只做低压、具体、可退出的安排" in response
+    assert "不要临场表白、追问关系、加码身体接触。" in response
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_date_prepare_requires_active_target(conn):
     runtime, llm = _runtime(conn)
 

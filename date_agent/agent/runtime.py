@@ -4067,6 +4067,24 @@ class AgentRuntime:
             pending_action=pending_action,
         )
 
+    def _date_prepare_offline_self_control_action_line(
+        self,
+        task: str,
+        interaction_events: list[InteractionEvent],
+    ) -> str | None:
+        if task != "date_prepare":
+            return None
+        recent_feedback_risk = self._recent_feedback_self_control_risk(
+            interaction_events
+        )
+        if recent_feedback_risk is None:
+            return None
+        return (
+            f"线下自控动作：因为近期反馈暴露了{recent_feedback_risk}风险；"
+            "这次只做低压、具体、可退出的安排；"
+            "不要临场表白、追问关系、加码身体接触。"
+        )
+
     def _task_relationship_state_summary(
         self,
         *,
@@ -4266,6 +4284,12 @@ class AgentRuntime:
         )
         if profile_feedback is not None:
             response_parts.append(profile_feedback)
+        offline_self_control_action = self._date_prepare_offline_self_control_action_line(
+            task,
+            interaction_events,
+        )
+        if offline_self_control_action is not None:
+            response_parts.append(offline_self_control_action)
         response_parts.append(
             self._format_response(
                 output,
