@@ -12324,6 +12324,13 @@ Rules:
         )
         if calibration_note not in risk_for_user:
             risk_for_user.append(calibration_note)
+        if self._current_input_has_self_control_deescalation_anchor(current_input):
+            current_anchor_note = (
+                "自控校准依据：当前输入含有没回/解释/追问信号，"
+                "已把草稿压成一条低压短句。"
+            )
+            if current_anchor_note not in risk_for_user:
+                risk_for_user.append(current_anchor_note)
         return output.model_copy(
             update={
                 "drafts": Drafts(
@@ -12385,8 +12392,26 @@ Rules:
         *,
         current_input: str,
     ) -> str:
+        if self._current_input_has_self_control_deescalation_anchor(current_input):
+            return "那我先不打扰，你方便了再说。"
+        signal_text = " ".join(
+            [
+                output.current_goal,
+                output.strategy,
+                output.drafts.natural,
+                *[fact.text for fact in output.facts],
+            ]
+        ).lower()
+        if any(marker in signal_text for marker in ("哈哈", "haha", "笑", "laugh")):
+            return "哈哈，那我先收着点。"
+        return "那我先不打扰，你方便了再说。"
+
+    def _current_input_has_self_control_deescalation_anchor(
+        self,
+        current_input: str,
+    ) -> bool:
         current_context = current_input.lower()
-        if any(
+        return any(
             marker in current_context
             for marker in (
                 "没回",
@@ -12405,19 +12430,7 @@ Rules:
                 "explain",
                 "chase",
             )
-        ):
-            return "那我先不打扰，你方便了再说。"
-        signal_text = " ".join(
-            [
-                output.current_goal,
-                output.strategy,
-                output.drafts.natural,
-                *[fact.text for fact in output.facts],
-            ]
-        ).lower()
-        if any(marker in signal_text for marker in ("哈哈", "haha", "笑", "laugh")):
-            return "哈哈，那我先收着点。"
-        return "那我先不打扰，你方便了再说。"
+        )
 
     def _advice_target_profile_depth_guardrail(self, depth: str) -> str | None:
         if depth == "thin":

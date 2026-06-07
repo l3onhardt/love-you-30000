@@ -610,6 +610,10 @@ def test_runtime_advice_self_control_calibration_prefers_current_input_context(
     advice_row = conn.execute(
         "SELECT draft_safe, draft_natural, draft_progressive FROM advice_records"
     ).fetchone()
+    assert (
+        "自控校准依据：当前输入含有没回/解释/追问信号，"
+        "已把草稿压成一条低压短句。"
+    ) in response
     assert "推荐发法\n那我先不打扰，你方便了再说。" in response
     assert "哈哈，那我先收着点。" not in response
     assert risky_draft not in response
