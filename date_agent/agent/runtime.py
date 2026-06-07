@@ -12575,6 +12575,7 @@ Rules:
         memory_summary_line: str | None,
         interaction_events: list[InteractionEvent],
     ) -> str:
+        user_profile = self.repo.get_user_profile()
         pending_feedback_status = (
             "有" if pending_feedback_advice is not None else "无"
         )
@@ -12588,12 +12589,22 @@ Rules:
             )
             else "无"
         )
+        voice_status = (
+            "有"
+            if user_profile is not None
+            and (
+                bool(user_profile.voice_samples)
+                or bool(user_profile.communication_style)
+            )
+            else "无"
+        )
         memory_status = "有" if memory_summary_line is not None else "无"
         return (
             f"上下文审计：当前对象 {target.alias}；"
             f"待反馈={pending_feedback_status}；"
             f"闭环={self._display_feedback_loop_status(feedback_loop_status)}；"
             f"自控={self_control_status}；"
+            f"语气={voice_status}；"
             f"长期记忆={memory_status}"
         )
 

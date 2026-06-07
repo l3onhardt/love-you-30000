@@ -1071,7 +1071,7 @@ def test_runtime_advice_context_audit_counts_self_control_calibration_memory(con
     )
 
     assert (
-        "上下文审计：当前对象 target-a；待反馈=无；闭环=已反馈；自控=有；长期记忆=有"
+        "上下文审计：当前对象 target-a；待反馈=无；闭环=已反馈；自控=有；语气=无；长期记忆=有"
         in response
     )
     assert "自控校准：当前输入含有没回/解释/追问信号" in response
@@ -1978,6 +1978,34 @@ def test_runtime_advice_prompt_context_audit_marks_user_voice_calibration(conn):
     ) in prompt
 
 
+def test_runtime_advice_context_audit_shows_user_voice_calibration_status(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I speak in short dry replies.",
+        structured_profile=user_profile_payload(
+            communication_style=["short, dry replies"],
+            voice_samples=["哈哈行，那我收着点。"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她回了哈哈，我怎么接？",
+    )
+
+    assert (
+        "上下文审计：当前对象 target-a；待反馈=无；闭环=无；自控=无；语气=有；长期记忆=有"
+        in response
+    )
+    assert "保留语气：short, dry replies" in response
+    assert "语气样本：I speak in short dry replies." in response
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_advice_response_shows_active_self_control_grounding_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -2095,7 +2123,7 @@ def test_runtime_advice_response_shows_context_audit_grounding_only(conn):
 
     assert "本轮立足点" in response
     assert (
-        "上下文审计：当前对象 target-a；待反馈=有；闭环=待反馈；自控=有；长期记忆=有"
+        "上下文审计：当前对象 target-a；待反馈=有；闭环=待反馈；自控=有；语气=无；长期记忆=有"
         in response
     )
     assert (
@@ -2199,7 +2227,7 @@ def test_runtime_advice_response_shows_closed_feedback_loop_grounding(conn):
     )
 
     assert (
-        "上下文审计：当前对象 target-a；待反馈=无；闭环=已反馈；自控=无；长期记忆=有"
+        "上下文审计：当前对象 target-a；待反馈=无；闭环=已反馈；自控=无；语气=无；长期记忆=有"
         in response
     )
     assert "target-b" not in response
