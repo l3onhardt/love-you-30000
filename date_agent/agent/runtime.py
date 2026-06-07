@@ -3951,6 +3951,10 @@ class AgentRuntime:
             target=active_target,
             current_input=text,
         )
+        output = self._calibrated_advice_output_for_strengths(
+            output,
+            current_input=text,
+        )
         target_profile_update = self._extract_target_profile_update(
             target=active_target,
             recent_evidence=recent_evidence,
@@ -12455,6 +12459,83 @@ Rules:
                 "observe_after_send": observe_after_send,
             }
         )
+
+    def _calibrated_advice_output_for_strengths(
+        self,
+        output: AgentOutput,
+        *,
+        current_input: str,
+    ) -> AgentOutput:
+        user_profile = self.repo.get_user_profile()
+        if user_profile is None or not user_profile.strengths:
+            return output
+        if not any(
+            self._draft_needs_strength_calibration(draft)
+            for draft in (
+                output.drafts.safe,
+                output.drafts.natural,
+                output.drafts.progressive,
+            )
+        ):
+            return output
+
+        calibrated_draft = self._strength_calibrated_draft(current_input)
+        risk_for_user = list(output.risk_for_user)
+        observe_after_send = list(output.observe_after_send)
+        calibration_note = (
+            "优势校准：把优势落到低压、具体的小动作里，不直接自夸稳定、真诚或靠谱。"
+        )
+        if calibration_note not in risk_for_user:
+            risk_for_user.append(calibration_note)
+        if calibration_note not in observe_after_send:
+            observe_after_send.append(calibration_note)
+        return output.model_copy(
+            update={
+                "drafts": Drafts(
+                    safe=calibrated_draft,
+                    natural=calibrated_draft,
+                    progressive=calibrated_draft,
+                ),
+                "risk_for_user": risk_for_user,
+                "observe_after_send": observe_after_send,
+            }
+        )
+
+    def _draft_needs_strength_calibration(self, draft: str) -> bool:
+        normalized = draft.lower()
+        identity_markers = (
+            "我是一个",
+            "我是個",
+            "i am a",
+            "i'm a",
+            "i am very",
+            "i'm very",
+            "you will find",
+            "you'll find",
+            "和我相处",
+            "跟我相处",
+        )
+        strength_boast_markers = (
+            "稳定",
+            "真诚",
+            "靠谱",
+            "可靠",
+            "steady",
+            "sincere",
+            "reliable",
+            "dependable",
+        )
+        return any(marker in normalized for marker in identity_markers) and any(
+            marker in normalized for marker in strength_boast_markers
+        )
+
+    def _strength_calibrated_draft(self, current_input: str) -> str:
+        normalized = current_input.lower()
+        if any(marker in normalized for marker in ("忙", "工作", "busy", "work")):
+            return "那你先忙，晚点轻松点了再说。"
+        if any(marker in normalized for marker in ("哈哈", "haha", "笑", "laugh")):
+            return "哈哈，那我先收着点。"
+        return "那我先不打扰，你方便了再说。"
 
     def _has_active_self_control_risk(self, target: Target) -> bool:
         user_profile = self.repo.get_user_profile()

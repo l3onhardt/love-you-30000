@@ -479,6 +479,51 @@ def test_runtime_advice_response_omits_self_control_line_without_user_risk(conn)
     assert len(llm.prompts) == 1
 
 
+def test_runtime_advice_calibrates_boastful_strength_draft_to_grounded_action(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am steady and sincere.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady", "sincere"],
+            weaknesses=[],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    boastful_draft = (
+        "我其实是一个很稳定也很真诚的人，和我相处你会发现我真的很靠谱。"
+    )
+    runtime, _llm = _runtime(
+        conn,
+        risk_for_user=[],
+        drafts={
+            "safe": boastful_draft,
+            "natural": boastful_draft,
+            "progressive": boastful_draft,
+        },
+        observe_after_send=[],
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近工作有点忙，我怎么接？",
+    )
+
+    advice_row = conn.execute(
+        "SELECT draft_safe, draft_natural, draft_progressive FROM advice_records"
+    ).fetchone()
+    grounded_draft = "那你先忙，晚点轻松点了再说。"
+    assert "优势校准：把优势落到低压、具体的小动作里，不直接自夸稳定、真诚或靠谱。" in response
+    assert f"推荐发法\n{grounded_draft}" in response
+    assert boastful_draft not in response
+    assert advice_row["draft_safe"] == grounded_draft
+    assert advice_row["draft_natural"] == grounded_draft
+    assert advice_row["draft_progressive"] == grounded_draft
+
+
 def test_runtime_advice_calibrates_long_draft_when_user_self_control_risk(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
