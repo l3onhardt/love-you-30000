@@ -420,7 +420,8 @@ python -m date_agent --config config.yaml
   target-scoped feedback learning plus the latest advice outcome so strategy
   changes can be audited from the object file itself; when compressed memory or
   the latest advice outcome is shown, `/profile` also displays the
-  derived-context boundary reminder. `/profile` also shows the latest
+  derived-context boundary reminder and forbidden derived `evidence_ref` list.
+  `/profile` also shows the latest
   target-profile update evidence anchors from `target_profile_updates`, so the
   user can see which original same-target evidence most recently changed the
   object file. If real strengths are still waiting for a follow-up, `/profile`
