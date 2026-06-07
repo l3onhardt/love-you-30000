@@ -1770,6 +1770,11 @@ class AgentRuntime:
         if acknowledged_unknown_line is not None:
             lines.append(acknowledged_unknown_line)
         self._append_pending_target_creation_reminder(lines)
+        pending_date_prepare_line = self._brief_pending_date_prepare_line(
+            active_target
+        )
+        if pending_date_prepare_line is not None:
+            lines.append(pending_date_prepare_line)
         lines.extend(["", "证据锚点"])
         self._append_list(
             lines,
