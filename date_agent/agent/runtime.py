@@ -2044,6 +2044,12 @@ class AgentRuntime:
                 interaction_events=interaction_events,
             )
         )
+        post_date_quality_line = self._brief_post_offline_review_quality_line(
+            interaction_events=interaction_events,
+            evidence_items=evidence_items,
+        )
+        if post_date_quality_line is not None:
+            lines.append(post_date_quality_line)
         evidence_weight_marker = self._compact_evidence_weight_marker(
             evidence_items=evidence_items,
             interaction_events=interaction_events,

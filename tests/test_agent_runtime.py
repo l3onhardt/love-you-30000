@@ -16391,6 +16391,82 @@ def test_runtime_context_panel_shows_target_profile_source_coverage_without_writ
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_context_panel_shows_active_target_post_date_quality_without_writing(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="offline")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+
+    review_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="date_review",
+        raw_content="We had coffee after work and she said maybe next time.",
+    )
+    repo.add_interaction_event(
+        target_id=target_a.id,
+        event_type="date_review",
+        summary="Coffee stayed polite and light.",
+        evidence_ids=[review_a.id],
+    )
+    repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="After coffee she replied: 最近忙，下次吧。",
+    )
+
+    review_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="date_review",
+        raw_content="Other target had a coffee date.",
+    )
+    repo.add_interaction_event(
+        target_id=target_b.id,
+        event_type="date_review",
+        summary="Other target confirmed another meetup.",
+        evidence_ids=[review_b.id],
+    )
+    repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="After coffee she replied: 下周六下午可以，还问去哪家店。",
+    )
+
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+            "memory_summaries",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "上下文面板" in response
+    assert "当前对象：target-a" in response
+    assert "约后：模糊延后，未落具体安排；不要当明确推进。" in response
+    assert "约后：具体安排" not in response
+    assert "target-b" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_context_panel_shows_resource_boundary_without_writing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
