@@ -455,7 +455,8 @@ python -m date_agent --config config.yaml
   outcome, recent feedback trend when completed feedback exists, target rolling
   memory summary, judgment-basis lines for the status summary, a derived-context
   boundary reminder plus the forbidden derived `evidence_ref` list when
-  compressed memory is shown, the single next fact most worth adding plus
+  compressed memory is shown, the same forbidden derived `evidence_ref` list
+  when relationship-boundary timelines are shown, the single next fact most worth adding plus
   broader next context facts when the target profile is still thin, the current
   `下一步动作` routing, and `/me` grounding reminders when the
   user profile is missing or very thin. If the only apparent interest comes from public-profile, video, or
