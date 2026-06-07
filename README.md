@@ -691,7 +691,8 @@ She replied: "haha, you are kind of funny." How should I answer?
    variant, send status, outcome when feedback exists, a pending-feedback marker
    when the latest advice still needs feedback, deterministic judgment-confidence
    boundary, recent target-profile update anchors, and a derived-context boundary
-   reminder when target rolling memory is shown beside raw timeline evidence.
+   reminder plus the forbidden derived `evidence_ref` list when target rolling
+   memory is shown beside raw timeline evidence.
    If public-profile clues still lack direct interaction, `/timeline` also shows
    the compact public-profile strategy level beside the evidence trail.
    It also shows reopened relationship-boundary timelines beside raw evidence,
