@@ -3570,6 +3570,10 @@ class AgentRuntime:
             active_target.id
         )
         self._append_pending_target_creation_reminder(lines)
+        pending_timeline_lines = self._timeline_pending_action_lines(active_target)
+        if pending_timeline_lines:
+            lines.extend(["", "当前待补"])
+            self._append_list(lines, pending_timeline_lines)
         if profile_update_lines:
             lines.extend(["", "画像更新"])
             self._append_list(lines, profile_update_lines)
@@ -3628,6 +3632,12 @@ class AgentRuntime:
             [self._timeline_advice_text(record) for record in advice_records],
         )
         return "\n".join(lines)
+
+    def _timeline_pending_action_lines(self, target: Target) -> list[str]:
+        pending_date_prepare_line = self._brief_pending_date_prepare_line(target)
+        if pending_date_prepare_line is None:
+            return []
+        return [pending_date_prepare_line]
 
     def _timeline_target_profile_update_lines(self, target_id: str) -> list[str]:
         updates = self.repo.list_recent_target_profile_updates_for_target(target_id)
