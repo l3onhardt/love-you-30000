@@ -18,6 +18,8 @@ DERIVED_CONTEXT_REFS = frozenset(
         "investment_signal_summary",
         "relationship_boundary_timeline",
         "calibration_memory",
+        "current_action",
+        "next_action",
     }
 )
 

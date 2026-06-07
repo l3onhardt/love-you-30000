@@ -185,6 +185,34 @@ def test_calibration_memory_ref_is_rejected_as_derived_context():
         )
 
 
+@pytest.mark.parametrize("derived_ref", ["current_action", "next_action"])
+def test_action_marker_refs_are_rejected_as_derived_context(derived_ref):
+    output = AgentOutput.model_validate(
+        valid_output_payload(
+            facts=[
+                {
+                    "text": "The action marker is not evidence.",
+                    "evidence_ref": derived_ref,
+                }
+            ],
+            inferences=[
+                {
+                    "claim": "The action marker proves interest.",
+                    "confidence": 0.66,
+                    "evidence_refs": [derived_ref],
+                }
+            ],
+        )
+    )
+
+    with pytest.raises(ValueError, match="derived context"):
+        validate_agent_output(
+            output,
+            target_resolved=True,
+            allowed_evidence_refs={"current_input", derived_ref},
+        )
+
+
 def test_agent_output_rejects_unknown_evidence_ref_when_refs_are_supplied():
     output = AgentOutput.model_validate(
         valid_output_payload(

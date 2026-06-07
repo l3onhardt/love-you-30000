@@ -80,6 +80,19 @@ def test_feedback_output_rejects_derived_context_ref_even_if_allowed():
         )
 
 
+@pytest.mark.parametrize("derived_ref", ["current_action", "next_action"])
+def test_feedback_output_rejects_action_marker_refs_even_if_allowed(derived_ref):
+    output = FeedbackOutput.model_validate(
+        valid_feedback_payload(evidence_refs=["current_feedback", derived_ref])
+    )
+
+    with pytest.raises(ValueError, match="derived context"):
+        validate_feedback_output(
+            output,
+            allowed_evidence_refs={"current_feedback", "last_advice", derived_ref},
+        )
+
+
 def test_feedback_output_rejects_unknown_variant():
     with pytest.raises(ValidationError):
         FeedbackOutput.model_validate(

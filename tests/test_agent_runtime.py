@@ -1999,8 +1999,9 @@ def test_runtime_advice_prompt_includes_active_context_audit_only(conn):
     assert "calibration_memory is calibration context only" in prompt
     assert (
         "derived_context_forbidden_evidence_refs: "
-        "calibration_memory, investment_signal_summary, judgment_confidence, "
-        "latest_advice_outcome, memory_summary, relationship_boundary_timeline"
+        "calibration_memory, current_action, investment_signal_summary, "
+        "judgment_confidence, latest_advice_outcome, memory_summary, next_action, "
+        "relationship_boundary_timeline"
     ) in prompt
     assert "pending_feedback: none" in prompt
     assert "latest_advice_outcome: none" in prompt
