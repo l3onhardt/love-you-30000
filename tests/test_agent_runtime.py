@@ -7055,6 +7055,50 @@ def test_runtime_date_prepare_response_shows_grounding_points(conn):
     assert len(llm.prompts) == 1
 
 
+def test_runtime_date_prepare_calibrates_undisclosed_wealth_draft(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work as an engineer, but income is private for now.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["收入范围先不说"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    wealth_draft = "周六我开私人飞机带你去海边，再安排一个高级餐厅。"
+    runtime, _llm = _runtime(
+        conn,
+        risk_for_user=[],
+        drafts={
+            "safe": wealth_draft,
+            "natural": wealth_draft,
+            "progressive": wealth_draft,
+        },
+        observe_after_send=[],
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="周六下午和她去书店喝咖啡，帮我准备约会。她说最近工作累，想轻松一点。",
+    )
+
+    advice_row = conn.execute(
+        "SELECT draft_safe, draft_natural, draft_progressive FROM advice_records"
+    ).fetchone()
+    grounded_draft = "那你先好好缓一缓，晚点轻松点了再聊。"
+    assert "现实校准：不使用未披露的收入、资产、消费能力或身份地位做人设。" in response
+    assert f"推荐发法\n{grounded_draft}" in response
+    assert wealth_draft not in response
+    assert advice_row["draft_safe"] == grounded_draft
+    assert advice_row["draft_natural"] == grounded_draft
+    assert advice_row["draft_progressive"] == grounded_draft
+
+
 def test_runtime_date_prepare_shows_recent_feedback_offline_self_control_action(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

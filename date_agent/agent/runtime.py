@@ -4038,24 +4038,7 @@ class AgentRuntime:
             target_resolved=True,
             allowed_evidence_refs=allowed_evidence_refs,
         )
-        output = self._calibrated_advice_output_for_self_control(
-            output,
-            target=active_target,
-            current_input=text,
-        )
-        output = self._calibrated_advice_output_for_strengths(
-            output,
-            current_input=text,
-        )
-        output = self._calibrated_advice_output_for_voice_style(
-            output,
-            current_input=text,
-        )
-        output = self._calibrated_advice_output_for_reality_boundaries(
-            output,
-            current_input=text,
-        )
-        output = self._calibrated_advice_output_for_public_profile_boundary(
+        output = self._calibrated_advice_output(
             output,
             target=active_target,
             current_input=text,
@@ -4444,7 +4427,7 @@ class AgentRuntime:
             target_resolved=True,
             allowed_evidence_refs=allowed_evidence_refs,
         )
-        output = self._calibrated_advice_output_for_self_control(
+        output = self._calibrated_advice_output(
             output,
             target=target,
             current_input=text,
@@ -6292,21 +6275,13 @@ class AgentRuntime:
                     target_resolved=True,
                     allowed_evidence_refs={*evidence_ref_map, "current_input"},
                 )
-                advice_output = self._calibrated_advice_output_for_self_control(
+                advice_output = self._calibrated_advice_output(
                     advice_output,
                     target=active_target,
                     current_input=vision_context,
-                )
-                advice_output = (
-                    self._calibrated_advice_output_for_public_profile_boundary(
-                        advice_output,
-                        target=active_target,
-                        current_input=vision_context,
-                        current_input_is_public_profile=(
-                            vision_output.source_kind
-                            in {"social_profile", "comment_thread"}
-                        ),
-                    )
+                    current_input_is_public_profile=(
+                        vision_output.source_kind in {"social_profile", "comment_thread"}
+                    ),
                 )
             target_profile_update = self._extract_target_profile_update(
                 target=active_target,
@@ -13069,6 +13044,38 @@ Rules:
         return (
             f"本轮控制点：你容易 {risk}；"
             "这轮只发一条短句，别长篇解释、追问或加码。"
+        )
+
+    def _calibrated_advice_output(
+        self,
+        output: AgentOutput,
+        *,
+        target: Target,
+        current_input: str,
+        current_input_is_public_profile: bool = False,
+    ) -> AgentOutput:
+        output = self._calibrated_advice_output_for_self_control(
+            output,
+            target=target,
+            current_input=current_input,
+        )
+        output = self._calibrated_advice_output_for_reality_boundaries(
+            output,
+            current_input=current_input,
+        )
+        output = self._calibrated_advice_output_for_strengths(
+            output,
+            current_input=current_input,
+        )
+        output = self._calibrated_advice_output_for_voice_style(
+            output,
+            current_input=current_input,
+        )
+        return self._calibrated_advice_output_for_public_profile_boundary(
+            output,
+            target=target,
+            current_input=current_input,
+            current_input_is_public_profile=current_input_is_public_profile,
         )
 
     def _calibrated_advice_output_for_self_control(
