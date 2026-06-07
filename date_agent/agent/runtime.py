@@ -3985,6 +3985,9 @@ class AgentRuntime:
                     "本次提炼到的真实优势",
                     self._format_collection(result.profile.strengths),
                     "后续建议会优先用这些优势，但不会替你编魅力、财富、身份或另一个人格。",
+                    "优势转行动：把 "
+                    + self._format_collection(result.profile.strengths)
+                    + " 落到低压、具体、可验证的小动作里；不要直接自夸稳定、真诚或靠谱。",
                 ]
             )
         if extraction_error is not None:

@@ -25496,6 +25496,27 @@ def test_runtime_me_response_shows_extracted_real_strengths(conn):
     assert "后续建议会优先用这些优势，但不会替你编魅力、财富、身份或另一个人格" in response
 
 
+def test_runtime_me_response_turns_extracted_strengths_into_low_pressure_actions(conn):
+    runtime, _llm = _runtime(
+        conn,
+        user_profile_overrides={
+            "strengths": ["reliable from repeated compliments", "consistent"],
+            "missing_fields": [],
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/me 别人经常夸我靠谱，我健身坚持了两年。",
+    )
+
+    assert (
+        "优势转行动：把 reliable from repeated compliments; consistent "
+        "落到低压、具体、可验证的小动作里；不要直接自夸稳定、真诚或靠谱。"
+        in response
+    )
+
+
 def test_runtime_me_opens_clarification_for_missing_profile_fields(conn):
     repo = Repository(conn)
     runtime, _llm = _runtime(
