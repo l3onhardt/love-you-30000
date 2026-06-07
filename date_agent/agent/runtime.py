@@ -1800,6 +1800,11 @@ class AgentRuntime:
                 "先看她是否也投入时间、回应和具体安排；"
                 "不要用钱、礼物或帮忙去换关系推进。"
             )
+        if signal_summary.emotional_support_count:
+            lines.append(
+                "情绪支持边界：倾诉/吐槽/要安慰不是亲密或投入证据；"
+                "不要用情绪价值换关系推进。"
+            )
         if signal_summary.control_count:
             lines.append(
                 "控制边界：查岗、要求报备、限制社交或看手机不是健康亲密或投入证据；"
@@ -2464,6 +2469,8 @@ class AgentRuntime:
             parts.append(f"明确拒绝/边界：{summary.rejection_count} 条")
         if summary.resource_count:
             parts.append(f"资源/帮忙请求：{summary.resource_count} 条")
+        if summary.emotional_support_count:
+            parts.append(f"情绪支持请求：{summary.emotional_support_count} 条")
         if summary.control_count:
             parts.append(f"控制/占有信号：{summary.control_count} 条")
         if summary.jealousy_attribution_count:

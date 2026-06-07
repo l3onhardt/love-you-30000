@@ -14104,6 +14104,44 @@ def test_runtime_brief_status_shows_resource_request_boundary(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_brief_status_shows_emotional_support_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她找我倾诉工作压力，还一直吐槽前任，但没有关心我的情况。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "状态速览：target-a" in response
+    assert "情绪支持请求：1 条" in response
+    assert "情绪支持边界：" in response
+    assert "倾诉/吐槽/要安慰不是亲密或投入证据" in response
+    assert "不要用情绪价值换关系推进" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_brief_status_shows_control_boundary(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
