@@ -26018,6 +26018,52 @@ def test_runtime_me_shows_maturity_and_profile_gaps_for_thin_user_profile(conn):
     assert llm.prompts == []
 
 
+def test_runtime_me_shows_pending_strength_discovery_gap_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am shy and still figuring out my strengths.",
+        structured_profile=user_profile_payload(
+            summary="A shy user with little grounded strength evidence yet.",
+            strengths=[],
+            missing_fields=["strengths"],
+        ),
+    )
+    repo.create_pending_action(
+        action_type="user_profile_clarification",
+        payload={
+            "missing_fields": ["strengths"],
+            "original_text": "Private user profile text must not leak.",
+        },
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "user_profile",
+            "user_profile_evidence",
+            "pending_actions",
+            "memory_transactions",
+            "advice_records",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/me")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    expected = (
+        "优势发现待补：先补别人夸过你什么、你稳定做成过什么、"
+        "你在朋友或同事里通常承担什么角色。"
+    )
+    assert expected in response
+    assert "你的画像" in response
+    assert "真实优势：后续建议要放大的优点" in response
+    assert "Private user profile text must not leak" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+
+
 def test_runtime_advice_prompt_uses_saved_user_profile(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

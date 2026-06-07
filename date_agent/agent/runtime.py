@@ -3841,6 +3841,9 @@ class AgentRuntime:
         self._append_list(lines, self._user_profile_display_maturity_lines(profile))
         lines.extend(["", "还缺的信息"])
         self._append_list(lines, self._user_profile_display_gap_lines(profile))
+        pending_strength_line = self._pending_strength_discovery_line()
+        if pending_strength_line is not None:
+            lines.append(pending_strength_line)
         if profile.coaching_preference:
             lines.extend(["", f"教练风格偏好：{profile.coaching_preference}"])
         return "\n".join(lines)
