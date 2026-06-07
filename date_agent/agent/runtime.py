@@ -180,6 +180,7 @@ class InvestmentSignalSummary:
     no_reply_count: int = 0
     resource_count: int = 0
     emotional_support_count: int = 0
+    control_count: int = 0
     polite_low_info_count: int = 0
     light_social_count: int = 0
     reply_timing_count: int = 0
@@ -196,6 +197,7 @@ class InvestmentSignalSummary:
                 self.no_reply_count,
                 self.resource_count,
                 self.emotional_support_count,
+                self.control_count,
                 self.polite_low_info_count,
                 self.light_social_count,
                 self.reply_timing_count,
@@ -247,6 +249,12 @@ class InvestmentSignalSummary:
             lines.append(
                 "倾诉/吐槽/要安慰不是亲密或投入证据；"
                 "先看她是否也关心你、主动延续、尊重边界和给出具体行动。"
+            )
+        if self.control_count:
+            lines.append(f"控制/占有信号：{self.control_count} 条")
+            lines.append(
+                "查岗、要求报备、限制社交或看手机不是健康亲密或投入证据；"
+                "先看她是否尊重边界、信任你、愿意沟通不安。"
             )
         if self.no_reply_count:
             lines.append(f"回复降温/未回：{self.no_reply_count} 条")
@@ -1776,6 +1784,11 @@ class AgentRuntime:
                 "先看她是否也投入时间、回应和具体安排；"
                 "不要用钱、礼物或帮忙去换关系推进。"
             )
+        if signal_summary.control_count:
+            lines.append(
+                "控制边界：查岗、要求报备、限制社交或看手机不是健康亲密或投入证据；"
+                "先看她是否尊重边界、信任你、愿意沟通不安。"
+            )
         relationship_boundary_line = self._brief_relationship_boundary_line(
             evidence_items
         )
@@ -2425,6 +2438,8 @@ class AgentRuntime:
             parts.append(f"明确拒绝/边界：{summary.rejection_count} 条")
         if summary.resource_count:
             parts.append(f"资源/帮忙请求：{summary.resource_count} 条")
+        if summary.control_count:
+            parts.append(f"控制/占有信号：{summary.control_count} 条")
         if summary.no_reply_count:
             parts.append(f"回复降温/未回：{summary.no_reply_count} 条")
         if summary.no_alternative_count:
@@ -8565,6 +8580,7 @@ class AgentRuntime:
             and not self._has_explicit_rejection_signal(text)
             and not self._has_resource_request_signal(text)
             and not self._has_emotional_support_signal(text)
+            and not self._has_control_or_possessive_signal(text)
             and not self._has_light_social_action_signal(text)
         )
         alternative_count = sum(
@@ -8585,6 +8601,11 @@ class AgentRuntime:
             1
             for text in direct_evidence_texts
             if self._has_emotional_support_signal(text)
+        )
+        control_count = sum(
+            1
+            for text in direct_evidence_texts
+            if self._has_control_or_possessive_signal(text)
         )
         polite_low_info_count = sum(
             1
@@ -8624,6 +8645,7 @@ class AgentRuntime:
             no_reply_count=no_reply_count,
             resource_count=resource_count,
             emotional_support_count=emotional_support_count,
+            control_count=control_count,
             polite_low_info_count=polite_low_info_count,
             light_social_count=light_social_count,
             reply_timing_count=reply_timing_count,

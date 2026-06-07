@@ -14058,6 +14058,43 @@ def test_runtime_brief_status_shows_resource_request_boundary(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_brief_status_shows_control_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她经常查岗，让我报备行程，还不让我和异性聊天。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "状态速览：target-a" in response
+    assert "控制/占有信号：1 条" in response
+    assert "控制边界：" in response
+    assert "查岗、要求报备、限制社交或看手机不是健康亲密或投入证据" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_brief_status_shows_reopened_boundary_timeline_without_writing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -16143,6 +16180,28 @@ def test_runtime_status_shows_emotional_support_as_one_sided_signal(conn):
     assert "倾诉/吐槽/要安慰不是亲密或投入证据" in response
     assert "主动延续：1 条" not in response
     assert "也关心你、主动延续、尊重边界和给出具体行动" in response
+    assert llm.prompts == []
+
+
+def test_runtime_status_shows_control_as_boundary_signal(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她经常查岗，让我报备行程，还不让我和异性聊天。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "投入信号层" in response
+    assert "控制/占有信号：1 条" in response
+    assert "查岗、要求报备、限制社交或看手机不是健康亲密或投入证据" in response
+    assert "先看她是否尊重边界、信任你、愿意沟通不安" in response
+    assert "主动延续：1 条" not in response
     assert llm.prompts == []
 
 
@@ -19083,6 +19142,28 @@ def test_runtime_advice_prompt_includes_emotional_support_investment_boundary(
     assert "投入信号层" in prompt
     assert "情绪支持请求：1 条" in prompt
     assert "倾诉/吐槽/要安慰不是亲密或投入证据" in prompt
+    assert "主动延续：1 条" not in prompt
+
+
+def test_runtime_advice_prompt_includes_control_investment_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她经常查岗，让我报备行程，还不让我和异性聊天。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(telegram_user_id=123, text="我该怎么处理这个？")
+
+    prompt = llm.prompts[0]
+    assert "Relationship State Layer" in prompt
+    assert "投入信号层" in prompt
+    assert "控制/占有信号：1 条" in prompt
+    assert "查岗、要求报备、限制社交或看手机不是健康亲密或投入证据" in prompt
     assert "主动延续：1 条" not in prompt
 
 
