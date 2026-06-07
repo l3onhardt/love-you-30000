@@ -367,6 +367,10 @@ python -m date_agent --config config.yaml
   work-only/private-topic boundary, while reminding the user not to treat that
   as stable attraction or a long-term fit verdict. When the latest advice has
   no outcome yet, `/profile` asks the user to close the loop with `/feedback`.
+  If the object file is mostly public-profile/video/comment context and still
+  lacks direct interaction, `/profile` shows a `证据成熟度缺口` block and makes
+  `下一条最该补` ask for her direct reply, reply timing, active continuation, or
+  a real offline interaction review.
 - `/status` gives a read-only relationship-state view for the active target:
   stage, evidence base, investment guidance, interest trend, match assessment,
   deterministic judgment-confidence boundary, compatibility radar, risk summary,

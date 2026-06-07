@@ -14884,6 +14884,44 @@ def test_runtime_profile_shows_public_profile_update_boundary_after_calibration(
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_profile_next_context_prioritizes_direct_evidence_after_public_profile(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _update_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "Public profile clues are available but direct interaction is missing.",
+            "relationship_context": {
+                "how_met": "saw her public Douyin profile",
+                "conversation_status": "no direct chat yet",
+            },
+            "preferences": {"topics": ["coffee", "bookstores"]},
+            "match_assessment": {"desired_next_step": "send a low-pressure opener"},
+            "current_strategy": "Open with the coffee clue lightly.",
+            "evidence_refs": ["current_input"],
+        },
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="补充档案：我在抖音刷到她，她公开主页有咖啡和书店，我们还没有私聊。",
+    )
+    profile_runtime, llm = _runtime(conn)
+
+    response = profile_runtime.handle_text(telegram_user_id=123, text="/profile")
+
+    assert "证据成熟度缺口" in response
+    assert "女方直接互动证据：0 条" in response
+    assert "下一条建议补充" in response
+    assert "下一条最该补：她对你本人的直接回应、回复速度、是否主动延续，或一次真实线下互动复盘。" in response
+    assert "公开资料只适合找话题和避雷，不能替代她对你的实际投入。" in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_profile_shows_active_target_memory_summary_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

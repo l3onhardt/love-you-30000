@@ -1460,6 +1460,12 @@ class AgentRuntime:
         if evidence_weight_lines:
             lines.extend(["", "证据权重提醒"])
             self._append_list(lines, evidence_weight_lines)
+        evidence_maturity_gap_lines = self._deep_context_evidence_maturity_gap_lines(
+            active_target
+        )
+        if evidence_maturity_gap_lines:
+            lines.extend(["", "证据成熟度缺口"])
+            self._append_list(lines, evidence_maturity_gap_lines)
         has_derived_context_boundary = False
         memory_summary_lines = self._status_memory_summary_lines(active_target.id)
         if memory_summary_lines:
@@ -1479,6 +1485,11 @@ class AgentRuntime:
             active_target,
             profile,
         )
+        if evidence_maturity_gap_lines:
+            next_context_lines = [
+                "下一条最该补：她对你本人的直接回应、回复速度、是否主动延续，或一次真实线下互动复盘。",
+                *next_context_lines,
+            ]
         if next_context_lines:
             lines.extend(["", "下一条建议补充"])
             self._append_list(lines, next_context_lines)
