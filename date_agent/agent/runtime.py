@@ -1241,6 +1241,12 @@ class AgentRuntime:
         interaction_events = self.repo.list_recent_interaction_events_for_target(
             target.id
         )
+        post_date_quality_line = self._brief_post_offline_review_quality_line(
+            interaction_events=interaction_events,
+            evidence_items=self._recent_evidence(target.id),
+        )
+        if post_date_quality_line is not None:
+            lines.append(post_date_quality_line)
         lines.extend(
             self._status_self_control_watch_lines(interaction_events)
         )

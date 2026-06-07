@@ -10530,6 +10530,79 @@ def test_runtime_use_shows_recent_feedback_self_control_watch(conn):
     assert llm.feedback_prompts == []
 
 
+def test_runtime_use_shows_selected_target_post_date_quality(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    old_target = repo.create_target(alias="old-target", source="telegram")
+    target = repo.create_target(alias="target-a", source="offline")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+
+    review = repo.add_evidence(
+        target_id=target.id,
+        source_type="date_review",
+        raw_content="We had coffee after work and she said maybe next time.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Coffee stayed polite and light.",
+        evidence_ids=[review.id],
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="After coffee she replied: 最近忙，下次吧。",
+    )
+
+    other_review = repo.add_evidence(
+        target_id=other_target.id,
+        source_type="date_review",
+        raw_content="Other target had a coffee date.",
+    )
+    repo.add_interaction_event(
+        target_id=other_target.id,
+        event_type="date_review",
+        summary="Other target confirmed another meetup.",
+        evidence_ids=[other_review.id],
+    )
+    repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="After coffee she replied: 下周六下午可以，还问去哪家店。",
+    )
+
+    repo.set_active_target(123, old_target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/use target-a")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "已切换到对象：target-a" in response
+    assert "约后：模糊延后，未落具体安排；不要当明确推进。" in response
+    assert "约后：具体安排" not in response
+    assert "target-b" not in response
+    assert repo.get_active_target(123) == target
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_use_prompts_me_when_user_profile_missing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
