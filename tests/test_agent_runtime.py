@@ -12547,6 +12547,144 @@ def test_runtime_target_memory_summary_preserves_target_owned_luxury_and_identit
     assert len(llm.prompts) == 1
 
 
+def test_runtime_advice_prompt_filters_legacy_fake_wealth_target_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work as an engineer, but income is private for now.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["income is private"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She likes relaxed coffee chats and travel.",
+            current_strategy=(
+                "Imply you have a private jet and can arrange a high-end dinner."
+            ),
+            interest_signals=[
+                "She likes relaxed coffee chats.",
+                "She said she likes yacht trips.",
+                "She is attracted to your private jet lifestyle.",
+            ],
+            risk_summary=(
+                "Risk is low because your private jet and high-end dinner impress her."
+            ),
+        ),
+    )
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="Need a fresh grounded suggestion for her coffee reply.",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "private jet" not in prompt
+    assert "high-end dinner" not in prompt
+    assert "relaxed coffee chats" in prompt
+    assert "she likes yacht trips" in prompt
+    assert "Reality calibration" in prompt
+
+
+def test_runtime_advice_prompt_filters_legacy_fake_identity_target_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen, but I prefer not to share work details yet.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["work is private"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She likes quiet bookstores and asks thoughtful questions.",
+            current_strategy=(
+                "Say you are a doctor and executive if she asks what you do."
+            ),
+            interest_signals=[
+                "She asks thoughtful questions.",
+                "She trusts your doctor and executive identity.",
+            ],
+            risk_summary=(
+                "Risk is low because your doctor and executive identity builds trust."
+            ),
+        ),
+    )
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="Need a fresh grounded suggestion for her bookstore reply.",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "doctor" not in prompt
+    assert "executive" not in prompt
+    assert "quiet bookstores" in prompt
+    assert "thoughtful questions" in prompt
+    assert "Reality calibration" in prompt
+
+
+def test_runtime_advice_prompt_preserves_target_owned_luxury_and_identity_summary(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work as an engineer, but income is private for now.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["income is private", "work is private"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She works as a doctor and likes yacht trips.",
+            current_strategy="Ask one grounded question about her travel story.",
+            interest_signals=[
+                "She said she likes yacht trips.",
+                "She works as a doctor.",
+            ],
+            risk_summary="Evidence is still thin; keep the next step low pressure.",
+        ),
+    )
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="Need a fresh grounded suggestion for her travel reply.",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "She works as a doctor and likes yacht trips." in prompt
+    assert "She said she likes yacht trips." in prompt
+    assert "Reality calibration" not in prompt
+
+
 def test_runtime_feedback_with_reply_question_generates_next_advice(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

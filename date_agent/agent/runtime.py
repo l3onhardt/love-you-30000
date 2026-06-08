@@ -13600,6 +13600,10 @@ class AgentRuntime:
 
     def _target_summary(self, target: Target) -> str:
         profile = self.repo.get_target_profile(target.id)
+        target, profile, reality_boundary_kind = self._target_summary_view(
+            target,
+            profile,
+        )
         lines = [
             f"对象代号：{target.alias}",
             f"关系阶段：{target.relationship_stage.value}",
@@ -13654,7 +13658,159 @@ class AgentRuntime:
             lines.append(
                 "Open questions: " + self._format_collection(profile.open_questions)
             )
+        if reality_boundary_kind is not None:
+            lines.append(
+                "Reality calibration: "
+                + self._reality_boundary_calibration_note(reality_boundary_kind)
+            )
         return "\n".join(lines)
+
+    def _target_summary_view(
+        self,
+        target: Target,
+        profile: TargetProfile,
+    ) -> tuple[Target, TargetProfile, str | None]:
+        boundary_kind = self._target_rollup_reality_boundary_kind(
+            target,
+            profile,
+            events=[],
+        )
+        if boundary_kind is None:
+            return target, profile, None
+
+        current_strategy = self._target_summary_clean_text(
+            target.current_strategy,
+            boundary_kind=boundary_kind,
+            replacement="Keep the next move grounded in a real, low-pressure plan.",
+        )
+        summary = self._target_summary_clean_text(
+            profile.summary,
+            boundary_kind=boundary_kind,
+            replacement=(
+                "Target profile summary withheld because it relied on unsupported "
+                "user persona claims."
+            ),
+        )
+        relationship_context = self._target_summary_clean_value(
+            profile.relationship_context,
+            boundary_kind=boundary_kind,
+        )
+        communication_style = self._target_summary_clean_value(
+            profile.communication_style,
+            boundary_kind=boundary_kind,
+        )
+        interest_signals = self._target_summary_clean_value(
+            profile.interest_signals,
+            boundary_kind=boundary_kind,
+        )
+        hesitation_signals = self._target_summary_clean_value(
+            profile.hesitation_signals,
+            boundary_kind=boundary_kind,
+        )
+        preferences = self._target_summary_clean_value(
+            profile.preferences,
+            boundary_kind=boundary_kind,
+        )
+        boundaries_and_taboo = self._target_summary_clean_value(
+            profile.boundaries_and_taboo,
+            boundary_kind=boundary_kind,
+        )
+        match_assessment = self._target_summary_clean_value(
+            profile.match_assessment,
+            boundary_kind=boundary_kind,
+        )
+        risk_summary = self._target_summary_clean_text(
+            profile.risk_summary,
+            boundary_kind=boundary_kind,
+        )
+        open_questions = self._target_summary_clean_value(
+            profile.open_questions,
+            boundary_kind=boundary_kind,
+        )
+        cleaned_target = Target(
+            id=target.id,
+            alias=target.alias,
+            source=target.source,
+            relationship_stage=target.relationship_stage,
+            current_strategy=current_strategy,
+            status=target.status,
+        )
+        cleaned_profile = TargetProfile(
+            target_id=profile.target_id,
+            identity=profile.identity,
+            relationship_context=relationship_context or {},
+            communication_style=communication_style or [],
+            interest_signals=interest_signals or [],
+            hesitation_signals=hesitation_signals or [],
+            preferences=preferences or {},
+            boundaries_and_taboo=boundaries_and_taboo or [],
+            match_assessment=match_assessment or {},
+            risk_summary=risk_summary or "",
+            open_questions=open_questions or [],
+            summary=summary or "",
+        )
+        if cleaned_target == target and cleaned_profile == profile:
+            return target, profile, None
+        return cleaned_target, cleaned_profile, boundary_kind
+
+    def _target_summary_clean_text(
+        self,
+        text: str | None,
+        *,
+        boundary_kind: str,
+        replacement: str | None = None,
+    ) -> str | None:
+        if (
+            text
+            and self._target_rollup_text_needs_reality_boundary_calibration(
+                text,
+                boundary_kind=boundary_kind,
+            )
+        ):
+            return replacement
+        return text
+
+    def _target_summary_clean_value(
+        self,
+        value: object,
+        *,
+        boundary_kind: str,
+    ) -> object:
+        if isinstance(value, str):
+            if self._target_rollup_text_needs_reality_boundary_calibration(
+                value,
+                boundary_kind=boundary_kind,
+            ):
+                return None
+            return value
+        if isinstance(value, list):
+            return [
+                item
+                for item in (
+                    self._target_summary_clean_value(
+                        item,
+                        boundary_kind=boundary_kind,
+                    )
+                    for item in value
+                )
+                if self._has_meaningful_value(item)
+            ]
+        if isinstance(value, dict):
+            return {
+                key: item
+                for key, item in (
+                    (
+                        key,
+                        self._target_summary_clean_value(
+                            item,
+                            boundary_kind=boundary_kind,
+                        ),
+                    )
+                    for key, item in value.items()
+                )
+                if self._has_meaningful_value(item)
+            }
+        return value
 
     def _extract_target_profile_update(
         self,
