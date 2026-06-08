@@ -743,7 +743,6 @@ class AgentRuntime:
         pending_date_review = self._active_target_pending_date_review(telegram_user_id)
         if pending_date_review is not None and intent.name in {
             "chat_advice",
-            "conflict_repair",
             "date_review",
             "evidence_ingest",
         }:
@@ -755,12 +754,17 @@ class AgentRuntime:
         pending_date_prepare = self._active_target_pending_date_prepare(
             telegram_user_id
         )
-        if pending_date_prepare is not None and intent.name in {
-            "chat_advice",
-            "date_prepare",
-            "date_review",
-            "evidence_ingest",
-        }:
+        if pending_date_prepare is not None and (
+            intent.name in {
+                "chat_advice",
+                "date_prepare",
+                "evidence_ingest",
+            }
+            or (
+                intent.name == "date_review"
+                and not self._looks_like_explicit_date_review_request(text)
+            )
+        ):
             return self._handle_date_prepare_followup(
                 telegram_user_id=telegram_user_id,
                 text=text,
@@ -7104,6 +7108,22 @@ class AgentRuntime:
             "问我",
         ]
         return not any(marker in normalized for marker in concrete_markers)
+
+    def _looks_like_explicit_date_review_request(self, text: str) -> bool:
+        normalized = text.lower()
+        markers = [
+            "复盘",
+            "帮我复盘",
+            "review our date",
+            "review the date",
+            "review my date",
+            "debrief what happened",
+            "debrief our date",
+            "date debrief",
+        ]
+        return any(marker in normalized for marker in markers) or (
+            "review" in normalized and "date" in normalized
+        )
 
     def _date_prepare_needs_clarification(self, text: str) -> bool:
         normalized = "".join(text.split())

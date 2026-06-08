@@ -9882,6 +9882,59 @@ def test_runtime_pending_date_prepare_reasks_when_followup_is_still_thin(conn):
     assert action.payload["original_text"] == "明天约会帮我准备"
 
 
+def test_runtime_pending_date_prepare_does_not_consume_date_review_request(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        facts=[
+            {
+                "text": "The coffee date stayed warm but the next step is still vague.",
+                "evidence_ref": "current_input",
+            }
+        ],
+        strategy="Follow up lightly and do not overread one warm meeting.",
+    )
+    runtime.handle_text(telegram_user_id=123, text="明天约会帮我准备")
+    pending = repo.get_latest_open_pending_action(
+        action_type="date_prepare_clarification",
+        target_id=target.id,
+    )
+    assert pending is not None
+
+    text = (
+        "Help me review our coffee date yesterday. "
+        "She smiled a lot and said maybe next week."
+    )
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "约会复盘已保存" in response
+    evidence_rows = conn.execute(
+        "SELECT source_type, raw_content FROM evidence_items WHERE target_id = ?",
+        (target.id,),
+    ).fetchall()
+    assert len(evidence_rows) == 1
+    assert evidence_rows[0]["source_type"] == "date_review"
+    assert evidence_rows[0]["raw_content"] == text
+    event = conn.execute(
+        "SELECT event_type FROM interaction_events WHERE target_id = ?",
+        (target.id,),
+    ).fetchone()
+    assert event is not None
+    assert event["event_type"] == "date_review"
+    assert _table_count(conn, "advice_records") == 1
+    assert len(llm.prompts) == 1
+    assert "date_review" in llm.prompts[0]
+    still_pending = repo.get_latest_open_pending_action(
+        action_type="date_prepare_clarification",
+        target_id=target.id,
+    )
+    assert still_pending is not None
+    assert still_pending.id == pending.id
+
+
 def test_runtime_conflict_repair_creates_event_advice_and_target_profile_update(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -10396,6 +10449,56 @@ def test_runtime_pending_date_review_reasks_when_followup_is_still_thin(conn):
         action_type="date_review_clarification",
         target_id=target.id,
     ) is not None
+
+
+def test_runtime_pending_date_review_does_not_consume_conflict_repair_request(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        facts=[
+            {
+                "text": "She is upset because the user replied late.",
+                "evidence_ref": "current_input",
+            }
+        ],
+        strategy="Acknowledge the late reply once and give her room.",
+    )
+    runtime.handle_text(telegram_user_id=123, text="帮我复盘今天见面")
+    pending = repo.get_latest_open_pending_action(
+        action_type="date_review_clarification",
+        target_id=target.id,
+    )
+    assert pending is not None
+
+    text = "She is upset because I replied late. How should I repair it?"
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "冲突修复已保存" in response
+    evidence_rows = conn.execute(
+        "SELECT source_type, raw_content FROM evidence_items WHERE target_id = ?",
+        (target.id,),
+    ).fetchall()
+    assert len(evidence_rows) == 1
+    assert evidence_rows[0]["source_type"] == "conflict_repair"
+    assert evidence_rows[0]["raw_content"] == text
+    event = conn.execute(
+        "SELECT event_type FROM interaction_events WHERE target_id = ?",
+        (target.id,),
+    ).fetchone()
+    assert event is not None
+    assert event["event_type"] == "conflict_repair"
+    assert _table_count(conn, "advice_records") == 1
+    assert len(llm.prompts) == 1
+    assert "conflict_repair" in llm.prompts[0]
+    still_pending = repo.get_latest_open_pending_action(
+        action_type="date_review_clarification",
+        target_id=target.id,
+    )
+    assert still_pending is not None
+    assert still_pending.id == pending.id
 
 
 def test_runtime_feedback_updates_latest_advice_without_creating_new_advice(conn):
