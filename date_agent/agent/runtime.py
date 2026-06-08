@@ -7196,6 +7196,7 @@ class AgentRuntime:
             feedback_text=feedback_text,
         )
         feedback = self._calibrated_feedback_strategy_adjustment(feedback)
+        feedback = self._calibrated_feedback_reality_boundaries(feedback)
         if feedback.user_sent is False:
             return feedback.model_copy(
                 update={
@@ -7259,6 +7260,93 @@ class AgentRuntime:
                 "target_strategy_adjustment": calibrated_strategy,
                 "voice_notes": voice_notes,
             }
+        )
+
+    def _calibrated_feedback_reality_boundaries(
+        self,
+        feedback: FeedbackOutput,
+    ) -> FeedbackOutput:
+        user_profile = self.repo.get_user_profile()
+        boundary_kind = (
+            "unprofiled"
+            if user_profile is None
+            else self._reality_boundary_kind(user_profile.boundaries)
+        )
+        if (
+            boundary_kind != "identity"
+            and user_profile is not None
+            and self._feedback_has_user_profile_persona_conflict(
+                feedback,
+                user_profile=user_profile,
+            )
+        ):
+            boundary_kind = "profile_conflict"
+        if boundary_kind is None:
+            return feedback
+
+        strategy_needs_calibration = (
+            feedback.target_strategy_adjustment is not None
+            and self._draft_needs_reality_boundary_calibration(
+                feedback.target_strategy_adjustment,
+                boundary_kind=boundary_kind,
+            )
+        )
+        voice_notes = [
+            note
+            for note in feedback.voice_notes
+            if not self._draft_needs_reality_boundary_calibration(
+                note,
+                boundary_kind=boundary_kind,
+            )
+        ]
+        user_voice_sample = feedback.user_voice_sample
+        sample_needs_filter = (
+            user_voice_sample is not None
+            and self._draft_needs_reality_boundary_calibration(
+                user_voice_sample,
+                boundary_kind=boundary_kind,
+            )
+        )
+        if (
+            not strategy_needs_calibration
+            and voice_notes == feedback.voice_notes
+            and not sample_needs_filter
+        ):
+            return feedback
+
+        calibration_note = self._reality_boundary_calibration_note(boundary_kind)
+        if calibration_note not in voice_notes:
+            voice_notes.append(calibration_note)
+        updates: dict[str, object] = {"voice_notes": voice_notes}
+        if strategy_needs_calibration:
+            updates[
+                "target_strategy_adjustment"
+            ] = "Keep the next move grounded in a real, low-pressure plan."
+        if sample_needs_filter:
+            updates["user_voice_sample"] = None
+        return feedback.model_copy(update=updates)
+
+    def _feedback_has_user_profile_persona_conflict(
+        self,
+        feedback: FeedbackOutput,
+        *,
+        user_profile: UserProfile,
+    ) -> bool:
+        texts = [
+            item
+            for item in (
+                feedback.target_strategy_adjustment,
+                feedback.user_voice_sample,
+                *feedback.voice_notes,
+            )
+            if item is not None
+        ]
+        return any(
+            self._draft_has_user_profile_persona_conflict(
+                text,
+                user_profile=user_profile,
+            )
+            for text in texts
         )
 
     def _feedback_strategy_adjustment_needs_deescalation(
