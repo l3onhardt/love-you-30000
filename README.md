@@ -534,8 +534,9 @@ python -m date_agent --config config.yaml
   evidence. Read-only panels plus advice, target-profile extraction, and
   feedback prompt audits that show the rolling summary also show memory
   freshness, including whether the summary still has uncovered recent
-  interaction events, so old compressed context is not mistaken for the latest
-  evidence. Feedback analysis prompts include the rolling summary,
+  interaction events or whether no summary exists yet while recent interaction
+  events are present, so old or missing compressed context is not mistaken for
+  the latest evidence. Feedback analysis prompts include the rolling summary,
   deterministic judgment confidence, and the investment-signal boundary layer
   boundary before judging the latest outcome, target-profile extraction prompts
   include that summary, the latest advice outcome, deterministic judgment

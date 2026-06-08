@@ -1705,6 +1705,44 @@ def test_runtime_advice_prompt_marks_stale_memory_summary_when_new_events_exist(
     assert "prefer timeline/current evidence over stale memory summary" in prompt
 
 
+def test_runtime_advice_prompt_marks_absent_memory_summary_when_recent_events_exist(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She likes warm playful banter.",
+            current_strategy="Keep the next move light.",
+        ),
+    )
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied warmly.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="chat_reply",
+        summary="She replied warmly.",
+        evidence_ids=[evidence.id],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "memory_summary: absent" in prompt
+    assert "memory_coverage_events: 0" in prompt
+    assert "memory_freshness: absent; recent_events_present" in prompt
+    assert "prefer timeline/current evidence because no compact memory summary exists" in prompt
+
+
 def test_runtime_advice_response_shows_self_control_calibration_memory(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -6496,6 +6534,38 @@ def test_runtime_target_profile_prompt_includes_active_target_memory_summary_onl
     assert "memory_freshness: stale; uncovered_recent_events=1" in prompt
     assert "prefer timeline/current evidence over stale memory summary" in prompt
     assert "Other target memory must not leak into profile extraction." not in prompt
+
+
+def test_runtime_target_profile_prompt_marks_absent_memory_summary_with_recent_events(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied warmly.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="chat_reply",
+        summary="She replied warmly.",
+        evidence_ids=[evidence.id],
+    )
+    runtime, llm = _runtime(conn, target_profile_overrides={})
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她刚刚回我 haha，还问我周末一般做什么。",
+    )
+
+    assert len(llm.target_profile_prompts) == 1
+    prompt = llm.target_profile_prompts[0]
+    assert "<memory_summary_freshness>" in prompt
+    assert "memory_freshness: absent; recent_events_present" in prompt
+    assert "prefer timeline/current evidence because no compact memory summary exists" in prompt
 
 
 def test_runtime_target_profile_prompt_includes_active_calibration_memory_layer_only(

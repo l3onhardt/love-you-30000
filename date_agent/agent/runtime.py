@@ -8186,6 +8186,11 @@ class AgentRuntime:
         summary: MemorySummary | None,
     ) -> str:
         if summary is None:
+            if self._has_recent_interaction_events(target_id):
+                return (
+                    "absent; recent_events_present; prefer timeline/current "
+                    "evidence because no compact memory summary exists"
+                )
             return "absent"
         freshness = self._memory_summary_freshness(target_id, summary)
         if not freshness.has_recent_events:
