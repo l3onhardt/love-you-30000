@@ -17056,6 +17056,8 @@ def test_runtime_profile_requires_active_target(conn):
     response = runtime.handle_text(telegram_user_id=123, text="/profile")
 
     assert "还没有当前对象" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "对象范围：未选择当前对象；用 /new 建档或 /use 切换后再查看。" in response
     assert "/new" in response
     assert "/use" in response
     assert "用户画像：未建立；用 /me 补一段自然自我介绍。" in response
@@ -17073,6 +17075,8 @@ def test_runtime_status_requires_active_target(conn):
     response = runtime.handle_text(telegram_user_id=123, text="/status")
 
     assert "还没有当前对象" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "对象范围：未选择当前对象；用 /new 建档或 /use 切换后再查看。" in response
     assert "/new" in response
     assert "/use" in response
     assert llm.prompts == []
@@ -17090,6 +17094,8 @@ def test_runtime_brief_requires_active_target_prompts_me_when_user_profile_missi
     response = runtime.handle_text(telegram_user_id=123, text="/brief")
 
     assert "还没有当前对象" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "对象范围：未选择当前对象；用 /new 建档或 /use 切换后再查看。" in response
     assert "/new" in response
     assert "/use" in response
     assert "用户画像：未建立；用 /me 补一段自然自我介绍。" in response
@@ -23934,6 +23940,8 @@ def test_runtime_memory_panel_requires_active_target_without_writing(conn):
 
     after_counts = {table: _table_count(conn, table) for table in before_counts}
     assert "还没有当前对象" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "对象范围：未选择当前对象；用 /new 建档或 /use 切换后再查看。" in response
     assert "/new <代号>" in response
     assert "/use <代号>" in response
     assert before_counts == after_counts
@@ -27933,6 +27941,8 @@ def test_runtime_timeline_requires_active_target(conn):
     response = runtime.handle_text(telegram_user_id=123, text="/timeline")
 
     assert "还没有当前对象" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "对象范围：未选择当前对象；用 /new 建档或 /use 切换后再查看。" in response
     assert "/new" in response
     assert "/use" in response
     assert "用户画像：未建立；用 /me 补一段自然自我介绍。" in response

@@ -1537,9 +1537,7 @@ class AgentRuntime:
     def _handle_target_profile(self, telegram_user_id: int) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
-            return self._message_with_user_profile_grounding(
-                "还没有当前对象。你可以用 /new <代号> 建档，或用 /use <代号> 切换。"
-            )
+            return self._read_only_missing_active_target_message()
 
         insights = self.repo.list_recent_insights_for_target(active_target.id)
         profile = self.repo.get_target_profile(active_target.id)
@@ -1949,9 +1947,7 @@ class AgentRuntime:
     ) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
-            return self._message_with_user_profile_grounding(
-                "还没有当前对象。你可以用 /new <代号> 建档，或用 /use <代号> 切换。"
-            )
+            return self._read_only_missing_active_target_message()
 
         profile = self.repo.get_target_profile(active_target.id)
         user_profile = self.repo.get_user_profile()
@@ -2197,9 +2193,7 @@ class AgentRuntime:
     def _handle_target_brief_status(self, telegram_user_id: int) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
-            return self._message_with_user_profile_grounding(
-                "还没有当前对象。你可以用 /new <代号> 建档，或用 /use <代号> 切换。"
-            )
+            return self._read_only_missing_active_target_message()
 
         profile = self.repo.get_target_profile(active_target.id)
         user_profile = self.repo.get_user_profile()
@@ -2695,9 +2689,7 @@ class AgentRuntime:
     def _handle_memory_panel(self, telegram_user_id: int) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
-            return self._message_with_user_profile_grounding(
-                "还没有当前对象。你可以用 /new <代号> 建档，或用 /use <代号> 切换。"
-            )
+            return self._read_only_missing_active_target_message()
 
         advice_records = self.repo.list_recent_advice_for_target(active_target.id)
         memory_summary_lines = self._status_memory_summary_lines(active_target.id)
@@ -3683,6 +3675,17 @@ class AgentRuntime:
             )
         return "\n".join(lines)
 
+    def _read_only_missing_active_target_message(self) -> str:
+        return self._message_with_user_profile_grounding(
+            "\n".join(
+                [
+                    "还没有当前对象。你可以用 /new <代号> 建档，或用 /use <代号> 切换。",
+                    "只读：这页不会写入新记忆。",
+                    "对象范围：未选择当前对象；用 /new 建档或 /use 切换后再查看。",
+                ]
+            )
+        )
+
     def _handle_deep_context_report(
         self,
         active_target: Target,
@@ -4313,9 +4316,7 @@ class AgentRuntime:
     def _handle_target_timeline(self, telegram_user_id: int) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
-            return self._message_with_user_profile_grounding(
-                "还没有当前对象。你可以用 /new <代号> 建档，或用 /use <代号> 切换。"
-            )
+            return self._read_only_missing_active_target_message()
 
         evidence_items = self._recent_evidence(active_target.id)
         interaction_events = self.repo.list_recent_interaction_events_for_target(
