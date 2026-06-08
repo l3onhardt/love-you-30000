@@ -2493,10 +2493,26 @@ class AgentRuntime:
             if user_priority_gap_lines:
                 lines.append("用户画像优先缺口")
                 lines.extend(user_priority_gap_lines[:3])
+                direct_fill_template = self._user_profile_direct_fill_template(
+                    user_profile
+                )
+                if direct_fill_template is not None:
+                    lines.extend(["可直接补用户", direct_fill_template])
         pending_strength_line = self._pending_strength_discovery_line()
         if pending_strength_line is not None:
             lines.append(pending_strength_line)
         return lines
+
+    def _user_profile_direct_fill_template(
+        self,
+        profile: UserProfile,
+    ) -> str | None:
+        if not self._user_profile_priority_gap_lines(profile):
+            return None
+        return (
+            "补用户：别人夸过我做事稳；我平时聊天偏短、会紧张解释；"
+            "工作日晚上精力有限；不能伪装收入、学历或经历。"
+        )
 
     def _context_pending_action_lines(
         self,

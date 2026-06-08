@@ -504,11 +504,12 @@ python -m date_agent --config config.yaml
   evidence boundary, recent feedback trend, target rolling memory summary with
   the same boundary and current forbidden derived `evidence_ref` list, relationship-boundary timelines with
   the same forbidden-ref boundary, self-control watch, pending strength-discovery
-  reminders, pending actions, and a read-only active-target task summary with
-  the priority question queue plus a `补对象：...` fill template. That generated
-  queue is calibration/task guidance for what the user should supplement next;
-  it is not target evidence, and `target_question_queue:*` markers are hard
-  forbidden as `evidence_ref` values.
+  reminders, pending actions, user priority gaps with a `补用户：...` fill
+  template, and a read-only active-target task summary with the priority
+  question queue plus a `补对象：...` fill template. That generated queue is
+  calibration/task guidance for what the user should supplement next; it is not
+  target evidence, and `target_question_queue:*` markers are hard forbidden as
+  `evidence_ref` values.
 - Natural questions such as "Should I keep investing?", "她这么冷，我还要继续追吗",
   "她对我有兴趣吗", "她喜欢我吗", "我是不是没戏了", "她为什么突然冷了",
   "她是不是只是礼貌", "她是不是只把我当朋友", or "她是不是在试探我" route to
