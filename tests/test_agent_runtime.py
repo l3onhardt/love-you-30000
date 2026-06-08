@@ -379,6 +379,52 @@ def test_runtime_english_natural_target_creation_with_alias_creates_target(
     assert llm.target_profile_prompts == []
 
 
+@pytest.mark.parametrize(
+    ("text", "alias"),
+    [
+        ("新对象 咖啡女生", "咖啡女生"),
+        ("新增对象咖啡女生", "咖啡女生"),
+        ("添加对象：咖啡女生", "咖啡女生"),
+    ],
+)
+def test_runtime_chinese_natural_target_creation_with_alias_creates_target(
+    conn,
+    text,
+    alias,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "interaction_events",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert f"已创建并切换到对象：{alias}" in response
+    target = repo.find_target_by_alias(alias)
+    assert target is not None
+    assert repo.get_active_target(123) == target
+    assert repo.find_target_by_alias(text) is None
+    assert repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    ) is None
+    assert repo.get_latest_open_pending_action(
+        action_type="target_profile_clarification",
+        target_id=target.id,
+    ) is not None
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert after_counts == before_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_natural_language_switches_target_without_writing_memory(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -39,6 +39,24 @@ def test_routes_english_natural_target_creation_with_alias(text, alias):
     assert intent.args["alias"] == alias
 
 
+@pytest.mark.parametrize(
+    ("text", "alias"),
+    [
+        ("新对象 咖啡女生", "咖啡女生"),
+        ("新增对象咖啡女生", "咖啡女生"),
+        ("添加对象：咖啡女生", "咖啡女生"),
+        ("建档 咖啡女生", "咖啡女生"),
+    ],
+)
+def test_routes_chinese_natural_target_creation_with_alias(text, alias):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "target_create"
+    assert intent.args["alias"] == alias
+
+
 def test_routes_natural_target_creation_request():
     router = IntentRouter()
 

@@ -223,6 +223,15 @@ def _natural_target_creation_alias(text: str) -> str | None:
     for prefix in prefixes:
         if normalized.startswith(prefix):
             return _clean_natural_target_alias(stripped[len(prefix) :])
+    chinese_prefixes = [
+        "新对象",
+        "新增对象",
+        "添加对象",
+        "建档",
+    ]
+    for prefix in chinese_prefixes:
+        if stripped.startswith(prefix):
+            return _clean_natural_target_alias(stripped[len(prefix) :])
     return None
 
 
