@@ -497,6 +497,45 @@ def test_runtime_short_use_phrase_switches_existing_target_without_writing_memor
     assert llm.target_profile_prompts == []
 
 
+@pytest.mark.parametrize("text", ["用 target-b", "用咖啡女生"])
+def test_runtime_short_chinese_use_phrase_switches_existing_target_without_writing_memory(
+    conn,
+    text,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    coffee_target = repo.create_target(alias="咖啡女生", source="telegram")
+    expected_target = coffee_target if "咖啡女生" in text else target_b
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "interaction_events",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=text,
+    )
+
+    assert f"已切换到对象：{expected_target.alias}" in response
+    active = repo.get_active_target(123)
+    assert active is not None
+    assert active.id == expected_target.id
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert after_counts == before_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_switch_filters_legacy_fake_wealth_target_strategy(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

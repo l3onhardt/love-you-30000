@@ -116,6 +116,8 @@ def test_routes_telegram_bot_mention_use_target_command():
         ("Use Coffee Girl.", "Coffee Girl"),
         ("切到 target-b", "target-b"),
         ("用 target-b 档案", "target-b"),
+        ("用 target-b", "target-b"),
+        ("用咖啡女生", "咖啡女生"),
     ],
 )
 def test_routes_natural_target_switch_requests(text, alias):
@@ -141,6 +143,14 @@ def test_does_not_route_action_use_phrase_as_target_switch():
     router = IntentRouter()
 
     intent = router.route("Use coffee as a low-pressure opener.")
+
+    assert intent.name == "evidence_ingest"
+
+
+def test_does_not_route_chinese_action_use_phrase_as_target_switch():
+    router = IntentRouter()
+
+    intent = router.route("用咖啡当开场，低压力一点。")
 
     assert intent.name == "evidence_ingest"
 

@@ -161,6 +161,10 @@ def _natural_target_switch_alias(text: str) -> str | None:
             if _english_use_remainder_looks_like_bare_target_alias(remainder):
                 return _clean_natural_target_alias(remainder)
             continue
+        if prefix == "用" and _chinese_use_remainder_looks_like_bare_target_alias(
+            remainder
+        ):
+            return _clean_natural_target_alias(remainder)
         if any(marker in normalized_remainder for marker in dossier_markers) or any(
             marker in remainder for marker in dossier_markers
         ):
@@ -209,6 +213,27 @@ def _english_use_remainder_looks_like_bare_target_alias(remainder: str) -> bool:
     if any(marker in f" {normalized} " for marker in blocked_markers):
         return False
     return len(normalized.split()) <= 3
+
+
+def _chinese_use_remainder_looks_like_bare_target_alias(remainder: str) -> bool:
+    alias = remainder.strip(" \t\r\n.。!！?？,，:：;；'\"“”‘’()（）[]【】")
+    if not alias:
+        return False
+    blocked_markers = [
+        "当",
+        "做",
+        "作为",
+        "开场",
+        "话题",
+        "回复",
+        "草稿",
+        "截图",
+        "上下文",
+        "资料",
+    ]
+    if any(marker in alias for marker in blocked_markers):
+        return False
+    return len(alias) <= 20
 
 
 def _natural_target_creation_alias(text: str) -> str | None:
