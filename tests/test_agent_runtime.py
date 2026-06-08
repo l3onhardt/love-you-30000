@@ -14917,6 +14917,8 @@ def test_runtime_attachment_during_pending_target_creation_reports_collected_cou
         "她是我同学",
         "我们见过三次",
         "她和我一个公司",
+        "她住上海",
+        "她在深圳",
         "She replied haha.",
         "She asked about coffee.",
         "She texted me haha.",
@@ -14927,6 +14929,8 @@ def test_runtime_attachment_during_pending_target_creation_reports_collected_cou
         "She is my coworker.",
         "We met three times.",
         "She is from my office.",
+        "She lives in Shanghai.",
+        "She works in design.",
     ],
 )
 def test_runtime_pending_target_creation_collects_short_reply_context_as_text(
