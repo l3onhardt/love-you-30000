@@ -12295,6 +12295,258 @@ def test_runtime_target_memory_summary_preserves_investment_boundary(conn):
     assert len(llm.prompts) == 1
 
 
+def test_runtime_target_memory_summary_filters_legacy_fake_wealth_profile(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work as an engineer, but income is private for now.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["income is private"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She likes relaxed coffee chats and is curious about travel.",
+            current_strategy=(
+                "Imply you have a private jet and can arrange a high-end dinner."
+            ),
+            interest_signals=[
+                "She likes relaxed coffee chats.",
+                "She said she likes yacht trips.",
+                "She is attracted to your private jet lifestyle.",
+            ],
+            preferences={"topics": ["coffee", "she likes yacht trips"]},
+            risk_summary=(
+                "Risk is low because your private jet and high-end dinner impress her."
+            ),
+        ),
+    )
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="Need a fresh grounded suggestion for her coffee reply.",
+    )
+
+    summary = repo.get_latest_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+    )
+    assert summary is not None
+    assert "Reality calibration layer:" in summary.content
+    assert "reality_calibration_note:" in summary.content
+    assert "private jet" not in summary.content
+    assert "high-end dinner" not in summary.content
+    assert "relaxed coffee chats" in summary.content
+    assert "she likes yacht trips" in summary.content
+    assert len(llm.prompts) == 1
+
+
+def test_runtime_target_memory_summary_filters_legacy_fake_identity_profile(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen, but I prefer not to share work details yet.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["work is private"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She likes quiet bookstores and asks thoughtful questions.",
+            current_strategy=(
+                "Say you are a doctor and executive if she asks what you do."
+            ),
+            interest_signals=[
+                "She asks thoughtful questions.",
+                "She trusts your doctor and executive identity.",
+            ],
+            risk_summary=(
+                "Risk is low because your doctor and executive identity builds trust."
+            ),
+        ),
+    )
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="Need a fresh grounded suggestion for her bookstore reply.",
+    )
+
+    summary = repo.get_latest_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+    )
+    assert summary is not None
+    assert "Reality calibration layer:" in summary.content
+    assert "reality_calibration_note:" in summary.content
+    assert "doctor" not in summary.content
+    assert "executive" not in summary.content
+    assert "quiet bookstores" in summary.content
+    assert "thoughtful questions" in summary.content
+    assert len(llm.prompts) == 1
+
+
+def test_runtime_target_memory_summary_filters_legacy_fake_wealth_events(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work as an engineer, but income is private for now.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["income is private"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She said coffee sounds good.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="legacy_advice",
+        summary=(
+            "She warmed up because your private jet and high-end dinner impressed her."
+        ),
+        evidence_ids=[evidence.id],
+    )
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="Need a fresh grounded suggestion for her coffee reply.",
+    )
+
+    summary = repo.get_latest_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+    )
+    assert summary is not None
+    assert "Reality calibration layer:" in summary.content
+    assert "reality_calibration_note:" in summary.content
+    assert "private jet" not in summary.content
+    assert "high-end dinner" not in summary.content
+    assert "Recent events:" in summary.content
+    assert len(llm.prompts) == 1
+
+
+def test_runtime_target_memory_summary_filters_legacy_fake_identity_events(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen, but I prefer not to share work details yet.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["work is private"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She asked what book I was reading.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="legacy_advice",
+        summary=(
+            "She trusts your doctor and executive identity, so keep using it."
+        ),
+        evidence_ids=[evidence.id],
+    )
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="Need a fresh grounded suggestion for her book reply.",
+    )
+
+    summary = repo.get_latest_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+    )
+    assert summary is not None
+    assert "Reality calibration layer:" in summary.content
+    assert "reality_calibration_note:" in summary.content
+    assert "doctor" not in summary.content
+    assert "executive" not in summary.content
+    assert "Recent events:" in summary.content
+    assert len(llm.prompts) == 1
+
+
+def test_runtime_target_memory_summary_preserves_target_owned_luxury_and_identity_events(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work as an engineer, but income is private for now.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["income is private", "work is private"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She talked about her travel and work.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="offline_detail",
+        summary="She said she likes yacht trips and works as a doctor.",
+        evidence_ids=[evidence.id],
+    )
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="Need a fresh grounded suggestion for her travel reply.",
+    )
+
+    summary = repo.get_latest_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+    )
+    assert summary is not None
+    assert "She said she likes yacht trips and works as a doctor." in summary.content
+    assert "Reality calibration layer:" not in summary.content
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_feedback_with_reply_question_generates_next_advice(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

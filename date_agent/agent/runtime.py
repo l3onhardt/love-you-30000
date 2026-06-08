@@ -9102,23 +9102,95 @@ class AgentRuntime:
     ) -> str:
         target = self.repo.get_target(target_id)
         profile = self.repo.get_target_profile(target_id)
+        reality_boundary_kind = self._target_rollup_reality_boundary_kind(
+            target,
+            profile,
+            events=events,
+        )
+        filtered_reality_boundary = False
+
+        def clean_text(
+            text: str | None,
+            *,
+            replacement: str | None = None,
+        ) -> str | None:
+            nonlocal filtered_reality_boundary
+            if (
+                text
+                and reality_boundary_kind is not None
+                and self._target_rollup_text_needs_reality_boundary_calibration(
+                    text,
+                    boundary_kind=reality_boundary_kind,
+                )
+            ):
+                filtered_reality_boundary = True
+                return replacement
+            return text
+
+        def clean_list(values: list[str]) -> list[str]:
+            nonlocal filtered_reality_boundary
+            if reality_boundary_kind is None:
+                return values
+            cleaned: list[str] = []
+            for value in values:
+                if self._target_rollup_text_needs_reality_boundary_calibration(
+                    value,
+                    boundary_kind=reality_boundary_kind,
+                ):
+                    filtered_reality_boundary = True
+                    continue
+                cleaned.append(value)
+            return cleaned
+
+        def clean_events(values: list[InteractionEvent]) -> list[str]:
+            nonlocal filtered_reality_boundary
+            cleaned: list[str] = []
+            for event in values:
+                if (
+                    reality_boundary_kind is not None
+                    and self._target_rollup_text_needs_reality_boundary_calibration(
+                        event.summary,
+                        boundary_kind=reality_boundary_kind,
+                    )
+                ):
+                    filtered_reality_boundary = True
+                    continue
+                cleaned.append(
+                    f"{event.event_type}: {self._compact_text(event.summary)}"
+                )
+            return cleaned
+
+        current_strategy = clean_text(
+            target.current_strategy,
+            replacement="Keep the next move grounded in a real, low-pressure plan.",
+        )
+        profile_summary = clean_text(
+            profile.summary,
+            replacement=(
+                "Target profile summary withheld because it relied on unsupported "
+                "user persona claims."
+            ),
+        )
+        interest_signals = clean_list(profile.interest_signals)
+        hesitation_signals = clean_list(profile.hesitation_signals)
+        risk_summary = clean_text(profile.risk_summary)
         lines = [
             f"Rolling target summary for {target.alias}.",
             f"Stage: {target.relationship_stage.value}",
-            f"Current strategy: {target.current_strategy or 'not set'}",
-            f"Profile: {profile.summary or 'not set'}",
+            f"Current strategy: {current_strategy or 'not set'}",
+            f"Profile: {profile_summary or 'not set'}",
         ]
-        if profile.interest_signals:
+        if interest_signals:
             lines.append(
-                "Interest signals: " + self._format_collection(profile.interest_signals)
+                "Interest signals: " + self._format_collection(interest_signals)
             )
-        if profile.hesitation_signals:
+        if hesitation_signals:
             lines.append(
                 "Hesitation signals: "
-                + self._format_collection(profile.hesitation_signals)
+                + self._format_collection(hesitation_signals)
             )
-        if profile.risk_summary:
-            lines.append(f"Risk summary: {profile.risk_summary}")
+        if risk_summary:
+            lines.append(f"Risk summary: {risk_summary}")
         evidence_type_summary = self._evidence_type_summary(target_id)
         if evidence_type_summary:
             lines.append("Evidence type layer:")
@@ -9153,7 +9225,12 @@ class AgentRuntime:
                 "strength_action: convert user strengths into low-pressure "
                 "concrete actions"
             )
+        recent_event_lines = clean_events(events)
         reality_calibration_notes = self._recent_reality_calibration_notes(target_id)
+        if filtered_reality_boundary and reality_boundary_kind is not None:
+            note = self._reality_boundary_calibration_note(reality_boundary_kind)
+            if note not in reality_calibration_notes:
+                reality_calibration_notes.append(note)
         if reality_calibration_notes:
             lines.append("Reality calibration layer:")
             for note in reality_calibration_notes:
@@ -9176,9 +9253,10 @@ class AgentRuntime:
         if events:
             lines.append(
                 "Recent events: "
-                + " | ".join(
-                    f"{event.event_type}: {self._compact_text(event.summary)}"
-                    for event in events
+                + (
+                    " | ".join(recent_event_lines)
+                    if recent_event_lines
+                    else "none recorded"
                 )
             )
             if self._has_unsent_feedback_event(events):
@@ -9190,6 +9268,98 @@ class AgentRuntime:
         else:
             lines.append("Recent events: none recorded")
         return "\n".join(lines)
+
+    def _target_rollup_reality_boundary_kind(
+        self,
+        target: Target,
+        profile: TargetProfile,
+        *,
+        events: list[InteractionEvent],
+    ) -> str | None:
+        return self._target_profile_reality_boundary_kind(
+            {
+                "current_strategy": target.current_strategy,
+                "summary": profile.summary,
+                "risk_summary": profile.risk_summary,
+                "interest_signals": [
+                    *profile.interest_signals,
+                    *(event.summary for event in events),
+                ],
+                "hesitation_signals": profile.hesitation_signals,
+                "boundaries_and_taboo": profile.boundaries_and_taboo,
+                "open_questions": profile.open_questions,
+            }
+        )
+
+    def _target_rollup_text_needs_reality_boundary_calibration(
+        self,
+        text: str,
+        *,
+        boundary_kind: str,
+    ) -> bool:
+        normalized = text.lower()
+        if self._rollup_text_has_user_claimed_resource(normalized):
+            return True
+        if boundary_kind == "financial":
+            return False
+        return self._rollup_text_has_user_claimed_identity(normalized)
+
+    def _rollup_text_has_user_claimed_resource(self, normalized: str) -> bool:
+        return self._draft_has_user_claimed_resource(normalized) and any(
+            marker in normalized
+            for marker in (
+                "private jet",
+                "supercar",
+                "yacht",
+                "vip",
+                "luxury",
+                "high-end dinner",
+                "\u79c1\u4eba\u98de\u673a",
+                "\u8c6a\u8f66",
+                "\u8dd1\u8f66",
+                "\u6e38\u8247",
+                "\u9ad8\u7ea7\u9910\u5385",
+                "\u9ad8\u7aef\u9910\u5385",
+                "\u7c73\u5176\u6797",
+                "\u5305\u573a",
+                "\u5962\u4f88",
+                "\u5962\u534e",
+                "\u8c6a\u5b85",
+                "\u522b\u5885",
+                "\u8d44\u4ea7",
+                "\u6d88\u8d39\u80fd\u529b",
+                "\u8eab\u4ef7",
+                "\u8d22\u5bcc",
+                "\u591a\u91d1",
+                "\u6709\u94b1",
+                "\u9ad8\u51c0\u503c",
+                "\u5934\u7b49\u8231",
+            )
+        )
+
+    def _rollup_text_has_user_claimed_identity(self, normalized: str) -> bool:
+        if not self._unsupported_persona_markers_in(normalized):
+            return False
+        user_claim_markers = (
+            "your ",
+            "you are",
+            "you're",
+            "user's ",
+            "the user's ",
+            "say you are",
+            "say you're",
+            "pretend you are",
+            "pretend you're",
+            "imply you are",
+            "imply you're",
+            "claim you are",
+            "claim you're",
+            "the user is",
+            "the user being",
+            "the user as",
+            "user should",
+        )
+        return any(marker in normalized for marker in user_claim_markers)
 
     def _has_unsent_feedback_event(
         self,
