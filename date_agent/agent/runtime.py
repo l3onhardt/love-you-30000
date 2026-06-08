@@ -13569,6 +13569,10 @@ class AgentRuntime:
             profile_update.get("open_questions"),
             boundary_kind=target_profile_boundary_kind,
         )
+        calibrated_preferences = self._calibrated_target_profile_nested_value(
+            profile_update.get("preferences"),
+            boundary_kind=target_profile_boundary_kind,
+        )
 
         for signal in interest_signals:
             if (
@@ -13743,6 +13747,13 @@ class AgentRuntime:
                     target_profile_boundary_kind
                 ),
             )
+        if calibrated_preferences != profile_update.get("preferences"):
+            calibrated_risk = self._risk_summary_with_boundary_note(
+                calibrated_risk,
+                self._target_profile_reality_boundary_note(
+                    target_profile_boundary_kind
+                ),
+            )
         if calibrated_current_strategy != profile_update.get("current_strategy"):
             strategy_boundary_kind = self._target_profile_strategy_boundary_kind(
                 profile_update.get("current_strategy"),
@@ -13773,6 +13784,7 @@ class AgentRuntime:
             and calibrated_risk == profile_update.get("risk_summary")
             and calibrated_summary == profile_update.get("summary")
             and calibrated_open_questions == profile_update.get("open_questions")
+            and calibrated_preferences == profile_update.get("preferences")
             and calibrated_current_strategy == profile_update.get("current_strategy")
             and calibrated_relationship_stage == profile_update.get("relationship_stage")
         ):
@@ -13793,6 +13805,8 @@ class AgentRuntime:
             calibrated["summary"] = calibrated_summary
         if calibrated_open_questions != profile_update.get("open_questions"):
             calibrated["open_questions"] = calibrated_open_questions
+        if calibrated_preferences != profile_update.get("preferences"):
+            calibrated["preferences"] = calibrated_preferences
         return calibrated
 
     def _target_profile_reality_boundary_kind(
