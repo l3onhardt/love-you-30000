@@ -7576,6 +7576,74 @@ def test_runtime_filters_fake_identity_boundaries_from_target_profile(conn):
     assert _table_count(conn, "target_profile_updates") == 1
 
 
+def test_runtime_filters_fake_wealth_match_assessment_from_target_profile(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work as an engineer, but income is private for now.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["income is private"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    unsafe_fit = "High fit because your private jet and luxury dinner impress her."
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "match_assessment": {"fit": unsafe_fit},
+        },
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="She likes coffee.")
+
+    profile = repo.get_target_profile(target.id)
+    stored_text = "\n".join([str(profile.match_assessment), profile.risk_summary])
+    assert "现实校准：不使用未披露的收入、资产、消费能力或身份地位做人设。" in response
+    assert profile.match_assessment != {"fit": unsafe_fit}
+    assert "private jet" not in stored_text
+    assert "luxury dinner" not in stored_text
+    assert _table_count(conn, "target_profile_updates") == 1
+
+
+def test_runtime_filters_fake_identity_match_assessment_from_target_profile(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work details are private for now.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["work is private"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    unsafe_fit = "High fit because your doctor and executive identity builds trust."
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "match_assessment": {"fit": unsafe_fit},
+        },
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="She likes coffee.")
+
+    profile = repo.get_target_profile(target.id)
+    stored_text = "\n".join([str(profile.match_assessment), profile.risk_summary])
+    assert "现实校准：不使用未披露的学历、职业、身份、经历或状态做人设。" in response
+    assert profile.match_assessment != {"fit": unsafe_fit}
+    assert "doctor" not in stored_text
+    assert "executive" not in stored_text
+    assert _table_count(conn, "target_profile_updates") == 1
+
+
 def test_runtime_blocks_stage_jump_to_relationship_from_single_chat_reply(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

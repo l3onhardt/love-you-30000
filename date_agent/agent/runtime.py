@@ -13649,6 +13649,11 @@ class AgentRuntime:
             guard_subjective_interest,
             calibrated_match,
         )
+        match_before_reality_filter = calibrated_match
+        calibrated_match = self._calibrated_target_profile_nested_value(
+            calibrated_match,
+            boundary_kind=target_profile_boundary_kind,
+        )
         calibrated_boundaries = self._calibrated_single_date_boundaries(
             profile_update,
             guard_single_date_conclusion,
@@ -13710,6 +13715,13 @@ class AgentRuntime:
                 ),
             )
         if calibrated_boundaries != boundaries_before_reality_filter:
+            calibrated_risk = self._risk_summary_with_boundary_note(
+                calibrated_risk,
+                self._target_profile_reality_boundary_note(
+                    target_profile_boundary_kind
+                ),
+            )
+        if calibrated_match != match_before_reality_filter:
             calibrated_risk = self._risk_summary_with_boundary_note(
                 calibrated_risk,
                 self._target_profile_reality_boundary_note(
@@ -13877,6 +13889,50 @@ class AgentRuntime:
                 )
             )
         ]
+
+    def _calibrated_target_profile_nested_value(
+        self,
+        value: object,
+        *,
+        boundary_kind: str | None,
+    ) -> object:
+        if boundary_kind is None:
+            return value
+        if isinstance(value, str):
+            if self._draft_needs_reality_boundary_calibration(
+                value,
+                boundary_kind=boundary_kind,
+            ):
+                return None
+            return value
+        if isinstance(value, list):
+            return [
+                item
+                for item in (
+                    self._calibrated_target_profile_nested_value(
+                        item,
+                        boundary_kind=boundary_kind,
+                    )
+                    for item in value
+                )
+                if self._has_meaningful_value(item)
+            ]
+        if isinstance(value, dict):
+            return {
+                key: item
+                for key, item in (
+                    (
+                        key,
+                        self._calibrated_target_profile_nested_value(
+                            item,
+                            boundary_kind=boundary_kind,
+                        ),
+                    )
+                    for key, item in value.items()
+                )
+                if self._has_meaningful_value(item)
+            }
+        return value
 
     def _calibrated_target_profile_strategy(
         self,
