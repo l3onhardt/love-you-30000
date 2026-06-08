@@ -83,6 +83,21 @@ def test_attachment_vision_output_rejects_derived_context_ref_even_if_allowed():
         )
 
 
+@pytest.mark.parametrize("derived_ref", ["user_profile", "user_advantage_profile"])
+def test_attachment_vision_output_rejects_user_context_refs_even_if_allowed(
+    derived_ref,
+):
+    output = AttachmentVisionOutput.model_validate(
+        valid_attachment_vision_payload(evidence_refs=["attachment_image", derived_ref])
+    )
+
+    with pytest.raises(ValueError, match="derived context"):
+        validate_attachment_vision_output(
+            output,
+            allowed_evidence_refs={"attachment_image", derived_ref},
+        )
+
+
 def test_attachment_vision_output_rejects_unknown_source_kind():
     with pytest.raises(ValidationError):
         AttachmentVisionOutput.model_validate(
