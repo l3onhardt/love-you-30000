@@ -15728,6 +15728,46 @@ def test_runtime_attachment_caption_response_shows_public_source_boundary(
     assert llm.prompts == []
 
 
+def test_runtime_attachment_caption_moves_light_social_interest_to_hesitation(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "profile-notes.txt"
+    local_path.write_text("notes", encoding="utf-8")
+    runtime, llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "interest_signals": [
+                "她访问了我的主页，所以她对我明显升温。",
+            ],
+            "hesitation_signals": [],
+            "risk_summary": "主页访问仍然需要直接互动验证。",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_document",
+        attachment_path=str(local_path),
+        caption="附件备注：她访问了我的主页，我想判断是不是有好感。",
+    )
+
+    assert "附件已保存到当前对象时间线" in response
+    assert "本次附件附注提炼到的对象线索" in response
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == []
+    assert profile.hesitation_signals == [
+        "轻社交边界：她访问了我的主页，所以她对我明显升温。"
+    ]
+    assert len(llm.target_profile_prompts) == 1
+    assert llm.prompts == []
+
+
 def test_runtime_video_caption_followup_updates_target_profile(conn, tmp_path):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -15812,6 +15852,47 @@ def test_runtime_video_caption_followup_updates_target_profile(conn, tmp_path):
     assert "刚才那个视频里她说喜欢咖啡" in llm.target_profile_prompts[0]
     assert llm.attachment_vision_prompts == []
     assert llm.prompts == []
+
+
+def test_runtime_video_caption_followup_moves_light_social_interest_to_hesitation(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "douyin-clip.mp4"
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "interest_signals": [
+                "She saved my story, so she is definitely interested.",
+            ],
+            "hesitation_signals": [],
+            "risk_summary": "Saved stories still need direct interaction.",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_video",
+        attachment_path=str(local_path),
+        caption=None,
+    )
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="补视频：视频下面她保存了我的 story，我想判断是不是有好感。",
+    )
+
+    assert "视频补充说明已保存" in response
+    assert "本次视频补充说明提炼到的对象线索" in response
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == []
+    assert profile.hesitation_signals == [
+        "轻社交边界：She saved my story, so she is definitely interested."
+    ]
 
 
 def test_runtime_video_caption_followup_boundary_survives_profile_failure(
