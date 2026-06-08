@@ -15652,6 +15652,7 @@ def test_runtime_attachment_caption_response_shows_public_source_boundary(
         target_profile_overrides={
             "summary": "Her public notes mention coffee and weekend markets.",
             "preferences": {"topics": ["coffee", "weekend markets"]},
+            "interest_signals": ["she replied in comments that she likes quiet chat"],
             "current_strategy": "Use the coffee clue lightly.",
         },
     )
@@ -15671,6 +15672,13 @@ def test_runtime_attachment_caption_response_shows_public_source_boundary(
     assert "兴趣线索：topics: coffee; weekend markets" in response
     assert "证据边界" in response
     assert "公开资料只适合找话题和避雷，不能替代她对你的实际投入" in response
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == []
+    assert "slow response" in profile.hesitation_signals
+    assert (
+        "公开资料边界：she replied in comments that she likes quiet chat"
+        in profile.hesitation_signals
+    )
     assert len(llm.target_profile_prompts) == 1
     assert llm.prompts == []
 
