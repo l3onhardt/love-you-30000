@@ -17407,6 +17407,52 @@ def test_runtime_pending_target_creation_does_not_let_repair_pollute_active_targ
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_pending_target_creation_does_not_let_date_prepare_pollute_active_target(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    active_target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, active_target.id)
+    original_text = "I met a girl at a coffee shop and want to know her better."
+    prepare_question = "Help me prepare for coffee with her tomorrow."
+    runtime, llm = _runtime(conn)
+    runtime.handle_text(telegram_user_id=123, text=original_text)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text=prepare_question)
+
+    assert "给她一个代号" in response
+    assert "直接回复代号" in response
+    assert repo.get_active_target(123) == active_target
+    assert len(repo.list_evidence_for_target(active_target.id)) == 0
+    assert _table_count(conn, "advice_records") == 0
+    assert _database_snapshot(conn) == before_snapshot
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_pending_target_creation_does_not_let_date_review_pollute_active_target(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    active_target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, active_target.id)
+    original_text = "I met a girl at a coffee shop and want to know her better."
+    review_question = "Help me review our coffee date yesterday."
+    runtime, llm = _runtime(conn)
+    runtime.handle_text(telegram_user_id=123, text=original_text)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text=review_question)
+
+    assert "给她一个代号" in response
+    assert "直接回复代号" in response
+    assert repo.get_active_target(123) == active_target
+    assert len(repo.list_evidence_for_target(active_target.id)) == 0
+    assert _table_count(conn, "advice_records") == 0
+    assert _database_snapshot(conn) == before_snapshot
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_pending_target_creation_appends_second_discovery_request(
     conn,
     tmp_path,

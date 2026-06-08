@@ -580,6 +580,8 @@ class AgentRuntime:
         if pending_target_creation is not None and intent.name in {
             "chat_advice",
             "conflict_repair",
+            "date_prepare",
+            "date_review",
         }:
             return self._target_creation_clarification_prompt()
         if pending_target_creation is not None and intent.name in {
