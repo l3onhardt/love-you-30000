@@ -15521,7 +15521,10 @@ Relationship Boundary Timeline Layer:
             if user_profile is None
             else self._reality_boundary_kind(user_profile.boundaries)
         )
-        if boundary_kind is None:
+        if (
+            boundary_kind is None
+            and not self._attachment_vision_has_light_social_interest_overread(output)
+        ):
             return output
         filtered_summary = self._calibrated_attachment_vision_text(
             output.summary,
@@ -15547,9 +15550,12 @@ Relationship Boundary Timeline Layer:
         )
         if not changed:
             return output
-        note = self._reality_boundary_calibration_note(boundary_kind)
-        if note not in filtered_uncertainties:
-            filtered_uncertainties.append(note)
+        for note in self._attachment_vision_boundary_notes(
+            boundary_kind,
+            output=output,
+        ):
+            if note not in filtered_uncertainties:
+                filtered_uncertainties.append(note)
         return output.model_copy(
             update={
                 "summary": filtered_summary,
@@ -15563,11 +15569,19 @@ Relationship Boundary Timeline Layer:
         self,
         text: str,
         *,
-        boundary_kind: str,
+        boundary_kind: str | None,
     ) -> str:
-        if self._draft_needs_reality_boundary_calibration(
-            text,
-            boundary_kind=boundary_kind,
+        if self._attachment_vision_text_needs_light_social_calibration(text):
+            return (
+                "轻社交边界：点赞/关注/分享/转发/收藏或看主页只能作为触达线索，"
+                "不是稳定好感；先看她是否对你本人投入回应。"
+            )
+        if (
+            boundary_kind is not None
+            and self._draft_needs_reality_boundary_calibration(
+                text,
+                boundary_kind=boundary_kind,
+            )
         ):
             return "Attachment vision summary withheld because it relied on unsupported user persona claims."
         return text
@@ -15576,16 +15590,84 @@ Relationship Boundary Timeline Layer:
         self,
         values: list[str],
         *,
-        boundary_kind: str,
+        boundary_kind: str | None,
     ) -> list[str]:
-        return [
-            value
-            for value in values
-            if not self._draft_needs_reality_boundary_calibration(
-                value,
-                boundary_kind=boundary_kind,
+        calibrated: list[str] = []
+        for value in values:
+            if self._attachment_vision_text_needs_light_social_calibration(value):
+                note = (
+                    "轻社交边界：点赞/关注/分享/转发/收藏或看主页只能作为触达线索，"
+                    "不是稳定好感；先看她是否对你本人投入回应。"
+                )
+                if note not in calibrated:
+                    calibrated.append(note)
+                continue
+            if (
+                boundary_kind is not None
+                and self._draft_needs_reality_boundary_calibration(
+                    value,
+                    boundary_kind=boundary_kind,
+                )
+            ):
+                continue
+            calibrated.append(value)
+        return calibrated
+
+    def _attachment_vision_has_light_social_interest_overread(
+        self,
+        output: AttachmentVisionOutput,
+    ) -> bool:
+        return any(
+            self._attachment_vision_text_needs_light_social_calibration(text)
+            for text in (
+                output.summary,
+                *output.extracted_facts,
+                *output.observations,
+                *output.uncertainties,
             )
-        ]
+        )
+
+    def _attachment_vision_text_needs_light_social_calibration(
+        self,
+        text: str,
+    ) -> bool:
+        normalized = text.lower()
+        if not self._has_light_social_action_signal(normalized):
+            return False
+        overread_markers = (
+            "升温",
+            "明显",
+            "好感",
+            "喜欢我",
+            "感兴趣",
+            "有兴趣",
+            "投入",
+            "interested",
+            "interest",
+            "warming up",
+            "clearly",
+            "definitely",
+            "obviously",
+            "likes me",
+            "into me",
+        )
+        return any(marker in normalized for marker in overread_markers)
+
+    def _attachment_vision_boundary_notes(
+        self,
+        boundary_kind: str | None,
+        *,
+        output: AttachmentVisionOutput,
+    ) -> list[str]:
+        notes: list[str] = []
+        if boundary_kind is not None:
+            notes.append(self._reality_boundary_calibration_note(boundary_kind))
+        if self._attachment_vision_has_light_social_interest_overread(output):
+            notes.append(
+                "轻社交边界：点赞/关注/分享/转发/收藏或看主页不是兴趣升温证据；"
+                "先看她是否对你本人投入回应。"
+            )
+        return notes
 
     def _attachment_vision_prompt(
         self,

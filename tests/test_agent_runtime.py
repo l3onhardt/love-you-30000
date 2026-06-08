@@ -16148,6 +16148,66 @@ def test_runtime_attachment_vision_filters_fake_identity_from_evidence(
     assert "She: coffee sounds nice." in stored_text
 
 
+def test_runtime_attachment_vision_filters_light_social_interest_from_evidence(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "profile.jpg"
+    local_path.write_bytes(b"fake image bytes")
+    overread_summary = "She visited my profile, so she is clearly warming up."
+    overread_fact = "She saved my story, so she is definitely interested."
+    runtime, llm = _runtime(
+        conn,
+        attachment_vision_overrides={
+            "source_kind": "social_profile",
+            "summary": overread_summary,
+            "visible_text": ["profile visit", "saved story"],
+            "extracted_facts": [overread_fact],
+            "observations": [
+                "Profile visits and saved stories are visible platform actions.",
+                overread_summary,
+            ],
+            "uncertainties": [],
+        },
+        target_profile_overrides={},
+    )
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="Public profile screenshot.",
+    )
+
+    evidence = repo.list_evidence_for_target(target.id)
+    evidence_row = conn.execute(
+        """
+        SELECT raw_content, extracted_facts_json, agent_observations_json
+        FROM evidence_items
+        WHERE id = ?
+        """,
+        (evidence[0].id,),
+    ).fetchone()
+    stored_text = "\n".join(
+        [
+            response,
+            evidence_row["raw_content"] or "",
+            evidence_row["extracted_facts_json"] or "",
+            evidence_row["agent_observations_json"] or "",
+            *llm.target_profile_prompts,
+            *llm.prompts,
+        ]
+    )
+    assert "visited my profile, so she is clearly warming up" not in stored_text
+    assert "saved my story, so she is definitely interested" not in stored_text
+    assert "轻社交边界" in stored_text
+    assert "Profile visits and saved stories are visible platform actions." in stored_text
+
+
 def test_runtime_attachment_vision_response_names_active_target_when_multiple_exist(
     conn,
     tmp_path,
