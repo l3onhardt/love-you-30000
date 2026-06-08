@@ -1646,6 +1646,65 @@ def test_runtime_advice_response_shows_active_target_memory_grounding_only(conn)
     assert len(llm.prompts) == 1
 
 
+def test_runtime_advice_prompt_marks_stale_memory_summary_when_new_events_exist(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She likes warm playful banter.",
+            current_strategy="Keep the next move light.",
+        ),
+    )
+    first_evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied warmly.",
+    )
+    second_evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She later suggested Saturday.",
+    )
+    first_event = repo.add_interaction_event(
+        target_id=target.id,
+        event_type="chat_reply",
+        summary="She replied warmly.",
+        evidence_ids=[first_evidence.id],
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="chat_reply",
+        summary="She later suggested Saturday.",
+        evidence_ids=[second_evidence.id],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Recent events: chat_reply: She replied warmly."
+        ),
+        covered_event_ids=[first_event.id],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "memory_summary: present" in prompt
+    assert "memory_coverage_events: 1" in prompt
+    assert "memory_freshness: stale; uncovered_recent_events=1" in prompt
+    assert "prefer timeline/current evidence over stale memory summary" in prompt
+
+
 def test_runtime_advice_response_shows_self_control_calibration_memory(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

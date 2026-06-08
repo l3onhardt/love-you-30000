@@ -7981,6 +7981,10 @@ class AgentRuntime:
             if memory_summary_record is not None
             else 0
         )
+        memory_freshness = self._prompt_memory_summary_freshness_status(
+            target.id,
+            memory_summary_record,
+        )
         return "\n".join(
             [
                 f"active_target_alias: {target.alias}",
@@ -8008,6 +8012,7 @@ class AgentRuntime:
                     else "absent"
                 ),
                 f"memory_coverage_events: {memory_coverage_events}",
+                f"memory_freshness: {memory_freshness}",
                 (
                     "derived_context_boundary: "
                     "memory_summary/latest_advice_outcome are "
@@ -8120,6 +8125,30 @@ class AgentRuntime:
                 "guardrail: do not use memory from inactive targets",
             ]
         )
+
+    def _prompt_memory_summary_freshness_status(
+        self,
+        target_id: str,
+        summary: MemorySummary | None,
+    ) -> str:
+        if summary is None:
+            return "absent"
+        recent_events = self.repo.list_recent_interaction_events_for_target(
+            target_id,
+            limit=5,
+        )
+        if not recent_events:
+            return "fresh; no_recent_events"
+        covered_event_ids = set(summary.covered_event_ids)
+        uncovered_count = sum(
+            1 for event in recent_events if event.id not in covered_event_ids
+        )
+        if uncovered_count:
+            return (
+                f"stale; uncovered_recent_events={uncovered_count}; "
+                "prefer timeline/current evidence over stale memory summary"
+            )
+        return "fresh; covered_recent_events"
 
     def _prompt_judgment_confidence_label(
         self,
