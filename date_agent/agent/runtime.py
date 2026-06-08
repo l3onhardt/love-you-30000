@@ -7226,6 +7226,7 @@ class AgentRuntime:
                 feedback_text,
                 feedback.outcome_summary,
             )
+            or self._has_subjective_attribution_marker(signal_text)
         ):
             return feedback
         return feedback.model_copy(update={"target_interest_delta": "uncertain"})
@@ -12680,6 +12681,9 @@ class AgentRuntime:
         if self._looks_like_target_reply_update(text):
             return False
 
+        return self._has_subjective_attribution_marker(text)
+
+    def _has_subjective_attribution_marker(self, text: str) -> bool:
         normalized = text.lower()
         subjective_markers = (
             "她是不是",
@@ -12698,9 +12702,16 @@ class AgentRuntime:
             "是不是在敷衍",
             "是不是敷衍",
             "does she hate me",
+            "does she like me",
+            "does she likes me",
+            "is she interested in me",
             "is she just being polite",
             "is she only being polite",
             "is she not interested",
+            "she might like me",
+            "she might like him",
+            "she likes me",
+            "guessed she might like",
             "am i cooked",
             "friendzone",
         )
@@ -16312,6 +16323,12 @@ Rules:
         )
         if timing_boundary is not None:
             lines.append(timing_boundary)
+        subjective_boundary = self._feedback_subjective_attribution_boundary_line(
+            feedback=feedback,
+            feedback_evidence=feedback_evidence,
+        )
+        if subjective_boundary is not None:
+            lines.append(subjective_boundary)
         jealousy_boundary = self._feedback_jealousy_attribution_boundary_line(
             feedback=feedback,
             feedback_evidence=feedback_evidence,
@@ -16662,6 +16679,29 @@ Rules:
         return (
             "吃醋归因边界：提到前任、其他男生或有人追她不是兴趣升温证据；"
             "不要用竞争或证明价值来回应。"
+        )
+
+    def _feedback_subjective_attribution_boundary_line(
+        self,
+        *,
+        feedback: FeedbackOutput,
+        feedback_evidence: EvidenceItem | None,
+    ) -> str | None:
+        texts = [feedback.outcome_summary]
+        if feedback_evidence is not None:
+            texts.extend(
+                text
+                for text in (
+                    feedback_evidence.raw_content,
+                    feedback_evidence.caption,
+                )
+                if text
+            )
+        if not self._has_subjective_attribution_marker("\n".join(texts).lower()):
+            return None
+        return (
+            "主观判断边界：用户猜测/焦虑归因不是兴趣升温证据；"
+            "先补她的原话、是否主动延展、是否给具体安排。"
         )
 
     def _feedback_control_boundary_line(
