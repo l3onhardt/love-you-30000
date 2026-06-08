@@ -1332,7 +1332,7 @@ class AgentRuntime:
             lines.extend(memory_summary_lines)
         advice_records = self.repo.list_recent_advice_for_target(target.id)
         lines.extend(
-            self._status_feedback_loop_lines(advice_records)
+            self._status_feedback_loop_lines(target.id, advice_records)
         )
         interaction_events = self.repo.list_recent_interaction_events_for_target(
             target.id
@@ -2086,7 +2086,7 @@ class AgentRuntime:
             self._status_self_control_watch_lines(interaction_events)
         )
         status_lines.extend(
-            self._status_feedback_loop_lines(advice_records)
+            self._status_feedback_loop_lines(active_target.id, advice_records)
         )
         status_lines.extend(
             [
@@ -2292,7 +2292,9 @@ class AgentRuntime:
             if missing_memory_line is not None:
                 lines.append("长期记忆摘要")
                 lines.append(missing_memory_line)
-        lines.extend(self._status_feedback_loop_lines(advice_records))
+        lines.extend(
+            self._status_feedback_loop_lines(active_target.id, advice_records)
+        )
         feedback_trend_lines = self._status_recent_feedback_trend_lines(
             advice_records=advice_records,
             interaction_events=interaction_events,
@@ -2478,7 +2480,9 @@ class AgentRuntime:
                     profile,
                 )
             )
-        lines.extend(self._status_feedback_loop_lines(advice_records))
+        lines.extend(
+            self._status_feedback_loop_lines(active_target.id, advice_records)
+        )
         latest_advice_outcome_lines = self._latest_advice_outcome_lines(
             active_target.id
         )
@@ -12216,6 +12220,7 @@ class AgentRuntime:
 
     def _status_feedback_loop_lines(
         self,
+        target_id: str,
         advice_records: list[AdviceRecord],
     ) -> list[str]:
         if not advice_records:
@@ -12238,6 +12243,16 @@ class AgentRuntime:
             + self._compact_text(self._evidence_event_text(trigger_evidence))
         )
         lines.append(pending_detail)
+        candidate_event = self.repo.get_latest_interaction_event_after_advice(
+            target_id=target_id,
+            advice_record_id=latest.id,
+            event_types={"chat_reply", "date_review", "conflict_repair"},
+        )
+        if candidate_event is not None:
+            lines.append(
+                "可能已有结果待回传：建议后已经有新的直接互动记录；"
+                "用 /feedback 补她怎么回、你发了哪版，不要先替她判断好坏。"
+            )
         return lines
 
     def _status_recent_feedback_trend_lines(

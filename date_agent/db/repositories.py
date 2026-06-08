@@ -515,6 +515,46 @@ class Repository:
         ).fetchall()
         return [_interaction_event_from_row(row) for row in rows]
 
+    def get_latest_interaction_event_after_advice(
+        self,
+        *,
+        target_id: str,
+        advice_record_id: int,
+        event_types: set[str],
+    ) -> InteractionEvent | None:
+        if not event_types:
+            return None
+        placeholders = ", ".join("?" for _ in event_types)
+        params = [
+            advice_record_id,
+            target_id,
+            target_id,
+            *sorted(event_types),
+        ]
+        row = self.conn.execute(
+            f"""
+            SELECT
+              events.id,
+              events.target_id,
+              events.event_type,
+              events.summary,
+              events.evidence_ids_json
+            FROM interaction_events events
+            JOIN advice_records advice
+              ON advice.id = ?
+             AND advice.target_id = ?
+            WHERE events.target_id = ?
+              AND events.event_time > advice.created_at
+              AND events.event_type IN ({placeholders})
+            ORDER BY events.event_time DESC, events.id DESC
+            LIMIT 1
+            """,
+            params,
+        ).fetchone()
+        if row is None:
+            return None
+        return _interaction_event_from_row(row)
+
     def create_pending_action(
         self,
         *,

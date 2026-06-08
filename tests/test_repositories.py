@@ -386,6 +386,68 @@ def test_get_latest_advice_for_target_is_target_scoped(conn):
     assert latest.strategy == "A strategy."
 
 
+def test_get_latest_interaction_event_after_advice_is_target_and_type_scoped(conn):
+    repo = Repository(conn)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    evidence_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="A message.",
+    )
+    evidence_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="B message.",
+    )
+    advice_id = _insert_advice(
+        conn,
+        target_id=target_a.id,
+        trigger_evidence_id=evidence_a.id,
+        strategy="A strategy.",
+        draft_natural="A draft.",
+        created_at=10.0,
+    )
+    repo.add_interaction_event(
+        target_id=target_a.id,
+        event_type="chat_reply",
+        summary="A older reply before advice.",
+        evidence_ids=[evidence_a.id],
+        event_time=5.0,
+    )
+    repo.add_interaction_event(
+        target_id=target_b.id,
+        event_type="chat_reply",
+        summary="B later reply must not leak.",
+        evidence_ids=[evidence_b.id],
+        event_time=30.0,
+    )
+    repo.add_interaction_event(
+        target_id=target_a.id,
+        event_type="profile_update",
+        summary="A later non-candidate event must not count.",
+        evidence_ids=[evidence_a.id],
+        event_time=40.0,
+    )
+    expected = repo.add_interaction_event(
+        target_id=target_a.id,
+        event_type="chat_reply",
+        summary="A later reply after advice.",
+        evidence_ids=[evidence_a.id],
+        event_time=20.0,
+    )
+
+    event = repo.get_latest_interaction_event_after_advice(
+        target_id=target_a.id,
+        advice_record_id=advice_id,
+        event_types={"chat_reply", "date_review"},
+    )
+
+    assert event is not None
+    assert event.id == expected.id
+    assert event.summary == "A later reply after advice."
+
+
 def test_add_evidence_is_target_scoped(conn):
     repo = Repository(conn)
     target_a = repo.create_target(alias="target-a", source="telegram")

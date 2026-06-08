@@ -935,6 +935,10 @@ The app currently uses the real OpenAI-compatible client:
 - `/status` can remind the user when the latest advice is still missing
   `/feedback`, but it does not infer whether that advice worked without an
   actual outcome from the user.
+- If a same-target direct interaction event appears after the latest advice
+  while that advice still has no outcome, `/status` marks that a result may
+  already be ready to report and asks for `/feedback`; this is a loop-closure
+  reminder, not an automatic success/failure judgment.
 - `/status` can show a `近期反馈趋势` block after completed feedback, including
   recent outcome, sent variant, interest-delta counts, and the latest strategy
   adjustment. This is a real-outcome calibration trail for the next reply, not

@@ -19975,6 +19975,81 @@ def test_runtime_status_prompts_feedback_when_latest_advice_has_no_outcome(conn)
     assert llm.prompts == []
 
 
+def test_runtime_status_marks_pending_feedback_when_new_direct_event_exists(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She asked if coffee next week works.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Invite lightly.",
+        draft_natural="Coffee next week?",
+        created_at=10.0,
+    )
+    reply = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied after the suggested draft: next week sounds good.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="chat_reply",
+        summary="She replied after the suggested draft: next week sounds good.",
+        evidence_ids=[reply.id],
+        event_time=20.0,
+    )
+    other_reply = repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="Other target reply must not affect target-a.",
+    )
+    repo.add_interaction_event(
+        target_id=other_target.id,
+        event_type="chat_reply",
+        summary="Other target reply must not affect target-a.",
+        evidence_ids=[other_reply.id],
+        event_time=30.0,
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "可能已有结果待回传" in response
+    assert "建议后已经有新的直接互动记录" in response
+    assert "不要先替她判断好坏" in response
+    assert "Other target reply" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
 def test_runtime_status_shows_target_boundaries_to_respect(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
