@@ -7605,9 +7605,14 @@ class AgentRuntime:
         memory_receipt_lines = None
         date_prepare_boundary_note = None
         date_prepare_direct_interaction_note = None
+        unclear_chat_screenshot_note = None
         if vision_output is not None:
             vision_context = self._attachment_vision_context(vision_output)
-            if vision_output.source_kind == "chat_screenshot":
+            if self._chat_screenshot_needs_text_before_advice(vision_output):
+                unclear_chat_screenshot_note = (
+                    self._unclear_chat_screenshot_text_request()
+                )
+            elif vision_output.source_kind == "chat_screenshot":
                 feedback_advice = self._latest_pending_feedback_advice(
                     active_target.id
                 )
@@ -7643,112 +7648,116 @@ class AgentRuntime:
                     "这张图我按对象资料/截图线索处理，没有回填上一条建议结果。"
                     "如果这是她的回复截图，请发聊天截图或用 /feedback 说明结果。"
                 )
-            memory_summary = self._target_memory_summary(active_target.id)
-            relationship_state_summary = self._relationship_state_summary(
-                active_target.id
-            )
-            evidence_type_summary = self._evidence_type_summary_with_current_attachment(
-                target_id=active_target.id,
-                message_type=message_type,
-                attachment_path=attachment_path,
-                caption=caption,
-                vision_output=vision_output,
-                raw_content=vision_context,
-            )
-            relationship_boundary_timeline = self._relationship_boundary_timeline_text(
-                recent_evidence
-            )
-            if self._attachment_resolves_public_profile_date_prepare_pending(
-                target=active_target,
-                vision_output=vision_output,
-            ):
-                date_prepare_direct_interaction_note = (
-                    self._date_prepare_direct_interaction_attachment_prompt()
+            if unclear_chat_screenshot_note is None:
+                memory_summary = self._target_memory_summary(active_target.id)
+                relationship_state_summary = self._relationship_state_summary(
+                    active_target.id
                 )
-            elif self._attachment_preserves_public_profile_date_prepare_pending(
-                target=active_target,
-                vision_output=vision_output,
-                vision_context=vision_context,
-            ):
-                date_prepare_boundary_note = (
-                    self._date_prepare_public_profile_boundary_prompt(active_target)
+                evidence_type_summary = (
+                    self._evidence_type_summary_with_current_attachment(
+                        target_id=active_target.id,
+                        message_type=message_type,
+                        attachment_path=attachment_path,
+                        caption=caption,
+                        vision_output=vision_output,
+                        raw_content=vision_context,
+                    )
                 )
-            else:
-                try:
-                    advice_output = self.llm.complete(
-                        self.context_builder.build(
-                            user_summary=self._user_summary(),
-                            user_advantage_summary=self._user_advantage_summary(),
-                            target_summary=self._target_summary(active_target),
-                            memory_summary=memory_summary,
-                            calibration_memory_summary=self._prompt_calibration_memory_summary(
-                                active_target.id
-                            ),
-                            relationship_state_summary=relationship_state_summary,
-                            evidence_type_summary=evidence_type_summary,
-                            pending_feedback_summary=self._prompt_pending_feedback_summary(
-                                active_target.id
-                            ),
-                            latest_advice_outcome_summary=self._prompt_latest_advice_outcome_summary(
-                                active_target.id
-                            ),
-                            self_control_watch_summary=self_control_watch_summary,
-                            relationship_boundary_timeline=relationship_boundary_timeline,
-                            context_audit_summary=self._prompt_context_audit_summary(
-                                target=active_target,
-                                recent_evidence=recent_evidence,
-                                task="attachment_advice",
+                relationship_boundary_timeline = (
+                    self._relationship_boundary_timeline_text(recent_evidence)
+                )
+                if self._attachment_resolves_public_profile_date_prepare_pending(
+                    target=active_target,
+                    vision_output=vision_output,
+                ):
+                    date_prepare_direct_interaction_note = (
+                        self._date_prepare_direct_interaction_attachment_prompt()
+                    )
+                elif self._attachment_preserves_public_profile_date_prepare_pending(
+                    target=active_target,
+                    vision_output=vision_output,
+                    vision_context=vision_context,
+                ):
+                    date_prepare_boundary_note = (
+                        self._date_prepare_public_profile_boundary_prompt(active_target)
+                    )
+                else:
+                    try:
+                        advice_output = self.llm.complete(
+                            self.context_builder.build(
+                                user_summary=self._user_summary(),
+                                user_advantage_summary=self._user_advantage_summary(),
+                                target_summary=self._target_summary(active_target),
                                 memory_summary=memory_summary,
+                                calibration_memory_summary=self._prompt_calibration_memory_summary(
+                                    active_target.id
+                                ),
                                 relationship_state_summary=relationship_state_summary,
                                 evidence_type_summary=evidence_type_summary,
+                                pending_feedback_summary=self._prompt_pending_feedback_summary(
+                                    active_target.id
+                                ),
+                                latest_advice_outcome_summary=self._prompt_latest_advice_outcome_summary(
+                                    active_target.id
+                                ),
                                 self_control_watch_summary=self_control_watch_summary,
-                            ),
-                            recent_events=[
-                                self._evidence_event_text(evidence)
-                                for evidence in recent_evidence
-                            ],
-                            current_input=self._attachment_advice_current_input(
-                                vision_context=vision_context,
-                                feedback=feedback_output,
-                            ),
-                            task="attachment_advice",
+                                relationship_boundary_timeline=relationship_boundary_timeline,
+                                context_audit_summary=self._prompt_context_audit_summary(
+                                    target=active_target,
+                                    recent_evidence=recent_evidence,
+                                    task="attachment_advice",
+                                    memory_summary=memory_summary,
+                                    relationship_state_summary=relationship_state_summary,
+                                    evidence_type_summary=evidence_type_summary,
+                                    self_control_watch_summary=self_control_watch_summary,
+                                ),
+                                recent_events=[
+                                    self._evidence_event_text(evidence)
+                                    for evidence in recent_evidence
+                                ],
+                                current_input=self._attachment_advice_current_input(
+                                    vision_context=vision_context,
+                                    feedback=feedback_output,
+                                ),
+                                task="attachment_advice",
+                            )
                         )
+                    except Exception as exc:
+                        advice_error = exc
+                if advice_output is not None:
+                    validate_agent_output(
+                        advice_output,
+                        target_resolved=True,
+                        allowed_evidence_refs={*evidence_ref_map, "current_input"},
                     )
-                except Exception as exc:
-                    advice_error = exc
-            if advice_output is not None:
-                validate_agent_output(
-                    advice_output,
-                    target_resolved=True,
-                    allowed_evidence_refs={*evidence_ref_map, "current_input"},
-                )
-                advice_output = self._calibrated_advice_output(
-                    advice_output,
+                    advice_output = self._calibrated_advice_output(
+                        advice_output,
+                        target=active_target,
+                        current_input=vision_context,
+                        task="attachment_advice",
+                        current_input_is_public_profile=(
+                            vision_output.source_kind
+                            in {"social_profile", "comment_thread"}
+                        ),
+                    )
+                target_profile_update = self._extract_target_profile_update(
                     target=active_target,
+                    recent_evidence=recent_evidence,
                     current_input=vision_context,
-                    task="attachment_advice",
-                    current_input_is_public_profile=(
-                        vision_output.source_kind in {"social_profile", "comment_thread"}
+                    task="attachment_ingest",
+                    evidence_type_summary=self._evidence_type_summary_with_current_attachment(
+                        target_id=active_target.id,
+                        message_type=message_type,
+                        attachment_path=attachment_path,
+                        caption=caption,
+                        vision_output=vision_output,
+                        raw_content=vision_context,
                     ),
+                    allowed_evidence_refs={
+                        *evidence_ref_map,
+                        "current_input",
+                    },
                 )
-            target_profile_update = self._extract_target_profile_update(
-                target=active_target,
-                recent_evidence=recent_evidence,
-                current_input=vision_context,
-                task="attachment_ingest",
-                evidence_type_summary=self._evidence_type_summary_with_current_attachment(
-                    target_id=active_target.id,
-                    message_type=message_type,
-                    attachment_path=attachment_path,
-                    caption=caption,
-                    vision_output=vision_output,
-                    raw_content=vision_context,
-                ),
-                allowed_evidence_refs={
-                    *evidence_ref_map,
-                    "current_input",
-                },
-            )
         elif (
             not supports_image_vision
             and self._has_attachment_caption_context(caption)
@@ -7924,6 +7933,8 @@ class AgentRuntime:
             response_parts.append(date_prepare_boundary_note)
         if date_prepare_direct_interaction_note is not None:
             response_parts.append(date_prepare_direct_interaction_note)
+        if unclear_chat_screenshot_note is not None:
+            response_parts.append(unclear_chat_screenshot_note)
         if feedback_output is not None:
             response_parts.append(
                 self._format_feedback_response(
@@ -8317,6 +8328,52 @@ class AgentRuntime:
                 "直接互动已补上：这张聊天截图可以作为她对你本人的回应证据。",
                 "可以继续补时间、地点、你这次目标和边界；我会把它合并进约会准备。",
                 "如果安排已经明确，也可以直接说：补约会：时间、地点、目标和注意事项。",
+            ]
+        )
+
+    def _chat_screenshot_needs_text_before_advice(
+        self,
+        vision_output: AttachmentVisionOutput,
+    ) -> bool:
+        if vision_output.source_kind != "chat_screenshot":
+            return False
+        if vision_output.visible_text or vision_output.extracted_facts:
+            return False
+        signal_text = " ".join(
+            [
+                vision_output.summary,
+                *vision_output.observations,
+                *vision_output.uncertainties,
+            ]
+        ).lower()
+        uncertainty_markers = (
+            "illegible",
+            "not readable",
+            "cannot be read",
+            "can't be read",
+            "unreadable",
+            "too blurry",
+            "blurry",
+            "cropped",
+            "too small",
+            "text is unclear",
+            "text unclear",
+            "no readable text",
+            "文字不可读",
+            "文字看不清",
+            "看不清文字",
+            "截图模糊",
+            "太模糊",
+            "读不清",
+        )
+        return any(marker in signal_text for marker in uncertainty_markers)
+
+    def _unclear_chat_screenshot_text_request(self) -> str:
+        return "\n".join(
+            [
+                "截图不够清晰，先不基于这张图生成聊天建议。",
+                "请把关键原文复制出来，至少包括：她的原话、你上一句发了什么、这段对话发生的大概时间/平台。",
+                "这样我才能按真实上下文给你低压、像你本人语气的回复。",
             ]
         )
 

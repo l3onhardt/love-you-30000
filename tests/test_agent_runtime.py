@@ -12691,6 +12691,44 @@ def test_runtime_attachment_vision_generates_advice_from_screenshot(conn, tmp_pa
     assert "She replied with humor." in llm.prompts[0]
 
 
+def test_runtime_unclear_chat_screenshot_asks_for_text_before_advice(conn, tmp_path):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "blurred-chat.jpg"
+    local_path.write_bytes(b"fake blurry image bytes")
+    runtime, llm = _runtime(
+        conn,
+        attachment_vision_overrides={
+            "source_kind": "chat_screenshot",
+            "summary": "A blurry chat screenshot; the text is not readable.",
+            "visible_text": [],
+            "extracted_facts": [],
+            "observations": ["The image appears to be a chat but text is illegible."],
+            "uncertainties": ["The text is illegible; key messages cannot be read."],
+        },
+        target_profile_overrides={},
+    )
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption=None,
+    )
+
+    assert "截图不够清晰" in response
+    assert "请把关键原文复制出来" in response
+    assert "推荐发法" not in response
+    assert _table_count(conn, "advice_records") == 0
+    assert len(llm.prompts) == 0
+    assert len(llm.target_profile_prompts) == 0
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 1
+    assert "text is not readable" in evidence[0].raw_content
+
+
 def test_runtime_attachment_advice_prompt_includes_active_calibration_memory_layer_only(
     conn,
     tmp_path,
