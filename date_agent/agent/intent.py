@@ -152,12 +152,33 @@ def _natural_target_switch_alias(text: str) -> str | None:
             continue
         remainder = stripped[len(prefix) :]
         normalized_remainder = remainder.casefold()
+        if prefix.casefold() == "use ":
+            if _english_use_remainder_looks_like_target_switch(remainder):
+                return _clean_natural_target_alias(remainder)
+            continue
         if any(marker in normalized_remainder for marker in dossier_markers) or any(
             marker in remainder for marker in dossier_markers
         ):
             return _clean_natural_target_alias(remainder)
 
     return None
+
+
+def _english_use_remainder_looks_like_target_switch(remainder: str) -> bool:
+    normalized = remainder.casefold().strip(
+        " \t\r\n.。!！?？,，:：;；'\"“”‘’()（）[]【】"
+    )
+    suffixes = [
+        "'s dossier",
+        "'s profile",
+        "'s file",
+        "'s target",
+        " dossier",
+        " profile",
+        " file",
+        " target",
+    ]
+    return any(normalized.endswith(suffix) for suffix in suffixes)
 
 
 def _clean_natural_target_alias(raw_alias: str) -> str | None:

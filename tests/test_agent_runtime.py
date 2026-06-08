@@ -17420,6 +17420,40 @@ def test_runtime_pending_target_creation_collects_supplemental_text_before_alias
     assert len(second_llm.target_profile_prompts) == 1
 
 
+def test_runtime_pending_target_creation_collects_english_profile_context_before_alias(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    original_text = "I met a girl at a coffee shop and want to know her better."
+    supplemental_text = (
+        "Use her public profile as context: she likes coffee and weekend markets."
+    )
+    runtime, llm = _runtime(conn)
+    runtime.handle_text(telegram_user_id=123, text=original_text)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=supplemental_text,
+    )
+
+    assert "已收 1 段待建档文字背景" in response
+    assert "给她一个代号" in response
+    assert repo.list_targets() == []
+    assert repo.find_target_by_alias(supplemental_text) is None
+    assert repo.find_target_by_alias(
+        "her public profile as context: she likes coffee and weekend markets"
+    ) is None
+    pending = repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    )
+    assert pending is not None
+    assert pending.payload["original_text"] == original_text
+    assert pending.payload["pending_texts"] == [supplemental_text]
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_pending_target_creation_collects_offline_supplement_before_alias(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -18085,6 +18119,59 @@ def test_runtime_target_creation_alias_followup_accepts_she_is_called_as_phrase(
     assert repo.find_target_by_alias("抖音咖啡女生") is not None
     assert repo.find_target_by_alias("做抖音咖啡女生") is None
     assert repo.find_target_by_alias("她叫做抖音咖啡女生") is None
+    assert second_llm.prompts == []
+    assert len(second_llm.target_profile_prompts) == 1
+
+
+@pytest.mark.parametrize(
+    ("alias_text", "expected_alias"),
+    [
+        ("call her Coffee Girl", "Coffee Girl"),
+        ("alias is Coffee Girl", "Coffee Girl"),
+        ("use Coffee Girl as alias", "Coffee Girl"),
+        ("she is called Coffee Girl", "Coffee Girl"),
+    ],
+)
+def test_runtime_target_creation_alias_followup_accepts_english_alias_phrases(
+    conn,
+    alias_text,
+    expected_alias,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    original_text = "I met a girl at a coffee shop and want to know her better."
+    first_runtime, _first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text=original_text)
+    second_runtime, second_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "User met her at a coffee shop.",
+            "relationship_context": {
+                "how_met": "coffee shop",
+                "conversation_status": "newly met",
+            },
+            "preferences": {"topics": ["coffee"]},
+            "interest_signals": [],
+            "hesitation_signals": [],
+            "relationship_stage": RelationshipStage.DISCOVERED.value,
+            "current_strategy": "Keep the next step low pressure.",
+        },
+    )
+
+    response = second_runtime.handle_text(
+        telegram_user_id=123,
+        text=alias_text,
+    )
+
+    assert f"已创建并切换到对象：{expected_alias}" in response
+    assert repo.find_target_by_alias(expected_alias) is not None
+    assert repo.find_target_by_alias(alias_text) is None
+    target = repo.get_active_target(123)
+    assert target is not None
+    assert target.alias == expected_alias
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 1
+    assert evidence[0].raw_content == original_text
     assert second_llm.prompts == []
     assert len(second_llm.target_profile_prompts) == 1
 

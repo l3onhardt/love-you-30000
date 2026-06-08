@@ -1305,9 +1305,11 @@ class AgentRuntime:
             "关系",
             "慢一点",
             "profile",
+            "public profile",
             "comment",
             "video",
             "caption",
+            "context",
             "screenshot",
             "notes",
         ]
@@ -6015,12 +6017,55 @@ class AgentRuntime:
 
     def _target_creation_alias_from_text(self, text: str) -> str:
         alias = text.strip()
+        alias = self._target_creation_alias_from_english_phrase(alias)
         for prefix in ("就叫她", "就叫", "她叫做", "她叫", "代号", "叫她", "叫", "名字"):
             if alias.startswith(prefix):
                 alias = alias.removeprefix(prefix).strip(" ：:，,")
                 break
         alias = alias.removeprefix("是").strip(" ：:，,")
         return alias
+
+    def _target_creation_alias_from_english_phrase(self, alias: str) -> str:
+        alias = alias.strip()
+        changed = False
+        prefix_phrases = [
+            "call her ",
+            "call this target ",
+            "call this one ",
+            "name her ",
+            "name this target ",
+            "her name is ",
+            "she is called ",
+            "she's called ",
+            "alias is ",
+            "the alias is ",
+            "nickname is ",
+            "the nickname is ",
+        ]
+        normalized = alias.casefold()
+        for prefix in prefix_phrases:
+            if normalized.startswith(prefix):
+                alias = alias[len(prefix) :].strip(" \t\r\n.:,;!?\"'()[]")
+                changed = True
+                break
+
+        suffix_phrases = [
+            " as alias",
+            " as her alias",
+            " as the alias",
+            " as nickname",
+            " as her nickname",
+            " as the nickname",
+        ]
+        normalized = alias.casefold()
+        for suffix in suffix_phrases:
+            if normalized.endswith(suffix):
+                alias = alias[: -len(suffix)].strip(" \t\r\n.:,;!?\"'()[]")
+                if alias.casefold().startswith("use "):
+                    alias = alias[4:].strip(" \t\r\n.:,;!?\"'()[]")
+                changed = True
+                break
+        return alias if changed else alias.strip()
 
     def _handle_target_profile_clarification_followup(
         self,

@@ -89,6 +89,16 @@ def test_routes_natural_target_switch_requests(text, alias):
     assert intent.args["alias"] == alias
 
 
+def test_does_not_route_context_use_phrase_as_target_switch():
+    router = IntentRouter()
+
+    intent = router.route(
+        "Use her public profile as context: she likes coffee and weekend markets."
+    )
+
+    assert intent.name == "evidence_ingest"
+
+
 def test_routes_feedback_natural_language():
     router = IntentRouter()
 
