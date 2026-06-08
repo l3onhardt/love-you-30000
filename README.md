@@ -487,9 +487,9 @@ python -m date_agent --config config.yaml
   maturity gaps when public clues still lack direct interaction, investment
   strategy level when those public clues are still only opener material,
   investment signals, deterministic judgment-confidence label, profile-update
-  anchors, pending feedback, latest advice outcome, recent feedback trend,
-  target rolling memory summary with the derived-context evidence boundary and
-  current forbidden derived `evidence_ref` list, relationship-boundary timelines with
+  anchors, pending feedback, latest advice outcome with the derived-context
+  evidence boundary, recent feedback trend, target rolling memory summary with
+  the same boundary and current forbidden derived `evidence_ref` list, relationship-boundary timelines with
   the same forbidden-ref boundary, self-control watch, pending strength-discovery
   reminders, and pending actions.
 - Natural questions such as "Should I keep investing?", "她这么冷，我还要继续追吗",
