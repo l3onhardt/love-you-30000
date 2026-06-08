@@ -497,7 +497,7 @@ def test_runtime_short_use_phrase_switches_existing_target_without_writing_memor
     assert llm.target_profile_prompts == []
 
 
-@pytest.mark.parametrize("text", ["用 target-b", "用咖啡女生"])
+@pytest.mark.parametrize("text", ["用 target-b", "用咖啡女生", "切换咖啡女生", "换咖啡女生"])
 def test_runtime_short_chinese_use_phrase_switches_existing_target_without_writing_memory(
     conn,
     text,
@@ -530,6 +530,35 @@ def test_runtime_short_chinese_use_phrase_switches_existing_target_without_writi
     active = repo.get_active_target(123)
     assert active is not None
     assert active.id == expected_target.id
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert after_counts == before_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_unknown_short_chinese_use_phrase_is_read_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    active_target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, active_target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "interaction_events",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="用咖啡女生")
+
+    assert "没找到对象：咖啡女生" in response
+    assert "/new 咖啡女生" in response
+    assert repo.get_active_target(123) == active_target
     after_counts = {table: _table_count(conn, table) for table in before_counts}
     assert after_counts == before_counts
     assert llm.prompts == []

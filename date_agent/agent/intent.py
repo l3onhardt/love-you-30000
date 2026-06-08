@@ -134,6 +134,8 @@ def _natural_target_switch_alias(text: str) -> str | None:
         "切到",
         "切换到",
         "换到",
+        "切换",
+        "换",
         "切换对象到",
         "切换档案到",
     ]

@@ -115,6 +115,8 @@ def test_routes_telegram_bot_mention_use_target_command():
         ("Use target-b.", "target-b"),
         ("Use Coffee Girl.", "Coffee Girl"),
         ("切到 target-b", "target-b"),
+        ("切换咖啡女生", "咖啡女生"),
+        ("换咖啡女生", "咖啡女生"),
         ("用 target-b 档案", "target-b"),
         ("用 target-b", "target-b"),
         ("用咖啡女生", "咖啡女生"),
