@@ -29431,6 +29431,16 @@ def test_runtime_advice_prompt_includes_structured_user_profile(conn):
     assert "Basic facts: age: 29; city: Shenzhen; work: engineer" in llm.prompts[0]
     assert "User Advantage Layer" in llm.prompts[0]
     assert "Use strengths: steady" in llm.prompts[0]
+    assert (
+        "Strength action guidance: express strengths through low-pressure, "
+        "concrete actions instead of direct self-praise"
+        in llm.prompts[0]
+    )
+    assert (
+        "Do not present strengths as identity claims; show them through timing, "
+        "remembering details, offering choices, and specific plans"
+        in llm.prompts[0]
+    )
     assert "Strengths: steady" in llm.prompts[0]
     assert "Watch risks: over-explains" in llm.prompts[0]
     assert "Risks to watch: over-explains" in llm.prompts[0]

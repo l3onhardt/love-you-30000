@@ -13999,6 +13999,14 @@ Natural draft: {latest_advice.draft_natural or ""}
             )
         if profile.strengths:
             lines.append("Use strengths: " + self._format_collection(profile.strengths))
+            lines.append(
+                "Strength action guidance: express strengths through low-pressure, "
+                "concrete actions instead of direct self-praise."
+            )
+            lines.append(
+                "Do not present strengths as identity claims; show them through timing, "
+                "remembering details, offering choices, and specific plans."
+            )
         else:
             lines.append("Use strengths: not yet known; do not invent them.")
         if profile.communication_style:
