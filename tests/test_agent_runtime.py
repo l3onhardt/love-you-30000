@@ -18440,6 +18440,8 @@ def test_runtime_profile_shows_structured_target_profile(conn):
     assert "匹配评估：" in response
     assert "风险摘要：" in response
     assert "待确认问题：" in response
+    assert "补对象：关于 What pace is comfortable for her?，我观察到：" in response
+    assert "待确认问题不是对象证据；补事实后再更新判断。" in response
     assert "She replies warmly but slowly." in response
     assert "how_met: social media" in response
     assert "replied with humor" in response

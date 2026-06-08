@@ -1569,6 +1569,7 @@ class AgentRuntime:
             f"匹配评估：{self._format_collection(profile.match_assessment) if profile.match_assessment else '暂未设置'}",
             f"风险摘要：{profile.risk_summary or '暂未设置'}",
             f"待确认问题：{self._format_collection(profile.open_questions) if profile.open_questions else '暂未设置'}",
+            *self._target_profile_open_question_fill_lines(profile),
             "",
             "档案成熟度",
         ]
@@ -2502,6 +2503,23 @@ class AgentRuntime:
             "待确认：" + first_question,
             f"补对象：关于 {first_question}，我观察到：",
             "边界：待确认问题不是对象证据；补事实后再更新判断。",
+        ]
+
+    def _target_profile_open_question_fill_lines(
+        self,
+        profile: TargetProfile,
+    ) -> list[str]:
+        open_questions = [
+            str(question).strip()
+            for question in self._coerce_list(profile.open_questions)
+            if str(question).strip()
+        ]
+        if not open_questions:
+            return []
+        first_question = open_questions[0]
+        return [
+            f"补对象：关于 {first_question}，我观察到：",
+            "待确认问题不是对象证据；补事实后再更新判断。",
         ]
 
     def _append_pending_target_creation_reminder(self, lines: list[str]) -> None:
