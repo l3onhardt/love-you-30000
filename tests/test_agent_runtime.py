@@ -17539,6 +17539,43 @@ def test_runtime_profile_shows_next_context_to_add_for_thin_online_target(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_profile_shows_prioritized_target_questions_for_online_gap(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She has a public Douyin profile, but direct context is thin.",
+            relationship_context={
+                "how_met": "saw her public profile on Douyin",
+                "channel": "online",
+            },
+            interest_signals=["profile mentions coffee"],
+            preferences={"topics": ["coffee"]},
+            boundaries_and_taboo=[],
+            match_assessment={},
+            risk_summary="Public clues are not personal investment.",
+            open_questions=[],
+            current_strategy=None,
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/profile")
+
+    assert "对象优先问题队列" in response
+    assert "target_question_queue: direct_interaction" in response
+    assert "她有没有对你本人直接回复？原话是什么、多久回、有没有反问或延续？" in response
+    assert "target_question_queue: source_boundary" in response
+    assert "公开资料来自哪里：主页、视频、评论区，评论是否确定是她本人？" in response
+    assert "target_question_queue: desired_next_step" in response
+    assert "你下一步想破冰、继续观察、私聊，还是先停一停？" in response
+    assert _table_count(conn, "evidence_items") == 0
+    assert llm.prompts == []
+
+
 def test_runtime_profile_prioritizes_public_profile_direct_interaction_gap(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -17606,6 +17643,44 @@ def test_runtime_status_prioritizes_offline_shared_circle_gap(conn):
     assert "private_contact" in response
     assert "可直接补档" in response
     assert "补对象：现实认识；见过 3 次；场景是同事/共同圈子；目前没有单独私下联系；我想先低压观察。" in response
+    assert _table_count(conn, "evidence_items") == 0
+    assert llm.prompts == []
+
+
+def test_runtime_status_shows_prioritized_target_questions_for_offline_gap(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="offline")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They are coworkers with only thin offline context.",
+            relationship_context={
+                "how_met": "coworkers",
+                "channel": "offline",
+                "sensitive_context": "coworker context",
+            },
+            interest_signals=["polite lunch conversation"],
+            preferences={"topics": ["work lunch"]},
+            boundaries_and_taboo=[],
+            match_assessment={},
+            risk_summary="Workplace politeness is not attraction evidence.",
+            open_questions=[],
+            current_strategy=None,
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "对象优先问题队列" in response
+    assert "target_question_queue: offline_seen_count" in response
+    assert "你们见过几次？每次是在工作、共同圈子、还是单独场景？" in response
+    assert "target_question_queue: private_contact" in response
+    assert "有没有私下联系或单独互动？是谁主动开始的？" in response
+    assert "target_question_queue: shared_circle_boundary" in response
+    assert "同事/共同圈子里有哪些不能越界的成本或边界？" in response
     assert _table_count(conn, "evidence_items") == 0
     assert llm.prompts == []
 

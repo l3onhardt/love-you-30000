@@ -98,8 +98,9 @@ python -m date_agent --config config.yaml
   raw context stays in the target timeline and the clarification remains open
   with concrete follow-up questions, a `还缺的对象信息` section, and a
   `下一条最该补` suggestion. Thin `/profile` and `/status` panels also include a
-  `可直接补档` example such as `补对象：...`, so you can edit one Telegram reply
-  instead of guessing which facts matter next. Offline/coworker/shared-circle profiles get an extra
+  read-only `对象优先问题队列` plus a `可直接补档` example such as `补对象：...`,
+  so you can edit one Telegram reply instead of guessing which facts matter next.
+  Offline/coworker/shared-circle profiles get an extra
   reality-context hint asking for how many times you have met, the setting,
   shared-circle boundaries, and her offline initiative level, plus a reminder
   that workplace or shared-circle politeness is not attraction evidence unless

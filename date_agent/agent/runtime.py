@@ -6024,6 +6024,10 @@ class AgentRuntime:
             )
             if len(field_prompts) > 3:
                 lines.append("剩下的缺口可以后续慢慢补，不需要一次写完。")
+        question_queue_lines = self._target_profile_priority_question_lines(profile)
+        if question_queue_lines:
+            lines.append("对象优先问题队列")
+            lines.extend(question_queue_lines)
         lines.extend(self._target_profile_scene_priority_gap_lines(profile))
         lines.extend(self._target_profile_scene_hint_lines(profile))
         template = self._target_profile_direct_fill_template(profile)
@@ -6031,6 +6035,60 @@ class AgentRuntime:
             lines.extend(["可直接补档", template])
         lines.append("我会把这些事实合并进当前对象档案。")
         return lines
+
+    def _target_profile_priority_question_lines(
+        self,
+        profile: dict[str, object] | None,
+    ) -> list[str]:
+        if profile is None:
+            return []
+        relationship_context = self._coerce_mapping(
+            profile.get("relationship_context")
+        )
+        if self._needs_public_profile_direct_interaction_gap(profile):
+            return [
+                (
+                    "target_question_queue: direct_interaction；"
+                    "她有没有对你本人直接回复？原话是什么、多久回、有没有反问或延续？"
+                ),
+                (
+                    "target_question_queue: source_boundary；"
+                    "公开资料来自哪里：主页、视频、评论区，评论是否确定是她本人？"
+                ),
+                (
+                    "target_question_queue: desired_next_step；"
+                    "你下一步想破冰、继续观察、私聊，还是先停一停？"
+                ),
+            ]
+        if self._is_offline_relationship_context(relationship_context):
+            return [
+                (
+                    "target_question_queue: offline_seen_count；"
+                    "你们见过几次？每次是在工作、共同圈子、还是单独场景？"
+                ),
+                (
+                    "target_question_queue: private_contact；"
+                    "有没有私下联系或单独互动？是谁主动开始的？"
+                ),
+                (
+                    "target_question_queue: shared_circle_boundary；"
+                    "同事/共同圈子里有哪些不能越界的成本或边界？"
+                ),
+            ]
+        return [
+            (
+                "target_question_queue: interaction_status；"
+                "她最近一次怎么回应你？原话、回复速度、是否主动延续是什么？"
+            ),
+            (
+                "target_question_queue: relationship_context；"
+                "你们怎么认识、现在处在什么阶段？"
+            ),
+            (
+                "target_question_queue: desired_next_step；"
+                "你希望下一步是破冰、延续、邀约、观察，还是先停一停？"
+            ),
+        ]
 
     def _target_profile_direct_fill_template(
         self,
