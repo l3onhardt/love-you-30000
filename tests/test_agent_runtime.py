@@ -23105,7 +23105,7 @@ def test_runtime_memory_panel_shows_active_target_memory_without_writing(conn):
         summary="Other target memory panel event must not leak.",
         evidence_ids=[other_evidence.id],
     )
-    repo.upsert_memory_summary(
+    summary = repo.upsert_memory_summary(
         summary_type="target_rollup",
         subject_type="target",
         subject_id=target.id,
@@ -23115,14 +23115,53 @@ def test_runtime_memory_panel_shows_active_target_memory_without_writing(conn):
             "Recent events: chat_reply: She replied warmly."
         ),
         covered_event_ids=[first_event.id],
-    )
-    repo.upsert_memory_summary(
+    ).summary
+    other_summary = repo.upsert_memory_summary(
         summary_type="target_rollup",
         subject_type="target",
         subject_id=other_target.id,
         content="Other target memory panel summary must not leak.",
         covered_event_ids=[],
+    ).summary
+    conn.execute(
+        """
+        INSERT INTO memory_transactions(
+          target_id, transaction_type, created_rows_json, updated_rows_json,
+          status, created_at
+        )
+        VALUES (?, ?, '[]', ?, 'active', ?)
+        """,
+        (
+            target.id,
+            "feedback",
+            json.dumps(
+                [
+                    {
+                        "table": "memory_summaries",
+                        "id": summary.id,
+                        "before": {"content": "Earlier target-a summary."},
+                    }
+                ]
+            ),
+            2.0,
+        ),
     )
+    conn.execute(
+        """
+        INSERT INTO memory_transactions(
+          target_id, transaction_type, created_rows_json, updated_rows_json,
+          status, created_at
+        )
+        VALUES (?, ?, ?, '[]', 'active', ?)
+        """,
+        (
+            other_target.id,
+            "attachment_ingest",
+            json.dumps([{"table": "memory_summaries", "id": other_summary.id}]),
+            3.0,
+        ),
+    )
+    conn.commit()
     trigger = repo.add_evidence(
         target_id=target.id,
         source_type="chat_text",
@@ -23157,11 +23196,13 @@ def test_runtime_memory_panel_shows_active_target_memory_without_writing(conn):
     assert "长期记忆摘要" in response
     assert "档案摘要：She likes warm playful banter." in response
     assert "记忆来源：覆盖事件 1 条" in response
+    assert "最近刷新：建议反馈学习；更新长期摘要。" in response
     assert "学习闭环：最近建议还没有回传结果。" in response
     assert "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。" in response
     assert "derived_context_forbidden_evidence_refs:" in response
     assert "Other target memory panel event must not leak." not in response
     assert "Other target memory panel summary must not leak." not in response
+    assert "附件证据记忆；创建长期摘要" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.user_profile_prompts == []

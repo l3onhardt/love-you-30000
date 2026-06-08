@@ -285,6 +285,87 @@ def test_upsert_memory_summary_creates_and_updates_target_summary(conn):
     assert json.loads(updated.previous_snapshot["covered_event_ids_json"]) == [1, 2]
 
 
+def test_latest_memory_summary_refresh_source_is_scoped_to_summary(conn):
+    repo = Repository(conn)
+    target_a = repo.create_target(alias="target-a")
+    target_b = repo.create_target(alias="target-b")
+    summary_a = repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_a.id,
+        content="Target A summary.",
+        covered_event_ids=[1],
+    ).summary
+    summary_b = repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_b.id,
+        content="Target B summary.",
+        covered_event_ids=[2],
+    ).summary
+    conn.execute(
+        """
+        INSERT INTO memory_transactions(
+          target_id, transaction_type, created_rows_json, updated_rows_json,
+          status, created_at
+        )
+        VALUES (?, ?, ?, '[]', 'active', ?)
+        """,
+        (
+            target_a.id,
+            "evidence_ingest",
+            json.dumps([{"table": "memory_summaries", "id": summary_a.id}]),
+            1.0,
+        ),
+    )
+    conn.execute(
+        """
+        INSERT INTO memory_transactions(
+          target_id, transaction_type, created_rows_json, updated_rows_json,
+          status, created_at
+        )
+        VALUES (?, ?, ?, '[]', 'active', ?)
+        """,
+        (
+            target_b.id,
+            "feedback",
+            json.dumps([{"table": "memory_summaries", "id": summary_b.id}]),
+            2.0,
+        ),
+    )
+    conn.execute(
+        """
+        INSERT INTO memory_transactions(
+          target_id, transaction_type, created_rows_json, updated_rows_json,
+          status, created_at
+        )
+        VALUES (?, ?, '[]', ?, 'active', ?)
+        """,
+        (
+            target_a.id,
+            "feedback",
+            json.dumps(
+                [
+                    {
+                        "table": "memory_summaries",
+                        "id": summary_a.id,
+                        "before": {"content": "Earlier summary."},
+                    }
+                ]
+            ),
+            3.0,
+        ),
+    )
+    conn.commit()
+
+    source = repo.get_latest_memory_summary_refresh_source(summary_a.id)
+
+    assert source is not None
+    assert source.transaction_type == "feedback"
+    assert source.operation == "updated"
+    assert source.created_at == 3.0
+
+
 def test_apply_feedback_updates_latest_advice_and_user_voice(conn):
     repo = Repository(conn)
     target = repo.create_target(alias="target-a", source="telegram")

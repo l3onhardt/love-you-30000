@@ -10,6 +10,7 @@ from date_agent.domain.models import (
     Insight,
     InteractionEvent,
     MemorySummary,
+    MemorySummaryRefreshSource,
     MemorySummarySaveResult,
     PendingAction,
     Target,
@@ -839,6 +840,46 @@ class Repository:
         if row is None:
             raise KeyError(summary_id)
         return _memory_summary_from_row(row)
+
+    def get_latest_memory_summary_refresh_source(
+        self,
+        summary_id: int,
+    ) -> MemorySummaryRefreshSource | None:
+        rows = self.conn.execute(
+            """
+            SELECT
+              id,
+              transaction_type,
+              created_rows_json,
+              updated_rows_json,
+              created_at
+            FROM memory_transactions
+            WHERE status = 'active'
+            ORDER BY created_at DESC, id DESC
+            """
+        ).fetchall()
+        for row in rows:
+            if _transaction_rows_include_memory_summary(
+                row["updated_rows_json"],
+                summary_id,
+            ):
+                return MemorySummaryRefreshSource(
+                    transaction_id=row["id"],
+                    transaction_type=row["transaction_type"],
+                    operation="updated",
+                    created_at=row["created_at"],
+                )
+            if _transaction_rows_include_memory_summary(
+                row["created_rows_json"],
+                summary_id,
+            ):
+                return MemorySummaryRefreshSource(
+                    transaction_id=row["id"],
+                    transaction_type=row["transaction_type"],
+                    operation="created",
+                    created_at=row["created_at"],
+                )
+        return None
 
     def list_recent_insights_for_target(
         self, target_id: str, *, limit: int = 5
@@ -1803,6 +1844,14 @@ def _memory_summary_from_row(row: sqlite3.Row) -> MemorySummary:
         subject_id=row["subject_id"],
         content=row["content"],
         covered_event_ids=json.loads(row["covered_event_ids_json"]),
+    )
+
+
+def _transaction_rows_include_memory_summary(rows_json: str, summary_id: int) -> bool:
+    return any(
+        item.get("table") == "memory_summaries"
+        and str(item.get("id")) == str(summary_id)
+        for item in json.loads(rows_json or "[]")
     )
 
 

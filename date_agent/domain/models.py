@@ -78,6 +78,14 @@ class MemorySummary:
 
 
 @dataclass(frozen=True)
+class MemorySummaryRefreshSource:
+    transaction_id: int
+    transaction_type: str
+    operation: str
+    created_at: float
+
+
+@dataclass(frozen=True)
 class Insight:
     id: int
     claim: str

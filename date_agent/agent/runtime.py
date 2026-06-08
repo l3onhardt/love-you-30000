@@ -1740,10 +1740,28 @@ class AgentRuntime:
         lines.append(
             f"记忆来源：覆盖事件 {len(summary.covered_event_ids)} 条"
         )
+        refresh_line = self._memory_summary_refresh_source_line(summary)
+        if refresh_line is not None:
+            lines.append(refresh_line)
         freshness_line = self._memory_summary_freshness_line(target_id, summary)
         if freshness_line is not None:
             lines.append(freshness_line)
         return lines
+
+    def _memory_summary_refresh_source_line(
+        self,
+        summary: MemorySummary,
+    ) -> str | None:
+        source = self.repo.get_latest_memory_summary_refresh_source(summary.id)
+        if source is None:
+            return None
+        transaction_label = self._undo_transaction_type_label(
+            source.transaction_type
+        )
+        operation_label = (
+            "创建长期摘要" if source.operation == "created" else "更新长期摘要"
+        )
+        return f"最近刷新：{transaction_label}；{operation_label}。"
 
     def _memory_summary_freshness_line(
         self,
