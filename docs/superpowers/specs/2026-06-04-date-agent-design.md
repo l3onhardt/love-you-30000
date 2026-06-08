@@ -649,13 +649,31 @@ The model should return a structured object before formatting for Telegram:
     "What to watch after sending."
   ],
   "memory_patch": {
-    "new_events": [],
-    "new_insights": [],
+    "new_events": [
+      {
+        "event_type": "reply",
+        "summary": "Target-scoped event summary.",
+        "evidence_refs": ["current_input"]
+      }
+    ],
+    "new_insights": [
+      {
+        "claim": "Evidence-grounded target insight.",
+        "confidence": 0.55,
+        "evidence_refs": ["current_input"]
+      }
+    ],
     "updated_stage": null,
     "pending_feedback": true
   }
 }
 ```
+
+`new_events` and `new_insights` may be empty arrays. When present, every item
+must cite exposed target evidence refs only, such as `current_input` or
+`timeline_event_N`; derived summaries, calibration memory, latest advice
+outcomes, and current/next action markers are not valid evidence refs.
+`updated_stage` may be `null` or one of the bounded relationship stages.
 
 User-facing Telegram responses should be shorter and more conversational:
 

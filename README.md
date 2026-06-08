@@ -923,10 +923,16 @@ The app currently uses the real OpenAI-compatible client:
 - The compatibility radar in `/status` is a conservative signal-balance helper.
   It does not infer deep personality fit, values alignment, or long-term
   relationship viability without stored evidence.
-- Relationship-stage updates are bounded to a small enum and happen through
-  structured target-profile extraction. They are useful for state tracking, but
-  remain evidence-limited and should not be treated as a definitive relationship
-  label.
+- LLM advice output can write a small structured `memory_patch`: target-scoped
+  interaction events, additional target insights, and bounded relationship-stage
+  updates. Every structured event or insight must cite exposed evidence refs
+  such as `current_input` or `timeline_event_N`; derived summaries, calibration
+  memory, latest outcomes, and current/next action markers are still rejected as
+  evidence. These writes are included in `/undo` transactions.
+- Relationship-stage updates are bounded to a small enum and can happen through
+  structured target-profile extraction or advice `memory_patch` writes. They
+  are useful for state tracking, but remain evidence-limited and should not be
+  treated as a definitive relationship label.
 - If image vision or screenshot-based advice generation fails, the attachment
   evidence is still kept in the target timeline so the context is not lost.
 - Video attachments are also kept in the target timeline, but v0.1 does not run
