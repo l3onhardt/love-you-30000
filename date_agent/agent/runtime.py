@@ -1735,6 +1735,9 @@ class AgentRuntime:
             "已发送：" + sent,
             "结果：" + (advice.outcome_summary or "暂无回传结果"),
         ]
+        unsent_boundary = self._unsent_advice_outcome_boundary_line(advice)
+        if unsent_boundary is not None:
+            lines.append(unsent_boundary)
         if advice.outcome_evidence_id is not None:
             outcome_evidence = self.repo.get_evidence(advice.outcome_evidence_id)
             lines.append(
@@ -7412,6 +7415,9 @@ class AgentRuntime:
         if advice.user_selected_variant:
             lines.append("Selected variant: " + advice.user_selected_variant)
         lines.append("Sent: " + self._format_sent_status(advice.user_sent))
+        unsent_boundary = self._unsent_advice_prompt_outcome_boundary_line(advice)
+        if unsent_boundary is not None:
+            lines.append(unsent_boundary)
         if advice.outcome_summary:
             lines.append("Outcome: " + self._compact_text(advice.outcome_summary))
         elif advice.outcome_evidence_id is not None:
@@ -15865,10 +15871,34 @@ Rules:
     def _advice_latest_outcome_grounding_line(self, target_id: str) -> str | None:
         for advice in self.repo.list_recent_advice_for_target(target_id, limit=10):
             if advice.outcome_summary:
-                return "最近建议成效：" + self._compact_text(
-                    advice.outcome_summary
-                )
+                parts = ["最近建议成效：" + self._compact_text(advice.outcome_summary)]
+                unsent_boundary = self._unsent_advice_outcome_boundary_line(advice)
+                if unsent_boundary is not None:
+                    parts.append(unsent_boundary)
+                return "；".join(parts)
         return None
+
+    def _unsent_advice_outcome_boundary_line(
+        self,
+        advice: AdviceRecord,
+    ) -> str | None:
+        if advice.user_sent is not False:
+            return None
+        return (
+            "结果边界：这条建议未发送；只用于用户语气/动作校准，"
+            "不是她的回应证据。"
+        )
+
+    def _unsent_advice_prompt_outcome_boundary_line(
+        self,
+        advice: AdviceRecord,
+    ) -> str | None:
+        if advice.user_sent is not False:
+            return None
+        return (
+            "Outcome boundary: user-side calibration only; "
+            "not target response evidence."
+        )
 
     def _format_response(
         self,
