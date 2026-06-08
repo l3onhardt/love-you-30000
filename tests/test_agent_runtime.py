@@ -37292,6 +37292,31 @@ def test_runtime_undo_reverts_latest_advice_memory(conn):
     assert tx_row["status"] == "reverted"
 
 
+def test_runtime_natural_language_undo_reverts_latest_advice_memory(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    runtime.handle_text(telegram_user_id=123, text="She replied haha.")
+    assert _table_count(conn, "evidence_items") == 1
+    assert _table_count(conn, "advice_records") == 1
+    assert _table_count(conn, "insights") == 1
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="Forget the last thing I sent. Don't keep it in memory.",
+    )
+
+    assert "已撤销最近一次记忆写入" in response
+    assert _table_count(conn, "evidence_items") == 0
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "insights") == 0
+    tx_row = conn.execute("SELECT status FROM memory_transactions").fetchone()
+    assert tx_row["status"] == "reverted"
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_undo_reverts_structured_memory_patch_from_advice(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

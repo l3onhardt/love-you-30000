@@ -402,6 +402,38 @@ def test_routes_undo_command():
     assert intent.name == "undo"
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Forget the last thing I sent. Don't keep it in memory.",
+        "Delete my previous message from memory.",
+        "刚才那条别记了",
+        "撤销上一条记录",
+    ],
+)
+def test_routes_natural_language_undo_requests(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "undo"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "She told me to delete the message I sent her.",
+        "她让我撤回刚才发给她的消息",
+    ],
+)
+def test_routes_target_delete_or_recall_events_as_evidence(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "evidence_ingest"
+
+
 @pytest.mark.parametrize("text", ["/cancel", "/cancel   "])
 def test_routes_cancel_command(text):
     router = IntentRouter()

@@ -51,6 +51,8 @@ class IntentRouter:
             return Intent("cancel")
         if _matches_command(text, "/undo"):
             return Intent("undo")
+        if _looks_like_natural_undo_request(text):
+            return Intent("undo")
         if _matches_command(text, "/start"):
             return Intent("onboarding")
         if _looks_like_target_creation_request(text):
@@ -97,6 +99,104 @@ def _normalize_telegram_command_mention(text: str) -> str:
     if len(parts) == 1:
         return normalized_token
     return normalized_token + " " + parts[1]
+
+
+def _looks_like_natural_undo_request(text: str) -> bool:
+    normalized = text.strip().casefold()
+    if not normalized:
+        return False
+
+    target_event_markers = [
+        "she told me",
+        "she asked me",
+        "her message",
+        "message i sent her",
+        "sent her",
+        "to her",
+        "她让我",
+        "她叫我",
+        "发给她",
+        "给她发",
+        "她的消息",
+    ]
+    if any(marker in normalized for marker in target_event_markers) or any(
+        marker in text for marker in target_event_markers
+    ):
+        return False
+
+    english_recent_markers = [
+        "last thing",
+        "last message",
+        "previous message",
+        "previous thing",
+        "what i just sent",
+        "that message",
+        "this message",
+        "that thing",
+        "this thing",
+    ]
+    english_memory_markers = [
+        "in memory",
+        "from memory",
+        "keep it",
+        "remember it",
+        "record it",
+        "save it",
+    ]
+    english_undo_markers = [
+        "forget",
+        "delete",
+        "remove",
+        "undo",
+        "discard",
+        "do not keep",
+        "don't keep",
+        "do not remember",
+        "don't remember",
+        "do not record",
+        "don't record",
+        "do not save",
+        "don't save",
+    ]
+    if any(marker in normalized for marker in english_undo_markers) and (
+        any(marker in normalized for marker in english_recent_markers)
+        or any(marker in normalized for marker in english_memory_markers)
+    ):
+        return True
+
+    chinese_recent_markers = [
+        "刚才",
+        "上一条",
+        "上条",
+        "上一段",
+        "那条",
+        "这条",
+        "刚发",
+    ]
+    chinese_undo_markers = [
+        "别记",
+        "不要记",
+        "别写",
+        "不要写",
+        "删掉",
+        "删除",
+        "撤销",
+        "撤回",
+        "忘掉",
+        "别保存",
+        "不要保存",
+    ]
+    chinese_memory_markers = [
+        "记忆",
+        "记录",
+        "档案",
+        "保存",
+        "写入",
+    ]
+    return any(marker in text for marker in chinese_undo_markers) and (
+        any(marker in text for marker in chinese_recent_markers)
+        or any(marker in text for marker in chinese_memory_markers)
+    )
 
 
 def _looks_like_conflict_repair(text: str) -> bool:
