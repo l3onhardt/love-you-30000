@@ -1966,6 +1966,10 @@ class AgentRuntime:
             return self._read_only_missing_active_target_message()
 
         profile = self.repo.get_target_profile(active_target.id)
+        active_target, profile, reality_boundary_kind = self._target_summary_view(
+            active_target,
+            profile,
+        )
         user_profile = self.repo.get_user_profile()
         evidence_items = self._recent_evidence(active_target.id)
         interaction_events = self.repo.list_recent_interaction_events_for_target(
@@ -2007,6 +2011,11 @@ class AgentRuntime:
                 + self._display_target_profile_depth_action(target_profile_depth)
             ),
         ]
+        if reality_boundary_kind is not None:
+            lines.append(
+                "Reality calibration: "
+                + self._reality_boundary_calibration_note(reality_boundary_kind)
+            )
         strategy_level_line = self._target_strategy_level_line(active_target)
         if strategy_level_line is not None:
             lines.append(strategy_level_line)
