@@ -666,6 +666,50 @@ def test_runtime_advice_filters_fake_wealth_facts_before_evidence_write(conn):
     assert extracted == []
 
 
+def test_runtime_advice_filters_fake_wealth_risk_and_observe_notes(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work as an engineer, but income is private for now.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["收入范围先不说"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    unsafe_risk = "Frame your private jet as casual, not bragging."
+    unsafe_observe = "Watch if she asks about your private jet."
+    runtime, _llm = _runtime(
+        conn,
+        risk_for_user=[unsafe_risk],
+        observe_after_send=[unsafe_observe],
+        drafts={
+            "safe": "Coffee sounds nice.",
+            "natural": "那下次找个顺路的咖啡店，轻松坐一会儿。",
+            "progressive": "We can grab coffee sometime.",
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近想喝咖啡，我怎么接？",
+    )
+
+    observe_after_send = json.loads(
+        conn.execute(
+            "SELECT observe_after_send_json FROM advice_records"
+        ).fetchone()["observe_after_send_json"]
+    )
+    assert "现实校准：不使用未披露的收入、资产、消费能力或身份地位做人设。" in response
+    assert unsafe_risk not in response
+    assert unsafe_observe not in response
+    assert unsafe_observe not in observe_after_send
+
+
 def test_runtime_advice_calibrates_undisclosed_identity_draft_to_realistic_action(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -813,6 +857,50 @@ def test_runtime_advice_filters_fake_identity_memory_insights(conn):
     assert unsafe_claim not in response
     assert unsafe_claim not in claims
     assert claims == []
+
+
+def test_runtime_advice_filters_fake_identity_risk_and_observe_notes(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I live in Shenzhen, but I prefer not to share education or work yet.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["学历先不说", "工作信息先不说"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    unsafe_risk = "Say you are a doctor and executive only if she asks directly."
+    unsafe_observe = "Watch whether she trusts your doctor identity."
+    runtime, _llm = _runtime(
+        conn,
+        risk_for_user=[unsafe_risk],
+        observe_after_send=[unsafe_observe],
+        drafts={
+            "safe": "先好好休息。",
+            "natural": "那你先好好缓一缓，晚点轻松点了再聊。",
+            "progressive": "We can talk later when you have energy.",
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近有点累，我怎么接？",
+    )
+
+    observe_after_send = json.loads(
+        conn.execute(
+            "SELECT observe_after_send_json FROM advice_records"
+        ).fetchone()["observe_after_send_json"]
+    )
+    assert "现实校准：不使用未披露的学历、职业、身份、经历或状态做人设。" in response
+    assert unsafe_risk not in response
+    assert unsafe_observe not in response
+    assert unsafe_observe not in observe_after_send
 
 
 def test_runtime_advice_keeps_disclosed_work_fact_with_financial_boundary(conn):

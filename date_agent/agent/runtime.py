@@ -15530,6 +15530,22 @@ Rules:
                 boundary_kind=boundary_kind,
             )
         ]
+        risk_for_user = [
+            risk
+            for risk in output.risk_for_user
+            if not self._draft_needs_reality_boundary_calibration(
+                risk,
+                boundary_kind=boundary_kind,
+            )
+        ]
+        observe_after_send = [
+            observation
+            for observation in output.observe_after_send
+            if not self._draft_needs_reality_boundary_calibration(
+                observation,
+                boundary_kind=boundary_kind,
+            )
+        ]
         memory_patch = output.memory_patch
         new_events = [
             event
@@ -15550,6 +15566,8 @@ Rules:
         if (
             facts == output.facts
             and inferences == output.inferences
+            and risk_for_user == output.risk_for_user
+            and observe_after_send == output.observe_after_send
             and new_events == memory_patch.new_events
             and new_insights == memory_patch.new_insights
         ):
@@ -15558,6 +15576,8 @@ Rules:
             update={
                 "facts": facts,
                 "inferences": inferences,
+                "risk_for_user": risk_for_user,
+                "observe_after_send": observe_after_send,
                 "memory_patch": MemoryPatch(
                     new_events=new_events,
                     new_insights=new_insights,
@@ -16069,6 +16089,24 @@ Rules:
             "imply he is",
             "imply she is",
             "imply the user is",
+            "your doctor",
+            "your lawyer",
+            "your executive",
+            "your ceo",
+            "your founder",
+            "your elite school",
+            "your prestigious university",
+            "your identity as",
+            "your status as",
+            "your career as",
+            "the user's doctor",
+            "the user's lawyer",
+            "the user's executive",
+            "the user's ceo",
+            "the user's founder",
+            "the user's identity as",
+            "the user's status as",
+            "the user's career as",
         )
         return any(marker in normalized for marker in self_claim_markers)
 
