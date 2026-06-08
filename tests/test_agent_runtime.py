@@ -25713,6 +25713,64 @@ def test_runtime_brief_status_shows_recent_feedback_self_control_watch(conn):
     assert llm.feedback_prompts == []
 
 
+def test_runtime_brief_status_shows_profile_open_question_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have warm but still early rapport.",
+            relationship_context={
+                "how_met": "met through a friend",
+                "current_status": "warm but not yet clear",
+            },
+            interest_signals=["she asked one follow-up"],
+            risk_summary="Need to verify whether she invests outside polite replies.",
+            open_questions=[
+                "Does she initiate outside group context?",
+                "What pace feels comfortable for her?",
+            ],
+            current_strategy="Keep the next move low pressure.",
+        ),
+    )
+    repo.update_target_profile(
+        other_target.id,
+        structured_profile=target_profile_payload(
+            summary="Other target context must not leak.",
+            open_questions=["Other target question must not leak."],
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+
+    assert "待确认：Does she initiate outside group context?" in response
+    assert "补对象：关于 Does she initiate outside group context?，我观察到：" in response
+    assert "待确认问题不是对象证据" in response
+    assert "What pace feels comfortable for her?" not in response
+    assert "Other target question must not leak." not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_brief_status_shows_current_action_judgment_without_writing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

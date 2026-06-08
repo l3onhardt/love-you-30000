@@ -2302,6 +2302,11 @@ class AgentRuntime:
         )
         if acknowledged_unknown_line is not None:
             lines.append(acknowledged_unknown_line)
+        brief_open_question_lines = self._brief_profile_open_question_lines(
+            profile
+        )
+        if brief_open_question_lines:
+            lines.extend(brief_open_question_lines)
         lines.extend(self._brief_user_profile_lines(user_profile))
         if user_profile is not None and user_profile.summary.strip():
             user_priority_gap_lines = self._user_profile_priority_gap_lines(
@@ -2389,6 +2394,24 @@ class AgentRuntime:
         if pending is None:
             return None
         return "待补约会复盘：补见面过程、她的反应、你的感受和下一步困惑。"
+
+    def _brief_profile_open_question_lines(
+        self,
+        profile: TargetProfile,
+    ) -> list[str]:
+        open_questions = [
+            str(question).strip()
+            for question in self._coerce_list(profile.open_questions)
+            if str(question).strip()
+        ]
+        if not open_questions:
+            return []
+        first_question = open_questions[0]
+        return [
+            "待确认：" + first_question,
+            f"补对象：关于 {first_question}，我观察到：",
+            "边界：待确认问题不是对象证据；补事实后再更新判断。",
+        ]
 
     def _append_pending_target_creation_reminder(self, lines: list[str]) -> None:
         pending_target_creation = self._pending_target_creation_clarification()
