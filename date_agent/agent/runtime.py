@@ -915,6 +915,12 @@ class AgentRuntime:
             "new target",
             "create target",
             "add target",
+            "i met a girl",
+            "met a girl",
+            "i saw a girl",
+            "saw a girl",
+            "girl on douyin",
+            "girl from work",
         ]
         normalized = text.lower()
         return any(marker in normalized for marker in markers)

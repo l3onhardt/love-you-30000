@@ -588,6 +588,28 @@ def test_runtime_active_target_allows_explicit_natural_new_target_request(conn):
     assert llm.prompts == []
 
 
+def test_runtime_active_target_allows_english_natural_new_target_request(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    text = "I met a girl at a coffee shop and want to know her better."
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert response
+    pending = repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    )
+    assert pending is not None
+    assert pending.payload["original_text"] == text
+    assert repo.get_active_target(123) == target
+    assert len(repo.list_evidence_for_target(target.id)) == 0
+    assert _table_count(conn, "advice_records") == 0
+    assert llm.prompts == []
+
+
 def test_runtime_advice_response_shows_memory_write_receipt(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
