@@ -142,6 +142,10 @@ def _natural_target_switch_alias(text: str) -> str | None:
     for prefix in switch_prefixes:
         if normalized.startswith(prefix.casefold()):
             remainder = stripped[len(prefix) :]
+            if prefix.casefold().startswith("switch") and (
+                _english_switch_remainder_looks_like_action(remainder)
+            ):
+                return None
             if _chinese_switch_remainder_looks_like_action(remainder):
                 return None
             return _clean_natural_target_alias(remainder)
@@ -218,6 +222,27 @@ def _english_use_remainder_looks_like_bare_target_alias(remainder: str) -> bool:
     if any(marker in f" {normalized} " for marker in blocked_markers):
         return False
     return len(normalized.split()) <= 3
+
+
+def _english_switch_remainder_looks_like_action(remainder: str) -> bool:
+    normalized = remainder.casefold().strip(
+        " \t\r\n.。!！?？,，:：;；'\"“”‘’()（）[]【】"
+    )
+    if not normalized:
+        return False
+    blocked_markers = [
+        " as ",
+        " opener",
+        " reply",
+        " response",
+        " draft",
+        " topic",
+        " context",
+        " strategy",
+        " wording",
+        " tone",
+    ]
+    return any(marker in f" {normalized} " for marker in blocked_markers)
 
 
 def _chinese_use_remainder_looks_like_bare_target_alias(remainder: str) -> bool:

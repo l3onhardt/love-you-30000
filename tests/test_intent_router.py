@@ -171,6 +171,10 @@ def test_does_not_route_chinese_action_use_phrase_as_target_switch():
         "换个话题到咖啡",
         "用她主页做开场",
         "Use her profile as opener.",
+        "Switch to a lighter opener.",
+        "Switch to coffee as an opener.",
+        "Switch to a softer reply.",
+        "Switch to another topic.",
     ],
 )
 def test_does_not_route_topic_or_opener_changes_as_target_switch(text):

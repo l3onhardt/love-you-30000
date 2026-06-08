@@ -604,6 +604,9 @@ def test_runtime_unknown_short_english_use_phrase_is_read_only(conn):
         "换个开场",
         "用她主页做开场",
         "Use her profile as opener.",
+        "Switch to a lighter opener.",
+        "Switch to a softer reply.",
+        "Switch to another topic.",
     ],
 )
 def test_runtime_topic_or_opener_change_stays_on_current_target(conn, text):
