@@ -1374,7 +1374,11 @@ class AgentRuntime:
 
         active_target = self.repo.get_active_target(telegram_user_id)
         active_id = active_target.id if active_target is not None else None
-        lines = ["对象列表"]
+        lines = [
+            "对象列表",
+            "只读：这页不会写入新记忆。",
+            "对象范围：每个对象独立显示；当前对象标记为（当前）。",
+        ]
         lines.extend(self._brief_user_profile_lines(user_profile))
         pending_strength_line = self._pending_strength_discovery_line()
         if pending_strength_line is not None:

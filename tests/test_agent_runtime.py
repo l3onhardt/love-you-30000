@@ -15568,16 +15568,30 @@ def test_runtime_lists_targets_and_marks_active_target(conn):
     target_b = repo.create_target(alias="target-b", source="offline")
     repo.set_active_target(123, target_b.id)
     runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
 
     response = runtime.handle_text(telegram_user_id=123, text="/targets")
 
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
     assert "对象列表" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "对象范围：每个对象独立显示；当前对象标记为（当前）。" in response
     assert "target-a" in response
     assert "target-b" in response
     assert "当前" in response
     assert "来源：offline" in response
     assert "阶段：unknown" in response
     assert "offline" in response
+    assert before_counts == after_counts
     assert llm.prompts == []
 
 
