@@ -31579,6 +31579,55 @@ def test_runtime_natural_investment_question_uses_read_only_status(conn):
     assert llm.prompts == []
 
 
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Should I ask her out?",
+        "Should I double text her?",
+        "She has not replied, should I wait?",
+    ],
+)
+def test_runtime_english_next_action_question_uses_read_only_status(conn, question):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She has been polite but has not clearly invested back.",
+            relationship_stage=RelationshipStage.OPENED.value,
+            interest_signals=["answered one opener"],
+            hesitation_signals=["has not replied to the latest message"],
+            match_assessment={"fit": "possible but early"},
+            risk_summary="Avoid pushing harder while her latest response is absent.",
+        ),
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text=question)
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "关系状态：target-a" in response
+    assert "投入建议" in response
+    assert "Avoid pushing harder while her latest response is absent." in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
 def test_runtime_natural_interest_question_uses_read_only_status(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

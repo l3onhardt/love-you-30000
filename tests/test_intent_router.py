@@ -358,6 +358,26 @@ def test_routes_english_natural_testing_status_questions(text):
     assert intent.name == "target_status_query"
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Should I ask her out?",
+        "Should I invite her to coffee?",
+        "Is now a good time to ask her out?",
+        "Should I send another message?",
+        "Should I double text her?",
+        "Should I wait or text her again?",
+        "She has not replied, should I wait?",
+    ],
+)
+def test_routes_english_next_action_status_questions(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "target_status_query"
+
+
 def test_routes_undo_command():
     router = IntentRouter()
 
