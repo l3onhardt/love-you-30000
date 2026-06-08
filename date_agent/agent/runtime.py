@@ -4306,7 +4306,13 @@ class AgentRuntime:
         )
         insights = self.repo.list_recent_insights_for_target(active_target.id)
         advice_records = self.repo.list_recent_advice_for_target(active_target.id)
-        lines = [f"时间线：{active_target.alias}", "", "近期证据"]
+        lines = [
+            f"时间线：{active_target.alias}",
+            "只读：这页不会写入新记忆。",
+            f"对象范围：仅当前对象 {active_target.alias}",
+            "",
+            "近期证据",
+        ]
         current_action_marker = self._target_list_next_action_marker(
             active_target.id,
             self.repo.get_target_profile(active_target.id),

@@ -27933,10 +27933,24 @@ def test_runtime_timeline_shows_recent_active_target_history_only(conn):
     )
     repo.set_active_target(123, target_a.id)
     runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
 
     response = runtime.handle_text(telegram_user_id=123, text="/timeline")
 
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
     assert "时间线：target-a" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "对象范围：仅当前对象 target-a" in response
     assert "近期证据" in response
     assert "近期判断" in response
     assert "近期建议" in response
@@ -27952,6 +27966,7 @@ def test_runtime_timeline_shows_recent_active_target_history_only(conn):
     assert "信心 0.64" in response
     assert "B target message." not in response
     assert "B target insight." not in response
+    assert before_counts == after_counts
     assert llm.prompts == []
 
 
