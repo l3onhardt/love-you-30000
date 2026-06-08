@@ -15963,6 +15963,11 @@ def test_runtime_targets_prompts_me_when_user_profile_missing(conn):
     }
     assert "对象列表" in response
     assert "用户画像：未建立；用 /me 补一段自然自我介绍。" in response
+    assert (
+        "模板：/me 我在什么城市、做什么、平时聊天是什么风格、别人夸过我什么、"
+        "我不能伪装或不能越过的边界是什么。"
+        in response
+    )
     assert "落地提醒：不能替你编身份、收入、状态或经历。" in response
     assert "- target-a" in response
     assert before_counts == after_counts
