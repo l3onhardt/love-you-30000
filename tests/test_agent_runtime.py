@@ -22472,6 +22472,53 @@ def test_runtime_brief_status_shows_active_target_memory_summary_only(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_brief_status_marks_missing_memory_summary_when_recent_events_exist(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied warmly, but this raw event should not leak in memory marker.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="chat_reply",
+        summary="She replied warmly, but this raw event should not leak in memory marker.",
+        evidence_ids=[evidence.id],
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "状态速览：target-a" in response
+    assert "长期记忆摘要" in response
+    assert "长期记忆摘要未建立；已有近期互动，后续写入后会压缩。" in response
+    memory_index = response.index("\n长期记忆摘要\n")
+    next_section_index = response.find("\n", memory_index + len("\n长期记忆摘要\n"))
+    memory_section = (
+        response[memory_index:]
+        if next_section_index == -1
+        else response[memory_index:next_section_index]
+    )
+    assert "derived_context_forbidden_evidence_refs:" not in memory_section
+    assert "raw event should not leak in memory marker" not in memory_section
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_brief_status_shows_strength_calibration_memory(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -494,7 +494,8 @@ python -m date_agent --config config.yaml
   compact user-voice reminders or anti-AI voice boundaries learned from feedback,
   a compact relationship-boundary reopen reminder when a later target-initiated
   personal window appears after a work-only/private-topic boundary,
-  the active target rolling memory summary plus a derived-context boundary
+  the active target rolling memory summary or a no-summary-yet marker when recent
+  interactions exist, plus a derived-context boundary
   reminder and forbidden derived `evidence_ref` list when present, pending
   `/feedback` reminders when the latest advice has no outcome yet or recent feedback trends when completed outcomes exist,
   recent self-control reminders learned from feedback, current strategy when

@@ -2285,6 +2285,13 @@ class AgentRuntime:
             lines.append("长期记忆摘要")
             lines.extend(self._derived_context_boundary_lines())
             lines.extend(memory_summary_lines)
+        else:
+            missing_memory_line = self._missing_memory_summary_recent_events_line(
+                active_target.id
+            )
+            if missing_memory_line is not None:
+                lines.append("长期记忆摘要")
+                lines.append(missing_memory_line)
         lines.extend(self._status_feedback_loop_lines(advice_records))
         feedback_trend_lines = self._status_recent_feedback_trend_lines(
             advice_records=advice_records,
