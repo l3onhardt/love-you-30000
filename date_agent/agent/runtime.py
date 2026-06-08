@@ -5965,6 +5965,7 @@ class AgentRuntime:
         lines = [
             "视频补充说明已保存。",
             "我会把它和刚才的视频一起作为当前对象的时间线证据；视频本身暂不做视觉识别。",
+            "视频/评论线索只能用来找话题和避雷，不能当成她对你的投入。",
         ]
         profile_feedback = self._target_event_profile_feedback_block(
             VIDEO_CAPTION_FOLLOWUP_ACTION,

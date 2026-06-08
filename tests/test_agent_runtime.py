@@ -11786,6 +11786,34 @@ def test_runtime_video_caption_followup_updates_target_profile(conn, tmp_path):
     assert llm.prompts == []
 
 
+def test_runtime_video_caption_followup_boundary_survives_profile_failure(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_video",
+        attachment_path=str(tmp_path / "douyin-clip.mp4"),
+        caption=None,
+    )
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="刚才那个视频里她说喜欢咖啡，评论区有人问她周末安排。",
+    )
+
+    assert "视频补充说明已保存" in response
+    assert "这一轮结构化画像没有成功提取" in response
+    assert "视频/评论线索只能用来找话题和避雷，不能当成她对你的投入。" in response
+    assert len(llm.target_profile_prompts) == 1
+    assert llm.prompts == []
+
+
 def test_runtime_video_caption_followup_profile_prompt_classifies_current_followup(
     conn,
     tmp_path,
