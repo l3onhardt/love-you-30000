@@ -25771,6 +25771,50 @@ def test_runtime_brief_status_shows_profile_open_question_without_writing(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_brief_status_shows_reply_timing_boundary_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她刚刚秒回我，但没有反问，也没有继续接话题。",
+    )
+    repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="Other target replied quickly and then asked a question.",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+
+    assert "状态速览：target-a" in response
+    assert "投入信号：回复时机信号：1 条" in response
+    assert "回复时机边界：回复快只说明当下时机，不是稳定好感；继续看内容、反问、具体安排。" in response
+    assert "Other target" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.feedback_prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_brief_status_shows_current_action_judgment_without_writing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

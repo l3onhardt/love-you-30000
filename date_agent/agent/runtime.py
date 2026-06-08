@@ -2221,6 +2221,11 @@ class AgentRuntime:
                 "性/身体边界：开黄腔、身材玩笑或暧昧暗示不是默认同意或稳定兴趣升级证据；"
                 "先看她是否明确舒适、主动延续、尊重边界。"
             )
+        if signal_summary.reply_timing_count:
+            lines.append(
+                "回复时机边界：回复快只说明当下时机，不是稳定好感；"
+                "继续看内容、反问、具体安排。"
+            )
         relationship_boundary_line = self._brief_relationship_boundary_line(
             evidence_items
         )
@@ -3255,6 +3260,8 @@ class AgentRuntime:
             parts.append(f"无替代方案/未落具体安排：{summary.no_alternative_count} 条")
         if summary.polite_low_info_count:
             parts.append(f"礼貌/低信息回应：{summary.polite_low_info_count} 条")
+        if summary.reply_timing_count:
+            parts.append(f"回复时机信号：{summary.reply_timing_count} 条")
         if summary.initiative_count:
             parts.append(f"主动延续：{summary.initiative_count} 条")
         if summary.alternative_count:
