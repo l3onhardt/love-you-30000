@@ -13549,8 +13549,21 @@ class AgentRuntime:
         guard_subjective_interest = self._should_guard_subjective_interest(
             current_input=current_input,
         )
+        target_profile_boundary_kind = self._target_profile_reality_boundary_kind(
+            profile_update
+        )
+        filtered_reality_interest_signal = False
 
         for signal in interest_signals:
+            if (
+                target_profile_boundary_kind is not None
+                and self._draft_needs_reality_boundary_calibration(
+                    signal,
+                    boundary_kind=target_profile_boundary_kind,
+                )
+            ):
+                filtered_reality_interest_signal = True
+                continue
             if self._has_explicit_rejection_signal(signal.lower()):
                 rejection_boundary = f"拒绝边界：{signal}"
                 if rejection_boundary not in calibrated_hesitation:
@@ -13654,13 +13667,17 @@ class AgentRuntime:
             guard_subjective_interest,
             calibrated_risk,
         )
-        target_profile_boundary_kind = self._target_profile_reality_boundary_kind(
-            profile_update
-        )
         calibrated_current_strategy = self._calibrated_target_profile_strategy(
             profile_update.get("current_strategy"),
             boundary_kind=target_profile_boundary_kind,
         )
+        if filtered_reality_interest_signal:
+            calibrated_risk = self._risk_summary_with_boundary_note(
+                calibrated_risk,
+                self._target_profile_reality_boundary_note(
+                    target_profile_boundary_kind
+                ),
+            )
         if calibrated_current_strategy != profile_update.get("current_strategy"):
             strategy_boundary_kind = self._target_profile_strategy_boundary_kind(
                 profile_update.get("current_strategy"),
@@ -13828,14 +13845,17 @@ class AgentRuntime:
         boundary_kind: str | None,
     ) -> str:
         if boundary_kind is not None:
-            return "reality_calibration_note: " + self._reality_boundary_calibration_note(
-                boundary_kind
-            )
+            return self._target_profile_reality_boundary_note(boundary_kind)
         return (
             "strategy calibration: target profile strategy cannot escalate to "
             "confession, relationship questioning, or pressure from a profile "
             "update; rewritten as low-pressure / no confession / no relationship "
             "questioning."
+        )
+
+    def _target_profile_reality_boundary_note(self, boundary_kind: str) -> str:
+        return "reality_calibration_note: " + self._reality_boundary_calibration_note(
+            boundary_kind
         )
 
     def _target_profile_relationship_stage(
