@@ -29631,6 +29631,7 @@ def test_runtime_help_lists_available_commands(conn):
     assert "派生上下文" in response
     assert "补用户/补对象/补约会/补复盘/补视频" in response
     assert "直接回复对应前缀" in response
+    assert "补用户/补对象也可以直接更新你的画像或当前对象档案" in response
     assert "资源/帮忙边界" in response
     assert "最近建议成效" in response
     assert "时间线、投入信号" in response
