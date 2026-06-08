@@ -42,6 +42,8 @@ class IntentRouter:
             return Intent("target_profile_query")
         if _matches_command(text, "/status"):
             return Intent("target_status_query")
+        if _looks_like_natural_status_request(text):
+            return Intent("target_status_query")
         if _matches_command(text, "/brief"):
             return Intent("target_brief_status")
         if _matches_command(text, "/context"):
@@ -50,7 +52,11 @@ class IntentRouter:
             return Intent("memory_panel")
         if _matches_command(text, "/timeline"):
             return Intent("target_timeline")
+        if _looks_like_natural_timeline_request(text):
+            return Intent("target_timeline")
         if _matches_command(text, "/help"):
+            return Intent("help")
+        if _looks_like_natural_help_request(text):
             return Intent("help")
         if _matches_command(text, "/feedback") or "我发了" in text:
             return Intent("feedback")
@@ -226,6 +232,70 @@ def _looks_like_natural_target_profile_request(text: str) -> bool:
         "查看她的档案",
         "当前对象档案",
         "她的档案",
+    ]
+    return any(marker == normalized for marker in chinese_markers)
+
+
+def _looks_like_natural_status_request(text: str) -> bool:
+    normalized = text.strip().casefold().strip(".。!！?？")
+    english_markers = [
+        "show status",
+        "current status",
+        "show current status",
+        "status",
+    ]
+    if normalized in english_markers:
+        return True
+    chinese_markers = [
+        "看状态",
+        "当前状态",
+        "查看状态",
+        "看看状态",
+        "关系状态",
+        "看关系状态",
+    ]
+    return any(marker == normalized for marker in chinese_markers)
+
+
+def _looks_like_natural_timeline_request(text: str) -> bool:
+    normalized = text.strip().casefold().strip(".。!！?？")
+    english_markers = [
+        "show timeline",
+        "timeline",
+        "show history",
+        "show relationship timeline",
+    ]
+    if normalized in english_markers:
+        return True
+    chinese_markers = [
+        "看时间线",
+        "查看时间线",
+        "时间线",
+        "关系时间线",
+        "看历史",
+    ]
+    return any(marker == normalized for marker in chinese_markers)
+
+
+def _looks_like_natural_help_request(text: str) -> bool:
+    normalized = text.strip().casefold().strip(".。!！?？")
+    english_markers = [
+        "help",
+        "show help",
+        "how do i use this",
+        "how to use this",
+        "commands",
+        "show commands",
+    ]
+    if normalized in english_markers:
+        return True
+    chinese_markers = [
+        "帮助",
+        "怎么用",
+        "如何使用",
+        "使用说明",
+        "命令",
+        "有哪些命令",
     ]
     return any(marker == normalized for marker in chinese_markers)
 

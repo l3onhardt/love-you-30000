@@ -172,6 +172,23 @@ def test_routes_target_status_query_command():
     assert intent.name == "target_status_query"
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Show status.",
+        "Current status.",
+        "看状态",
+        "当前状态",
+    ],
+)
+def test_routes_natural_read_only_status_requests(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "target_status_query"
+
+
 def test_routes_target_brief_status_command():
     router = IntentRouter()
 
@@ -186,6 +203,23 @@ def test_routes_context_command():
     intent = router.route("/context")
 
     assert intent.name == "context_panel"
+
+
+@pytest.mark.parametrize(
+    ("text", "intent_name"),
+    [
+        ("Show timeline.", "target_timeline"),
+        ("看时间线", "target_timeline"),
+        ("Help", "help"),
+        ("怎么用", "help"),
+    ],
+)
+def test_routes_natural_read_only_panel_requests(text, intent_name):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == intent_name
 
 
 @pytest.mark.parametrize(
