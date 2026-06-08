@@ -472,6 +472,23 @@ def test_routes_chat_advice_natural_language():
 @pytest.mark.parametrize(
     "text",
     [
+        "What should I say to her?",
+        "What should I text back?",
+        "How do I respond to this?",
+        "She said maybe later, what should I say?",
+    ],
+)
+def test_routes_english_reply_advice_requests(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "chat_advice"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
         "她回这周忙，我怎么回",
         "今天见面后，我怎么接",
         "她突然冷淡了，我怎么回",

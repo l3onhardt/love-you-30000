@@ -59,6 +59,8 @@ class IntentRouter:
             return Intent("target_status_query")
         if _looks_like_conflict_repair(text):
             return Intent("conflict_repair")
+        if _looks_like_reply_advice_request(text):
+            return Intent("chat_advice")
         if "怎么接" in text or "怎么回" in text:
             return Intent("chat_advice")
         if "准备" in text or "约会" in text:
@@ -317,7 +319,14 @@ def _looks_like_reply_advice_request(text: str) -> bool:
         "怎么接",
         "how do i reply",
         "how should i reply",
+        "how do i respond",
         "what should i reply",
+        "what should i say",
+        "what should i text",
+        "what do i say",
+        "what do i text",
+        "text back",
+        "reply back",
         "how should i respond",
     ]
     return any(marker in normalized for marker in reply_markers)

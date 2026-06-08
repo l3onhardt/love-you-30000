@@ -515,6 +515,29 @@ def test_runtime_generates_advice_for_active_target(conn):
     assert "target-a" in llm.prompts[0]
 
 
+def test_runtime_english_reply_request_uses_chat_advice_task(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    text = "What should I text back?"
+
+    runtime.handle_text(telegram_user_id=123, text=text)
+
+    evidence_rows = conn.execute(
+        "SELECT target_id, source_type, raw_content FROM evidence_items"
+    ).fetchall()
+    assert len(evidence_rows) == 1
+    assert evidence_rows[0]["target_id"] == target.id
+    assert evidence_rows[0]["source_type"] == "chat_text"
+    assert evidence_rows[0]["raw_content"] == text
+    assert _table_count(conn, "advice_records") == 1
+    assert len(llm.prompts) == 1
+    assert "Task Layer:\nchat_advice" in llm.prompts[0]
+    assert "Task Layer:\nevidence_ingest" not in llm.prompts[0]
+
+
 def test_runtime_active_target_does_not_open_new_target_for_third_person_discovery_text(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
