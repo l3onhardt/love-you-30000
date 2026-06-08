@@ -18107,6 +18107,28 @@ def test_runtime_pending_target_creation_allows_me_command(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_pending_target_creation_user_profile_prefix_without_payload_does_not_write(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    active_target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, active_target.id)
+    original_text = "I met a girl at a coffee shop and want to know her better."
+    runtime, llm = _runtime(conn, user_profile_overrides={})
+    runtime.handle_text(telegram_user_id=123, text=original_text)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="补用户：")
+
+    assert "补用户：后面还需要加具体内容" in response
+    assert "例如：补用户：/me 我在深圳，做后端，平时偏慢热" in response
+    assert _database_snapshot(conn) == before_snapshot
+    assert llm.user_profile_prompts == []
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_pending_target_creation_appends_second_discovery_request(
     conn,
     tmp_path,
