@@ -5113,6 +5113,7 @@ class AgentRuntime:
                 advice_count=1,
                 insight_count=len(write_result.insight_ids),
                 target_profile_count=1 if target_profile_update is not None else 0,
+                target_profile_update=target_profile_update,
                 pending_feedback=output.memory_patch.pending_feedback,
             ),
             recent_feedback_self_control_risk=self._recent_feedback_self_control_risk(
@@ -5604,6 +5605,7 @@ class AgentRuntime:
                     advice_count=1,
                     insight_count=len(write_result.insight_ids),
                     target_profile_count=1 if target_profile_update is not None else 0,
+                    target_profile_update=target_profile_update,
                     pending_feedback=output.memory_patch.pending_feedback,
                 ),
             )
@@ -7807,6 +7809,7 @@ class AgentRuntime:
                     evidence_count=1,
                     advice_count=1,
                     insight_count=len(write_result.insight_ids),
+                    target_profile_update=target_profile_update,
                     pending_feedback=advice_output.memory_patch.pending_feedback,
                 )
             if target_profile_update is not None:
@@ -13399,18 +13402,31 @@ class AgentRuntime:
             guard_subjective_interest,
             calibrated_risk,
         )
+        relationship_stage = self._target_profile_relationship_stage(profile_update)
+        calibrated_relationship_stage = profile_update.get("relationship_stage")
+        if relationship_stage is not None and self._advice_stage_update_needs_boundary(
+            stage=relationship_stage,
+            task=task,
+        ):
+            calibrated_relationship_stage = None
+            calibrated_risk = self._risk_summary_with_boundary_note(
+                calibrated_risk,
+                self._stage_update_boundary_note(relationship_stage),
+            )
         if (
             calibrated_interest == interest_signals
             and calibrated_hesitation == hesitation_signals
             and calibrated_boundaries == profile_update.get("boundaries_and_taboo")
             and calibrated_match == profile_update.get("match_assessment")
             and calibrated_risk == profile_update.get("risk_summary")
+            and calibrated_relationship_stage == profile_update.get("relationship_stage")
         ):
             return profile_update
 
         calibrated = dict(profile_update)
         calibrated["interest_signals"] = calibrated_interest
         calibrated["hesitation_signals"] = calibrated_hesitation
+        calibrated["relationship_stage"] = calibrated_relationship_stage
         if calibrated_boundaries != profile_update.get("boundaries_and_taboo"):
             calibrated["boundaries_and_taboo"] = calibrated_boundaries
         if calibrated_match != profile_update.get("match_assessment"):
@@ -13418,6 +13434,22 @@ class AgentRuntime:
         if calibrated_risk != profile_update.get("risk_summary"):
             calibrated["risk_summary"] = calibrated_risk
         return calibrated
+
+    def _target_profile_relationship_stage(
+        self,
+        profile_update: dict[str, object],
+    ) -> RelationshipStage | None:
+        raw_stage = profile_update.get("relationship_stage")
+        if raw_stage is None:
+            return None
+        return RelationshipStage(raw_stage)
+
+    def _risk_summary_with_boundary_note(self, risk_summary: str, note: str) -> str:
+        if not risk_summary.strip():
+            return note
+        if note in risk_summary:
+            return risk_summary
+        return f"{risk_summary}\n{note}"
 
     def _should_guard_subjective_interest(self, *, current_input: str) -> bool:
         return self._is_subjective_attribution_text(current_input)
@@ -15051,10 +15083,7 @@ Rules:
             update={"updated_stage": None}
         )
         risk_for_user = list(output.risk_for_user)
-        calibration_note = (
-            f"阶段校准：单轮普通聊天不能直接升级为 {stage.value}；"
-            "先保留当前阶段，等明确关系确认、持续线下互动或双方共识后再更新。"
-        )
+        calibration_note = self._stage_update_boundary_note(stage)
         if calibration_note not in risk_for_user:
             risk_for_user.append(calibration_note)
         return output.model_copy(
@@ -15073,6 +15102,12 @@ Rules:
         if stage == RelationshipStage.RELATIONSHIP:
             return True
         return stage == RelationshipStage.DATED and task != "date_review"
+
+    def _stage_update_boundary_note(self, stage: RelationshipStage) -> str:
+        return (
+            f"阶段校准：单轮普通聊天不能直接升级为 {stage.value}；"
+            "先保留当前阶段，等明确关系确认、持续线下互动或双方共识后再更新。"
+        )
 
     def _calibrated_advice_output_for_self_control(
         self,
@@ -16180,6 +16215,7 @@ Rules:
         pending_feedback: bool,
         interaction_count: int = 0,
         target_profile_count: int = 0,
+        target_profile_update: dict[str, object] | None = None,
     ) -> list[str]:
         parts = [
             f"证据 {evidence_count}",
@@ -16199,7 +16235,25 @@ Rules:
         lines = [f"记忆写入：对象 {target.alias}｜{'、'.join(parts)}"]
         if target_profile_count:
             lines.extend(self._target_profile_update_evidence_boundary_lines())
+            lines.extend(
+                self._target_profile_stage_boundary_receipt_lines(
+                    target_profile_update
+                )
+            )
         return lines
+
+    def _target_profile_stage_boundary_receipt_lines(
+        self,
+        target_profile_update: dict[str, object] | None,
+    ) -> list[str]:
+        if target_profile_update is None:
+            return []
+        risk_summary = str(target_profile_update.get("risk_summary") or "")
+        return [
+            line.strip()
+            for line in risk_summary.splitlines()
+            if line.strip().startswith("阶段校准：")
+        ]
 
     def _format_feedback_response(
         self,

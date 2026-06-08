@@ -6621,6 +6621,56 @@ def test_runtime_updates_structured_target_profile_for_active_target(conn):
     assert "target-a" in llm.target_profile_prompts[0]
 
 
+def test_runtime_blocks_profile_stage_jump_to_relationship_from_single_chat_reply(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        target_profile_overrides={"relationship_stage": "relationship"},
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="She replied haha.")
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.summary == "She replies warmly but slowly."
+    assert repo.get_target(target.id).relationship_stage is RelationshipStage.UNKNOWN
+    assert repo.get_target(target.id).current_strategy == "Keep rapport light."
+    assert "阶段校准" in response
+    assert "单轮普通聊天不能直接升级为 relationship" in response
+    assert _table_count(conn, "advice_records") == 1
+    assert _table_count(conn, "target_profile_updates") == 1
+    assert len(llm.prompts) == 1
+    assert len(llm.target_profile_prompts) == 1
+
+
+def test_runtime_blocks_profile_stage_jump_to_dated_from_single_chat_reply(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        target_profile_overrides={"relationship_stage": "dated"},
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="She replied haha.")
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.summary == "She replies warmly but slowly."
+    assert repo.get_target(target.id).relationship_stage is RelationshipStage.UNKNOWN
+    assert repo.get_target(target.id).current_strategy == "Keep rapport light."
+    assert "阶段校准" in response
+    assert "单轮普通聊天不能直接升级为 dated" in response
+    assert _table_count(conn, "advice_records") == 1
+    assert _table_count(conn, "target_profile_updates") == 1
+    assert len(llm.prompts) == 1
+    assert len(llm.target_profile_prompts) == 1
+
+
 def test_runtime_blocks_stage_jump_to_relationship_from_single_chat_reply(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
