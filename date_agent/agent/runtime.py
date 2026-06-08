@@ -2050,6 +2050,13 @@ class AgentRuntime:
         if next_action_lines:
             lines.extend(["", "下一步动作"])
             self._append_list(lines, next_action_lines)
+        current_action_judgment_lines = self._status_current_action_judgment_lines(
+            advice_records=advice_records,
+            interaction_events=interaction_events,
+        )
+        if current_action_judgment_lines:
+            lines.extend(["", "当前执行判断"])
+            self._append_list(lines, current_action_judgment_lines)
         memory_summary_lines = self._status_memory_summary_lines(active_target.id)
         if memory_summary_lines:
             lines.extend(["", "长期记忆摘要", *self._derived_context_boundary_lines()])
@@ -12395,6 +12402,24 @@ class AgentRuntime:
             f"自控依据：{self._compact_text(source_event)}",
         ]
 
+    def _status_current_action_judgment_lines(
+        self,
+        *,
+        advice_records: list[AdviceRecord],
+        interaction_events: list[InteractionEvent],
+    ) -> list[str]:
+        if not advice_records:
+            return []
+        latest = advice_records[0]
+        return self._action_judgment_lines(
+            strategy=latest.strategy,
+            observe_after_send=latest.observe_after_send,
+            risk_for_user=[],
+            recent_feedback_self_control_risk=self._recent_feedback_self_control_risk(
+                interaction_events
+            ),
+        )
+
     def _status_feedback_loop_lines(
         self,
         target_id: str,
@@ -15584,9 +15609,24 @@ Rules:
         *,
         recent_feedback_self_control_risk: str | None = None,
     ) -> list[str]:
-        lines = [f"- 为什么这样发：{output.strategy}"]
-        if output.observe_after_send:
-            lines.append(f"- 发完看什么：{output.observe_after_send[0]}")
+        return self._action_judgment_lines(
+            strategy=output.strategy,
+            observe_after_send=output.observe_after_send,
+            risk_for_user=output.risk_for_user,
+            recent_feedback_self_control_risk=recent_feedback_self_control_risk,
+        )
+
+    def _action_judgment_lines(
+        self,
+        *,
+        strategy: str,
+        observe_after_send: list[str],
+        risk_for_user: list[str],
+        recent_feedback_self_control_risk: str | None = None,
+    ) -> list[str]:
+        lines = [f"- 为什么这样发：{strategy}"]
+        if observe_after_send:
+            lines.append(f"- 发完看什么：{observe_after_send[0]}")
         if recent_feedback_self_control_risk is not None:
             lines.append(
                 "- 这轮别做：近期这个对象上已经出现"
@@ -15594,8 +15634,8 @@ Rules:
                 "只发一条低压短句，不追问、不解释、不加码。"
             )
             return lines
-        if output.risk_for_user:
-            lines.append(f"- 这轮别做：{output.risk_for_user[0]}")
+        if risk_for_user:
+            lines.append(f"- 这轮别做：{risk_for_user[0]}")
         return lines
 
     def _advice_memory_receipt_lines(
