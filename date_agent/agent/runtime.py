@@ -6026,8 +6026,35 @@ class AgentRuntime:
                 lines.append("剩下的缺口可以后续慢慢补，不需要一次写完。")
         lines.extend(self._target_profile_scene_priority_gap_lines(profile))
         lines.extend(self._target_profile_scene_hint_lines(profile))
+        template = self._target_profile_direct_fill_template(profile)
+        if template is not None:
+            lines.extend(["可直接补档", template])
         lines.append("我会把这些事实合并进当前对象档案。")
         return lines
+
+    def _target_profile_direct_fill_template(
+        self,
+        profile: dict[str, object] | None,
+    ) -> str | None:
+        if profile is None:
+            return None
+        relationship_context = self._coerce_mapping(
+            profile.get("relationship_context")
+        )
+        if self._needs_public_profile_direct_interaction_gap(profile):
+            return (
+                "补对象：目前还没有私聊；公开资料来自抖音主页/评论区；"
+                "她还没有对我本人直接回应。"
+            )
+        if self._is_offline_relationship_context(relationship_context):
+            return (
+                "补对象：现实认识；见过 3 次；场景是同事/共同圈子；"
+                "目前没有单独私下联系；我想先低压观察。"
+            )
+        return (
+            "补对象：我们怎么认识；目前发生了什么；她怎么回应、多久回应；"
+            "我想下一步先低压延续。"
+        )
 
     def _has_current_status(self, relationship_context: dict[str, object]) -> bool:
         return any(

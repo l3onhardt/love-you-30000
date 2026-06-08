@@ -17531,6 +17531,8 @@ def test_runtime_profile_shows_next_context_to_add_for_thin_online_target(conn):
     assert "线上主页补充" in response
     assert "是否已经私聊过" in response
     assert "公开资料不要当成亲密信号" in response
+    assert "可直接补档" in response
+    assert "补对象：目前还没有私聊；公开资料来自抖音主页/评论区；她还没有对我本人直接回应。" in response
     assert _table_count(conn, "evidence_items") == 0
     assert _table_count(conn, "interaction_events") == 0
     assert llm.prompts == []
@@ -17602,6 +17604,8 @@ def test_runtime_status_prioritizes_offline_shared_circle_gap(conn):
     assert "seen_count" in response
     assert "offline_initiative" in response
     assert "private_contact" in response
+    assert "可直接补档" in response
+    assert "补对象：现实认识；见过 3 次；场景是同事/共同圈子；目前没有单独私下联系；我想先低压观察。" in response
     assert _table_count(conn, "evidence_items") == 0
     assert llm.prompts == []
 
