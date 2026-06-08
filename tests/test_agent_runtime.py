@@ -13659,6 +13659,10 @@ def test_runtime_target_profile_clarification_reasks_for_missing_baseline_contex
     assert "你希望下一步" in response
     assert "下一条最该补" in response
     assert "优先一条消息补清楚" in response
+    assert "对象优先问题队列" in response
+    assert "target_question_queue: direct_interaction" in response
+    assert "她有没有对你本人直接回复？原话是什么、多久回、有没有反问或延续？" in response
+    assert "可直接补档" in response
     action = repo.get_latest_open_pending_action(
         action_type="target_profile_clarification",
         target_id=target.id,

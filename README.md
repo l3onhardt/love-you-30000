@@ -97,8 +97,8 @@ python -m date_agent --config config.yaml
   If structured extraction fails or key baseline context is still missing, the
   raw context stays in the target timeline and the clarification remains open
   with concrete follow-up questions, a `还缺的对象信息` section, and a
-  `下一条最该补` suggestion. Thin `/profile` and `/status` panels also include a
-  read-only `对象优先问题队列` plus a `可直接补档` example such as `补对象：...`,
+  `下一条最该补` suggestion plus the same `对象优先问题队列`. Thin `/profile` and
+  `/status` panels also include a read-only `对象优先问题队列` plus a `可直接补档` example such as `补对象：...`,
   so you can edit one Telegram reply instead of guessing which facts matter next.
   The `补对象：...` prefix can also update the active target directly even when no
   explicit clarification is open; it still writes only to the currently selected
