@@ -18128,6 +18128,9 @@ def test_runtime_target_creation_alias_followup_accepts_she_is_called_as_phrase(
     [
         ("call her Coffee Girl", "Coffee Girl"),
         ("alias is Coffee Girl", "Coffee Girl"),
+        ("alias: Coffee Girl", "Coffee Girl"),
+        ("her alias is Coffee Girl", "Coffee Girl"),
+        ("nickname: Coffee Girl", "Coffee Girl"),
         ("use Coffee Girl as alias", "Coffee Girl"),
         ("she is called Coffee Girl", "Coffee Girl"),
     ],

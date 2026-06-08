@@ -6038,8 +6038,11 @@ class AgentRuntime:
             "she is called ",
             "she's called ",
             "alias is ",
+            "alias: ",
+            "her alias is ",
             "the alias is ",
             "nickname is ",
+            "nickname: ",
             "the nickname is ",
         ]
         normalized = alias.casefold()
