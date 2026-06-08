@@ -1318,6 +1318,7 @@ class AgentRuntime:
         if pending_date_review_line is not None:
             lines.append(pending_date_review_line)
             lines.append(self._pending_date_review_fill_template_line())
+        lines.extend(self._pending_video_caption_display_lines(target))
         next_context_lines = self._target_profile_next_context_lines(target, profile)
         if next_context_lines:
             lines.append(next_context_lines[0])
@@ -2001,6 +2002,7 @@ class AgentRuntime:
         if pending_date_review_line is not None:
             lines.append(pending_date_review_line)
             lines.append(self._pending_date_review_fill_template_line())
+        lines.extend(self._pending_video_caption_display_lines(active_target))
         lines.extend(["", "证据锚点"])
         self._append_list(
             lines,
@@ -2213,6 +2215,7 @@ class AgentRuntime:
         if pending_date_review_line is not None:
             lines.append(pending_date_review_line)
             lines.append(self._pending_date_review_fill_template_line())
+        lines.extend(self._pending_video_caption_display_lines(active_target))
         if signal_summary.resource_count:
             lines.append(
                 "资源边界：资源/帮忙请求不是亲密或投入证据；"
@@ -2449,6 +2452,19 @@ class AgentRuntime:
 
     def _pending_date_review_fill_template_line(self) -> str:
         return "补复盘：见面多久、是否单独、她的反应、分别时氛围、约后有没有继续回应。"
+
+    def _pending_video_caption_display_lines(self, target: Target) -> list[str]:
+        pending = self.repo.get_latest_open_pending_action(
+            action_type=VIDEO_CAPTION_FOLLOWUP_ACTION,
+            target_id=target.id,
+        )
+        if pending is None:
+            return []
+        return [
+            "待补视频说明：补可见文字、评论区重点、她的回应或关键场景。",
+            "补视频：视频里她说/展示了什么；评论区重点；你想判断什么。",
+            "视频边界：我不会自动猜视频内容；视频/评论线索只能找话题和避雷，不是她的投入证据。",
+        ]
 
     def _brief_profile_open_question_lines(
         self,
@@ -4398,6 +4414,7 @@ class AgentRuntime:
         if pending_date_review_line is not None:
             lines.append(pending_date_review_line)
             lines.append(self._pending_date_review_fill_template_line())
+        lines.extend(self._pending_video_caption_display_lines(target))
         return lines
 
     def _timeline_target_profile_update_lines(self, target_id: str) -> list[str]:

@@ -8214,6 +8214,72 @@ def test_runtime_read_only_views_show_pending_date_review_gap_without_leaking_co
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_read_only_views_show_pending_video_gap_without_leaking_context(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.create_pending_action(
+        action_type="video_caption_followup",
+        payload={
+            "target_id": target.id,
+            "original_text": "target-a private video details should stay private.",
+        },
+    )
+    repo.create_pending_action(
+        action_type="video_caption_followup",
+        payload={
+            "target_id": other_target.id,
+            "original_text": "Other target video details must not leak.",
+        },
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "pending_actions",
+        ]
+    }
+
+    responses = {
+        "/brief": runtime.handle_text(telegram_user_id=123, text="/brief"),
+        "/status": runtime.handle_text(telegram_user_id=123, text="/status"),
+        "/timeline": runtime.handle_text(telegram_user_id=123, text="/timeline"),
+        "/use": runtime.handle_text(telegram_user_id=123, text="/use target-a"),
+    }
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    for command, response in responses.items():
+        prefix = "- " if command == "/timeline" else ""
+        assert (
+            f"{prefix}待补视频说明：补可见文字、评论区重点、她的回应或关键场景。"
+            in response
+        )
+        assert (
+            f"{prefix}补视频：视频里她说/展示了什么；评论区重点；你想判断什么。"
+            in response
+        )
+        assert (
+            f"{prefix}视频边界：我不会自动猜视频内容；视频/评论线索只能找话题和避雷，不是她的投入证据。"
+            in response
+        )
+        assert "target-a private video details should stay private" not in response
+        assert "Other target video details must not leak" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_date_review_followup_completes_pending_review(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
