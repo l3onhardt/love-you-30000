@@ -32189,6 +32189,11 @@ def test_runtime_help_lists_available_commands(conn):
     assert "只读、基于证据、暂定" in response
     assert "直接问“她是不是只是礼貌/在试探我/还要不要继续”" in response
     assert "只读状态判断，不写新记忆" in response
+    assert "/targets - 只读查看对象列表" in response
+    assert "/profile - 只读查看当前对象档案" in response
+    assert "/status - 只读查看关系状态、投入建议和下一步" in response
+    assert "/brief - 只读快速看建议状态、投入信号和下一步" in response
+    assert "/timeline - 只读查看当前对象时间线、投入信号、建议依据和反馈闭环" in response
     assert "不写新记忆" in response
     assert "反馈闭环" in response
     assert "反馈边界：反馈先用于校准你的动作和语气" in response
