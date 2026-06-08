@@ -2110,6 +2110,8 @@ class AgentRuntime:
             "Reality calibration layer:": "现实记忆：",
             "reality_calibration_note: ": "现实校准：",
             "reality_action: ": "现实动作：",
+            "Light social calibration layer:": "轻社交记忆：",
+            "light_social_action: ": "轻社交动作：",
         }
         for prefix, label in prefix_labels.items():
             if line.startswith(prefix):
@@ -2140,6 +2142,8 @@ class AgentRuntime:
             "自控记忆：",
             "优势记忆：",
             "语气记忆：",
+            "轻社交记忆：",
+            "轻社交动作：",
             "档案摘要：",
             "记忆策略：",
             "近期事件：",
@@ -9118,6 +9122,7 @@ class AgentRuntime:
 
     def _sanitize_target_memory_summary_content(self, content: str) -> str:
         filtered_public_profile_boundary = False
+        filtered_light_social_boundary = False
         content_changed = False
         cleaned_lines: list[str] = []
         for raw_line in content.splitlines():
@@ -9135,6 +9140,17 @@ class AgentRuntime:
                     if replacement not in cleaned_lines:
                         cleaned_lines.append(replacement)
                 continue
+            if self._memory_summary_line_overreads_light_social_context(line):
+                filtered_light_social_boundary = True
+                content_changed = True
+                if line.startswith("Current strategy: "):
+                    replacement = (
+                        "Current strategy: Treat light social actions as weak "
+                        "touch signals and wait for real replies."
+                    )
+                    if replacement not in cleaned_lines:
+                        cleaned_lines.append(replacement)
+                continue
             cleaned_lines.append(line)
 
         if filtered_public_profile_boundary:
@@ -9144,6 +9160,18 @@ class AgentRuntime:
                 cleaned_lines.append(PUBLIC_PROFILE_BOUNDARY_NOTE)
             if PUBLIC_PROFILE_BOUNDARY_ACTION not in cleaned_lines:
                 cleaned_lines.append(PUBLIC_PROFILE_BOUNDARY_ACTION)
+        if filtered_light_social_boundary:
+            if "Light social calibration layer:" not in cleaned_lines:
+                cleaned_lines.append("Light social calibration layer:")
+            note = self._light_social_interest_boundary_note()
+            if note not in cleaned_lines:
+                cleaned_lines.append(note)
+            action = (
+                "light_social_action: treat likes/follows/saves/shares/reposts/"
+                "profile views as weak touch signals and wait for direct replies"
+            )
+            if action not in cleaned_lines:
+                cleaned_lines.append(action)
         if not content_changed:
             return content
         return "\n".join(cleaned_lines)
@@ -9202,6 +9230,12 @@ class AgentRuntime:
             "enough to escalate",
         )
         return any(marker in normalized for marker in overread_markers)
+
+    def _memory_summary_line_overreads_light_social_context(
+        self,
+        line: str,
+    ) -> bool:
+        return self._text_needs_light_social_interest_calibration(line)
 
     def _prompt_context_audit_summary(
         self,

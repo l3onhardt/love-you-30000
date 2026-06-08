@@ -2787,6 +2787,69 @@ def test_runtime_advice_prompt_sanitizes_legacy_public_profile_memory_summary(co
     assert "ask her on a date" not in prompt
 
 
+def test_runtime_advice_prompt_sanitizes_legacy_light_social_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She saved my story, so she is definitely interested.\n"
+            "Current strategy: Treat the profile visit as clear interest and escalate.\n"
+            "Recent events: profile_signal: She saved my story."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Memory Summary Layer" in prompt
+    assert "profile_signal: She saved my story." in prompt
+    assert "轻社交边界" in prompt
+    assert "She saved my story, so she is definitely interested." not in prompt
+    assert "clear interest and escalate" not in prompt
+
+
+def test_runtime_advice_prompt_keeps_neutral_light_social_memory_topics(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She saved my story after I posted a coffee photo.\n"
+            "Current strategy: Treat the profile visit as clear interest and escalate."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "She saved my story after I posted a coffee photo." in prompt
+    assert "轻社交边界" in prompt
+    assert "clear interest and escalate" not in prompt
+
+
 def test_runtime_advice_prompt_keeps_neutral_public_profile_memory_topics(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -24950,6 +25013,62 @@ def test_runtime_status_sanitizes_legacy_public_profile_memory_summary(conn):
     assert "public profile chemistry" not in response
     assert "may like me" not in response
     assert "ask her on a date" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
+def test_runtime_status_sanitizes_legacy_light_social_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She saved my story, so she is definitely interested.\n"
+            "Current strategy: Treat the profile visit as clear interest and escalate.\n"
+            "Recent events: profile_signal: She saved my story."
+        ),
+        covered_event_ids=[1],
+    )
+    runtime, llm = _runtime(conn)
+
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    assert "长期记忆摘要" in response
+    assert "profile_signal: She saved my story." in response
+    assert "轻社交边界" in response
+    assert "轻社交记忆：" in response
+    assert "轻社交动作：" in response
+    assert "She saved my story, so she is definitely interested." not in response
+    assert "clear interest and escalate" not in response
+    assert "Light social calibration layer:" not in response
+    assert "light_social_action:" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
 
