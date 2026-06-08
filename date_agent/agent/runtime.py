@@ -5955,6 +5955,7 @@ class AgentRuntime:
             "preferences": profile.preferences,
             "match_assessment": profile.match_assessment,
             "boundaries_and_taboo": profile.boundaries_and_taboo,
+            "open_questions": profile.open_questions,
             "current_strategy": target.current_strategy,
         }
 
@@ -6431,6 +6432,16 @@ class AgentRuntime:
                     "同事/共同圈子里有哪些不能越界的成本或边界？"
                 ),
             ]
+        open_questions = [
+            str(question).strip()
+            for question in self._coerce_list(profile.get("open_questions"))
+            if str(question).strip()
+        ]
+        if open_questions:
+            return [
+                f"target_question_queue: profile_open_question；{question}"
+                for question in open_questions[:3]
+            ]
         return [
             (
                 "target_question_queue: interaction_status；"
@@ -6465,6 +6476,13 @@ class AgentRuntime:
                 "补对象：现实认识；见过 3 次；场景是同事/共同圈子；"
                 "目前没有单独私下联系；我想先低压观察。"
             )
+        open_questions = [
+            str(question).strip()
+            for question in self._coerce_list(profile.get("open_questions"))
+            if str(question).strip()
+        ]
+        if open_questions:
+            return f"补对象：关于 {open_questions[0]}，我观察到："
         return (
             "补对象：我们怎么认识；目前发生了什么；她怎么回应、多久回应；"
             "我想下一步先低压延续。"
