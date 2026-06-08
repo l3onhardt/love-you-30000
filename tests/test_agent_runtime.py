@@ -2455,6 +2455,51 @@ def test_runtime_advice_prompt_context_audit_uses_active_outcome_chain_only(conn
     assert "Other target outcome must not count." not in prompt
 
 
+def test_runtime_advice_prompt_marks_unsent_feedback_loop_closed(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied with a short laugh.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Reply lightly.",
+        draft_natural="You are such a radiant soul.",
+    )
+    feedback_runtime, _feedback_llm = _runtime(
+        conn,
+        feedback_overrides={
+            "user_sent": False,
+            "voice_notes": [],
+            "user_voice_sample": None,
+            "target_strategy_adjustment": None,
+        },
+        target_profile_overrides={},
+    )
+    feedback_runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback 我没发，太油、太戏剧化了，不像我的语气。",
+    )
+    advice_runtime, llm = _runtime(conn)
+
+    advice_runtime.handle_text(
+        telegram_user_id=123,
+        text="她回哈哈哈，我怎么回",
+    )
+
+    prompt = llm.prompts[0]
+    assert "pending_feedback: none" in prompt
+    assert "latest_advice_outcome: present" in prompt
+    assert "feedback_loop: closed" in prompt
+    assert "pending_feedback: open" not in prompt
+
+
 def test_runtime_advice_prompt_context_audit_shows_target_profile_source_coverage(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -8710,6 +8710,8 @@ class AgentRuntime:
             return "none"
         if latest_advice.outcome_evidence_id is not None:
             return "closed"
+        if latest_advice.user_sent is False:
+            return "closed"
         return "open"
 
     def _prompt_latest_advice_outcome_status(
