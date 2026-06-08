@@ -8460,6 +8460,11 @@ def test_runtime_feedback_updates_latest_advice_without_creating_new_advice(conn
     assert "反馈已保存" in response
     assert "结果：She replied with a laugh and kept the thread open." in response
     assert "兴趣变化：increased" in response
+    assert (
+        "反馈边界：反馈先用于校准你的动作和语气；只有包含她的实际回应时，"
+        "才作为当前对象的结果证据，仍不能直接升级成长期结论。"
+        in response
+    )
     assert "策略更新：Keep the next reply light." in response
     assert "原建议依据：She replied haha." in response
     assert (

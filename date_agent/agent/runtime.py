@@ -15999,6 +15999,7 @@ Rules:
             [
                 f"结果：{feedback.outcome_summary}",
                 f"兴趣变化：{feedback.target_interest_delta}",
+                self._feedback_evidence_boundary_line(),
             ]
         )
         resource_boundary = self._feedback_resource_boundary_line(
@@ -16113,6 +16114,12 @@ Rules:
         lines.append("")
         lines.append(self._feedback_learning_block(feedback))
         return "\n".join(lines)
+
+    def _feedback_evidence_boundary_line(self) -> str:
+        return (
+            "反馈边界：反馈先用于校准你的动作和语气；只有包含她的实际回应时，"
+            "才作为当前对象的结果证据，仍不能直接升级成长期结论。"
+        )
 
     def _feedback_strength_calibration_line(
         self,
