@@ -577,7 +577,10 @@ class AgentRuntime:
             )
         ):
             return self._handle_target_creation_cancel(pending_target_creation)
-        if pending_target_creation is not None and intent.name == "chat_advice":
+        if pending_target_creation is not None and intent.name in {
+            "chat_advice",
+            "conflict_repair",
+        }:
             return self._target_creation_clarification_prompt()
         if pending_target_creation is not None and intent.name in {
             "evidence_ingest",
