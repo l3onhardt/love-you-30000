@@ -12345,6 +12345,69 @@ def test_runtime_attachment_after_pending_advice_records_feedback(conn, tmp_path
     assert "哈哈行，那我收着点。" in llm.prompts[0]
 
 
+def test_runtime_attachment_feedback_calibrates_unsent_feedback(conn, tmp_path):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied haha.",
+    )
+    advice_id = _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Reply lightly.",
+        draft_natural="You are such a radiant soul.",
+    )
+    local_path = tmp_path / "draft-review.jpg"
+    local_path.write_bytes(b"fake image bytes")
+    runtime, llm = _runtime(
+        conn,
+        attachment_vision_overrides={
+            "source_kind": "chat_screenshot",
+            "summary": "A screenshot of the draft before sending.",
+            "visible_text": ["You are such a radiant soul."],
+            "observations": ["The user is reviewing a draft, not showing her reply."],
+        },
+        feedback_overrides={
+            "user_sent": False,
+            "target_strategy_adjustment": "Escalate because she laughed.",
+            "voice_notes": [],
+            "user_voice_sample": None,
+        },
+        target_profile_overrides={},
+    )
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="我没发，截图里这句太油了，不像我的语气。",
+    )
+
+    assert "反馈已保存" in response
+    assert "兴趣变化：uncertain" in response
+    assert "结果：用户没有发送建议；本次反馈只用于语气和动作校准。" in response
+    assert "Escalate because she laughed." not in response
+    advice_row = conn.execute(
+        """
+        SELECT user_sent, outcome_summary, outcome_evidence_id
+        FROM advice_records
+        WHERE id = ?
+        """,
+        (advice_id,),
+    ).fetchone()
+    assert dict(advice_row) == {
+        "user_sent": 0,
+        "outcome_summary": "用户没有发送建议；本次反馈只用于语气和动作校准。",
+        "outcome_evidence_id": None,
+    }
+    assert len(llm.feedback_prompts) == 1
+
+
 def test_runtime_attachment_profile_prompt_classifies_current_social_profile(
     conn,
     tmp_path,

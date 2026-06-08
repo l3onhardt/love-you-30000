@@ -7550,6 +7550,17 @@ class AgentRuntime:
                         feedback_output,
                         allowed_evidence_refs=FEEDBACK_EVIDENCE_REFS,
                     )
+                    feedback_output = self._calibrated_feedback_output(
+                        feedback_output,
+                        feedback_text=self._attachment_feedback_text(
+                            vision_context=vision_context,
+                            caption=caption,
+                        ),
+                    )
+                    validate_feedback_output(
+                        feedback_output,
+                        allowed_evidence_refs=FEEDBACK_EVIDENCE_REFS,
+                    )
             elif self._latest_pending_feedback_advice(active_target.id) is not None:
                 skipped_feedback_note = (
                     "这张图我按对象资料/截图线索处理，没有回填上一条建议结果。"
