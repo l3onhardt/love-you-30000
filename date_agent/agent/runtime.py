@@ -15,6 +15,7 @@ from date_agent.agent.output import (
     DERIVED_CONTEXT_REFS,
     AgentOutput,
     Drafts,
+    MemoryPatch,
     validate_agent_output,
 )
 from date_agent.agent.target_profile_output import validate_target_profile_output
@@ -15455,11 +15456,20 @@ Rules:
             output,
             boundary_kind=boundary_kind,
         )
-        if not draft_needs_calibration and not strategy_needs_calibration:
+        filtered_output = self._filter_reality_boundary_memory_items(
+            output,
+            boundary_kind=boundary_kind,
+        )
+        memory_needs_calibration = filtered_output is not output
+        if (
+            not draft_needs_calibration
+            and not strategy_needs_calibration
+            and not memory_needs_calibration
+        ):
             return output
 
-        risk_for_user = list(output.risk_for_user)
-        observe_after_send = list(output.observe_after_send)
+        risk_for_user = list(filtered_output.risk_for_user)
+        observe_after_send = list(filtered_output.observe_after_send)
         calibration_note = self._reality_boundary_calibration_note(boundary_kind)
         if calibration_note not in risk_for_user:
             risk_for_user.append(calibration_note)
@@ -15482,7 +15492,7 @@ Rules:
             updates[
                 "strategy"
             ] = "Keep the next move grounded in a real, low-pressure plan."
-        return output.model_copy(update=updates)
+        return filtered_output.model_copy(update=updates)
 
     def _advice_strategy_needs_reality_boundary_calibration(
         self,
@@ -15496,6 +15506,55 @@ Rules:
                 boundary_kind=boundary_kind,
             )
             for text in (output.strategy, output.current_goal)
+        )
+
+    def _filter_reality_boundary_memory_items(
+        self,
+        output: AgentOutput,
+        *,
+        boundary_kind: str,
+    ) -> AgentOutput:
+        inferences = [
+            inference
+            for inference in output.inferences
+            if not self._draft_needs_reality_boundary_calibration(
+                inference.claim,
+                boundary_kind=boundary_kind,
+            )
+        ]
+        memory_patch = output.memory_patch
+        new_events = [
+            event
+            for event in memory_patch.new_events
+            if not self._draft_needs_reality_boundary_calibration(
+                event.summary,
+                boundary_kind=boundary_kind,
+            )
+        ]
+        new_insights = [
+            insight
+            for insight in memory_patch.new_insights
+            if not self._draft_needs_reality_boundary_calibration(
+                insight.claim,
+                boundary_kind=boundary_kind,
+            )
+        ]
+        if (
+            inferences == output.inferences
+            and new_events == memory_patch.new_events
+            and new_insights == memory_patch.new_insights
+        ):
+            return output
+        return output.model_copy(
+            update={
+                "inferences": inferences,
+                "memory_patch": MemoryPatch(
+                    new_events=new_events,
+                    new_insights=new_insights,
+                    updated_stage=memory_patch.updated_stage,
+                    pending_feedback=memory_patch.pending_feedback,
+                ),
+            }
         )
 
     def _calibrated_advice_output_for_voice_style(
