@@ -9504,6 +9504,61 @@ def test_runtime_feedback_prompt_lists_action_markers_as_forbidden_refs(conn):
     assert "evidence_refs may only use current_feedback and last_advice" in prompt
 
 
+def test_runtime_feedback_prompt_includes_last_action_judgment_for_active_target_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    trigger_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She replied haha.",
+    )
+    trigger_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="Other target replied.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target_a.id,
+        trigger_evidence_id=trigger_a.id,
+        strategy="Reply lightly and leave space for her to continue.",
+        draft_natural="哈哈，那我先收着点。",
+        observe_after_send=["See whether she continues the thread."],
+    )
+    _insert_advice(
+        conn,
+        target_id=target_b.id,
+        trigger_evidence_id=trigger_b.id,
+        strategy="Other target action judgment must not leak.",
+        draft_natural="Other target draft.",
+        observe_after_send=["Other target observe must not leak."],
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn, feedback_overrides={})
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent the natural version and she asked back.",
+    )
+
+    prompt = llm.feedback_prompts[0]
+    assert "Last Action Judgment:" in prompt
+    assert (
+        "why_this_message: Reply lightly and leave space for her to continue."
+        in prompt
+    )
+    assert "watch_after_send: See whether she continues the thread." in prompt
+    assert (
+        "action_judgment_boundary: derived from the same-target last advice; "
+        "use for execution calibration, not as target evidence"
+    ) in prompt
+    assert "Other target action judgment must not leak." not in prompt
+    assert "Other target observe must not leak." not in prompt
+    assert "evidence_refs may only use current_feedback and last_advice" in prompt
+
+
 def test_runtime_feedback_prompt_includes_active_target_memory_summary_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

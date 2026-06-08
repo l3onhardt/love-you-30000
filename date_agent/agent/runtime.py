@@ -13722,6 +13722,7 @@ Relationship Boundary Timeline Layer:
 <last_advice ref="last_advice">
 Strategy: {latest_advice.strategy}
 Natural draft: {latest_advice.draft_natural or ""}
+{self._last_advice_action_judgment_context(latest_advice)}
 {self._last_advice_self_control_calibration_context(latest_advice)}
 {self._last_advice_strength_calibration_context(latest_advice)}
 {self._last_advice_reality_calibration_context(latest_advice)}
@@ -13923,6 +13924,25 @@ Natural draft: {latest_advice.draft_natural or ""}
                 self._feedback_strength_calibration_memory_context(target_id),
             ]
         )
+
+    def _last_advice_action_judgment_context(
+        self,
+        advice: AdviceRecord,
+    ) -> str:
+        lines = [
+            "Last Action Judgment:",
+            (
+                "action_judgment_boundary: derived from the same-target last "
+                "advice; use for execution calibration, not as target evidence"
+            ),
+            "why_this_message: " + self._compact_text(advice.strategy),
+        ]
+        if advice.observe_after_send:
+            lines.append(
+                "watch_after_send: "
+                + self._compact_text(str(advice.observe_after_send[0]))
+            )
+        return "\n".join(lines)
 
     def _last_advice_self_control_calibration_context(
         self,
