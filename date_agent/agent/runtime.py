@@ -9589,7 +9589,12 @@ class AgentRuntime:
             profile,
             events=events,
         )
+        guard_public_profile_interest = self._should_guard_public_profile_interest(
+            recent_evidence=self._recent_evidence(target_id),
+            current_input="",
+        )
         filtered_reality_boundary = False
+        filtered_public_profile_boundary = False
 
         def clean_text(
             text: str | None,
@@ -9607,25 +9612,41 @@ class AgentRuntime:
             ):
                 filtered_reality_boundary = True
                 return replacement
+            if (
+                text
+                and guard_public_profile_interest
+                and self._draft_overreads_public_profile_context(text)
+            ):
+                mark_public_profile_boundary_filtered()
+                return replacement
             return text
 
         def clean_list(values: list[str]) -> list[str]:
-            nonlocal filtered_reality_boundary
+            nonlocal filtered_reality_boundary, filtered_public_profile_boundary
             if reality_boundary_kind is None:
-                return values
+                cleaned_values = values
+            else:
+                cleaned_values = []
+                for value in values:
+                    if self._target_rollup_text_needs_reality_boundary_calibration(
+                        value,
+                        boundary_kind=reality_boundary_kind,
+                    ):
+                        filtered_reality_boundary = True
+                        continue
+                    cleaned_values.append(value)
+            if not guard_public_profile_interest:
+                return cleaned_values
             cleaned: list[str] = []
-            for value in values:
-                if self._target_rollup_text_needs_reality_boundary_calibration(
-                    value,
-                    boundary_kind=reality_boundary_kind,
-                ):
-                    filtered_reality_boundary = True
+            for value in cleaned_values:
+                if self._draft_overreads_public_profile_context(value):
+                    filtered_public_profile_boundary = True
                     continue
                 cleaned.append(value)
             return cleaned
 
         def clean_events(values: list[InteractionEvent]) -> list[str]:
-            nonlocal filtered_reality_boundary
+            nonlocal filtered_reality_boundary, filtered_public_profile_boundary
             cleaned: list[str] = []
             for event in values:
                 if (
@@ -9637,19 +9658,35 @@ class AgentRuntime:
                 ):
                     filtered_reality_boundary = True
                     continue
+                if (
+                    guard_public_profile_interest
+                    and self._draft_overreads_public_profile_context(event.summary)
+                ):
+                    filtered_public_profile_boundary = True
+                    continue
                 cleaned.append(
                     f"{event.event_type}: {self._compact_text(event.summary)}"
                 )
             return cleaned
 
+        def mark_public_profile_boundary_filtered() -> None:
+            nonlocal filtered_public_profile_boundary
+            filtered_public_profile_boundary = True
+
         current_strategy = clean_text(
             target.current_strategy,
-            replacement="Keep the next move grounded in a real, low-pressure plan.",
+            replacement=(
+                "Use public context lightly and wait for real replies."
+                if guard_public_profile_interest
+                else "Keep the next move grounded in a real, low-pressure plan."
+            ),
         )
         profile_summary = clean_text(
             profile.summary,
             replacement=(
-                "Target profile summary withheld because it relied on unsupported "
+                "Public profile clues are topic/context only; direct interaction is still missing."
+                if guard_public_profile_interest
+                else "Target profile summary withheld because it relied on unsupported "
                 "user persona claims."
             ),
         )
@@ -9720,6 +9757,15 @@ class AgentRuntime:
             lines.append(
                 "reality_action: keep drafts grounded in disclosed facts and "
                 "low-cost concrete actions"
+            )
+        if filtered_public_profile_boundary:
+            lines.append("Public profile calibration layer:")
+            lines.append(
+                "公开资料边界：公开主页/评论区/视频线索只能作为话题和避雷线索，"
+                "不是兴趣升温证据。"
+            )
+            lines.append(
+                "public_profile_action: use a low-pressure opener and wait for direct replies"
             )
         voice_style_calibration_notes = (
             self._recent_voice_style_calibration_notes(target_id)

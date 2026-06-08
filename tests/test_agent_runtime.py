@@ -5441,6 +5441,75 @@ def test_runtime_deep_report_filters_legacy_fake_identity_target_profile(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_rollup_filters_legacy_public_profile_overreads(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="Her public profile chemistry means she may like me.",
+            relationship_context={
+                "how_met": "saw her public profile on Douyin",
+                "conversation_status": "no direct chat yet",
+            },
+            interest_signals=[
+                "Her public profile mentions coffee, so she may like me."
+            ],
+            hesitation_signals=[],
+            preferences={"topics": ["coffee", "travel"]},
+            match_assessment={
+                "fit": "High chemistry from public profile clues."
+            },
+            risk_summary="Use the public profile chemistry to ask her on a date.",
+            current_strategy=(
+                "Use the public profile chemistry to ask her on a date because she may like me."
+            ),
+        ),
+    )
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="telegram_photo",
+        raw_content="Attachment vision summary (social_profile): coffee and travel.",
+    )
+    repo.update_evidence_analysis(
+        evidence_id=evidence.id,
+        target_id=target.id,
+        raw_content=evidence.raw_content or "",
+        extracted_facts={
+            "source_kind": "social_profile",
+            "extracted_facts": ["Her profile mentions coffee and travel."],
+        },
+        agent_observations=[],
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="profile_ingest",
+        summary="Public profile mentions coffee and travel.",
+        evidence_ids=[evidence.id],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她公开主页又提到咖啡和旅行，但我们还没有私聊，我怎么开场？",
+    )
+
+    summary = repo.get_latest_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+    )
+    assert summary is not None
+    content = summary.content
+    assert "public profile chemistry" not in content
+    assert "may like me" not in content
+    assert "ask her on a date" not in content
+    assert "公开资料边界" in content
+    assert "Public profile mentions coffee and travel." in content
+
+
 def test_runtime_deep_report_preserves_target_owned_luxury_and_identity_profile(
     conn,
 ):
