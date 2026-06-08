@@ -419,10 +419,42 @@ def test_routes_date_review_natural_language():
     assert intent.name == "date_review"
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Review our date.",
+        "Can you debrief what happened today?",
+        "Help me review our coffee date yesterday.",
+    ],
+)
+def test_routes_english_date_review_requests(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "date_review"
+
+
 def test_routes_date_prepare_natural_language():
     router = IntentRouter()
 
     intent = router.route("明天要和她见面，帮我准备约会")
+
+    assert intent.name == "date_prepare"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Help me prepare for tomorrow's date.",
+        "We are meeting tomorrow, help me prepare.",
+        "Help me prepare for coffee with her tonight.",
+    ],
+)
+def test_routes_english_date_prepare_requests(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
 
     assert intent.name == "date_prepare"
 

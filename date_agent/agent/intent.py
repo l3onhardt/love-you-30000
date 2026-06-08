@@ -63,6 +63,10 @@ class IntentRouter:
             return Intent("chat_advice")
         if "怎么接" in text or "怎么回" in text:
             return Intent("chat_advice")
+        if _looks_like_date_review_request(text):
+            return Intent("date_review")
+        if _looks_like_date_prepare_request(text):
+            return Intent("date_prepare")
         if "准备" in text or "约会" in text:
             return Intent("date_prepare")
         if "复盘" in text or "见面" in text:
@@ -330,3 +334,41 @@ def _looks_like_reply_advice_request(text: str) -> bool:
         "how should i respond",
     ]
     return any(marker in normalized for marker in reply_markers)
+
+
+def _looks_like_date_review_request(text: str) -> bool:
+    normalized = text.lower()
+    review_markers = [
+        "review our date",
+        "review the date",
+        "review my date",
+        "debrief what happened",
+        "debrief our date",
+        "date debrief",
+    ]
+    return any(marker in normalized for marker in review_markers) or (
+        "review" in normalized and "date" in normalized
+    )
+
+
+def _looks_like_date_prepare_request(text: str) -> bool:
+    normalized = text.lower()
+    prepare_markers = [
+        "help me prepare",
+        "prepare for",
+        "prepare date",
+        "prepare for a date",
+        "prepare for the date",
+    ]
+    meeting_markers = [
+        "date",
+        "meeting",
+        "meet",
+        "coffee",
+        "dinner",
+        "tomorrow",
+        "tonight",
+    ]
+    return any(marker in normalized for marker in prepare_markers) and any(
+        marker in normalized for marker in meeting_markers
+    )

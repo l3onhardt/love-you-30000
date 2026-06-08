@@ -7107,6 +7107,7 @@ class AgentRuntime:
 
     def _date_prepare_needs_clarification(self, text: str) -> bool:
         normalized = "".join(text.split())
+        english = text.lower()
         marker_groups = [
             [
                 "几点",
@@ -7166,6 +7167,59 @@ class AgentRuntime:
             1
             for markers in marker_groups
             if any(marker in normalized for marker in markers)
+        )
+        english_marker_groups = [
+            [
+                "tomorrow",
+                "tonight",
+                "morning",
+                "afternoon",
+                "evening",
+                "coffee",
+                "dinner",
+                "restaurant",
+                "bookstore",
+                "movie",
+                "park",
+                "bar",
+            ],
+            [
+                "first date",
+                "alone",
+                "coworker",
+                "colleague",
+                "friend",
+                "just met",
+                "met before",
+                "we are meeting",
+                "meeting tomorrow",
+            ],
+            [
+                "likes",
+                "hates",
+                "tired",
+                "busy",
+                "work",
+                "coffee",
+                "music",
+                "book",
+                "travel",
+                "taboo",
+            ],
+            [
+                "goal",
+                "hope",
+                "want to",
+                "natural",
+                "not awkward",
+                "low pressure",
+                "prepare",
+            ],
+        ]
+        matched_groups += sum(
+            1
+            for markers in english_marker_groups
+            if any(marker in english for marker in markers)
         )
         return matched_groups < 2
 

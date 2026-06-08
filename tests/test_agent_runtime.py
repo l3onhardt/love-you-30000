@@ -8932,6 +8932,46 @@ def test_runtime_date_review_creates_event_advice_and_target_profile_update(conn
     assert "date_review" in llm.target_profile_prompts[0]
 
 
+def test_runtime_english_date_review_request_uses_date_review_flow(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    text = (
+        "Help me review our coffee date yesterday. "
+        "She smiled a lot and said maybe next week."
+    )
+    runtime, llm = _runtime(
+        conn,
+        facts=[
+            {
+                "text": "The coffee date stayed warm but the next step is still vague.",
+                "evidence_ref": "current_input",
+            }
+        ],
+        strategy="Follow up lightly and do not overread one warm meeting.",
+    )
+
+    runtime.handle_text(telegram_user_id=123, text=text)
+
+    evidence = conn.execute(
+        "SELECT source_type, raw_content FROM evidence_items WHERE target_id = ?",
+        (target.id,),
+    ).fetchone()
+    assert evidence is not None
+    assert evidence["source_type"] == "date_review"
+    assert evidence["raw_content"] == text
+    event = conn.execute(
+        "SELECT event_type FROM interaction_events WHERE target_id = ?",
+        (target.id,),
+    ).fetchone()
+    assert event is not None
+    assert event["event_type"] == "date_review"
+    assert _table_count(conn, "advice_records") == 1
+    assert len(llm.prompts) == 1
+    assert "date_review" in llm.prompts[0]
+
+
 def test_runtime_date_review_response_uses_current_post_date_continuity(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -9230,6 +9270,46 @@ def test_runtime_date_prepare_creates_event_advice_and_target_profile_update(con
     assert "Other target history must not leak." not in llm.prompts[0]
     assert len(llm.target_profile_prompts) == 1
     assert "date_prepare" in llm.target_profile_prompts[0]
+
+
+def test_runtime_english_date_prepare_request_uses_date_prepare_flow(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    text = (
+        "Help me prepare for tomorrow's dinner date. "
+        "She likes coffee and has been tired from work."
+    )
+    runtime, llm = _runtime(
+        conn,
+        facts=[
+            {
+                "text": "The user is preparing for a dinner date tomorrow.",
+                "evidence_ref": "current_input",
+            }
+        ],
+        strategy="Prepare light topics and leave an easy exit.",
+    )
+
+    runtime.handle_text(telegram_user_id=123, text=text)
+
+    evidence = conn.execute(
+        "SELECT source_type, raw_content FROM evidence_items WHERE target_id = ?",
+        (target.id,),
+    ).fetchone()
+    assert evidence is not None
+    assert evidence["source_type"] == "date_prepare"
+    assert evidence["raw_content"] == text
+    event = conn.execute(
+        "SELECT event_type FROM interaction_events WHERE target_id = ?",
+        (target.id,),
+    ).fetchone()
+    assert event is not None
+    assert event["event_type"] == "date_prepare"
+    assert _table_count(conn, "advice_records") == 1
+    assert len(llm.prompts) == 1
+    assert "date_prepare" in llm.prompts[0]
 
 
 def test_runtime_target_event_advice_prompt_includes_active_calibration_memory_layer_only(
