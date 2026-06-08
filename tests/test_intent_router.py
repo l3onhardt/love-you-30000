@@ -76,6 +76,8 @@ def test_routes_telegram_bot_mention_use_target_command():
     [
         ("Switch to target-b.", "target-b"),
         ("Use target-b's dossier.", "target-b"),
+        ("Use target-b.", "target-b"),
+        ("Use Coffee Girl.", "Coffee Girl"),
         ("切到 target-b", "target-b"),
         ("用 target-b 档案", "target-b"),
     ],
@@ -95,6 +97,14 @@ def test_does_not_route_context_use_phrase_as_target_switch():
     intent = router.route(
         "Use her public profile as context: she likes coffee and weekend markets."
     )
+
+    assert intent.name == "evidence_ingest"
+
+
+def test_does_not_route_action_use_phrase_as_target_switch():
+    router = IntentRouter()
+
+    intent = router.route("Use coffee as a low-pressure opener.")
 
     assert intent.name == "evidence_ingest"
 

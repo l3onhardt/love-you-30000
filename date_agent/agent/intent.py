@@ -155,6 +155,8 @@ def _natural_target_switch_alias(text: str) -> str | None:
         if prefix.casefold() == "use ":
             if _english_use_remainder_looks_like_target_switch(remainder):
                 return _clean_natural_target_alias(remainder)
+            if _english_use_remainder_looks_like_bare_target_alias(remainder):
+                return _clean_natural_target_alias(remainder)
             continue
         if any(marker in normalized_remainder for marker in dossier_markers) or any(
             marker in remainder for marker in dossier_markers
@@ -179,6 +181,31 @@ def _english_use_remainder_looks_like_target_switch(remainder: str) -> bool:
         " target",
     ]
     return any(normalized.endswith(suffix) for suffix in suffixes)
+
+
+def _english_use_remainder_looks_like_bare_target_alias(remainder: str) -> bool:
+    normalized = remainder.casefold().strip(
+        " \t\r\n.。!！?？,，:：;；'\"“”‘’()（）[]【】"
+    )
+    if not normalized:
+        return False
+    blocked_markers = [
+        " as ",
+        " for ",
+        " to ",
+        " with ",
+        " in ",
+        " from ",
+        " context",
+        " opener",
+        " reply",
+        " draft",
+        " profile",
+        " screenshot",
+    ]
+    if any(marker in f" {normalized} " for marker in blocked_markers):
+        return False
+    return len(normalized.split()) <= 3
 
 
 def _clean_natural_target_alias(raw_alias: str) -> str | None:
