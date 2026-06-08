@@ -213,6 +213,36 @@ def test_action_marker_refs_are_rejected_as_derived_context(derived_ref):
         )
 
 
+def test_target_question_queue_ref_is_rejected_as_derived_context():
+    output = AgentOutput.model_validate(
+        valid_output_payload(
+            facts=[
+                {
+                    "text": "The question queue is not evidence.",
+                    "evidence_ref": "target_question_queue: direct_interaction",
+                }
+            ],
+            inferences=[
+                {
+                    "claim": "The question queue proves interest.",
+                    "confidence": 0.66,
+                    "evidence_refs": ["target_question_queue: direct_interaction"],
+                }
+            ],
+        )
+    )
+
+    with pytest.raises(ValueError, match="derived context"):
+        validate_agent_output(
+            output,
+            target_resolved=True,
+            allowed_evidence_refs={
+                "current_input",
+                "target_question_queue: direct_interaction",
+            },
+        )
+
+
 def test_agent_output_rejects_unknown_evidence_ref_when_refs_are_supplied():
     output = AgentOutput.model_validate(
         valid_output_payload(

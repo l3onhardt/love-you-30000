@@ -482,6 +482,7 @@ def test_memory_writer_rejects_derived_context_inference_ref_even_if_mapped(
         "relationship_boundary_timeline",
         "current_action",
         "next_action",
+        "target_question_queue: direct_interaction",
     ],
 )
 def test_memory_writer_rejects_known_derived_context_refs_even_if_mapped(

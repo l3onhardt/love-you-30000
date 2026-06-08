@@ -20,6 +20,14 @@ DERIVED_CONTEXT_REFS = frozenset(
         "calibration_memory",
         "current_action",
         "next_action",
+        "target_question_queue: direct_interaction",
+        "target_question_queue: source_boundary",
+        "target_question_queue: desired_next_step",
+        "target_question_queue: offline_seen_count",
+        "target_question_queue: private_contact",
+        "target_question_queue: shared_circle_boundary",
+        "target_question_queue: interaction_status",
+        "target_question_queue: relationship_context",
     }
 )
 
