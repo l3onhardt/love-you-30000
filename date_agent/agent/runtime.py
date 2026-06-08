@@ -15138,6 +15138,13 @@ Rules:
         )
         if feedback_self_control_action is not None:
             lines.append(feedback_self_control_action)
+        loop_plan_lines = self._feedback_next_loop_plan_lines(
+            feedback,
+            latest_advice=latest_advice,
+        )
+        if loop_plan_lines:
+            lines.extend(["", "下一轮闭环计划"])
+            lines.extend(loop_plan_lines)
         receipt_line = self._feedback_memory_receipt_line(
             target_alias=target_alias,
             feedback_apply_result=feedback_apply_result,
@@ -15237,6 +15244,47 @@ Rules:
                     "下一条只做轻收或稳住，不追问、不解释、不加码。"
                 )
         return None
+
+    def _feedback_next_loop_plan_lines(
+        self,
+        feedback: FeedbackOutput,
+        *,
+        latest_advice: AdviceRecord | None,
+    ) -> list[str]:
+        marker_by_delta = {
+            "increased": "feedback_loop_plan: continue_low_pressure",
+            "decreased": "feedback_loop_plan: repair_or_deescalate",
+            "unchanged": "feedback_loop_plan: hold_and_observe",
+            "uncertain": "feedback_loop_plan: verify_before_escalating",
+        }
+        lines = [marker_by_delta[feedback.target_interest_delta]]
+        if latest_advice is not None:
+            lines.append("依据：上一条策略 " + self._compact_text(latest_advice.strategy))
+        lines.append("结果：" + self._compact_text(feedback.outcome_summary))
+        if feedback.target_strategy_adjustment is not None:
+            lines.append(
+                "下一轮策略："
+                + self._compact_text(feedback.target_strategy_adjustment)
+            )
+        else:
+            lines.append("下一轮策略：先沿用当前节奏，不因为一次反馈突然加码。")
+        if feedback.voice_notes:
+            lines.append(
+                "语气校准：" + self._format_collection(feedback.voice_notes[:2])
+            )
+        if feedback.target_interest_delta == "increased":
+            lines.append(
+                "边界：一次正反馈只说明这一轮有效，不直接升级成长期匹配结论。"
+            )
+        elif feedback.target_interest_delta == "decreased":
+            lines.append(
+                "边界：一次负反馈优先用于降压和修复，不急着贴标签或追问。"
+            )
+        else:
+            lines.append(
+                "边界：结果还不够明确，先看她后续是否主动延续和尊重边界。"
+            )
+        return lines
 
     def _feedback_emotional_support_boundary_line(
         self,

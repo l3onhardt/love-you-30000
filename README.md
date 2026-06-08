@@ -286,7 +286,8 @@ python -m date_agent --config config.yaml
   strategy or interest signals changed. Saved feedback replies include a
   `本次反馈学到的调整` block showing the outcome, interest delta, strategy
   adjustment, voice learning, and any real user voice sample extracted from that
-  turn. Advice replies that are waiting for outcome learning show a `回传结果`
+  turn, plus a `下一轮闭环计划` block that turns the outcome into the next
+  low-pressure strategy, voice calibration, and single-result boundary. Advice replies that are waiting for outcome learning show a `回传结果`
   reminder with the
   `/feedback <发生了什么>` shape. If the same feedback message also asks how to
   reply next, the bot saves the outcome first and then generates the next

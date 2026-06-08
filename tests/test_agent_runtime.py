@@ -7965,6 +7965,54 @@ def test_runtime_feedback_updates_latest_advice_without_creating_new_advice(conn
     assert '<last_advice ref="last_advice">' in llm.feedback_prompts[0]
 
 
+def test_runtime_feedback_response_shows_next_loop_plan(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied haha.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Reply lightly and wait for her to extend.",
+        draft_natural="Haha, fair.",
+    )
+    runtime, llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": "She laughed and asked a follow-up question.",
+            "target_interest_delta": "increased",
+            "target_strategy_adjustment": (
+                "Keep the next reply light and leave room for her to continue."
+            ),
+            "voice_notes": ["Short dry humor worked better than a long explanation."],
+            "user_voice_sample": "哈哈行，那我收着点。",
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent the natural version. She laughed and asked back.",
+    )
+
+    assert "下一轮闭环计划" in response
+    assert "feedback_loop_plan: continue_low_pressure" in response
+    assert "依据：上一条策略 Reply lightly and wait for her to extend." in response
+    assert "结果：She laughed and asked a follow-up question." in response
+    assert (
+        "下一轮策略：Keep the next reply light and leave room for her to continue."
+        in response
+    )
+    assert "语气校准：Short dry humor worked better than a long explanation." in response
+    assert "边界：一次正反馈只说明这一轮有效，不直接升级成长期匹配结论。" in response
+    assert len(llm.feedback_prompts) == 1
+
+
 def test_runtime_feedback_response_shows_next_self_control_action(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
