@@ -26871,6 +26871,15 @@ def test_runtime_start_prompts_profile_gaps_when_existing_profile_is_thin(conn):
     assert "欢迎回来" in response
     assert "你的用户画像还偏薄" in response
     assert "/me 里还可以补：基础信息；恋爱目标；沟通风格；真实优势" in response
+    assert "用户画像优先缺口" in response
+    assert "user_priority_gap: strengths_evidence" in response
+    assert "user_priority_gap: communication_style" in response
+    assert "user_priority_gap: reality_constraints" in response
+    priority_index = response.index("用户画像优先缺口")
+    strengths_index = response.index("user_priority_gap: strengths_evidence")
+    voice_index = response.index("user_priority_gap: communication_style")
+    constraints_index = response.index("user_priority_gap: reality_constraints")
+    assert priority_index < strengths_index < voice_index < constraints_index
     assert (
         "优势发现待补：先补别人夸过你什么、你稳定做成过什么、"
         "你在朋友或同事里通常承担什么角色。"

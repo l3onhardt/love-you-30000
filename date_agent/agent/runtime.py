@@ -154,6 +154,14 @@ USER_PROFILE_PRIORITY_GAP_PROMPTS = {
         "先观察还是慢慢来；策略会按目标降噪。"
     ),
 }
+USER_PROFILE_PRIORITY_GAP_ORDER = (
+    "strengths",
+    "communication_style",
+    "constraints",
+    "boundaries",
+    "basic_facts",
+    "dating_goals",
+)
 USER_PROFILE_DECLINE_MARKERS = (
     "不想说",
     "先不说",
@@ -4101,6 +4109,9 @@ class AgentRuntime:
                 + "；".join(self._user_profile_gap_labels(missing_fields)[:4])
                 + "。",
             ]
+            priority_gap_lines = self._user_profile_priority_gap_lines(profile)
+            if priority_gap_lines:
+                lines.extend(["用户画像优先缺口", *priority_gap_lines[:3]])
             pending_strength_line = self._pending_strength_discovery_line()
             if pending_strength_line is not None:
                 lines.append(pending_strength_line)
@@ -8628,11 +8639,11 @@ class AgentRuntime:
         self,
         profile: UserProfile,
     ) -> list[str]:
-        missing_fields = self._user_profile_missing_fields(profile)
+        missing_fields = set(self._user_profile_missing_fields(profile))
         return [
             USER_PROFILE_PRIORITY_GAP_PROMPTS[field]
-            for field in missing_fields
-            if field in USER_PROFILE_PRIORITY_GAP_PROMPTS
+            for field in USER_PROFILE_PRIORITY_GAP_ORDER
+            if field in missing_fields
         ]
 
     def _user_profile_gap_labels(self, gap_lines: list[str]) -> list[str]:
