@@ -1282,12 +1282,21 @@ class AgentRuntime:
 
         self.repo.set_active_target(telegram_user_id, target.id)
         profile = self.repo.get_target_profile(target.id)
+        target, profile, reality_boundary_kind = self._target_summary_view(
+            target,
+            profile,
+        )
         lines = [
             f"已切换到对象：{target.alias}",
             f"阶段：{target.relationship_stage.value}",
             "档案：" + self._target_profile_maturity_label(target, profile),
             f"当前策略：{target.current_strategy or '暂未设置'}",
         ]
+        if reality_boundary_kind is not None:
+            lines.append(
+                "Reality calibration: "
+                + self._reality_boundary_calibration_note(reality_boundary_kind)
+            )
         user_profile = self.repo.get_user_profile()
         lines.extend(self._brief_user_profile_lines(user_profile))
         pending_strength_line = self._pending_strength_discovery_line()
@@ -14736,7 +14745,12 @@ class AgentRuntime:
         )
         return any(marker in normalized for marker in markers)
 
-    def _target_profile_prompt_snapshot(self, profile: TargetProfile) -> str:
+    def _target_profile_prompt_snapshot(
+        self,
+        profile: TargetProfile,
+        *,
+        reality_boundary_kind: str | None = None,
+    ) -> str:
         if not any(
             (
                 profile.summary,
@@ -14751,7 +14765,15 @@ class AgentRuntime:
                 profile.open_questions,
             )
         ):
-            return "No structured profile yet."
+            lines = ["No structured profile yet."]
+            if reality_boundary_kind is not None:
+                lines.append(
+                    "Reality calibration: "
+                    + self._reality_boundary_calibration_note(
+                        reality_boundary_kind
+                    )
+                )
+            return "\n".join(lines)
 
         lines: list[str] = []
         if profile.summary:
@@ -14792,6 +14814,11 @@ class AgentRuntime:
         if profile.open_questions:
             lines.append(
                 "Open questions: " + self._format_collection(profile.open_questions)
+            )
+        if reality_boundary_kind is not None:
+            lines.append(
+                "Reality calibration: "
+                + self._reality_boundary_calibration_note(reality_boundary_kind)
             )
         return "\n".join(lines)
 
@@ -14839,6 +14866,10 @@ class AgentRuntime:
             or "- None"
         )
         current_profile = self.repo.get_target_profile(target.id)
+        target, current_profile, reality_boundary_kind = self._target_summary_view(
+            target,
+            current_profile,
+        )
         pending_context = self._pending_target_profile_clarification_context(
             pending_clarification
         )
@@ -14902,7 +14933,10 @@ Rules:
   evidence_refs: array of strings
 
 Existing target profile:
-{self._target_profile_prompt_snapshot(current_profile)}
+{self._target_profile_prompt_snapshot(
+    current_profile,
+    reality_boundary_kind=reality_boundary_kind,
+)}
 
 {pending_context}
 
