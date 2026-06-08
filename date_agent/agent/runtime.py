@@ -7196,7 +7196,10 @@ class AgentRuntime:
             feedback_text=feedback_text,
         )
         feedback = self._calibrated_feedback_strategy_adjustment(feedback)
-        feedback = self._calibrated_feedback_reality_boundaries(feedback)
+        feedback = self._calibrated_feedback_reality_boundaries(
+            feedback,
+            feedback_text=feedback_text,
+        )
         if feedback.user_sent is False:
             return feedback.model_copy(
                 update={
@@ -7265,6 +7268,8 @@ class AgentRuntime:
     def _calibrated_feedback_reality_boundaries(
         self,
         feedback: FeedbackOutput,
+        *,
+        feedback_text: str,
     ) -> FeedbackOutput:
         user_profile = self.repo.get_user_profile()
         boundary_kind = (
@@ -7284,6 +7289,10 @@ class AgentRuntime:
         if boundary_kind is None:
             return feedback
 
+        outcome_needs_calibration = self._draft_needs_reality_boundary_calibration(
+            feedback.outcome_summary,
+            boundary_kind=boundary_kind,
+        )
         strategy_needs_calibration = (
             feedback.target_strategy_adjustment is not None
             and self._draft_needs_reality_boundary_calibration(
@@ -7308,7 +7317,8 @@ class AgentRuntime:
             )
         )
         if (
-            not strategy_needs_calibration
+            not outcome_needs_calibration
+            and not strategy_needs_calibration
             and voice_notes == feedback.voice_notes
             and not sample_needs_filter
         ):
@@ -7318,6 +7328,10 @@ class AgentRuntime:
         if calibration_note not in voice_notes:
             voice_notes.append(calibration_note)
         updates: dict[str, object] = {"voice_notes": voice_notes}
+        if outcome_needs_calibration:
+            updates["outcome_summary"] = self._feedback_grounded_outcome_summary(
+                feedback_text
+            )
         if strategy_needs_calibration:
             updates[
                 "target_strategy_adjustment"
@@ -7325,6 +7339,12 @@ class AgentRuntime:
         if sample_needs_filter:
             updates["user_voice_sample"] = None
         return feedback.model_copy(update=updates)
+
+    def _feedback_grounded_outcome_summary(self, feedback_text: str) -> str:
+        cleaned = self._compact_text(feedback_text.strip())
+        if cleaned:
+            return f"User feedback: {cleaned}"
+        return "User feedback was recorded; model-invented persona claims were removed."
 
     def _feedback_has_user_profile_persona_conflict(
         self,
@@ -16195,6 +16215,24 @@ Rules:
             "the user's identity as",
             "the user's status as",
             "the user's career as",
+            "user's doctor identity",
+            "user's lawyer identity",
+            "user's executive identity",
+            "user's ceo identity",
+            "user's founder identity",
+            "the user's doctor identity",
+            "the user's lawyer identity",
+            "the user's executive identity",
+            "the user's ceo identity",
+            "the user's founder identity",
+            "his doctor identity",
+            "his lawyer identity",
+            "his executive identity",
+            "his ceo identity",
+            "his founder identity",
+            "identity made her trust the user",
+            "identity made him trust the user",
+            "identity made them trust the user",
         )
         return any(marker in normalized for marker in self_claim_markers)
 
