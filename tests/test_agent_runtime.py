@@ -21718,6 +21718,66 @@ def test_runtime_status_shows_recent_feedback_learning_trend(conn):
     assert llm.feedback_prompts == []
 
 
+def test_runtime_status_marks_unsent_feedback_trend_as_user_calibration(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied with a short laugh.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Reply lightly.",
+        draft_natural="You are such a radiant soul.",
+    )
+    feedback_runtime, _feedback_llm = _runtime(
+        conn,
+        feedback_overrides={
+            "user_sent": False,
+            "voice_notes": [],
+            "user_voice_sample": None,
+            "target_strategy_adjustment": None,
+        },
+        target_profile_overrides={},
+    )
+    feedback_runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback 我没发，太油、太戏剧化了，不像我的语气。",
+    )
+    status_runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = status_runtime.handle_text(telegram_user_id=123, text="/status")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "近期反馈趋势" in response
+    assert "最近校准：用户没有发送建议；本次反馈只用于语气和动作校准。" in response
+    assert (
+        "结果边界：这条建议未发送；只用于用户语气/动作校准，不是她的回应证据。"
+        in response
+    )
+    assert "采用记录：版本=natural；已发送=否" in response
+    assert "最近结果：用户没有发送建议；本次反馈只用于语气和动作校准。" not in response
+    assert "结果依据：" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.feedback_prompts == []
+
+
 def test_runtime_status_shows_recent_feedback_self_control_watch(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

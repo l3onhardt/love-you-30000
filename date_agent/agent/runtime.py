@@ -12826,9 +12826,17 @@ class AgentRuntime:
         lines: list[str] = []
         if completed_advice:
             latest = completed_advice[0]
-            lines.append(
-                "最近结果：" + self._compact_text(latest.outcome_summary or "")
-            )
+            if latest.user_sent is False:
+                lines.append(
+                    "最近校准：" + self._compact_text(latest.outcome_summary or "")
+                )
+                unsent_boundary = self._unsent_advice_outcome_boundary_line(latest)
+                if unsent_boundary is not None:
+                    lines.append(unsent_boundary)
+            else:
+                lines.append(
+                    "最近结果：" + self._compact_text(latest.outcome_summary or "")
+                )
             if latest.outcome_evidence_id is not None:
                 outcome_evidence = self.repo.get_evidence(
                     latest.outcome_evidence_id
@@ -12866,10 +12874,16 @@ class AgentRuntime:
         if strategy:
             lines.append("策略学习：" + self._compact_text(strategy))
 
-        lines.append(
-            "反馈提醒：这些是真实互动结果，用来校准下一轮建议；"
-            "不要把单次反馈当成长期结论。"
-        )
+        if any(advice.user_sent is False for advice in completed_advice):
+            lines.append(
+                "反馈提醒：未发送反馈只校准你的动作和语气；"
+                "不能当作她的回应或兴趣变化证据。"
+            )
+        else:
+            lines.append(
+                "反馈提醒：这些是真实互动结果，用来校准下一轮建议；"
+                "不要把单次反馈当成长期结论。"
+            )
         return lines
 
     def _parse_feedback_event_summary(self, summary: str) -> dict[str, str]:
