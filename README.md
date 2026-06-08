@@ -536,7 +536,9 @@ python -m date_agent --config config.yaml
   freshness, including whether the summary still has uncovered recent
   interaction events or whether no summary exists yet while recent interaction
   events are present, so old or missing compressed context is not mistaken for
-  the latest evidence. Feedback analysis prompts include the rolling summary,
+  the latest evidence. Target-profile and feedback prompts explicitly tell the
+  model to prefer current/timeline evidence when the summary is stale or absent
+  despite recent events. Feedback analysis prompts include the rolling summary,
   deterministic judgment confidence, and the investment-signal boundary layer
   boundary before judging the latest outcome, target-profile extraction prompts
   include that summary, the latest advice outcome, deterministic judgment

@@ -6565,6 +6565,10 @@ def test_runtime_target_profile_prompt_marks_absent_memory_summary_with_recent_e
     prompt = llm.target_profile_prompts[0]
     assert "<memory_summary_freshness>" in prompt
     assert "memory_freshness: absent; recent_events_present" in prompt
+    assert (
+        "prefer timeline/current evidence when it is stale or absent with recent events"
+        in prompt
+    )
     assert "prefer timeline/current evidence because no compact memory summary exists" in prompt
 
 
@@ -9560,6 +9564,54 @@ def test_runtime_feedback_prompt_includes_active_target_memory_summary_only(conn
     assert "prefer timeline/current evidence over stale memory summary" in prompt
     assert "Other target memory must not leak into feedback prompt." not in prompt
     assert "Other target strategy must not leak." not in prompt
+
+
+def test_runtime_feedback_prompt_marks_absent_memory_summary_with_recent_events(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied warmly.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="chat_reply",
+        summary="She replied warmly.",
+        evidence_ids=[evidence.id],
+    )
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied haha.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Reply lightly.",
+        draft_natural="Haha, fair.",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn, feedback_overrides={})
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She laughed.",
+    )
+
+    assert len(llm.feedback_prompts) == 1
+    prompt = llm.feedback_prompts[0]
+    assert "<memory_summary_freshness>" in prompt
+    assert "memory_freshness: absent; recent_events_present" in prompt
+    assert (
+        "prefer feedback/current evidence when it is stale or absent with recent events"
+        in prompt
+    )
+    assert "prefer timeline/current evidence because no compact memory summary exists" in prompt
 
 
 def test_runtime_feedback_prompt_includes_active_voice_style_calibration_memory_only(conn):
