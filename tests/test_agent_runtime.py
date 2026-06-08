@@ -606,6 +606,8 @@ def test_runtime_unknown_short_english_use_phrase_is_read_only(conn):
         "用咖啡聊轻松一点",
         "用咖啡自然一点聊",
         "Use her profile as opener.",
+        "Use coffee naturally.",
+        "Use coffee lightly.",
         "Switch to a lighter opener.",
         "Switch to a softer reply.",
         "Switch to another topic.",

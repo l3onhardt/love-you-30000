@@ -218,6 +218,10 @@ def _english_use_remainder_looks_like_bare_target_alias(remainder: str) -> bool:
         " draft",
         " profile",
         " screenshot",
+        " naturally",
+        " lightly",
+        " casually",
+        " softly",
     ]
     if any(marker in f" {normalized} " for marker in blocked_markers):
         return False
