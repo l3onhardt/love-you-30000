@@ -23684,6 +23684,50 @@ def test_runtime_context_panel_shows_user_profile_priority_gaps_without_writing(
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_context_panel_shows_user_priority_gaps_without_active_target(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am steady but have not described how I text or my real constraints.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            strengths=["steady"],
+            constraints=[],
+            boundaries=[],
+            missing_fields=["communication_style", "constraints", "boundaries"],
+        ),
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "user_profile",
+            "user_profile_evidence",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "用户画像优先缺口" in response
+    assert "user_priority_gap: communication_style" in response
+    assert "user_priority_gap: reality_constraints" in response
+    assert "当前对象：未选择" in response
+    assert "对象入口：用 /new <代号> 建档，或用 /use <代号> 切换。" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_context_panel_shows_event_pending_actions_without_writing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
