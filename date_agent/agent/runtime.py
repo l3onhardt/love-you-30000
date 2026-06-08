@@ -13662,6 +13662,11 @@ class AgentRuntime:
             guard_subjective_interest,
             calibrated_boundaries,
         )
+        boundaries_before_reality_filter = calibrated_boundaries
+        calibrated_boundaries = self._calibrated_target_profile_text_list(
+            calibrated_boundaries,
+            boundary_kind=target_profile_boundary_kind,
+        )
         calibrated_risk = self._calibrated_single_date_risk_summary(
             profile_update,
             guard_single_date_conclusion,
@@ -13698,6 +13703,13 @@ class AgentRuntime:
                 ),
             )
         if calibrated_open_questions != profile_update.get("open_questions"):
+            calibrated_risk = self._risk_summary_with_boundary_note(
+                calibrated_risk,
+                self._target_profile_reality_boundary_note(
+                    target_profile_boundary_kind
+                ),
+            )
+        if calibrated_boundaries != boundaries_before_reality_filter:
             calibrated_risk = self._risk_summary_with_boundary_note(
                 calibrated_risk,
                 self._target_profile_reality_boundary_note(
