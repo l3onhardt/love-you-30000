@@ -17490,6 +17490,71 @@ def test_runtime_pending_target_creation_does_not_let_feedback_pollute_active_ta
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_pending_target_creation_collects_target_prefix_as_draft_context(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    active_target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, active_target.id)
+    original_text = "I met a girl at a coffee shop and want to know her better."
+    supplemental_text = "她是我同事，见过 3 次，目前只聊过工作。"
+    runtime, llm = _runtime(conn)
+    runtime.handle_text(telegram_user_id=123, text=original_text)
+    before_evidence_count = len(repo.list_evidence_for_target(active_target.id))
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=f"补对象：{supplemental_text}",
+    )
+
+    assert "已收 1 段待建档文字背景" in response
+    assert "给她一个代号" in response
+    assert repo.get_active_target(123) == active_target
+    assert len(repo.list_evidence_for_target(active_target.id)) == before_evidence_count
+    pending = repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    )
+    assert pending is not None
+    assert pending.payload["original_text"] == original_text
+    assert pending.payload["pending_texts"] == [supplemental_text]
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+@pytest.mark.parametrize(
+    "prefix,payload",
+    [
+        ("补约会", "周六下午咖啡，她喜欢安静，我想准备一下。"),
+        ("补复盘", "见面 1 小时，她主动问了我的周末，结束后还说下次再约。"),
+        ("补视频", "视频里她说喜欢咖啡，评论区回复别人说最近想轻松聊天。"),
+    ],
+)
+def test_runtime_pending_target_creation_rejects_task_prefix_before_alias(
+    conn,
+    prefix,
+    payload,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    active_target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, active_target.id)
+    original_text = "I met a girl at a coffee shop and want to know her better."
+    runtime, llm = _runtime(conn)
+    runtime.handle_text(telegram_user_id=123, text=original_text)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=f"{prefix}：{payload}",
+    )
+
+    assert "给她一个代号" in response
+    assert "直接回复代号" in response
+    assert repo.get_active_target(123) == active_target
+    assert _database_snapshot(conn) == before_snapshot
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_pending_target_creation_appends_second_discovery_request(
     conn,
     tmp_path,

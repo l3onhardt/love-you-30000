@@ -546,7 +546,26 @@ class AgentRuntime:
         intent = self.router.route(text)
 
         active_target = self.repo.get_active_target(telegram_user_id)
+        pending_target_creation = self._pending_target_creation_clarification()
         pending_prefix = self._context_pending_reply_prefix(text)
+        if (
+            pending_target_creation is not None
+            and pending_prefix is not None
+        ):
+            if pending_prefix[2]:
+                return self._target_creation_clarification_prompt()
+            if pending_prefix[0] != TARGET_PROFILE_CLARIFICATION_ACTION:
+                return self._target_creation_clarification_prompt()
+            text_count = self._save_pending_target_creation_text(
+                pending_target_creation,
+                pending_prefix[1],
+            )
+            return self._message_with_user_profile_grounding(
+                self._target_creation_text_pending_receipt(text_count)
+                + "\n"
+                + self._target_creation_clarification_prompt(),
+                include_onboarding_hint=True,
+            )
         if pending_prefix is not None:
             prefixed_response = self._handle_context_pending_reply_prefix(
                 telegram_user_id=telegram_user_id,
@@ -556,7 +575,6 @@ class AgentRuntime:
             )
             if prefixed_response is not None:
                 return prefixed_response
-        pending_target_creation = self._pending_target_creation_clarification()
         pending_target_profile_for_create_request = (
             self._active_target_pending_profile_clarification(telegram_user_id)
         )
