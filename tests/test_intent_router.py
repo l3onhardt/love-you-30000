@@ -118,6 +118,8 @@ def test_routes_telegram_bot_mention_use_target_command():
         ("Use target-b.", "target-b"),
         ("Use Coffee Girl.", "Coffee Girl"),
         ("切到 target-b", "target-b"),
+        ("切换对象到 target-b", "target-b"),
+        ("切换档案到 target-b", "target-b"),
         ("切换咖啡女生", "咖啡女生"),
         ("换咖啡女生", "咖啡女生"),
         ("用 target-b 档案", "target-b"),
@@ -158,6 +160,25 @@ def test_does_not_route_chinese_action_use_phrase_as_target_switch():
     intent = router.route("用咖啡当开场，低压力一点。")
 
     assert intent.name == "evidence_ingest"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "切换话题到咖啡",
+        "换个开场",
+        "换一种开场",
+        "换个话题到咖啡",
+        "用她主页做开场",
+        "Use her profile as opener.",
+    ],
+)
+def test_does_not_route_topic_or_opener_changes_as_target_switch(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name != "target_switch"
 
 
 def test_routes_feedback_natural_language():

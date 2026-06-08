@@ -568,6 +568,59 @@ def test_runtime_unknown_short_chinese_use_phrase_is_read_only(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_unknown_short_english_use_phrase_is_read_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    active_target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, active_target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "interaction_events",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="Use Coffee Girl.")
+
+    assert "没找到对象：Coffee Girl" in response
+    assert "/new Coffee Girl" in response
+    assert repo.get_active_target(123) == active_target
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert after_counts == before_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "切换话题到咖啡",
+        "换个开场",
+        "用她主页做开场",
+        "Use her profile as opener.",
+    ],
+)
+def test_runtime_topic_or_opener_change_stays_on_current_target(conn, text):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    active_target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, active_target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "没找到对象" not in response
+    assert repo.get_active_target(123) == active_target
+    assert len(llm.prompts) == 1
+    assert "active_target_alias: target-a" in llm.prompts[0]
+
+
 def test_runtime_switch_filters_legacy_fake_wealth_target_strategy(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

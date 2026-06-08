@@ -131,17 +131,20 @@ def _natural_target_switch_alias(text: str) -> str | None:
         "switch to ",
         "switch target to ",
         "switch dossier to ",
+        "切换对象到",
+        "切换档案到",
         "切到",
         "切换到",
         "换到",
         "切换",
         "换",
-        "切换对象到",
-        "切换档案到",
     ]
     for prefix in switch_prefixes:
         if normalized.startswith(prefix.casefold()):
-            return _clean_natural_target_alias(stripped[len(prefix) :])
+            remainder = stripped[len(prefix) :]
+            if _chinese_switch_remainder_looks_like_action(remainder):
+                return None
+            return _clean_natural_target_alias(remainder)
 
     use_prefixes = ["use ", "用"]
     dossier_markers = [
@@ -236,6 +239,25 @@ def _chinese_use_remainder_looks_like_bare_target_alias(remainder: str) -> bool:
     if any(marker in alias for marker in blocked_markers):
         return False
     return len(alias) <= 20
+
+
+def _chinese_switch_remainder_looks_like_action(remainder: str) -> bool:
+    alias = remainder.strip(" \t\r\n.。!！?？,，:：;；'\"“”‘’()（）[]【】")
+    if not alias:
+        return False
+    blocked_markers = [
+        "个开场",
+        "一个开场",
+        "一种开场",
+        "开场",
+        "话题",
+        "回复",
+        "草稿",
+        "策略",
+        "说法",
+        "表达",
+    ]
+    return any(marker in alias for marker in blocked_markers)
 
 
 def _natural_target_creation_alias(text: str) -> str | None:
