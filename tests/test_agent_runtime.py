@@ -32045,6 +32045,119 @@ def test_runtime_explicit_read_only_commands_preserve_database_and_skip_llm(
     _assert_no_llm_calls(llm)
 
 
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Should I continue pursuing her?",
+        "Does she seem interested in me?",
+        "Is she a good long-term compatibility fit for me?",
+        "What are the real red flags or dealbreakers here?",
+    ],
+)
+def test_runtime_natural_read_only_questions_preserve_database_and_skip_llm(
+    conn,
+    question,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, live in Shenzhen, work as an engineer, and want a serious relationship.",
+        structured_profile=user_profile_payload(
+            summary="A grounded Shenzhen engineer looking for a serious relationship.",
+            basic_facts={"age": "29", "city": "Shenzhen", "work": "engineer"},
+            dating_goals=["serious relationship"],
+            communication_style=["warm", "slightly cautious"],
+            personality_patterns=["over-explains when anxious"],
+            strengths=["steady", "remembers details"],
+            constraints=["busy weekdays"],
+            boundaries=["no fake wealth or status"],
+            missing_fields=[],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have direct chat context and early warm replies.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            relationship_context={
+                "how_met": "Douyin",
+                "what_happened_so_far": "she answered two coffee messages",
+                "reply_rhythm": "usually within two hours",
+                "desired_next_step": "continue a low-pressure coffee thread",
+            },
+            interest_signals=[
+                "she asked where he usually gets coffee",
+                "she gave a concrete cafe preference",
+            ],
+            hesitation_signals=["she has not suggested a specific time yet"],
+            preferences={"topics": ["coffee"], "pace": "slow"},
+            boundaries_and_taboo=["avoid pressure"],
+            match_assessment={
+                "fit": "possible but early",
+                "desired_next_step": "keep chatting low pressure",
+            },
+            risk_summary="Evidence is direct but still early.",
+            open_questions=[],
+            current_strategy="Answer concretely and keep pressure low.",
+        ),
+    )
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied: that cafe sounds nice, I also like quiet places.",
+    )
+    event = repo.add_interaction_event(
+        target_id=target.id,
+        event_type="message_received",
+        summary="She replied warmly about quiet cafes.",
+        evidence_ids=[evidence.id],
+    )
+    _insert_insight(
+        conn,
+        target_id=target.id,
+        claim="She responds better to concrete low-pressure topics.",
+        confidence=0.72,
+        evidence_id=evidence.id,
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=evidence.id,
+        strategy="Keep the next message concrete and low pressure.",
+        draft_natural="That makes sense, quiet places are easier to actually talk.",
+    )
+    repo.add_target_profile_update(
+        target_id=target.id,
+        task="chat_advice",
+        evidence_refs=["current_input"],
+        evidence_ids=[evidence.id],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content="She responds better to concrete, low-pressure coffee threads.",
+        covered_event_ids=[event.id],
+    )
+    repo.create_pending_action(
+        action_type="target_profile_clarification",
+        payload={"target_id": target.id, "missing": ["pace"]},
+    )
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text=question)
+
+    assert response.strip()
+    assert _database_snapshot(conn) == before_snapshot
+    active_target = repo.get_active_target(123)
+    assert active_target is not None
+    assert active_target.id == target.id
+    _assert_no_llm_calls(llm)
+
+
 def test_runtime_timeline_marks_direct_profile_current_action_without_writing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

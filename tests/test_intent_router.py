@@ -136,6 +136,23 @@ def test_routes_natural_interest_status_questions(text):
 @pytest.mark.parametrize(
     "text",
     [
+        "Does she seem interested in me?",
+        "Is she interested in me?",
+        "Does she like me?",
+        "Does she have feelings for me?",
+    ],
+)
+def test_routes_english_natural_interest_status_questions(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "target_status_query"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
         "她是不是不喜欢我了",
         "我是不是没戏了",
         "我还有机会吗",

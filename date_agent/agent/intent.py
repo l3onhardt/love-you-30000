@@ -159,6 +159,10 @@ def _looks_like_status_question(text: str) -> bool:
         "worth pursuing",
         "worth investing",
         "should i pause",
+        "seem interested in me",
+        "interested in me",
+        "does she like me",
+        "does she have feelings for me",
     ]
     if any(marker in normalized for marker in english_markers):
         return True
