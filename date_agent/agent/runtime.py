@@ -316,6 +316,16 @@ class InvestmentSignalSummary:
             )
         lines.append("这些是真实互动信号，权重大于公开资料和主观猜测。")
         return lines
+
+
+@dataclass(frozen=True)
+class MemorySummaryFreshness:
+    status: str
+    covered_event_count: int
+    uncovered_recent_event_count: int
+    has_recent_events: bool
+
+
 USER_PROFILE_CLARIFICATION_EXPLANATIONS = (
     (
         ("education", "school", "degree", "work", "job", "学历", "学校", "工作", "职业"),
@@ -1718,19 +1728,13 @@ class AgentRuntime:
         target_id: str,
         summary: MemorySummary,
     ) -> str | None:
-        recent_events = self.repo.list_recent_interaction_events_for_target(
-            target_id,
-            limit=5,
-        )
-        if not recent_events:
+        freshness = self._memory_summary_freshness(target_id, summary)
+        if not freshness.has_recent_events:
             return None
-        covered_event_ids = set(summary.covered_event_ids)
-        uncovered_count = sum(
-            1 for event in recent_events if event.id not in covered_event_ids
-        )
-        if uncovered_count:
+        if freshness.uncovered_recent_event_count:
             return (
-                f"记忆新鲜度：未覆盖新互动 {uncovered_count} 条；"
+                "记忆新鲜度：未覆盖新互动 "
+                f"{freshness.uncovered_recent_event_count} 条；"
                 "长期记忆摘要还没覆盖最新互动；判断时优先看时间线和最新证据。"
             )
         return "记忆新鲜度：已覆盖最近互动。"
@@ -2476,15 +2480,34 @@ class AgentRuntime:
             and latest_advice.outcome_evidence_id is not None
             else "无"
         )
+        memory_freshness_line = self._context_memory_summary_freshness_line(
+            target.id
+        )
         return [
             "上下文审计",
             f"对象范围：仅当前对象 {target.alias}",
             "prompt 层：证据/长期记忆/待反馈/自控/语气/关系边界时间线",
+            memory_freshness_line,
             "派生上下文边界：长期记忆/最近建议成效只用于校准，不作为新证据引用",
             self._derived_context_forbidden_evidence_refs_line(),
             f"证据链：建议={advice_chain}；结果={outcome_chain}",
             "写入：只读，不写记忆",
         ]
+
+    def _context_memory_summary_freshness_line(self, target_id: str) -> str:
+        summary = self._target_memory_summary_record(target_id)
+        if summary is None:
+            return "长期记忆新鲜度：absent；长期记忆摘要未建立"
+        freshness = self._memory_summary_freshness(target_id, summary)
+        if not freshness.has_recent_events:
+            return "长期记忆新鲜度：fresh；暂无近期互动"
+        if freshness.uncovered_recent_event_count:
+            return (
+                "长期记忆新鲜度：stale；未覆盖最近互动 "
+                f"{freshness.uncovered_recent_event_count} 条；"
+                "优先看时间线和最新证据"
+            )
+        return "长期记忆新鲜度：fresh；已覆盖最近互动"
 
     def _derived_context_boundary_line(self) -> str:
         return "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。"
@@ -8133,22 +8156,36 @@ class AgentRuntime:
     ) -> str:
         if summary is None:
             return "absent"
+        freshness = self._memory_summary_freshness(target_id, summary)
+        if not freshness.has_recent_events:
+            return "fresh; no_recent_events"
+        if freshness.uncovered_recent_event_count:
+            return (
+                "stale; uncovered_recent_events="
+                f"{freshness.uncovered_recent_event_count}; "
+                "prefer timeline/current evidence over stale memory summary"
+            )
+        return "fresh; covered_recent_events"
+
+    def _memory_summary_freshness(
+        self,
+        target_id: str,
+        summary: MemorySummary,
+    ) -> MemorySummaryFreshness:
         recent_events = self.repo.list_recent_interaction_events_for_target(
             target_id,
             limit=5,
         )
-        if not recent_events:
-            return "fresh; no_recent_events"
         covered_event_ids = set(summary.covered_event_ids)
         uncovered_count = sum(
             1 for event in recent_events if event.id not in covered_event_ids
         )
-        if uncovered_count:
-            return (
-                f"stale; uncovered_recent_events={uncovered_count}; "
-                "prefer timeline/current evidence over stale memory summary"
-            )
-        return "fresh; covered_recent_events"
+        return MemorySummaryFreshness(
+            status="stale" if uncovered_count else "fresh",
+            covered_event_count=len(covered_event_ids),
+            uncovered_recent_event_count=uncovered_count,
+            has_recent_events=bool(recent_events),
+        )
 
     def _prompt_judgment_confidence_label(
         self,

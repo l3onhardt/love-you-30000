@@ -506,7 +506,7 @@ python -m date_agent --config config.yaml
   investment signals, deterministic judgment-confidence label, profile-update
   anchors, pending feedback, latest advice outcome with the derived-context
   evidence boundary, recent feedback trend, target rolling memory summary with
-  the same boundary and current forbidden derived `evidence_ref` list, relationship-boundary timelines with
+  the same boundary, a fresh/stale memory-summary audit marker, and current forbidden derived `evidence_ref` list, relationship-boundary timelines with
   the same forbidden-ref boundary, self-control watch, pending strength-discovery
   reminders, pending actions, user priority gaps with a `补用户：...` fill
   template, and a read-only active-target task summary with the priority
