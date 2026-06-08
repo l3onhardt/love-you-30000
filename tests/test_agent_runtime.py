@@ -3893,7 +3893,7 @@ def test_runtime_deep_guard_blocks_public_only_evidence_with_complete_profiles(c
     assert llm.target_profile_prompts == []
 
 
-def test_runtime_deep_report_marks_missing_user_baseline_as_provisional(conn):
+def test_runtime_deep_guard_blocks_missing_user_baseline_even_with_ready_target(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
     target = repo.create_target(alias="target-a", source="telegram")
@@ -3956,8 +3956,10 @@ def test_runtime_deep_report_marks_missing_user_baseline_as_provisional(conn):
     )
 
     after_counts = {table: _table_count(conn, table) for table in before_counts}
-    assert "深度关系判断：target-a" in response
-    assert "上下文成熟度提醒" not in response
+    assert "上下文成熟度提醒" in response
+    assert "Context maturity guard" in response
+    assert "深度关系判断：target-a" not in response
+    assert "Deep relationship read: target-a" not in response
     assert "用户基线不足" in response
     assert "Missing user baseline" in response
     assert "/me" in response
@@ -3975,6 +3977,10 @@ def test_runtime_deep_report_marks_missing_user_baseline_as_provisional(conn):
 def test_runtime_deep_report_shows_target_profile_action_boundary(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am a 29-year-old Shenzhen engineer looking for a serious relationship.",
+        structured_profile=user_profile_payload(missing_fields=[]),
+    )
     target = repo.create_target(alias="target-a", source="telegram")
     repo.update_target_profile(
         target.id,
@@ -5716,7 +5722,7 @@ def test_runtime_deep_report_shows_user_constraints_and_real_advantages(conn):
     assert llm.target_profile_prompts == []
 
 
-def test_runtime_deep_report_marks_thin_user_baseline_as_provisional(conn):
+def test_runtime_deep_guard_blocks_thin_user_baseline(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
     repo.save_user_profile_intro(
@@ -5787,7 +5793,10 @@ def test_runtime_deep_report_marks_thin_user_baseline_as_provisional(conn):
     )
 
     after_counts = {table: _table_count(conn, table) for table in before_counts}
-    assert "深度关系判断：target-a" in response
+    assert "上下文成熟度提醒" in response
+    assert "Context maturity guard" in response
+    assert "深度关系判断：target-a" not in response
+    assert "Deep relationship read: target-a" not in response
     assert "用户基线" in response
     assert "用户基线偏薄" in response
     assert "Thin user baseline" in response
@@ -5796,7 +5805,8 @@ def test_runtime_deep_report_marks_thin_user_baseline_as_provisional(conn):
     assert "还不能替你补成稳定优势、生活方式或长期关系目标" in response
     assert "Deep fit judgments stay conservative" in response
     assert "可以用上的真实优势：" not in response
-    assert "自控转行动：你容易 over-explains" in response
+    assert "用户画像补充" in response
+    assert "别人夸过你什么" in response
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.user_profile_prompts == []

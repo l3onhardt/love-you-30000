@@ -9343,7 +9343,7 @@ class AgentRuntime:
         evidence_maturity_gaps = self._deep_context_evidence_maturity_gap_lines(
             target
         )
-        if not target_gaps and not evidence_maturity_gaps:
+        if not target_gaps and not user_gaps and not evidence_maturity_gaps:
             return None
 
         lines = [
@@ -9369,6 +9369,30 @@ class AgentRuntime:
         if evidence_maturity_gaps:
             lines.extend(["", "证据成熟度缺口"])
             self._append_list(lines, evidence_maturity_gaps)
+        if user_profile is None:
+            lines.extend(
+                [
+                    "",
+                    "用户基线不足",
+                    "Missing user baseline",
+                    "- 先用 /me 补一段自然自我介绍。",
+                    (
+                        "- 缺少你的基础信息、真实优势、沟通风格和不能伪装的边界；"
+                        "长期匹配判断会更保守。"
+                    ),
+                    (
+                        "- Deep fit judgments stay more conservative until your "
+                        "basic facts, real strengths, communication style, and "
+                        "non-fakeable boundaries are grounded."
+                    ),
+                ]
+            )
+        elif user_gaps:
+            lines.extend(["", "用户基线"])
+            self._append_list(
+                lines,
+                self._deep_report_thin_user_baseline_lines(user_profile),
+            )
         lines.extend(["", "对象信息缺口"])
         self._append_list(lines, target_display_gaps)
         lines.extend(["", "Target context gaps"])
