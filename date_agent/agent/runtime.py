@@ -5016,6 +5016,7 @@ class AgentRuntime:
             output,
             target=active_target,
             current_input=text,
+            task=task,
         )
         target_profile_update = self._extract_target_profile_update(
             target=active_target,
@@ -5462,6 +5463,7 @@ class AgentRuntime:
             output,
             target=target,
             current_input=text,
+            task=task,
         )
         target_profile_update = self._extract_target_profile_update(
             target=target,
@@ -7671,6 +7673,7 @@ class AgentRuntime:
                     advice_output,
                     target=active_target,
                     current_input=vision_context,
+                    task="attachment_advice",
                     current_input_is_public_profile=(
                         vision_output.source_kind in {"social_profile", "comment_thread"}
                     ),
@@ -15001,6 +15004,7 @@ Rules:
         *,
         target: Target,
         current_input: str,
+        task: str,
         current_input_is_public_profile: bool = False,
     ) -> AgentOutput:
         output = self._calibrated_advice_output_for_self_control(
@@ -15020,12 +15024,55 @@ Rules:
             output,
             current_input=current_input,
         )
-        return self._calibrated_advice_output_for_public_profile_boundary(
+        output = self._calibrated_advice_output_for_public_profile_boundary(
             output,
             target=target,
             current_input=current_input,
             current_input_is_public_profile=current_input_is_public_profile,
         )
+        return self._calibrated_advice_output_for_stage_boundary(
+            output,
+            task=task,
+        )
+
+    def _calibrated_advice_output_for_stage_boundary(
+        self,
+        output: AgentOutput,
+        *,
+        task: str,
+    ) -> AgentOutput:
+        stage = output.memory_patch.updated_stage
+        if stage is None:
+            return output
+        if not self._advice_stage_update_needs_boundary(stage=stage, task=task):
+            return output
+
+        memory_patch = output.memory_patch.model_copy(
+            update={"updated_stage": None}
+        )
+        risk_for_user = list(output.risk_for_user)
+        calibration_note = (
+            f"阶段校准：单轮普通聊天不能直接升级为 {stage.value}；"
+            "先保留当前阶段，等明确关系确认、持续线下互动或双方共识后再更新。"
+        )
+        if calibration_note not in risk_for_user:
+            risk_for_user.append(calibration_note)
+        return output.model_copy(
+            update={
+                "memory_patch": memory_patch,
+                "risk_for_user": risk_for_user,
+            }
+        )
+
+    def _advice_stage_update_needs_boundary(
+        self,
+        *,
+        stage: RelationshipStage,
+        task: str,
+    ) -> bool:
+        if stage == RelationshipStage.RELATIONSHIP:
+            return True
+        return stage == RelationshipStage.DATED and task != "date_review"
 
     def _calibrated_advice_output_for_self_control(
         self,

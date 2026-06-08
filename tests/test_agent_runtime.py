@@ -6621,6 +6621,80 @@ def test_runtime_updates_structured_target_profile_for_active_target(conn):
     assert "target-a" in llm.target_profile_prompts[0]
 
 
+def test_runtime_blocks_stage_jump_to_relationship_from_single_chat_reply(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        memory_patch={
+            "new_events": [
+                {
+                    "event_type": "reply",
+                    "summary": "She replied haha.",
+                    "evidence_refs": ["current_input"],
+                }
+            ],
+            "new_insights": [
+                {
+                    "claim": "She accepted the light tone.",
+                    "confidence": 0.6,
+                    "evidence_refs": ["current_input"],
+                }
+            ],
+            "updated_stage": "relationship",
+            "pending_feedback": True,
+        },
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="She replied haha.")
+
+    assert repo.get_target(target.id).relationship_stage is RelationshipStage.UNKNOWN
+    assert "阶段校准" in response
+    assert "单轮普通聊天不能直接升级为 relationship" in response
+    assert _table_count(conn, "advice_records") == 1
+    assert _table_count(conn, "interaction_events") == 1
+    assert len(llm.prompts) == 1
+
+
+def test_runtime_blocks_stage_jump_to_dated_from_single_chat_reply(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        memory_patch={
+            "new_events": [
+                {
+                    "event_type": "reply",
+                    "summary": "She kept the thread light.",
+                    "evidence_refs": ["current_input"],
+                }
+            ],
+            "new_insights": [
+                {
+                    "claim": "The chat stayed warm.",
+                    "confidence": 0.55,
+                    "evidence_refs": ["current_input"],
+                }
+            ],
+            "updated_stage": "dated",
+            "pending_feedback": True,
+        },
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="She replied haha.")
+
+    assert repo.get_target(target.id).relationship_stage is RelationshipStage.UNKNOWN
+    assert "阶段校准" in response
+    assert "单轮普通聊天不能直接升级为 dated" in response
+    assert _table_count(conn, "advice_records") == 1
+    assert _table_count(conn, "interaction_events") == 1
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_target_profile_prompt_includes_active_target_memory_summary_only(
     conn,
 ):
