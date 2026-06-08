@@ -15824,6 +15824,7 @@ Rules:
         lines.append("")
         lines.append("推荐发法")
         lines.append(output.drafts.natural)
+        lines.append("发送边界：我只给你建议和草稿，不会替你把消息发给对方。")
 
         action_judgment_lines = self._advice_action_judgment_lines(
             output,

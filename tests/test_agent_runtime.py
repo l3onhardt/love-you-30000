@@ -317,6 +317,7 @@ def test_runtime_generates_advice_for_active_target(conn):
     assert "落地提醒：不能替你编身份、收入、状态或经历。" in response
     assert "推荐发法" in response
     assert "那我先收着点。" in response
+    assert "发送边界：我只给你建议和草稿，不会替你把消息发给对方。" in response
     evidence_rows = conn.execute(
         "SELECT id, target_id, source_type, raw_content FROM evidence_items"
     ).fetchall()
