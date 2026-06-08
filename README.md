@@ -705,9 +705,10 @@ She replied: "haha, you are kind of funny." How should I answer?
    memory is shown beside raw timeline evidence.
    If public-profile clues still lack direct interaction, `/timeline` also shows
    the compact public-profile strategy level beside the evidence trail.
-   It also shows reopened relationship-boundary timelines beside raw evidence,
-   so a work-only/private-topic boundary followed by later target-initiated
-   personal windows remains visible without being treated as a long-term fit verdict.
+   It also shows reopened relationship-boundary timelines beside raw evidence
+   with the same forbidden-ref boundary, so a work-only/private-topic boundary
+   followed by later target-initiated personal windows remains visible without
+   being treated as a long-term fit verdict.
    `/status` summarizes whether to observe, invest lightly, repair, or pause
    using the active target's stored evidence and profile only, and includes
    recent evidence anchors, judgment-basis lines, recent feedback trend when
