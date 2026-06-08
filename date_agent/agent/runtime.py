@@ -7194,6 +7194,7 @@ class AgentRuntime:
             feedback,
             feedback_text=feedback_text,
         )
+        feedback = self._calibrated_feedback_strategy_adjustment(feedback)
         if feedback.user_sent is False:
             return feedback.model_copy(
                 update={
@@ -7230,6 +7231,55 @@ class AgentRuntime:
         ):
             return feedback
         return feedback.model_copy(update={"target_interest_delta": "uncertain"})
+
+    def _calibrated_feedback_strategy_adjustment(
+        self,
+        feedback: FeedbackOutput,
+    ) -> FeedbackOutput:
+        adjustment = feedback.target_strategy_adjustment
+        if adjustment is None:
+            return feedback
+        if not self._feedback_strategy_adjustment_needs_deescalation(adjustment):
+            return feedback
+
+        calibrated_strategy = (
+            "Keep the next move low-pressure: one short reply, no confession, "
+            "no relationship questioning, and wait for clear reciprocal effort."
+        )
+        calibration_note = (
+            "策略校准：反馈后的策略不能因为单次反馈而表白、追问关系或加码；"
+            "已改成 low-pressure / no confession / no relationship questioning。"
+        )
+        voice_notes = list(feedback.voice_notes)
+        if calibration_note not in voice_notes:
+            voice_notes.append(calibration_note)
+        return feedback.model_copy(
+            update={
+                "target_strategy_adjustment": calibrated_strategy,
+                "voice_notes": voice_notes,
+            }
+        )
+
+    def _feedback_strategy_adjustment_needs_deescalation(
+        self,
+        adjustment: str,
+    ) -> bool:
+        normalized = adjustment.lower()
+        pressure_markers = (
+            "confess",
+            "relationship question",
+            "ask what she thinks",
+            "ask how she feels",
+            "define the relationship",
+            "push",
+            "pressure",
+            "escalate",
+            "表白",
+            "追问关系",
+            "确认关系",
+            "加码",
+        )
+        return any(marker in normalized for marker in pressure_markers)
 
     def _calibrated_feedback_voice_learning(
         self,

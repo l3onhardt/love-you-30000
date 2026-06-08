@@ -8793,6 +8793,51 @@ def test_runtime_feedback_response_shows_next_self_control_action(conn):
     assert len(llm.feedback_prompts) == 1
 
 
+def test_runtime_feedback_calibrates_pressure_strategy_adjustment(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She laughed but did not suggest a next step.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Reply lightly and wait for her to extend.",
+        draft_natural="Haha, fair.",
+    )
+    runtime, llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": "She laughed but did not suggest a next step.",
+            "target_interest_delta": "unchanged",
+            "target_strategy_adjustment": (
+                "Confess now and ask what she thinks about the relationship."
+            ),
+            "voice_notes": [],
+            "user_voice_sample": None,
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She laughed but did not suggest a next step.",
+    )
+
+    assert repo.get_target(target.id).current_strategy == (
+        "Keep the next move low-pressure: one short reply, no confession, "
+        "no relationship questioning, and wait for clear reciprocal effort."
+    )
+    assert "Confess now and ask what she thinks about the relationship." not in response
+    assert "策略校准：" in response
+    assert "no confession, no relationship questioning" in response
+    assert len(llm.feedback_prompts) == 1
+
+
 def test_runtime_feedback_response_shows_strength_calibration_context(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
