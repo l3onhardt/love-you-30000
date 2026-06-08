@@ -19481,6 +19481,63 @@ def test_runtime_status_prompts_user_profile_gaps_when_profile_is_thin(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_status_prioritizes_user_profile_voice_and_constraints_gap(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29 and want a serious relationship.",
+        structured_profile=user_profile_payload(
+            summary="A user with some baseline but missing style and constraints.",
+            basic_facts={"age": 29, "city": "Shenzhen"},
+            dating_goals=["serious relationship"],
+            communication_style=[],
+            strengths=["steady"],
+            constraints=[],
+            boundaries=[],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have warm but still early rapport.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=["she replied warmly"],
+            hesitation_signals=["slow replies"],
+            match_assessment={"fit": "possible but early"},
+            current_strategy="Keep the next move grounded and calm.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "user_profile",
+            "user_profile_evidence",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "用户画像优先缺口" in response
+    assert "user_priority_gap: communication_style" in response
+    assert "user_priority_gap: reality_constraints" in response
+    assert "平时聊天更短还是更细" in response
+    assert "时间、距离、预算、工作节奏" in response
+    assert "不越界、不虚构" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_status_shows_user_advantage_to_lean_on(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -27539,6 +27596,40 @@ def test_runtime_me_shows_maturity_and_profile_gaps_for_thin_user_profile(conn):
     assert "现实限制：时间、金钱、生活方式、距离或精力限制" in response
     assert "边界：不能越过、不能伪装的线" in response
     assert llm.prompts == []
+
+
+def test_runtime_me_prioritizes_user_profile_strength_gap(conn):
+    runtime, llm = _runtime(
+        conn,
+        user_profile_overrides={
+            "summary": "A cautious user who wants grounded dating help.",
+            "basic_facts": {"city": "Shenzhen"},
+            "dating_goals": ["serious relationship"],
+            "communication_style": ["cautious"],
+            "personality_patterns": [],
+            "strengths": [],
+            "weaknesses": [],
+            "constraints": ["busy weekdays"],
+            "boundaries": ["no fake wealth or status"],
+            "coaching_preference": None,
+            "missing_fields": ["strengths"],
+        },
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="/me I am shy and I do not know what my strengths are.",
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="/me")
+
+    assert "用户画像优先缺口" in response
+    assert "user_priority_gap: strengths_evidence" in response
+    assert "别人夸过你什么" in response
+    assert "稳定做成过什么" in response
+    assert "朋友或同事里通常承担什么角色" in response
+    assert "不需要先总结魅力标签" in response
+    assert llm.prompts == []
+    assert len(llm.user_profile_prompts) == 1
 
 
 def test_runtime_me_shows_pending_strength_discovery_gap_without_writing(conn):

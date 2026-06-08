@@ -127,6 +127,33 @@ USER_PROFILE_DISPLAY_GAP_PROMPTS = {
     "constraints": "现实限制：时间、金钱、生活方式、距离或精力限制",
     "boundaries": "边界：不能越过、不能伪装的线",
 }
+USER_PROFILE_PRIORITY_GAP_PROMPTS = {
+    "strengths": (
+        "user_priority_gap: strengths_evidence；先补别人夸过你什么、"
+        "你稳定做成过什么、你在朋友或同事里通常承担什么角色；"
+        "不需要先总结魅力标签。"
+    ),
+    "communication_style": (
+        "user_priority_gap: communication_style；补你平时聊天更短还是更细、"
+        "偏直接还是委婉、会不会紧张解释太多；后续草稿才会更像你。"
+    ),
+    "constraints": (
+        "user_priority_gap: reality_constraints；补时间、距离、预算、工作节奏"
+        "或精力限制；建议会按真实生活推进，不越界、不虚构。"
+    ),
+    "boundaries": (
+        "user_priority_gap: boundaries；补哪些身份、收入、学历、经历、关系节奏"
+        "不能伪装或不能越过；后续建议会守住这些线。"
+    ),
+    "basic_facts": (
+        "user_priority_gap: basic_facts；补年龄段、城市、工作或生活基线；"
+        "我只用你说过的事实，不替你编状态。"
+    ),
+    "dating_goals": (
+        "user_priority_gap: dating_goals；补你想要认真关系、轻松约会、"
+        "先观察还是慢慢来；策略会按目标降噪。"
+    ),
+}
 USER_PROFILE_DECLINE_MARKERS = (
     "不想说",
     "先不说",
@@ -1976,6 +2003,13 @@ class AgentRuntime:
         status_lines.extend(self._status_user_advantage_lines(user_profile))
         status_lines.extend(self._status_user_voice_lines(user_profile))
         status_lines.extend(self._status_user_profile_gap_lines(user_profile))
+        if user_profile is not None and user_profile.summary.strip():
+            user_priority_gap_lines = self._user_profile_priority_gap_lines(
+                user_profile
+            )
+            if user_priority_gap_lines:
+                status_lines.append("用户画像优先缺口")
+                status_lines.extend(user_priority_gap_lines[:3])
         pending_strength_line = self._pending_strength_discovery_line()
         if pending_strength_line is not None:
             status_lines.append(pending_strength_line)
@@ -4082,6 +4116,10 @@ class AgentRuntime:
         self._append_list(lines, self._user_profile_display_maturity_lines(profile))
         lines.extend(["", "还缺的信息"])
         self._append_list(lines, self._user_profile_display_gap_lines(profile))
+        priority_gap_lines = self._user_profile_priority_gap_lines(profile)
+        if priority_gap_lines:
+            lines.extend(["", "用户画像优先缺口"])
+            self._append_list(lines, priority_gap_lines[:3])
         pending_strength_line = self._pending_strength_discovery_line()
         if pending_strength_line is not None:
             lines.append(pending_strength_line)
@@ -8458,6 +8496,17 @@ class AgentRuntime:
             USER_PROFILE_DISPLAY_GAP_PROMPTS[field]
             for field in self._user_profile_missing_fields(profile)
             if field in USER_PROFILE_DISPLAY_GAP_PROMPTS
+        ]
+
+    def _user_profile_priority_gap_lines(
+        self,
+        profile: UserProfile,
+    ) -> list[str]:
+        missing_fields = self._user_profile_missing_fields(profile)
+        return [
+            USER_PROFILE_PRIORITY_GAP_PROMPTS[field]
+            for field in missing_fields
+            if field in USER_PROFILE_PRIORITY_GAP_PROMPTS
         ]
 
     def _user_profile_gap_labels(self, gap_lines: list[str]) -> list[str]:
