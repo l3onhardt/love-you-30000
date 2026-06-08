@@ -2531,7 +2531,7 @@ class AgentRuntime:
         memory_freshness_line = self._context_memory_summary_freshness_line(
             target.id
         )
-        return [
+        lines = [
             "上下文审计",
             f"对象范围：仅当前对象 {target.alias}",
             "prompt 层：证据/长期记忆/待反馈/自控/语气/关系边界时间线",
@@ -2541,6 +2541,10 @@ class AgentRuntime:
             f"证据链：建议={advice_chain}；结果={outcome_chain}",
             "写入：只读，不写记忆",
         ]
+        memory_refresh_line = self._context_memory_refresh_queue_line(target.id)
+        if memory_refresh_line is not None:
+            lines.append(memory_refresh_line)
+        return lines
 
     def _context_memory_summary_freshness_line(self, target_id: str) -> str:
         summary = self._target_memory_summary_record(target_id)
@@ -2558,6 +2562,24 @@ class AgentRuntime:
                 "优先看时间线和最新证据"
             )
         return "长期记忆新鲜度：fresh；已覆盖最近互动"
+
+    def _context_memory_refresh_queue_line(self, target_id: str) -> str | None:
+        summary = self._target_memory_summary_record(target_id)
+        if summary is None:
+            if self._has_recent_interaction_events(target_id):
+                return (
+                    "记忆刷新队列：待建立摘要；已有近期互动会在后续写入时压缩；"
+                    "当前判断优先看 /timeline 和最新证据。"
+                )
+            return None
+        freshness = self._memory_summary_freshness(target_id, summary)
+        if freshness.uncovered_recent_event_count:
+            return (
+                "记忆刷新队列：待压缩 "
+                f"{freshness.uncovered_recent_event_count} 条；"
+                "后续写入会刷新长期摘要；当前判断优先看 /timeline 和最新证据。"
+            )
+        return None
 
     def _has_recent_interaction_events(self, target_id: str) -> bool:
         return bool(

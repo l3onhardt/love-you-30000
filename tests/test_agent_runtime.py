@@ -23111,6 +23111,11 @@ def test_runtime_context_audit_marks_stale_memory_summary_without_writing(conn):
         "长期记忆新鲜度：stale；未覆盖最近互动 1 条；优先看时间线和最新证据"
         in response
     )
+    assert (
+        "记忆刷新队列：待压缩 1 条；后续写入会刷新长期摘要；"
+        "当前判断优先看 /timeline 和最新证据。"
+        in response
+    )
     assert "Other target stale memory must not leak." not in response
     assert "Other target memory summary must not leak." not in response
     assert before_counts == after_counts
@@ -23200,6 +23205,11 @@ def test_runtime_context_audit_marks_absent_summary_with_recent_events(conn):
     after_counts = {table: _table_count(conn, table) for table in before_counts}
     assert "上下文审计" in response
     assert "长期记忆新鲜度：absent；长期记忆摘要未建立；已有近期互动" in response
+    assert (
+        "记忆刷新队列：待建立摘要；已有近期互动会在后续写入时压缩；"
+        "当前判断优先看 /timeline 和最新证据。"
+        in response
+    )
     assert "\n长期记忆摘要\n" not in response
     assert before_counts == after_counts
     assert llm.prompts == []

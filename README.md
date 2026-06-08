@@ -539,7 +539,12 @@ python -m date_agent --config config.yaml
   events are present, so old or missing compressed context is not mistaken for
   the latest evidence. Target-profile and feedback prompts explicitly tell the
   model to prefer current/timeline evidence when the summary is stale or absent
-  despite recent events. Feedback analysis prompts include the rolling summary,
+  despite recent events. `/context` also shows a read-only memory refresh queue
+  when recent active-target interactions are not yet covered by the rolling
+  summary, or when recent interactions exist before a summary has been
+  established; this tells the user to rely on `/timeline` and latest evidence
+  until a later write refreshes compression. Feedback analysis prompts include
+  the rolling summary,
   deterministic judgment confidence, and the investment-signal boundary layer
   boundary before judging the latest outcome, target-profile extraction prompts
   include that summary, the latest advice outcome, deterministic judgment
