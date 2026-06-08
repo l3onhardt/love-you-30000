@@ -468,7 +468,7 @@ python -m date_agent --config config.yaml
   low-evidence uncertainty reminder, recent feedback self-control watch, recent
   evidence anchors, open feedback-loop reminder when the latest advice has no
   outcome, recent feedback trend when completed feedback exists, target rolling
-  memory summary, judgment-basis lines for the status summary, a derived-context
+  memory summary or a no-summary-yet marker when recent interactions exist, judgment-basis lines for the status summary, a derived-context
   boundary reminder plus the forbidden derived `evidence_ref` list when
   compressed memory is shown, the same forbidden derived `evidence_ref` list
   when relationship-boundary timelines are shown, the single next fact most worth adding plus

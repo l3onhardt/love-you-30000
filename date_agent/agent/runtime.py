@@ -2017,6 +2017,13 @@ class AgentRuntime:
         if memory_summary_lines:
             lines.extend(["", "长期记忆摘要", *self._derived_context_boundary_lines()])
             self._append_list(lines, memory_summary_lines)
+        else:
+            missing_memory_line = self._missing_memory_summary_recent_events_line(
+                active_target.id
+            )
+            if missing_memory_line is not None:
+                lines.extend(["", "长期记忆摘要"])
+                self._append_list(lines, [missing_memory_line])
         feedback_trend_lines = self._status_recent_feedback_trend_lines(
             advice_records=advice_records,
             interaction_events=interaction_events,
@@ -2094,6 +2101,16 @@ class AgentRuntime:
         )
         lines.extend(status_lines)
         return "\n".join(lines)
+
+    def _missing_memory_summary_recent_events_line(
+        self,
+        target_id: str,
+    ) -> str | None:
+        if self._target_memory_summary_record(target_id) is not None:
+            return None
+        if self._has_recent_interaction_events(target_id):
+            return "长期记忆摘要未建立；已有近期互动，后续写入后会压缩。"
+        return None
 
     def _handle_target_brief_status(self, telegram_user_id: int) -> str:
         active_target = self.repo.get_active_target(telegram_user_id)
