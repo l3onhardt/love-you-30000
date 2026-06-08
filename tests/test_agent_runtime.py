@@ -383,6 +383,9 @@ def test_runtime_english_natural_target_creation_with_alias_creates_target(
     ("text", "alias"),
     [
         ("新对象 咖啡女生", "咖啡女生"),
+        ("新建对象 咖啡女生", "咖啡女生"),
+        ("创建对象 咖啡女生", "咖啡女生"),
+        ("建个对象 咖啡女生", "咖啡女生"),
         ("新增对象咖啡女生", "咖啡女生"),
         ("添加对象：咖啡女生", "咖啡女生"),
     ],

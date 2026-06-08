@@ -252,6 +252,9 @@ def _natural_target_creation_alias(text: str) -> str | None:
             return _clean_natural_target_alias(stripped[len(prefix) :])
     chinese_prefixes = [
         "新对象",
+        "新建对象",
+        "创建对象",
+        "建个对象",
         "新增对象",
         "添加对象",
         "建档",
