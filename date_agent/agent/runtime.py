@@ -1312,6 +1312,7 @@ class AgentRuntime:
         pending_date_review_line = self._brief_pending_date_review_line(target)
         if pending_date_review_line is not None:
             lines.append(pending_date_review_line)
+            lines.append(self._pending_date_review_fill_template_line())
         next_context_lines = self._target_profile_next_context_lines(target, profile)
         if next_context_lines:
             lines.append(next_context_lines[0])
@@ -1989,6 +1990,7 @@ class AgentRuntime:
         )
         if pending_date_review_line is not None:
             lines.append(pending_date_review_line)
+            lines.append(self._pending_date_review_fill_template_line())
         lines.extend(["", "证据锚点"])
         self._append_list(
             lines,
@@ -2195,6 +2197,7 @@ class AgentRuntime:
         )
         if pending_date_review_line is not None:
             lines.append(pending_date_review_line)
+            lines.append(self._pending_date_review_fill_template_line())
         if signal_summary.resource_count:
             lines.append(
                 "资源边界：资源/帮忙请求不是亲密或投入证据；"
@@ -2419,6 +2422,9 @@ class AgentRuntime:
         if pending is None:
             return None
         return "待补约会复盘：补见面过程、她的反应、你的感受和下一步困惑。"
+
+    def _pending_date_review_fill_template_line(self) -> str:
+        return "补复盘：见面多久、是否单独、她的反应、分别时氛围、约后有没有继续回应。"
 
     def _brief_profile_open_question_lines(
         self,
@@ -4362,6 +4368,7 @@ class AgentRuntime:
         pending_date_review_line = self._brief_pending_date_review_line(target)
         if pending_date_review_line is not None:
             lines.append(pending_date_review_line)
+            lines.append(self._pending_date_review_fill_template_line())
         return lines
 
     def _timeline_target_profile_update_lines(self, target_id: str) -> list[str]:

@@ -8111,10 +8111,26 @@ def test_runtime_read_only_views_show_pending_date_review_gap_without_leaking_co
 
     after_counts = {table: _table_count(conn, table) for table in before_counts}
     assert "待补约会复盘：补见面过程、她的反应、你的感受和下一步困惑。" in responses["/brief"]
+    assert (
+        "补复盘：见面多久、是否单独、她的反应、分别时氛围、约后有没有继续回应。"
+        in responses["/brief"]
+    )
     assert "待补约会复盘：补见面过程、她的反应、你的感受和下一步困惑。" in responses["/status"]
+    assert (
+        "补复盘：见面多久、是否单独、她的反应、分别时氛围、约后有没有继续回应。"
+        in responses["/status"]
+    )
     assert "- 待补约会复盘：补见面过程、她的反应、你的感受和下一步困惑。" in responses["/timeline"]
+    assert (
+        "- 补复盘：见面多久、是否单独、她的反应、分别时氛围、约后有没有继续回应。"
+        in responses["/timeline"]
+    )
     assert "待补复盘：细节" in responses["/targets"]
     assert "待补约会复盘：补见面过程、她的反应、你的感受和下一步困惑。" in responses["/use"]
+    assert (
+        "补复盘：见面多久、是否单独、她的反应、分别时氛围、约后有没有继续回应。"
+        in responses["/use"]
+    )
     for response in responses.values():
         assert "target-a private review details should stay private" not in response
         assert "Other target review details must not leak" not in response
