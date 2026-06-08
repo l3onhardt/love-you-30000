@@ -14906,6 +14906,10 @@ def test_runtime_attachment_during_pending_target_creation_reports_collected_cou
     "text",
     [
         "她回复我哈哈哈",
+        "女生问我周末去哪",
+        "女生发了一个表情包",
+        "对方问我喜欢咖啡吗",
+        "对方发了个 sticker",
         "She replied haha.",
         "She asked about coffee.",
         "She texted me haha.",
