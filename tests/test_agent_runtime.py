@@ -27031,6 +27031,34 @@ def test_runtime_me_response_turns_extracted_strengths_into_low_pressure_actions
     )
 
 
+def test_runtime_me_response_shows_user_profile_priority_gaps_after_save(conn):
+    runtime, _llm = _runtime(
+        conn,
+        user_profile_overrides={
+            "summary": "A steady user with missing voice and constraint baseline.",
+            "basic_facts": {"city": "Shenzhen", "work": "engineer"},
+            "dating_goals": ["serious relationship"],
+            "communication_style": [],
+            "strengths": ["steady"],
+            "constraints": [],
+            "boundaries": [],
+            "missing_fields": ["communication_style", "constraints", "boundaries"],
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/me 我在深圳做工程师，想认真谈恋爱，别人说我比较稳。",
+    )
+
+    assert "已保存你的画像" in response
+    assert "用户画像优先缺口" in response
+    assert "user_priority_gap: communication_style" in response
+    assert "user_priority_gap: reality_constraints" in response
+    assert "user_priority_gap: boundaries" in response
+    assert "后续草稿才会更像你" in response
+
+
 def test_runtime_me_opens_clarification_for_missing_profile_fields(conn):
     repo = Repository(conn)
     runtime, _llm = _runtime(

@@ -4257,6 +4257,10 @@ class AgentRuntime:
         lines.append(
             "你可以继续用 /me <补充信息> 更新，也可以用 /undo 撤销最近一次画像写入。"
         )
+        priority_gap_lines = self._user_profile_priority_gap_lines(result.profile)
+        if priority_gap_lines:
+            lines.extend(["", "用户画像优先缺口"])
+            self._append_list(lines, priority_gap_lines[:3])
         if missing_fields:
             lines.extend(["", self._user_profile_clarification_prompt(missing_fields)])
         if declined_field_notes:
