@@ -13463,6 +13463,14 @@ class AgentRuntime:
             guard_subjective_interest,
             calibrated_risk,
         )
+        calibrated_current_strategy = self._calibrated_target_profile_strategy(
+            profile_update.get("current_strategy")
+        )
+        if calibrated_current_strategy != profile_update.get("current_strategy"):
+            calibrated_risk = self._risk_summary_with_boundary_note(
+                calibrated_risk,
+                self._target_profile_strategy_boundary_note(),
+            )
         relationship_stage = self._target_profile_relationship_stage(profile_update)
         calibrated_relationship_stage = profile_update.get("relationship_stage")
         if relationship_stage is not None and self._advice_stage_update_needs_boundary(
@@ -13480,6 +13488,7 @@ class AgentRuntime:
             and calibrated_boundaries == profile_update.get("boundaries_and_taboo")
             and calibrated_match == profile_update.get("match_assessment")
             and calibrated_risk == profile_update.get("risk_summary")
+            and calibrated_current_strategy == profile_update.get("current_strategy")
             and calibrated_relationship_stage == profile_update.get("relationship_stage")
         ):
             return profile_update
@@ -13488,6 +13497,7 @@ class AgentRuntime:
         calibrated["interest_signals"] = calibrated_interest
         calibrated["hesitation_signals"] = calibrated_hesitation
         calibrated["relationship_stage"] = calibrated_relationship_stage
+        calibrated["current_strategy"] = calibrated_current_strategy
         if calibrated_boundaries != profile_update.get("boundaries_and_taboo"):
             calibrated["boundaries_and_taboo"] = calibrated_boundaries
         if calibrated_match != profile_update.get("match_assessment"):
@@ -13495,6 +13505,56 @@ class AgentRuntime:
         if calibrated_risk != profile_update.get("risk_summary"):
             calibrated["risk_summary"] = calibrated_risk
         return calibrated
+
+    def _calibrated_target_profile_strategy(self, strategy: object) -> object:
+        if strategy is None:
+            return None
+        if not isinstance(strategy, str):
+            return strategy
+        if not self._target_profile_strategy_needs_deescalation(strategy):
+            return strategy
+        return (
+            "Keep the next move low-pressure: one short reply, no confession, "
+            "no relationship questioning, and wait for clear reciprocal effort."
+        )
+
+    def _target_profile_strategy_needs_deescalation(self, strategy: str) -> bool:
+        normalized = strategy.lower()
+        pressure_markers = (
+            "confess",
+            "confession",
+            "relationship question",
+            "ask what she thinks",
+            "ask what she thinks about the relationship",
+            "ask how she feels",
+            "define the relationship",
+            "make her define the relationship",
+            "force the relationship",
+            "force clarity",
+            "force an answer",
+            "push for an answer",
+            "push her for",
+            "press her for",
+            "demand an answer",
+            "escalate physically",
+            "表白",
+            "追问关系",
+            "确认关系",
+            "强行确认",
+            "明确答案",
+            "让她给一个答案",
+            "加码身体",
+            "加码肢体",
+        )
+        return any(marker in normalized for marker in pressure_markers)
+
+    def _target_profile_strategy_boundary_note(self) -> str:
+        return (
+            "strategy calibration: target profile strategy cannot escalate to "
+            "confession, relationship questioning, or pressure from a profile "
+            "update; rewritten as low-pressure / no confession / no relationship "
+            "questioning."
+        )
 
     def _target_profile_relationship_stage(
         self,
@@ -16301,6 +16361,11 @@ Rules:
                     target_profile_update
                 )
             )
+            lines.extend(
+                self._target_profile_strategy_boundary_receipt_lines(
+                    target_profile_update
+                )
+            )
         return lines
 
     def _target_profile_stage_boundary_receipt_lines(
@@ -16314,6 +16379,19 @@ Rules:
             line.strip()
             for line in risk_summary.splitlines()
             if line.strip().startswith("阶段校准：")
+        ]
+
+    def _target_profile_strategy_boundary_receipt_lines(
+        self,
+        target_profile_update: dict[str, object] | None,
+    ) -> list[str]:
+        if target_profile_update is None:
+            return []
+        risk_summary = str(target_profile_update.get("risk_summary") or "")
+        return [
+            line.strip()
+            for line in risk_summary.splitlines()
+            if line.strip().startswith("strategy calibration:")
         ]
 
     def _format_feedback_response(

@@ -6671,6 +6671,77 @@ def test_runtime_blocks_profile_stage_jump_to_dated_from_single_chat_reply(conn)
     assert len(llm.target_profile_prompts) == 1
 
 
+def test_runtime_calibrates_pressure_current_strategy_from_target_profile(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "current_strategy": (
+                "Confess now and ask what she thinks about the relationship."
+            ),
+        },
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="She replied haha.")
+
+    stored_target = repo.get_target(target.id)
+    profile = repo.get_target_profile(target.id)
+    assert stored_target.current_strategy == (
+        "Keep the next move low-pressure: one short reply, no confession, "
+        "no relationship questioning, and wait for clear reciprocal effort."
+    )
+    assert profile.risk_summary.startswith("Evidence is thin")
+    assert "strategy calibration" in profile.risk_summary
+    assert "no confession / no relationship questioning" in profile.risk_summary
+    assert "strategy calibration" in response
+    assert "Confess now" not in stored_target.current_strategy
+    assert _table_count(conn, "target_profile_updates") == 1
+    assert len(llm.prompts) == 1
+    assert len(llm.target_profile_prompts) == 1
+
+
+def test_runtime_calibrates_chinese_pressure_current_strategy_from_target_profile(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "current_strategy": "现在表白并追问关系，让她给一个明确答案。",
+        },
+    )
+
+    runtime.handle_text(telegram_user_id=123, text="她回了哈哈。")
+
+    assert repo.get_target(target.id).current_strategy == (
+        "Keep the next move low-pressure: one short reply, no confession, "
+        "no relationship questioning, and wait for clear reciprocal effort."
+    )
+
+
+def test_runtime_preserves_low_pressure_current_strategy_from_target_profile(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    safe_strategy = "Use a low-pressure opener grounded in public interests."
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={"current_strategy": safe_strategy},
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="She likes coffee.")
+
+    assert repo.get_target(target.id).current_strategy == safe_strategy
+    assert "strategy calibration" not in response
+
+
 def test_runtime_blocks_stage_jump_to_relationship_from_single_chat_reply(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
