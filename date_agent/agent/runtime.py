@@ -710,12 +710,19 @@ class AgentRuntime:
             text=text,
         ):
             return self._handle_user_profile_update(text)
-        if (
-            active_target is not None
-            and intent.name in ADVICE_INTENTS
-            and self._looks_like_wrong_target_notice(text)
-        ):
-            return self._wrong_target_notice_message(active_target)
+        if active_target is not None and intent.name in ADVICE_INTENTS:
+            wrong_target_notice_target = self._wrong_target_notice_target(
+                text,
+                active_target,
+            )
+            if (
+                wrong_target_notice_target is not None
+                or self._looks_like_wrong_target_notice(text)
+            ):
+                return self._wrong_target_notice_message(
+                    active_target,
+                    wrong_target_notice_target,
+                )
         if (
             intent.name == "evidence_ingest"
             and active_target is None
@@ -3371,6 +3378,11 @@ class AgentRuntime:
             "not this person",
             "different target",
             "different person",
+            "for another target",
+            "for another person",
+            "for someone else",
+            "meant for someone else",
+            "belongs to someone else",
         ]
         if any(marker in normalized for marker in english_markers):
             return True
@@ -3385,11 +3397,112 @@ class AgentRuntime:
         ]
         return any(marker in text for marker in chinese_markers)
 
-    def _wrong_target_notice_message(self, active_target: Target) -> str:
+    def _wrong_target_notice_target(
+        self,
+        text: str,
+        active_target: Target,
+    ) -> Target | None:
+        if not self._looks_like_named_wrong_target_notice(text):
+            return None
+        for target in self.repo.list_targets():
+            if target.id == active_target.id:
+                continue
+            if self._text_mentions_target_alias(text, target.alias):
+                return target
+        return None
+
+    def _looks_like_named_wrong_target_notice(self, text: str) -> bool:
+        normalized = text.strip().casefold()
+        english_ownership_markers = [
+            "belongs to",
+            "belonged to",
+            "meant for",
+            "was for",
+            "is for",
+        ]
+        if any(marker in normalized for marker in english_ownership_markers):
+            return True
+        english_context_markers = [
+            "last message",
+            "previous message",
+            "that message",
+            "this message",
+            "last one",
+            "previous one",
+            "that one",
+            "this one",
+        ]
+        english_correction_markers = [
+            " not ",
+            " wasn't ",
+            " isnt ",
+            " isn't ",
+            "wrong target",
+            "wrong person",
+        ]
+        if any(marker in normalized for marker in english_context_markers) and any(
+            marker in normalized for marker in english_correction_markers
+        ):
+            return True
+        chinese_context_markers = [
+            "刚才",
+            "上一条",
+            "上条",
+            "那条",
+            "这条",
+            "前面",
+        ]
+        chinese_correction_markers = [
+            "不是",
+            "发错",
+            "属于",
+            "是",
+        ]
+        return any(marker in text for marker in chinese_context_markers) and any(
+            marker in text for marker in chinese_correction_markers
+        )
+
+    def _text_mentions_target_alias(self, text: str, alias: str) -> bool:
+        normalized = text.casefold()
+        normalized_alias = alias.strip().casefold()
+        if not normalized_alias:
+            return False
+
+        index = normalized.find(normalized_alias)
+        while index >= 0:
+            before = normalized[index - 1] if index > 0 else ""
+            after_index = index + len(normalized_alias)
+            after = normalized[after_index] if after_index < len(normalized) else ""
+            if self._target_alias_boundary_ok(
+                before
+            ) and self._target_alias_boundary_ok(after):
+                return True
+            index = normalized.find(normalized_alias, index + 1)
+        return False
+
+    def _target_alias_boundary_ok(self, char: str) -> bool:
+        if not char:
+            return True
+        return not (char.isascii() and (char.isalnum() or char in "_-"))
+
+    def _wrong_target_notice_message(
+        self,
+        active_target: Target,
+        suggested_target: Target | None = None,
+    ) -> str:
+        if suggested_target is not None:
+            switch_line = (
+                f"如果是 {suggested_target.alias}，用 /use {suggested_target.alias} "
+                "切换后再发；如果是新对象，用 /new <代号> 建档。"
+            )
+        else:
+            switch_line = (
+                "如果是已有对象，用 /use <代号> 切换后再发；如果是新对象，用 /new <代号> 建档。"
+            )
         return (
             f"当前对象还是：{active_target.alias}\n"
             "这条看起来是在纠正对象归属，我先不写入任何对象档案。\n"
-            "如果是已有对象，用 /use <代号> 切换后再发；如果是新对象，用 /new <代号> 建档。"
+            + switch_line
         )
 
     def _missing_context_pending_reply_prefix_payload_message(
