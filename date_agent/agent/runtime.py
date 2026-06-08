@@ -2221,6 +2221,11 @@ class AgentRuntime:
                 "性/身体边界：开黄腔、身材玩笑或暧昧暗示不是默认同意或稳定兴趣升级证据；"
                 "先看她是否明确舒适、主动延续、尊重边界。"
             )
+        if signal_summary.light_social_count:
+            lines.append(
+                "轻社交边界：点赞/关注/分享/转发/看主页只能作为触达线索，"
+                "不是稳定好感；先看她是否愿意私聊、延续、反问。"
+            )
         if signal_summary.reply_timing_count:
             lines.append(
                 "回复时机边界：回复快只说明当下时机，不是稳定好感；"
@@ -3260,6 +3265,8 @@ class AgentRuntime:
             parts.append(f"无替代方案/未落具体安排：{summary.no_alternative_count} 条")
         if summary.polite_low_info_count:
             parts.append(f"礼貌/低信息回应：{summary.polite_low_info_count} 条")
+        if summary.light_social_count:
+            parts.append(f"轻社交动作：{summary.light_social_count} 条")
         if summary.reply_timing_count:
             parts.append(f"回复时机信号：{summary.reply_timing_count} 条")
         if summary.initiative_count:
