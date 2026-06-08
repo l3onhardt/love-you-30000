@@ -18486,6 +18486,58 @@ def test_runtime_target_creation_alias_followup_accepts_she_is_called_as_phrase(
 @pytest.mark.parametrize(
     ("alias_text", "expected_alias"),
     [
+        ("叫她 抖音咖啡女生", "抖音咖啡女生"),
+        ("代号 抖音咖啡女生", "抖音咖啡女生"),
+        ("叫 抖音咖啡女生", "抖音咖啡女生"),
+    ],
+)
+def test_runtime_target_creation_alias_followup_accepts_short_chinese_alias_phrases(
+    conn,
+    alias_text,
+    expected_alias,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    original_text = "我在抖音看到一个女生，她主页有咖啡和周末集市，我想认识一下。"
+    first_runtime, _first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text=original_text)
+    second_runtime, second_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "User saw her public Douyin profile.",
+            "relationship_context": {
+                "how_met": "saw her Douyin profile",
+                "conversation_status": "no direct chat yet",
+            },
+            "preferences": {"topics": ["coffee", "weekend markets"]},
+            "interest_signals": [],
+            "hesitation_signals": ["no direct chat yet"],
+            "relationship_stage": RelationshipStage.DISCOVERED.value,
+            "current_strategy": "Use one public clue as a low-pressure opener.",
+        },
+    )
+
+    response = second_runtime.handle_text(
+        telegram_user_id=123,
+        text=alias_text,
+    )
+
+    assert f"已创建并切换到对象：{expected_alias}" in response
+    assert repo.find_target_by_alias(expected_alias) is not None
+    assert repo.find_target_by_alias(alias_text) is None
+    target = repo.get_active_target(123)
+    assert target is not None
+    assert target.alias == expected_alias
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 1
+    assert evidence[0].raw_content == original_text
+    assert second_llm.prompts == []
+    assert len(second_llm.target_profile_prompts) == 1
+
+
+@pytest.mark.parametrize(
+    ("alias_text", "expected_alias"),
+    [
         ("call her Coffee Girl", "Coffee Girl"),
         ("alias is Coffee Girl", "Coffee Girl"),
         ("alias: Coffee Girl", "Coffee Girl"),
