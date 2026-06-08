@@ -58,15 +58,18 @@ def test_build_application_registers_profile_command_handlers(tmp_path, monkeypa
                 registered_commands.update(handler.commands)
 
     assert {
+        "start",
         "new",
         "use",
         "targets",
+        "me",
         "profile",
         "status",
         "brief",
         "context",
         "memory",
         "timeline",
+        "feedback",
         "cancel",
         "undo",
         "help",
