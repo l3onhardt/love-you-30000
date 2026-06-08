@@ -2347,6 +2347,7 @@ class AgentRuntime:
         )
         if latest_advice_outcome_lines:
             lines.append("最近建议成效")
+            lines.extend(self._derived_context_boundary_lines())
             lines.extend(latest_advice_outcome_lines)
         feedback_trend_lines = self._status_recent_feedback_trend_lines(
             advice_records=advice_records,

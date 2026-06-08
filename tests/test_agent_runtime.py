@@ -21911,6 +21911,19 @@ def test_runtime_context_panel_shows_latest_advice_outcome_without_writing(conn)
         for table in before_counts
     }
     assert "最近建议成效" in response
+    outcome_index = response.index("\n最近建议成效\n")
+    forbidden_index = response.index(
+        "derived_context_forbidden_evidence_refs:",
+        outcome_index,
+    )
+    first_outcome_item_index = response.index(
+        "Offer one specific coffee window.",
+        outcome_index,
+    )
+    assert forbidden_index < first_outcome_item_index
+    assert "latest_advice_outcome" in response[
+        forbidden_index:first_outcome_item_index
+    ]
     assert "Offer one specific coffee window." in response
     assert "Saturday afternoon coffee works for me." in response
     assert "natural" in response
