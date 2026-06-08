@@ -15146,6 +15146,8 @@ class AgentRuntime:
         )
 
     def _looks_like_current_direct_reply_context(self, text: str) -> bool:
+        if self._looks_like_public_comment_or_video_context(text):
+            return False
         if self._looks_like_target_reply_update(text):
             return True
         if self._is_no_reply_advice_request_text(text):
@@ -15161,6 +15163,29 @@ class AgentRuntime:
             "刚才回",
             "replied to me",
             "responded to me",
+        )
+        return any(marker in normalized for marker in markers)
+
+    def _looks_like_public_comment_or_video_context(self, text: str) -> bool:
+        if not text.strip():
+            return False
+        normalized = text.lower()
+        markers = (
+            "评论区",
+            "视频里",
+            "视频中",
+            "视频下面",
+            "评论里",
+            "评论下面",
+            "回复别人",
+            "comment area",
+            "comment section",
+            "comments",
+            "replied in comments",
+            "replied to someone else",
+            "in that video",
+            "in the video",
+            "video caption",
         )
         return any(marker in normalized for marker in markers)
 

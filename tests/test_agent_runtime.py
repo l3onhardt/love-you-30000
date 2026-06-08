@@ -15738,6 +15738,12 @@ def test_runtime_video_caption_followup_updates_target_profile(conn, tmp_path):
     profile = repo.get_target_profile(target.id)
     assert profile.summary == "Her video and comments point to coffee and easy chat."
     assert profile.preferences["topics"] == ["coffee", "easy chat"]
+    assert profile.interest_signals == []
+    assert "slow response" in profile.hesitation_signals
+    assert (
+        "公开资料边界：she replied in comments that she wants easy chat"
+        in profile.hesitation_signals
+    )
     assert repo.get_target(target.id).current_strategy == (
         "Open from coffee without pushing."
     )
