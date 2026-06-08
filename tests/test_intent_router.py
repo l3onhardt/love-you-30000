@@ -71,6 +71,24 @@ def test_routes_telegram_bot_mention_use_target_command():
     assert intent.args["alias"] == "target-a"
 
 
+@pytest.mark.parametrize(
+    ("text", "alias"),
+    [
+        ("Switch to target-b.", "target-b"),
+        ("Use target-b's dossier.", "target-b"),
+        ("切到 target-b", "target-b"),
+        ("用 target-b 档案", "target-b"),
+    ],
+)
+def test_routes_natural_target_switch_requests(text, alias):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "target_switch"
+    assert intent.args["alias"] == alias
+
+
 def test_routes_feedback_natural_language():
     router = IntentRouter()
 

@@ -24,6 +24,9 @@ class IntentRouter:
                     "command_error", {"command": "/use", "reason": "missing_alias"}
                 )
             return Intent("target_switch", {"alias": alias})
+        natural_switch_alias = _natural_target_switch_alias(text)
+        if natural_switch_alias is not None:
+            return Intent("target_switch", {"alias": natural_switch_alias})
         if _matches_command(text, "/targets"):
             return Intent("target_list")
         if _matches_command(text, "/me"):
@@ -99,6 +102,78 @@ def _normalize_telegram_command_mention(text: str) -> str:
     if len(parts) == 1:
         return normalized_token
     return normalized_token + " " + parts[1]
+
+
+def _natural_target_switch_alias(text: str) -> str | None:
+    stripped = text.strip()
+    normalized = stripped.casefold()
+
+    switch_prefixes = [
+        "switch to ",
+        "switch target to ",
+        "switch dossier to ",
+        "切到",
+        "切换到",
+        "换到",
+        "切换对象到",
+        "切换档案到",
+    ]
+    for prefix in switch_prefixes:
+        if normalized.startswith(prefix.casefold()):
+            return _clean_natural_target_alias(stripped[len(prefix) :])
+
+    use_prefixes = ["use ", "用"]
+    dossier_markers = [
+        " dossier",
+        " profile",
+        " file",
+        " target",
+        "档案",
+        "对象",
+    ]
+    for prefix in use_prefixes:
+        if not normalized.startswith(prefix.casefold()):
+            continue
+        remainder = stripped[len(prefix) :]
+        normalized_remainder = remainder.casefold()
+        if any(marker in normalized_remainder for marker in dossier_markers) or any(
+            marker in remainder for marker in dossier_markers
+        ):
+            return _clean_natural_target_alias(remainder)
+
+    return None
+
+
+def _clean_natural_target_alias(raw_alias: str) -> str | None:
+    alias = raw_alias.strip(" \t\r\n.。!！?？,，:：;；'\"“”‘’()（）[]【】")
+    suffixes = [
+        "'s dossier",
+        "'s profile",
+        "'s file",
+        "'s target",
+        " dossier",
+        " profile",
+        " file",
+        " target",
+        "的档案",
+        "档案",
+        "这个对象",
+        "对象",
+    ]
+    changed = True
+    while changed:
+        changed = False
+        normalized_alias = alias.casefold()
+        for suffix in suffixes:
+            if normalized_alias.endswith(suffix.casefold()):
+                alias = alias[: -len(suffix)].strip(
+                    " \t\r\n.。!！?？,，:：;；'\"“”‘’()（）[]【】"
+                )
+                changed = True
+                break
+    if not alias or len(alias) > 80:
+        return None
+    return alias
 
 
 def _looks_like_natural_undo_request(text: str) -> bool:

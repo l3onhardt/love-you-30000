@@ -333,6 +333,39 @@ def test_runtime_handle_text_accepts_positional_args_when_switching_target(conn)
     assert active.alias == "target-a"
 
 
+def test_runtime_natural_language_switches_target_without_writing_memory(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "interaction_events",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="Switch to target-b.",
+    )
+
+    assert "已切换到对象：target-b" in response
+    active = repo.get_active_target(123)
+    assert active is not None
+    assert active.id == target_b.id
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert after_counts == before_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_switch_filters_legacy_fake_wealth_target_strategy(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
