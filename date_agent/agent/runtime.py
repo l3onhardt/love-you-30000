@@ -601,6 +601,12 @@ class AgentRuntime:
             if (
                 intent.name == "evidence_ingest"
                 and alias == text.strip()
+                and self._looks_like_pending_target_creation_non_alias_question(text)
+            ):
+                return self._target_creation_clarification_prompt()
+            if (
+                intent.name == "evidence_ingest"
+                and alias == text.strip()
                 and self._looks_like_pending_target_creation_supplemental_text(text)
             ):
                 text_count = self._save_pending_target_creation_text(
@@ -1257,6 +1263,53 @@ class AgentRuntime:
             "notes",
         ]
         return any(marker in normalized for marker in markers)
+
+    def _looks_like_pending_target_creation_non_alias_question(
+        self,
+        text: str,
+    ) -> bool:
+        stripped = text.strip()
+        if not stripped or not self._looks_like_deep_context_request(stripped):
+            return False
+        if "?" in stripped or "？" in stripped:
+            return True
+
+        normalized = stripped.lower()
+        english_question_starters = (
+            "what ",
+            "who ",
+            "when ",
+            "where ",
+            "why ",
+            "how ",
+            "is ",
+            "are ",
+            "am ",
+            "do ",
+            "does ",
+            "did ",
+            "should ",
+            "can ",
+            "could ",
+            "would ",
+            "will ",
+        )
+        if normalized.startswith(english_question_starters):
+            return True
+
+        chinese_question_markers = (
+            "吗",
+            "呢",
+            "么",
+            "什么",
+            "如何",
+            "怎么",
+            "适不适合",
+            "合不合",
+            "是不是",
+            "有没有",
+        )
+        return any(marker in stripped for marker in chinese_question_markers)
 
     def _text_mentions_video_or_comment_context(self, text: str) -> bool:
         normalized = text.strip().lower()
