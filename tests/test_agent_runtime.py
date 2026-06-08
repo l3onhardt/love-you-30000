@@ -29714,6 +29714,7 @@ def test_runtime_help_lists_available_commands(conn):
     assert "derived_context_forbidden_evidence_refs:" in response
     assert "latest_advice_outcome" in response
     assert "relationship_boundary_timeline" in response
+    assert "target_question_queue: direct_interaction" in response
     for command in [
         "/new",
         "/use",
