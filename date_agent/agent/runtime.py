@@ -13557,6 +13557,10 @@ class AgentRuntime:
             profile_update.get("summary"),
             boundary_kind=target_profile_boundary_kind,
         )
+        calibrated_open_questions = self._calibrated_target_profile_text_list(
+            profile_update.get("open_questions"),
+            boundary_kind=target_profile_boundary_kind,
+        )
 
         for signal in interest_signals:
             if (
@@ -13693,6 +13697,13 @@ class AgentRuntime:
                     target_profile_boundary_kind
                 ),
             )
+        if calibrated_open_questions != profile_update.get("open_questions"):
+            calibrated_risk = self._risk_summary_with_boundary_note(
+                calibrated_risk,
+                self._target_profile_reality_boundary_note(
+                    target_profile_boundary_kind
+                ),
+            )
         if calibrated_current_strategy != profile_update.get("current_strategy"):
             strategy_boundary_kind = self._target_profile_strategy_boundary_kind(
                 profile_update.get("current_strategy"),
@@ -13722,6 +13733,7 @@ class AgentRuntime:
             and calibrated_match == profile_update.get("match_assessment")
             and calibrated_risk == profile_update.get("risk_summary")
             and calibrated_summary == profile_update.get("summary")
+            and calibrated_open_questions == profile_update.get("open_questions")
             and calibrated_current_strategy == profile_update.get("current_strategy")
             and calibrated_relationship_stage == profile_update.get("relationship_stage")
         ):
@@ -13740,6 +13752,8 @@ class AgentRuntime:
             calibrated["risk_summary"] = calibrated_risk
         if calibrated_summary != profile_update.get("summary"):
             calibrated["summary"] = calibrated_summary
+        if calibrated_open_questions != profile_update.get("open_questions"):
+            calibrated["open_questions"] = calibrated_open_questions
         return calibrated
 
     def _target_profile_reality_boundary_kind(
@@ -13827,6 +13841,30 @@ class AgentRuntime:
         ):
             return self._target_profile_reality_boundary_note(boundary_kind)
         return risk_summary
+
+    def _calibrated_target_profile_text_list(
+        self,
+        value: object,
+        *,
+        boundary_kind: str | None,
+    ) -> object:
+        if value is None:
+            return None
+        if boundary_kind is None:
+            return value
+        if not isinstance(value, list):
+            return value
+        return [
+            item
+            for item in value
+            if not (
+                isinstance(item, str)
+                and self._draft_needs_reality_boundary_calibration(
+                    item,
+                    boundary_kind=boundary_kind,
+                )
+            )
+        ]
 
     def _calibrated_target_profile_strategy(
         self,
