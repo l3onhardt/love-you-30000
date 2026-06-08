@@ -15521,6 +15521,12 @@ Rules:
         lines.append("推荐发法")
         lines.append(output.drafts.natural)
 
+        action_judgment_lines = self._advice_action_judgment_lines(output)
+        if action_judgment_lines:
+            lines.append("")
+            lines.append("执行判断")
+            lines.extend(action_judgment_lines)
+
         lines.append("")
         lines.append("备选")
         lines.append(f"- 稳妥：{output.drafts.safe}")
@@ -15544,6 +15550,14 @@ Rules:
             lines.extend(memory_receipt_lines)
 
         return "\n".join(lines)
+
+    def _advice_action_judgment_lines(self, output: AgentOutput) -> list[str]:
+        lines = [f"- 为什么这样发：{output.strategy}"]
+        if output.observe_after_send:
+            lines.append(f"- 发完看什么：{output.observe_after_send[0]}")
+        if output.risk_for_user:
+            lines.append(f"- 这轮别做：{output.risk_for_user[0]}")
+        return lines
 
     def _advice_memory_receipt_lines(
         self,

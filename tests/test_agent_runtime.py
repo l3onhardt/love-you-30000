@@ -31674,6 +31674,30 @@ def test_runtime_format_response_marks_empty_sections(conn):
     assert response.count("- 暂无") >= 4
 
 
+def test_runtime_format_response_shows_action_judgment(conn):
+    output = AgentOutput.model_validate(
+        output_payload(
+            strategy="Reply lightly and leave space for her to continue.",
+            risk_for_user=["Do not over-explain.", "Do not double text."],
+            observe_after_send=[
+                "See whether she continues the thread.",
+                "Notice whether she asks a question back.",
+            ],
+        )
+    )
+    runtime, _llm = _runtime(conn)
+
+    response = runtime._format_response(output)
+    action_judgment_section = response.split("执行判断", 1)[1].split("备选", 1)[0]
+
+    assert "执行判断" in response
+    assert "- 为什么这样发：Reply lightly and leave space for her to continue." in response
+    assert "- 发完看什么：See whether she continues the thread." in response
+    assert "- 这轮别做：Do not over-explain." in response
+    assert "Notice whether she asks a question back." not in action_judgment_section
+    assert "Do not double text." not in action_judgment_section
+
+
 def test_runtime_format_response_prompts_for_feedback_when_pending(conn):
     output = AgentOutput.model_validate(output_payload())
     runtime, _llm = _runtime(conn)
