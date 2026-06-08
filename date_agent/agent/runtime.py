@@ -1438,7 +1438,8 @@ class AgentRuntime:
             )
             if memory_summary_marker is not None:
                 parts.append(f"记忆：{memory_summary_marker}")
-                has_derived_context_marker = True
+                if memory_summary_marker.startswith("有摘要"):
+                    has_derived_context_marker = True
             latest_advice = self.repo.get_latest_advice_for_target(target.id)
             if latest_advice is not None:
                 if latest_advice.outcome_summary:
@@ -1479,6 +1480,8 @@ class AgentRuntime:
     def _target_list_memory_summary_marker(self, target_id: str) -> str | None:
         summary = self._target_memory_summary_record(target_id)
         if summary is None or not summary.content:
+            if self._has_recent_interaction_events(target_id):
+                return "摘要未建立，已有近期互动"
             return None
         freshness = self._memory_summary_freshness(target_id, summary)
         if not freshness.has_recent_events:
@@ -2514,6 +2517,8 @@ class AgentRuntime:
     def _context_memory_summary_freshness_line(self, target_id: str) -> str:
         summary = self._target_memory_summary_record(target_id)
         if summary is None:
+            if self._has_recent_interaction_events(target_id):
+                return "长期记忆新鲜度：absent；长期记忆摘要未建立；已有近期互动"
             return "长期记忆新鲜度：absent；长期记忆摘要未建立"
         freshness = self._memory_summary_freshness(target_id, summary)
         if not freshness.has_recent_events:
@@ -2525,6 +2530,14 @@ class AgentRuntime:
                 "优先看时间线和最新证据"
             )
         return "长期记忆新鲜度：fresh；已覆盖最近互动"
+
+    def _has_recent_interaction_events(self, target_id: str) -> bool:
+        return bool(
+            self.repo.list_recent_interaction_events_for_target(
+                target_id,
+                limit=1,
+            )
+        )
 
     def _derived_context_boundary_line(self) -> str:
         return "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。"

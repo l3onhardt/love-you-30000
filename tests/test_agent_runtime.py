@@ -15471,15 +15471,17 @@ def test_runtime_targets_marks_recent_feedback_self_control_risk(conn):
             "memory_transactions",
         ]
     }
-    assert (
-        "- target-a | 来源：telegram | 阶段：unknown | "
-        "档案：信息很薄 | 补：你们怎么认识的，不只是在哪个平台看到她 | 自控：推进太快"
-    ) in response
+    target_a_line = next(
+        line for line in response.splitlines() if line.startswith("- target-a |")
+    )
+    target_b_line = next(
+        line for line in response.splitlines() if line.startswith("- target-b（当前）")
+    )
+    assert "自控：推进太快" in target_a_line
+    assert "记忆：摘要未建立，已有近期互动" in target_a_line
     assert "target-b（当前） | 来源：offline" in response
-    assert (
-        "target-b（当前） | 来源：offline | 阶段：unknown | "
-        "档案：信息很薄 | 补：你们怎么认识的，不只是在哪个平台看到她 | 自控：推进太快"
-    ) not in response
+    assert "自控：推进太快" not in target_b_line
+    assert "记忆：摘要未建立，已有近期互动" in target_b_line
     assert "Other target feedback" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
@@ -15683,6 +15685,51 @@ def test_runtime_targets_marks_memory_summary_freshness_per_target(conn):
     assert "Target A memory summary body" not in response
     assert "Target B memory summary body" not in response
     assert "direct reply that should stay out" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_targets_marks_missing_summary_when_recent_events_exist(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied warmly, but this raw event should not leak.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="chat_reply",
+        summary="She replied warmly, but this raw event should not leak.",
+        evidence_ids=[evidence.id],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/targets")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    target_line = next(
+        line for line in response.splitlines() if line.startswith("- target-a（当前）")
+    )
+    assert "记忆：摘要未建立，已有近期互动" in target_line
+    assert "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。" not in response
+    assert "derived_context_forbidden_evidence_refs:" not in response
+    assert "raw event should not leak" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.target_profile_prompts == []
@@ -22718,6 +22765,45 @@ def test_runtime_context_audit_marks_fresh_memory_summary_without_writing(conn):
     assert "上下文审计" in response
     assert "长期记忆新鲜度：fresh；已覆盖最近互动" in response
     assert "未覆盖最近互动" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_context_audit_marks_absent_summary_with_recent_events(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied warmly, but this raw event should not leak.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="chat_reply",
+        summary="She replied warmly, but this raw event should not leak.",
+        evidence_ids=[evidence.id],
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "上下文审计" in response
+    assert "长期记忆新鲜度：absent；长期记忆摘要未建立；已有近期互动" in response
+    assert "\n长期记忆摘要\n" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.user_profile_prompts == []
