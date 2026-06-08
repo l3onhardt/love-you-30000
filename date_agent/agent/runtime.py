@@ -6114,6 +6114,7 @@ class AgentRuntime:
         if question_queue_lines:
             lines.append("对象优先问题队列")
             lines.extend(question_queue_lines)
+            lines.append("边界：这些问题不是对象证据。")
         lines.extend(self._target_profile_scene_priority_gap_lines(profile))
         lines.extend(self._target_profile_scene_hint_lines(profile))
         template = self._target_profile_direct_fill_template(profile)

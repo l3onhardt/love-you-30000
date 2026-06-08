@@ -17579,6 +17579,7 @@ def test_runtime_profile_shows_prioritized_target_questions_for_online_gap(conn)
     assert "公开资料来自哪里：主页、视频、评论区，评论是否确定是她本人？" in response
     assert "target_question_queue: desired_next_step" in response
     assert "你下一步想破冰、继续观察、私聊，还是先停一停？" in response
+    assert "这些问题不是对象证据" in response
     assert _table_count(conn, "evidence_items") == 0
     assert llm.prompts == []
 
@@ -17688,6 +17689,7 @@ def test_runtime_status_shows_prioritized_target_questions_for_offline_gap(conn)
     assert "有没有私下联系或单独互动？是谁主动开始的？" in response
     assert "target_question_queue: shared_circle_boundary" in response
     assert "同事/共同圈子里有哪些不能越界的成本或边界？" in response
+    assert "这些问题不是对象证据" in response
     assert _table_count(conn, "evidence_items") == 0
     assert llm.prompts == []
 
