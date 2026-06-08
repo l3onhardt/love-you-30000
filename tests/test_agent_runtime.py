@@ -17356,6 +17356,34 @@ def test_runtime_pending_target_creation_does_not_use_deep_question_as_alias(
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_pending_target_creation_does_not_use_reply_advice_question_as_alias(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    original_text = (
+        "我在抖音看到一个女生，她主页有咖啡和周末集市，"
+        "我想认识一下。"
+    )
+    question = "What should I say to her?"
+    runtime, llm = _runtime(conn)
+    runtime.handle_text(telegram_user_id=123, text=original_text)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text=question)
+
+    assert "给她一个代号" in response
+    assert "直接回复代号" in response
+    assert repo.find_target_by_alias(question) is None
+    assert repo.list_targets() == []
+    pending = repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    )
+    assert pending is not None
+    assert pending.payload["original_text"] == original_text
+    assert _database_snapshot(conn) == before_snapshot
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_pending_target_creation_appends_second_discovery_request(
     conn,
     tmp_path,
