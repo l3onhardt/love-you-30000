@@ -7606,9 +7606,14 @@ class AgentRuntime:
         date_prepare_boundary_note = None
         date_prepare_direct_interaction_note = None
         unclear_chat_screenshot_note = None
+        unclear_attachment_type_note = None
         if vision_output is not None:
             vision_context = self._attachment_vision_context(vision_output)
-            if self._chat_screenshot_needs_text_before_advice(vision_output):
+            if self._attachment_type_needs_context_before_advice(vision_output):
+                unclear_attachment_type_note = (
+                    self._unclear_attachment_type_context_request()
+                )
+            elif self._chat_screenshot_needs_text_before_advice(vision_output):
                 unclear_chat_screenshot_note = (
                     self._unclear_chat_screenshot_text_request()
                 )
@@ -7648,7 +7653,10 @@ class AgentRuntime:
                     "这张图我按对象资料/截图线索处理，没有回填上一条建议结果。"
                     "如果这是她的回复截图，请发聊天截图或用 /feedback 说明结果。"
                 )
-            if unclear_chat_screenshot_note is None:
+            if (
+                unclear_chat_screenshot_note is None
+                and unclear_attachment_type_note is None
+            ):
                 memory_summary = self._target_memory_summary(active_target.id)
                 relationship_state_summary = self._relationship_state_summary(
                     active_target.id
@@ -7935,6 +7943,8 @@ class AgentRuntime:
             response_parts.append(date_prepare_direct_interaction_note)
         if unclear_chat_screenshot_note is not None:
             response_parts.append(unclear_chat_screenshot_note)
+        if unclear_attachment_type_note is not None:
+            response_parts.append(unclear_attachment_type_note)
         if feedback_output is not None:
             response_parts.append(
                 self._format_feedback_response(
@@ -8367,6 +8377,21 @@ class AgentRuntime:
             "读不清",
         )
         return any(marker in signal_text for marker in uncertainty_markers)
+
+    def _attachment_type_needs_context_before_advice(
+        self,
+        vision_output: AttachmentVisionOutput,
+    ) -> bool:
+        return vision_output.source_kind in {"unknown", "document"}
+
+    def _unclear_attachment_type_context_request(self) -> str:
+        return "\n".join(
+            [
+                "这张图的类型还不够明确，先不基于它生成聊天建议。",
+                "请补一句它是什么：聊天截图、主页资料、评论区、约会地点/计划，还是别的材料。",
+                "如果是聊天截图，也请顺手贴出关键原文；我再按对应证据类型处理。",
+            ]
+        )
 
     def _unclear_chat_screenshot_text_request(self) -> str:
         return "\n".join(

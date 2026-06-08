@@ -12729,6 +12729,41 @@ def test_runtime_unclear_chat_screenshot_asks_for_text_before_advice(conn, tmp_p
     assert "text is not readable" in evidence[0].raw_content
 
 
+def test_runtime_unknown_attachment_asks_for_context_before_advice(conn, tmp_path):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "unknown.jpg"
+    local_path.write_bytes(b"fake unknown image bytes")
+    runtime, llm = _runtime(
+        conn,
+        attachment_vision_overrides={
+            "source_kind": "unknown",
+            "summary": "An image that may contain a profile or chat, but type is unclear.",
+            "visible_text": ["coffee"],
+            "extracted_facts": ["The word coffee is visible."],
+            "observations": ["The image type is not clear enough for dating advice."],
+            "uncertainties": ["It is unclear whether this is chat, profile, or document."],
+        },
+        target_profile_overrides={},
+    )
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption=None,
+    )
+
+    assert "这张图的类型还不够明确" in response
+    assert "请补一句它是什么" in response
+    assert "推荐发法" not in response
+    assert _table_count(conn, "advice_records") == 0
+    assert len(llm.prompts) == 0
+    assert len(llm.target_profile_prompts) == 0
+
+
 def test_runtime_attachment_advice_prompt_includes_active_calibration_memory_layer_only(
     conn,
     tmp_path,
