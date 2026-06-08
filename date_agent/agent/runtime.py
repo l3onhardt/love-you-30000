@@ -2734,8 +2734,9 @@ class AgentRuntime:
                 telegram_user_id
             )
             if pending is None:
-                return self._missing_context_pending_reply_prefix_message(
-                    prefix_action_type
+                return self._handle_target_profile_evidence_fill(
+                    telegram_user_id=telegram_user_id,
+                    text=text,
                 )
             return self._handle_target_profile_clarification_followup(
                 telegram_user_id=telegram_user_id,

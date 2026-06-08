@@ -100,6 +100,9 @@ python -m date_agent --config config.yaml
   `下一条最该补` suggestion. Thin `/profile` and `/status` panels also include a
   read-only `对象优先问题队列` plus a `可直接补档` example such as `补对象：...`,
   so you can edit one Telegram reply instead of guessing which facts matter next.
+  The `补对象：...` prefix can also update the active target directly even when no
+  explicit clarification is open; it still writes only to the currently selected
+  target file.
   Offline/coworker/shared-circle profiles get an extra
   reality-context hint asking for how many times you have met, the setting,
   shared-circle boundaries, and her offline initiative level, plus a reminder
