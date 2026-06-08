@@ -7372,6 +7372,8 @@ class AgentRuntime:
         latest_snapshot = self.repo.get_advice_snapshot(latest_advice.id)
         if latest_snapshot["outcome_evidence_id"] is not None:
             return None
+        if latest_snapshot["user_sent"] == 0:
+            return None
         return latest_advice
 
     def _prompt_pending_feedback_summary(self, target_id: str) -> str | None:

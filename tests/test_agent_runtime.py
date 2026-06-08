@@ -10943,6 +10943,50 @@ def test_runtime_feedback_adds_ai_voice_boundary_when_model_misses_it(conn):
     )
 
 
+def test_runtime_unsent_feedback_closes_pending_feedback_loop(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied with a short laugh.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Reply lightly.",
+        draft_natural="You are such a radiant soul.",
+    )
+    runtime, llm = _runtime(
+        conn,
+        feedback_overrides={
+            "user_sent": False,
+            "voice_notes": [],
+            "user_voice_sample": None,
+            "target_strategy_adjustment": None,
+        },
+        target_profile_overrides={},
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback 我没发，太油、太戏剧化了，不像我的语气。",
+    )
+    followup_response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她回哈哈哈，我怎么回",
+    )
+
+    assert "下一轮建议" not in followup_response
+    assert "反馈已保存" not in followup_response
+    assert "推荐发法" in followup_response
+    assert len(llm.feedback_prompts) == 1
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_feedback_requires_active_target(conn):
     runtime, llm = _runtime(conn, feedback_overrides={})
 
