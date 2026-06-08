@@ -982,6 +982,9 @@ class Repository:
         variant = self._clean_optional_str(feedback.get("user_selected_variant"))
         user_sent = feedback.get("user_sent")
         user_sent_value = None if user_sent is None else int(bool(user_sent))
+        outcome_evidence_id = (
+            feedback_evidence_id if user_sent_value == 1 else None
+        )
         outcome_summary = self._clean_optional_str(feedback.get("outcome_summary"))
         strategy_adjustment = self._clean_optional_str(
             feedback.get("target_strategy_adjustment")
@@ -1011,7 +1014,7 @@ class Repository:
                     variant,
                     user_sent_value,
                     outcome_summary,
-                    feedback_evidence_id,
+                    outcome_evidence_id,
                     now,
                     latest.id,
                     target_id,

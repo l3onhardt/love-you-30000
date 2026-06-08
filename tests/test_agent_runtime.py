@@ -10883,9 +10883,12 @@ def test_runtime_feedback_adds_ai_voice_boundary_when_model_misses_it(conn):
         strategy="Reply lightly.",
         draft_natural="You are such a radiant soul.",
     )
+    latest_advice = repo.get_latest_advice_for_target(target.id)
+    assert latest_advice is not None
     runtime, llm = _runtime(
         conn,
         feedback_overrides={
+            "user_sent": False,
             "voice_notes": [],
             "user_voice_sample": None,
             "target_strategy_adjustment": None,
@@ -10914,6 +10917,19 @@ def test_runtime_feedback_adds_ai_voice_boundary_when_model_misses_it(conn):
     profile = repo.get_user_profile()
     assert profile is not None
     assert expected_note in profile.communication_style
+    advice_row = conn.execute(
+        """
+        SELECT user_sent, outcome_summary, outcome_evidence_id
+        FROM advice_records
+        WHERE id = ?
+        """,
+        (latest_advice.id,),
+    ).fetchone()
+    assert advice_row["user_sent"] == 0
+    assert advice_row["outcome_summary"] == (
+        "She replied with a laugh and kept the thread open."
+    )
+    assert advice_row["outcome_evidence_id"] is None
     assert expected_cn_note in profile.communication_style
     assert expected_note in llm.prompts[0]
     assert expected_cn_note in llm.prompts[0]
