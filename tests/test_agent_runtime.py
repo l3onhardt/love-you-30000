@@ -24233,6 +24233,61 @@ def test_runtime_brief_status_summarizes_thin_user_profile_gaps(conn):
     assert _table_count(conn, "memory_transactions") == 0
 
 
+def test_runtime_brief_status_shows_user_profile_priority_gaps_without_writing(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am steady but have not described how I text or my real constraints.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            strengths=["steady"],
+            constraints=[],
+            boundaries=[],
+            missing_fields=["communication_style", "constraints", "boundaries"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have warm but still early rapport.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            current_strategy="Keep the next move grounded and calm.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "user_profile",
+            "user_profile_evidence",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "用户画像优先缺口" in response
+    assert "user_priority_gap: communication_style" in response
+    assert "user_priority_gap: reality_constraints" in response
+    assert "user_priority_gap: boundaries" in response
+    assert "后续草稿才会更像你" in response
+    assert "不越界、不虚构" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_brief_and_status_show_pending_strength_discovery_gap(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

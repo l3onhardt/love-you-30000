@@ -485,7 +485,8 @@ python -m date_agent --config config.yaml
   the file, a compact evidence maturity gap when public profile clues still lack
   direct interaction, the same compact public-profile strategy level when
   relevant, the latest profile-update evidence anchor when present, compact
-  user-profile grounding such as missing `/me` context or usable real strengths,
+  user-profile grounding such as missing `/me` context, usable real strengths,
+  and a compact `用户画像优先缺口` queue when key user baseline facts are still thin,
   compact user-voice reminders or anti-AI voice boundaries learned from feedback,
   a compact relationship-boundary reopen reminder when a later target-initiated
   personal window appears after a work-only/private-topic boundary,

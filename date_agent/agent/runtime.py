@@ -2181,6 +2181,13 @@ class AgentRuntime:
         if acknowledged_unknown_line is not None:
             lines.append(acknowledged_unknown_line)
         lines.extend(self._brief_user_profile_lines(user_profile))
+        if user_profile is not None and user_profile.summary.strip():
+            user_priority_gap_lines = self._user_profile_priority_gap_lines(
+                user_profile
+            )
+            if user_priority_gap_lines:
+                lines.append("用户画像优先缺口")
+                lines.extend(user_priority_gap_lines[:3])
         pending_strength_line = self._pending_strength_discovery_line()
         if pending_strength_line is not None:
             lines.append(pending_strength_line)
