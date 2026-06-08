@@ -13552,6 +13552,14 @@ class AgentRuntime:
         target_profile_boundary_kind = self._target_profile_reality_boundary_kind(
             profile_update
         )
+        hesitation_before_reality_filter = calibrated_hesitation
+        calibrated_hesitation = self._calibrated_target_profile_text_list(
+            calibrated_hesitation,
+            boundary_kind=target_profile_boundary_kind,
+        )
+        filtered_reality_hesitation_signal = (
+            calibrated_hesitation != hesitation_before_reality_filter
+        )
         filtered_reality_interest_signal = False
         calibrated_summary = self._calibrated_target_profile_summary(
             profile_update.get("summary"),
@@ -13694,6 +13702,13 @@ class AgentRuntime:
             boundary_kind=target_profile_boundary_kind,
         )
         if filtered_reality_interest_signal:
+            calibrated_risk = self._risk_summary_with_boundary_note(
+                calibrated_risk,
+                self._target_profile_reality_boundary_note(
+                    target_profile_boundary_kind
+                ),
+            )
+        if filtered_reality_hesitation_signal:
             calibrated_risk = self._risk_summary_with_boundary_note(
                 calibrated_risk,
                 self._target_profile_reality_boundary_note(
