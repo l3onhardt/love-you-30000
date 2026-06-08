@@ -12404,11 +12404,14 @@ class AgentRuntime:
             "liked a post",
             "liked my post",
             "followed me",
+            "profile visit",
+            "profile visits",
             "visited my profile",
             "viewed my profile",
             "checked my profile",
             "saved my post",
             "saved my story",
+            "saving my story",
             "favorited my post",
             "shared my post",
             "shared my story",
@@ -15631,6 +15634,9 @@ Relationship Boundary Timeline Layer:
         self,
         text: str,
     ) -> bool:
+        return self._text_needs_light_social_interest_calibration(text)
+
+    def _text_needs_light_social_interest_calibration(self, text: str) -> bool:
         normalized = text.lower()
         if not self._has_light_social_action_signal(normalized):
             return False
@@ -15653,6 +15659,12 @@ Relationship Boundary Timeline Layer:
         )
         return any(marker in normalized for marker in overread_markers)
 
+    def _light_social_interest_boundary_note(self) -> str:
+        return (
+            "轻社交边界：点赞/关注/分享/转发/收藏或看主页不是兴趣升温证据；"
+            "先看她是否对你本人投入回应。"
+        )
+
     def _attachment_vision_boundary_notes(
         self,
         boundary_kind: str | None,
@@ -15663,10 +15675,7 @@ Relationship Boundary Timeline Layer:
         if boundary_kind is not None:
             notes.append(self._reality_boundary_calibration_note(boundary_kind))
         if self._attachment_vision_has_light_social_interest_overread(output):
-            notes.append(
-                "轻社交边界：点赞/关注/分享/转发/收藏或看主页不是兴趣升温证据；"
-                "先看她是否对你本人投入回应。"
-            )
+            notes.append(self._light_social_interest_boundary_note())
         return notes
 
     def _attachment_vision_prompt(
@@ -16742,6 +16751,9 @@ Rules:
             current_input=current_input,
             current_input_is_public_profile=current_input_is_public_profile,
         )
+        output = self._calibrated_advice_output_for_light_social_boundary(
+            output,
+        )
         return self._calibrated_advice_output_for_stage_boundary(
             output,
             task=task,
@@ -17038,6 +17050,89 @@ Rules:
                 insight.claim,
                 boundary_kind=boundary_kind,
             )
+        ]
+        if (
+            facts == output.facts
+            and inferences == output.inferences
+            and risk_for_user == output.risk_for_user
+            and observe_after_send == output.observe_after_send
+            and new_events == memory_patch.new_events
+            and new_insights == memory_patch.new_insights
+        ):
+            return output
+        return output.model_copy(
+            update={
+                "facts": facts,
+                "inferences": inferences,
+                "risk_for_user": risk_for_user,
+                "observe_after_send": observe_after_send,
+                "memory_patch": MemoryPatch(
+                    new_events=new_events,
+                    new_insights=new_insights,
+                    updated_stage=memory_patch.updated_stage,
+                    pending_feedback=memory_patch.pending_feedback,
+                ),
+            }
+        )
+
+    def _calibrated_advice_output_for_light_social_boundary(
+        self,
+        output: AgentOutput,
+    ) -> AgentOutput:
+        filtered_output = self._filter_light_social_boundary_memory_items(output)
+        if filtered_output is output:
+            return output
+
+        risk_for_user = list(filtered_output.risk_for_user)
+        observe_after_send = list(filtered_output.observe_after_send)
+        calibration_note = self._light_social_interest_boundary_note()
+        if calibration_note not in risk_for_user:
+            risk_for_user.append(calibration_note)
+        if calibration_note not in observe_after_send:
+            observe_after_send.append(calibration_note)
+        return filtered_output.model_copy(
+            update={
+                "risk_for_user": risk_for_user,
+                "observe_after_send": observe_after_send,
+            }
+        )
+
+    def _filter_light_social_boundary_memory_items(
+        self,
+        output: AgentOutput,
+    ) -> AgentOutput:
+        facts = [
+            fact
+            for fact in output.facts
+            if not self._text_needs_light_social_interest_calibration(fact.text)
+        ]
+        inferences = [
+            inference
+            for inference in output.inferences
+            if not self._text_needs_light_social_interest_calibration(
+                inference.claim
+            )
+        ]
+        risk_for_user = [
+            risk
+            for risk in output.risk_for_user
+            if not self._text_needs_light_social_interest_calibration(risk)
+        ]
+        observe_after_send = [
+            observation
+            for observation in output.observe_after_send
+            if not self._text_needs_light_social_interest_calibration(observation)
+        ]
+        memory_patch = output.memory_patch
+        new_events = [
+            event
+            for event in memory_patch.new_events
+            if not self._text_needs_light_social_interest_calibration(event.summary)
+        ]
+        new_insights = [
+            insight
+            for insight in memory_patch.new_insights
+            if not self._text_needs_light_social_interest_calibration(insight.claim)
         ]
         if (
             facts == output.facts
