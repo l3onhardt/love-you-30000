@@ -28638,6 +28638,38 @@ def test_runtime_memory_panel_shows_active_target_memory_without_writing(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_natural_memory_panel_request_is_read_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She asked about coffee.",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "interaction_events",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="Show memory.")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "记忆面板：target-a" in response
+    assert "只读" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_memory_panel_reminds_open_pending_target_creation(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

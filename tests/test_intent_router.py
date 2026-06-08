@@ -208,6 +208,25 @@ def test_routes_context_command():
 @pytest.mark.parametrize(
     ("text", "intent_name"),
     [
+        ("Show brief.", "target_brief_status"),
+        ("看简报", "target_brief_status"),
+        ("Show context.", "context_panel"),
+        ("看上下文", "context_panel"),
+        ("Show memory.", "memory_panel"),
+        ("看记忆", "memory_panel"),
+    ],
+)
+def test_routes_natural_read_only_memory_panel_requests(text, intent_name):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == intent_name
+
+
+@pytest.mark.parametrize(
+    ("text", "intent_name"),
+    [
         ("Show timeline.", "target_timeline"),
         ("看时间线", "target_timeline"),
         ("Help", "help"),

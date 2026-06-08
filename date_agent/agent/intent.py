@@ -46,9 +46,15 @@ class IntentRouter:
             return Intent("target_status_query")
         if _matches_command(text, "/brief"):
             return Intent("target_brief_status")
+        if _looks_like_natural_brief_request(text):
+            return Intent("target_brief_status")
         if _matches_command(text, "/context"):
             return Intent("context_panel")
+        if _looks_like_natural_context_request(text):
+            return Intent("context_panel")
         if _matches_command(text, "/memory"):
+            return Intent("memory_panel")
+        if _looks_like_natural_memory_request(text):
             return Intent("memory_panel")
         if _matches_command(text, "/timeline"):
             return Intent("target_timeline")
@@ -253,6 +259,66 @@ def _looks_like_natural_status_request(text: str) -> bool:
         "看看状态",
         "关系状态",
         "看关系状态",
+    ]
+    return any(marker == normalized for marker in chinese_markers)
+
+
+def _looks_like_natural_brief_request(text: str) -> bool:
+    normalized = text.strip().casefold().strip(".。!！?？")
+    english_markers = [
+        "show brief",
+        "brief",
+        "quick brief",
+        "show quick brief",
+    ]
+    if normalized in english_markers:
+        return True
+    chinese_markers = [
+        "看简报",
+        "查看简报",
+        "简报",
+        "快速简报",
+        "看摘要",
+    ]
+    return any(marker == normalized for marker in chinese_markers)
+
+
+def _looks_like_natural_context_request(text: str) -> bool:
+    normalized = text.strip().casefold().strip(".。!！?？")
+    english_markers = [
+        "show context",
+        "context",
+        "show current context",
+        "current context",
+    ]
+    if normalized in english_markers:
+        return True
+    chinese_markers = [
+        "看上下文",
+        "查看上下文",
+        "上下文",
+        "当前上下文",
+        "看当前上下文",
+    ]
+    return any(marker == normalized for marker in chinese_markers)
+
+
+def _looks_like_natural_memory_request(text: str) -> bool:
+    normalized = text.strip().casefold().strip(".。!！?？")
+    english_markers = [
+        "show memory",
+        "memory",
+        "show current memory",
+        "current memory",
+    ]
+    if normalized in english_markers:
+        return True
+    chinese_markers = [
+        "看记忆",
+        "查看记忆",
+        "记忆",
+        "记忆面板",
+        "看记忆面板",
     ]
     return any(marker == normalized for marker in chinese_markers)
 
