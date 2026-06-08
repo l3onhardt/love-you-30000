@@ -16604,6 +16604,54 @@ def test_runtime_targets_marks_public_profile_date_prepare_pending_gap(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_targets_marks_video_caption_pending_gap_without_leaking_context(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.create_pending_action(
+        action_type="video_caption_followup",
+        payload={
+            "target_id": target_a.id,
+            "original_text": "target-a private video details should stay private.",
+        },
+    )
+    repo.create_pending_action(
+        action_type="video_caption_followup",
+        payload={
+            "target_id": target_b.id,
+            "original_text": "target-b private video details should stay private.",
+        },
+    )
+    repo.set_active_target(123, target_b.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/targets")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "target-a | 来源：telegram" in response
+    assert "target-b（当前） | 来源：telegram" in response
+    assert response.count("待补视频：说明") == 2
+    assert "target-a private video details should stay private" not in response
+    assert "target-b private video details should stay private" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_targets_marks_direct_interaction_priority_over_public_evidence(
     conn,
 ):

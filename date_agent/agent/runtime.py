@@ -1437,6 +1437,11 @@ class AgentRuntime:
             )
             if date_review_pending_marker is not None:
                 parts.append(f"待补复盘：{date_review_pending_marker}")
+            video_pending_marker = self._target_list_video_caption_pending_marker(
+                target.id
+            )
+            if video_pending_marker is not None:
+                parts.append(f"待补视频：{video_pending_marker}")
             resource_marker = self._target_list_resource_marker(target.id)
             if resource_marker is not None:
                 parts.append(f"资源：{resource_marker}")
@@ -11941,6 +11946,18 @@ class AgentRuntime:
         if pending is None:
             return None
         return "细节"
+
+    def _target_list_video_caption_pending_marker(
+        self,
+        target_id: str,
+    ) -> str | None:
+        pending = self.repo.get_latest_open_pending_action(
+            action_type=VIDEO_CAPTION_FOLLOWUP_ACTION,
+            target_id=target_id,
+        )
+        if pending is None:
+            return None
+        return "说明"
 
     def _target_list_judgment_confidence_marker(
         self,
