@@ -14910,10 +14910,16 @@ def test_runtime_attachment_during_pending_target_creation_reports_collected_cou
         "女生发了一个表情包",
         "对方问我喜欢咖啡吗",
         "对方发了个 sticker",
+        "她喜欢咖啡",
+        "她主页写着喜欢咖啡",
+        "她简介说喜欢徒步",
         "She replied haha.",
         "She asked about coffee.",
         "She texted me haha.",
         "She sent a sticker.",
+        "She likes coffee.",
+        "Her profile says coffee.",
+        "Her bio says hiking.",
     ],
 )
 def test_runtime_pending_target_creation_collects_short_reply_context_as_text(

@@ -1083,7 +1083,33 @@ class AgentRuntime:
         return f"已收 {text_count} 段待建档文字背景；直接回复代号后我会一起放进新对象档案。"
 
     def _looks_like_pending_target_creation_short_context(self, text: str) -> bool:
-        return self._looks_like_target_reply_update(text)
+        return (
+            self._looks_like_target_reply_update(text)
+            or self._looks_like_target_profile_fact_update(text)
+        )
+
+    def _looks_like_target_profile_fact_update(self, text: str) -> bool:
+        normalized = text.strip().lower()
+        if not normalized:
+            return False
+        markers = [
+            "她喜欢",
+            "她主页",
+            "她简介",
+            "她资料",
+            "她照片",
+            "她视频",
+            "主页写",
+            "主页说",
+            "简介说",
+            "资料写",
+            "profile says",
+            "bio says",
+            "she likes",
+            "she enjoys",
+            "her bio",
+        ]
+        return any(marker in normalized for marker in markers)
 
     def _handle_target_creation_alias_followup(
         self,
