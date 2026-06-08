@@ -14641,9 +14641,85 @@ Relationship Boundary Timeline Layer:
                 extracted,
                 allowed_evidence_refs=ATTACHMENT_VISION_EVIDENCE_REFS,
             )
-            return extracted
+            return self._calibrated_attachment_vision_output(extracted)
         except Exception:
             return None
+
+    def _calibrated_attachment_vision_output(
+        self,
+        output: AttachmentVisionOutput,
+    ) -> AttachmentVisionOutput:
+        user_profile = self.repo.get_user_profile()
+        boundary_kind = (
+            "unprofiled"
+            if user_profile is None
+            else self._reality_boundary_kind(user_profile.boundaries)
+        )
+        if boundary_kind is None:
+            return output
+        filtered_summary = self._calibrated_attachment_vision_text(
+            output.summary,
+            boundary_kind=boundary_kind,
+        )
+        filtered_facts = self._calibrated_attachment_vision_text_list(
+            output.extracted_facts,
+            boundary_kind=boundary_kind,
+        )
+        filtered_observations = self._calibrated_attachment_vision_text_list(
+            output.observations,
+            boundary_kind=boundary_kind,
+        )
+        filtered_uncertainties = self._calibrated_attachment_vision_text_list(
+            output.uncertainties,
+            boundary_kind=boundary_kind,
+        )
+        changed = (
+            filtered_summary != output.summary
+            or filtered_facts != output.extracted_facts
+            or filtered_observations != output.observations
+            or filtered_uncertainties != output.uncertainties
+        )
+        if not changed:
+            return output
+        note = self._reality_boundary_calibration_note(boundary_kind)
+        if note not in filtered_uncertainties:
+            filtered_uncertainties.append(note)
+        return output.model_copy(
+            update={
+                "summary": filtered_summary,
+                "extracted_facts": filtered_facts,
+                "observations": filtered_observations,
+                "uncertainties": filtered_uncertainties,
+            }
+        )
+
+    def _calibrated_attachment_vision_text(
+        self,
+        text: str,
+        *,
+        boundary_kind: str,
+    ) -> str:
+        if self._draft_needs_reality_boundary_calibration(
+            text,
+            boundary_kind=boundary_kind,
+        ):
+            return "Attachment vision summary withheld because it relied on unsupported user persona claims."
+        return text
+
+    def _calibrated_attachment_vision_text_list(
+        self,
+        values: list[str],
+        *,
+        boundary_kind: str,
+    ) -> list[str]:
+        return [
+            value
+            for value in values
+            if not self._draft_needs_reality_boundary_calibration(
+                value,
+                boundary_kind=boundary_kind,
+            )
+        ]
 
     def _attachment_vision_prompt(
         self,

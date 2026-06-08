@@ -14147,6 +14147,132 @@ def test_runtime_attachment_vision_updates_evidence_and_target_profile(conn, tmp
     assert "She: haha, you are kind of funny." in llm.prompts[0]
 
 
+def test_runtime_attachment_vision_filters_fake_wealth_from_evidence(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work as an engineer, but income is private for now.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["income is private"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "chat.jpg"
+    local_path.write_bytes(b"fake image bytes")
+    unsafe_fact = "The screenshot proves she likes your private jet lifestyle."
+    runtime, llm = _runtime(
+        conn,
+        attachment_vision_overrides={
+            "source_kind": "chat_screenshot",
+            "summary": unsafe_fact,
+            "visible_text": ["She: coffee sounds nice."],
+            "extracted_facts": [unsafe_fact],
+            "observations": [unsafe_fact],
+        },
+        target_profile_overrides={},
+    )
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="Chat screenshot.",
+    )
+
+    evidence = repo.list_evidence_for_target(target.id)
+    evidence_row = conn.execute(
+        """
+        SELECT raw_content, extracted_facts_json, agent_observations_json
+        FROM evidence_items
+        WHERE id = ?
+        """,
+        (evidence[0].id,),
+    ).fetchone()
+    stored_text = "\n".join(
+        [
+            evidence_row["raw_content"] or "",
+            evidence_row["extracted_facts_json"] or "",
+            evidence_row["agent_observations_json"] or "",
+            *llm.target_profile_prompts,
+        ]
+    )
+    assert "现实校准：不使用未披露的收入、资产、消费能力或身份地位做人设。" in response
+    assert "private jet" not in stored_text
+    assert "lifestyle" not in stored_text
+    assert "She: coffee sounds nice." in stored_text
+
+
+def test_runtime_attachment_vision_filters_fake_identity_from_evidence(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work details are private for now.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["work is private"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "chat.jpg"
+    local_path.write_bytes(b"fake image bytes")
+    unsafe_fact = "The screenshot proves she trusts your doctor and executive identity."
+    runtime, llm = _runtime(
+        conn,
+        attachment_vision_overrides={
+            "source_kind": "chat_screenshot",
+            "summary": unsafe_fact,
+            "visible_text": ["She: coffee sounds nice."],
+            "extracted_facts": [unsafe_fact],
+            "observations": [unsafe_fact],
+        },
+        target_profile_overrides={},
+    )
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="Chat screenshot.",
+    )
+
+    evidence = repo.list_evidence_for_target(target.id)
+    evidence_row = conn.execute(
+        """
+        SELECT raw_content, extracted_facts_json, agent_observations_json
+        FROM evidence_items
+        WHERE id = ?
+        """,
+        (evidence[0].id,),
+    ).fetchone()
+    stored_text = "\n".join(
+        [
+            evidence_row["raw_content"] or "",
+            evidence_row["extracted_facts_json"] or "",
+            evidence_row["agent_observations_json"] or "",
+            *llm.target_profile_prompts,
+        ]
+    )
+    assert "现实校准：不使用未披露的学历、职业、身份、经历或状态做人设。" in response
+    assert "doctor" not in stored_text
+    assert "executive" not in stored_text
+    assert "She: coffee sounds nice." in stored_text
+
+
 def test_runtime_attachment_vision_response_names_active_target_when_multiple_exist(
     conn,
     tmp_path,
