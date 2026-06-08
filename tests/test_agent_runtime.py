@@ -23375,6 +23375,70 @@ def test_runtime_memory_panel_shows_active_target_memory_without_writing(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_memory_panel_shows_current_action_judgment_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied haha.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Reply lightly and leave space for her to continue.",
+        draft_natural="哈哈，那我先收着点。",
+        observe_after_send=["See whether she continues the thread."],
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="user_feedback",
+        summary="The user pushed too fast and she said it felt pressured.",
+        evidence_ids=[],
+    )
+    repo.add_interaction_event(
+        target_id=other_target.id,
+        event_type="user_feedback",
+        summary="Other target pressure feedback must not leak.",
+        evidence_ids=[],
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/memory")
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+
+    assert "当前执行判断" in response
+    assert (
+        "执行判断边界：这是同对象建议与反馈形成的行动校准，不是她的兴趣证据"
+        in response
+    )
+    assert "- 为什么这样发：Reply lightly and leave space for her to continue." in response
+    assert "- 发完看什么：See whether she continues the thread." in response
+    assert "这轮别做：近期这个对象上已经出现推进太快风险" in response
+    assert "只发一条低压短句，不追问、不解释、不加码" in response
+    assert "Other target pressure feedback" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.feedback_prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_memory_panel_requires_active_target_without_writing(conn):
     runtime, llm = _runtime(conn)
     before_counts = {

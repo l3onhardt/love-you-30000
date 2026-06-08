@@ -2607,6 +2607,18 @@ class AgentRuntime:
         if latest_advice_outcome_lines:
             lines.append("最近建议成效")
             self._append_list(lines, latest_advice_outcome_lines)
+        current_action_judgment_lines = self._status_current_action_judgment_lines(
+            advice_records=advice_records,
+            interaction_events=self.repo.list_recent_interaction_events_for_target(
+                active_target.id
+            ),
+        )
+        if current_action_judgment_lines:
+            lines.append("当前执行判断")
+            lines.append(
+                "执行判断边界：这是同对象建议与反馈形成的行动校准，不是她的兴趣证据。"
+            )
+            self._append_list(lines, current_action_judgment_lines)
         lines.append("相关查看：/context /timeline /status")
         return "\n".join(lines)
 
