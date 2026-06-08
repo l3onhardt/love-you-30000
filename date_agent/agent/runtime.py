@@ -7173,6 +7173,16 @@ class AgentRuntime:
             feedback,
             feedback_text=feedback_text,
         )
+        if feedback.user_sent is False:
+            return feedback.model_copy(
+                update={
+                    "outcome_summary": (
+                        "用户没有发送建议；本次反馈只用于语气和动作校准。"
+                    ),
+                    "target_interest_delta": "uncertain",
+                    "target_strategy_adjustment": None,
+                }
+            )
         if feedback.target_interest_delta != "increased":
             return feedback
         signal_text = "\n".join([feedback_text, feedback.outcome_summary]).lower()

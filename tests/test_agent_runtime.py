@@ -10914,6 +10914,9 @@ def test_runtime_feedback_adds_ai_voice_boundary_when_model_misses_it(conn):
         "避免油腻、戏剧化或机器人腔；草稿要更像用户平时会说的话。"
     )
     assert expected_cn_note in response
+    assert "兴趣变化：uncertain" in response
+    assert "结果：用户没有发送建议；本次反馈只用于语气和动作校准。" in response
+    assert "结果：She replied with a laugh and kept the thread open." not in response
     profile = repo.get_user_profile()
     assert profile is not None
     assert expected_note in profile.communication_style
@@ -10927,7 +10930,7 @@ def test_runtime_feedback_adds_ai_voice_boundary_when_model_misses_it(conn):
     ).fetchone()
     assert advice_row["user_sent"] == 0
     assert advice_row["outcome_summary"] == (
-        "She replied with a laugh and kept the thread open."
+        "用户没有发送建议；本次反馈只用于语气和动作校准。"
     )
     assert advice_row["outcome_evidence_id"] is None
     assert expected_cn_note in profile.communication_style
