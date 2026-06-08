@@ -16398,7 +16398,9 @@ Rules:
             "头等舱",
             "vip",
         )
-        if any(marker in normalized for marker in unsupported_resource_markers):
+        if any(
+            marker in normalized for marker in unsupported_resource_markers
+        ) and self._draft_has_user_claimed_resource(normalized):
             return True
         if boundary_kind == "financial":
             return False
@@ -16428,6 +16430,36 @@ Rules:
         if not any(marker in normalized for marker in unsupported_persona_markers):
             return False
         return self._draft_has_self_claimed_persona(normalized)
+
+    def _draft_has_user_claimed_resource(self, normalized: str) -> bool:
+        resource_claim_markers = (
+            "\u6211\u5f00",
+            "\u6211\u7684",
+            "\u6211\u6709",
+            "\u5e26\u4f60",
+            "\u5b89\u6392",
+            "your ",
+            "my ",
+            "user's ",
+            "the user's ",
+            "user should",
+            "you have",
+            "you own",
+            "you can arrange",
+            "you can take",
+            "take you",
+            "imply you have",
+            "imply a ",
+            "claim you have",
+            "pretend you have",
+            "say you have",
+            "persona",
+            "because your",
+            "whether your",
+            "questioning whether your",
+            "worked",
+        )
+        return any(marker in normalized for marker in resource_claim_markers)
 
     def _unsupported_persona_markers_in(self, normalized: str) -> list[str]:
         markers = (
