@@ -181,7 +181,12 @@ class RaisingUserProfileLlmClient(FakeLlmClient):
 
 
 class RaisingTargetProfileLlmClient(FakeLlmClient):
-    def complete_target_profile(self, prompt: str) -> TargetProfileOutput:
+    def complete_target_profile(
+        self,
+        prompt: str,
+        *,
+        allowed_evidence_refs: set[str],
+    ) -> TargetProfileOutput:
         self.target_profile_prompts.append(prompt)
         raise RuntimeError("target profile extraction failed")
 
@@ -7227,6 +7232,49 @@ def test_runtime_date_review_target_profile_prompt_warns_single_meeting_boundary
         "wait for post-date continuity before upgrading attraction or fit."
         in prompt
     )
+
+
+def test_runtime_date_review_profile_failure_keeps_single_meeting_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    output = AgentOutput.model_validate(
+        output_payload(
+            facts=[
+                {
+                    "text": "They met for two hours and she mentioned meeting again.",
+                    "evidence_ref": "current_input",
+                }
+            ],
+            inferences=[
+                {
+                    "claim": "The offline meeting was warm, but it is still a single meeting.",
+                    "confidence": 0.58,
+                    "evidence_refs": ["current_input"],
+                }
+            ],
+            strategy="Follow up calmly and look for post-date continuity.",
+        )
+    )
+    llm = RaisingTargetProfileLlmClient(output)
+    runtime = AgentRuntime(conn, llm)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "帮我复盘今天见面，我们单独喝咖啡两个小时，她一直笑，"
+            "聊到工作和周末安排，最后说下次可以再约。"
+        ),
+    )
+
+    assert "约会复盘已保存" in response
+    assert "本次复盘提炼到的对象变化" not in response
+    assert "单次见面边界：这是真实线下互动证据，但不能直接当成长期匹配、隐藏雷区或稳定吸引结论。" in response
+    assert "约后延续：先观察她见面后是否继续回应、主动延展或确认具体下一步。" in response
+    assert "约后延续：还没有看到复盘后的新直接互动证据。" in response
+    assert _table_count(conn, "target_profile_updates") == 0
+    assert len(llm.target_profile_prompts) == 1
 
 
 def test_runtime_date_review_requires_active_target(conn):

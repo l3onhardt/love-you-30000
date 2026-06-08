@@ -5495,6 +5495,10 @@ class AgentRuntime:
         )
         if profile_feedback is not None:
             response_parts.append(profile_feedback)
+        else:
+            task_boundary = self._target_event_boundary_block(task)
+            if task_boundary is not None:
+                response_parts.append(task_boundary)
         offline_self_control_action = self._date_prepare_offline_self_control_action_line(
             task,
             interaction_events,
@@ -6243,6 +6247,14 @@ class AgentRuntime:
             *self._target_event_profile_boundary_lines(task),
         ]
         formatted.append("证据边界")
+        self._append_list(formatted, boundary_lines)
+        return "\n".join(formatted)
+
+    def _target_event_boundary_block(self, task: str) -> str | None:
+        boundary_lines = self._target_event_profile_boundary_lines(task)
+        if not boundary_lines:
+            return None
+        formatted = ["证据边界"]
         self._append_list(formatted, boundary_lines)
         return "\n".join(formatted)
 
