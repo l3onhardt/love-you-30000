@@ -25903,6 +25903,51 @@ def test_runtime_brief_status_shows_polite_low_info_boundary_without_writing(con
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_brief_status_shows_no_reply_boundaries_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她已经两天没回复我的邀约，也没有给替代时间。",
+    )
+    repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="Other target did not reply but later proposed another time.",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+
+    assert "状态速览：target-a" in response
+    assert "投入信号：回复降温/未回：1 条；无替代方案/未落具体安排：1 条" in response
+    assert "回复边界：未回复不是兴趣升温证据，也不是她在等你继续推进；先停追问和补解释。" in response
+    assert "无替代时间边界：下次吧/最近忙/没给具体时间不是机会承诺；只看她之后是否主动补安排。" in response
+    assert "Other target" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.feedback_prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_brief_status_shows_current_action_judgment_without_writing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

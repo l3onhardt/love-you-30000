@@ -2201,6 +2201,16 @@ class AgentRuntime:
                 "先看她是否也投入时间、回应和具体安排；"
                 "不要用钱、礼物或帮忙去换关系推进。"
             )
+        if signal_summary.no_reply_count:
+            lines.append(
+                "回复边界：未回复不是兴趣升温证据，也不是她在等你继续推进；"
+                "先停追问和补解释。"
+            )
+        if signal_summary.no_alternative_count:
+            lines.append(
+                "无替代时间边界：下次吧/最近忙/没给具体时间不是机会承诺；"
+                "只看她之后是否主动补安排。"
+            )
         if signal_summary.emotional_support_count:
             lines.append(
                 "情绪支持边界：倾诉/吐槽/要安慰不是亲密或投入证据；"
