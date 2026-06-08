@@ -843,6 +843,12 @@ The app currently uses the real OpenAI-compatible client:
   the active target's baseline profile is still thin, but this is still
   deterministic keyword/context matching rather than a full adaptive interview
   engine.
+- Target-profile next-context prompts now include a small scene-priority layer:
+  public-profile-only contexts prioritize her direct reply, reply timing, and
+  active continuation before attraction or fit judgments; offline/coworker or
+  shared-circle contexts prioritize seen-count, meeting setting, private/solo
+  contact, her offline initiative level, and shared-circle boundaries. This
+  keeps the next question closer to the facts that change strategy quality.
 - New-target clarification is a lightweight first-pass intake, not a full
   adaptive target questionnaire. When extraction is skipped, fails, or leaves
   key baseline fields empty, the raw context is preserved and the pending

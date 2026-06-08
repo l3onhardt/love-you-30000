@@ -17489,6 +17489,75 @@ def test_runtime_profile_shows_next_context_to_add_for_thin_online_target(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_profile_prioritizes_public_profile_direct_interaction_gap(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She has public profile clues but no direct chat yet.",
+            relationship_context={
+                "how_met": "saw her public profile on Douyin",
+                "channel": "online",
+                "what_happened_so_far": "no direct chat yet",
+            },
+            interest_signals=["public profile mentions coffee"],
+            preferences={"topics": ["coffee"]},
+            boundaries_and_taboo=[],
+            match_assessment={},
+            risk_summary="Public clues are not personal investment.",
+            open_questions=[],
+            current_strategy=None,
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/profile")
+
+    assert "scene_priority_gap: public_profile_direct_interaction" in response
+    assert "no direct chat" in response
+    assert "Public clues are not personal investment." in response
+    assert _table_count(conn, "evidence_items") == 0
+    assert llm.prompts == []
+
+
+def test_runtime_status_prioritizes_offline_shared_circle_gap(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="offline")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They are coworkers with only thin offline context.",
+            relationship_context={
+                "how_met": "coworkers",
+                "channel": "offline",
+                "sensitive_context": "coworker context",
+            },
+            interest_signals=["polite lunch conversation"],
+            preferences={"topics": ["work lunch"]},
+            boundaries_and_taboo=[],
+            match_assessment={},
+            risk_summary="Workplace politeness is not attraction evidence.",
+            open_questions=[],
+            current_strategy=None,
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "scene_priority_gap: offline_shared_circle_boundary" in response
+    assert "seen_count" in response
+    assert "offline_initiative" in response
+    assert "private_contact" in response
+    assert _table_count(conn, "evidence_items") == 0
+    assert llm.prompts == []
+
+
 def test_runtime_status_summarizes_investment_and_next_move(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

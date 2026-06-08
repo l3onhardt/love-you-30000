@@ -5986,6 +5986,7 @@ class AgentRuntime:
             )
             if len(field_prompts) > 3:
                 lines.append("剩下的缺口可以后续慢慢补，不需要一次写完。")
+        lines.extend(self._target_profile_scene_priority_gap_lines(profile))
         lines.extend(self._target_profile_scene_hint_lines(profile))
         lines.append("我会把这些事实合并进当前对象档案。")
         return lines
@@ -6069,6 +6070,93 @@ class AgentRuntime:
                 "先看她是否主动延续、主动创造私下接触或给出明确安排。"
             ),
         ]
+
+    def _target_profile_scene_priority_gap_lines(
+        self,
+        profile: dict[str, object] | None,
+    ) -> list[str]:
+        if profile is None:
+            return []
+        relationship_context = self._coerce_mapping(
+            profile.get("relationship_context")
+        )
+        if self._needs_public_profile_direct_interaction_gap(profile):
+            return [
+                "scene_priority_gap: public_profile_direct_interaction",
+                (
+                    "场景优先缺口：先补她对你本人的直接回应、回复速度、是否主动延续，"
+                    "以及公开主页/评论线索来自哪里；没有直聊前不要升级成吸引或长期匹配判断。"
+                ),
+            ]
+        if (
+            self._is_offline_relationship_context(relationship_context)
+            and not self._has_offline_scene_detail_baseline(relationship_context)
+        ):
+            return [
+                "scene_priority_gap: offline_shared_circle_boundary",
+                (
+                    "场景优先缺口：先补 seen_count、每次见面场景、是否有 private_contact/"
+                    "单独互动、offline_initiative、同事或共同圈子边界；礼貌互动不要直接当好感。"
+                ),
+            ]
+        return []
+
+    def _needs_public_profile_direct_interaction_gap(
+        self,
+        profile: dict[str, object],
+    ) -> bool:
+        relationship_context = self._coerce_mapping(
+            profile.get("relationship_context")
+        )
+        if self._is_offline_relationship_context(relationship_context):
+            return False
+        context_text = " ".join(
+            str(value).lower()
+            for value in relationship_context.values()
+            if value is not None
+        )
+        public_markers = (
+            "online",
+            "public profile",
+            "profile",
+            "social",
+            "douyin",
+            "xiaohongshu",
+            "comment",
+            "主页",
+            "抖音",
+            "小红书",
+            "评论区",
+            "线上",
+        )
+        if not any(marker in context_text for marker in public_markers):
+            return False
+        no_direct_markers = (
+            "no direct chat",
+            "no direct reply",
+            "no private chat",
+            "not chatted",
+            "have not chatted",
+            "has not chatted",
+            "还没私聊",
+            "还没有私聊",
+            "还没聊过",
+            "没有直接聊天",
+            "无直接互动",
+        )
+        if any(marker in context_text for marker in no_direct_markers):
+            return True
+        direct_markers = (
+            "direct reply",
+            "direct chat",
+            "private chat",
+            "wechat",
+            "dm",
+            "私聊",
+            "微信",
+            "直接回复",
+        )
+        return not any(marker in context_text for marker in direct_markers)
 
     def _coerce_mapping(self, value: object) -> dict[str, object]:
         if isinstance(value, dict):
