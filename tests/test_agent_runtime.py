@@ -17592,6 +17592,43 @@ def test_runtime_pending_target_creation_allows_user_profile_prefix(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_pending_target_creation_allows_me_command(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    active_target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, active_target.id)
+    original_text = "I met a girl at a coffee shop and want to know her better."
+    user_profile_text = "I am a Shenzhen engineer, slow to warm up but steady."
+    runtime, llm = _runtime(
+        conn,
+        user_profile_overrides={
+            "summary": "A Shenzhen engineer who is slow to warm up but steady.",
+            "basic_facts": {"city": "Shenzhen", "work": "engineer"},
+            "communication_style": ["slow to warm up"],
+            "strengths": ["steady"],
+        },
+    )
+    runtime.handle_text(telegram_user_id=123, text=original_text)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=f"/me {user_profile_text}",
+    )
+
+    assert "已保存你的画像" in response
+    pending = repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    )
+    assert pending is not None
+    assert pending.payload["original_text"] == original_text
+    assert "pending_texts" not in pending.payload
+    assert repo.get_user_profile() is not None
+    assert len(llm.user_profile_prompts) == 1
+    assert user_profile_text in llm.user_profile_prompts[0]
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_pending_target_creation_appends_second_discovery_request(
     conn,
     tmp_path,
@@ -28413,6 +28450,35 @@ def test_runtime_memory_panel_shows_active_target_memory_without_writing(conn):
     assert "Other target memory panel summary must not leak." not in response
     assert "附件证据记忆；创建长期摘要" not in response
     assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_memory_panel_reminds_open_pending_target_creation(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.create_pending_action(
+        action_type="target_creation_clarification",
+        payload={
+            "original_text": "I met a girl at a coffee shop and want to know her better.",
+            "pending_texts": ["She is a coworker and likes quiet coffee."],
+        },
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/memory")
+
+    assert "记忆面板" in response
+    assert "待读取" not in response
+    assert "待建档提醒" in response
+    assert "等代号" in response
+    assert "coffee shop" not in response
+    assert "quiet coffee" not in response
+    assert _database_snapshot(conn) == before_snapshot
     assert llm.prompts == []
     assert llm.user_profile_prompts == []
     assert llm.target_profile_prompts == []

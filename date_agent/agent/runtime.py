@@ -2857,6 +2857,7 @@ class AgentRuntime:
             f"对象范围：仅当前对象 {active_target.alias}",
             self._context_memory_summary_freshness_line(active_target.id),
         ]
+        self._append_pending_target_creation_reminder(lines)
         memory_refresh_line = self._context_memory_refresh_queue_line(
             active_target.id
         )
