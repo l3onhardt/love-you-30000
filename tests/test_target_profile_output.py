@@ -78,6 +78,21 @@ def test_target_profile_output_rejects_derived_context_ref_even_if_allowed():
         )
 
 
+@pytest.mark.parametrize("derived_ref", ["user_profile", "user_advantage_profile"])
+def test_target_profile_output_rejects_user_context_refs_even_if_allowed(
+    derived_ref,
+):
+    output = TargetProfileOutput.model_validate(
+        valid_target_profile_payload(evidence_refs=[derived_ref])
+    )
+
+    with pytest.raises(ValueError, match="derived context"):
+        validate_target_profile_output(
+            output,
+            allowed_evidence_refs={"current_input", derived_ref},
+        )
+
+
 @pytest.mark.parametrize("derived_ref", ["current_action", "next_action"])
 def test_target_profile_output_rejects_action_marker_refs_even_if_allowed(
     derived_ref,
