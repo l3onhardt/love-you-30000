@@ -443,6 +443,24 @@ def test_routes_general_target_emotion_as_evidence_ingest():
     assert intent.name == "evidence_ingest"
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "How should I apologize?",
+        "How do I repair this?",
+        "How can I fix this conflict?",
+        "She is upset because I replied late. How should I repair it?",
+        "I made her angry. What should I say?",
+    ],
+)
+def test_routes_english_conflict_repair_requests(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "conflict_repair"
+
+
 def test_routes_chat_advice_natural_language():
     router = IntentRouter()
 

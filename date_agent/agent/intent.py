@@ -94,6 +94,40 @@ def _normalize_telegram_command_mention(text: str) -> str:
 
 
 def _looks_like_conflict_repair(text: str) -> bool:
+    normalized = text.lower()
+    english_repair_markers = [
+        "apologize",
+        "apologise",
+        "repair",
+        "fix this conflict",
+        "fix the conflict",
+        "make it right",
+    ]
+    if any(marker in normalized for marker in english_repair_markers):
+        return True
+
+    english_conflict_markers = [
+        "upset",
+        "angry",
+        "mad at me",
+        "annoyed",
+        "hurt",
+        "conflict",
+        "misunderstanding",
+    ]
+    english_action_markers = [
+        "what should i say",
+        "what should i do",
+        "how should i respond",
+        "how should i reply",
+        "how do i respond",
+        "how do i reply",
+    ]
+    if any(marker in normalized for marker in english_conflict_markers) and any(
+        marker in normalized for marker in english_action_markers
+    ):
+        return True
+
     repair_keywords = [
         "道歉",
         "修复",

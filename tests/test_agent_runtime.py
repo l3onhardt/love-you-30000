@@ -9899,6 +9899,44 @@ def test_runtime_conflict_repair_response_shows_low_pressure_repair_checklist(co
     assert len(llm.prompts) == 1
 
 
+def test_runtime_english_conflict_repair_request_uses_repair_flow(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    text = "She is upset because I replied late. How should I repair it?"
+    runtime, llm = _runtime(
+        conn,
+        facts=[
+            {
+                "text": "She is upset because the user replied late.",
+                "evidence_ref": "current_input",
+            }
+        ],
+        strategy="Acknowledge the late reply once and give her room.",
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "冲突修复已保存" in response
+    evidence = conn.execute(
+        "SELECT source_type, raw_content FROM evidence_items WHERE target_id = ?",
+        (target.id,),
+    ).fetchone()
+    assert evidence is not None
+    assert evidence["source_type"] == "conflict_repair"
+    assert evidence["raw_content"] == text
+    event = conn.execute(
+        "SELECT event_type FROM interaction_events WHERE target_id = ?",
+        (target.id,),
+    ).fetchone()
+    assert event is not None
+    assert event["event_type"] == "conflict_repair"
+    assert _table_count(conn, "advice_records") == 1
+    assert len(llm.prompts) == 1
+    assert "conflict_repair" in llm.prompts[0]
+
+
 def test_runtime_conflict_repair_requires_active_target(conn):
     runtime, llm = _runtime(conn)
 
