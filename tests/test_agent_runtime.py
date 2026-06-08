@@ -14913,6 +14913,10 @@ def test_runtime_attachment_during_pending_target_creation_reports_collected_cou
         "她喜欢咖啡",
         "她主页写着喜欢咖啡",
         "她简介说喜欢徒步",
+        "她是我同事",
+        "她是我同学",
+        "我们见过三次",
+        "她和我一个公司",
         "She replied haha.",
         "She asked about coffee.",
         "She texted me haha.",
@@ -14920,6 +14924,9 @@ def test_runtime_attachment_during_pending_target_creation_reports_collected_cou
         "She likes coffee.",
         "Her profile says coffee.",
         "Her bio says hiking.",
+        "She is my coworker.",
+        "We met three times.",
+        "She is from my office.",
     ],
 )
 def test_runtime_pending_target_creation_collects_short_reply_context_as_text(
