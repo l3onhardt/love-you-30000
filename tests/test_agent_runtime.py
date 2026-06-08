@@ -17874,6 +17874,86 @@ def test_runtime_target_profile_clarification_updates_profile_without_advice(con
     assert second_llm.prompts == []
 
 
+def test_runtime_target_profile_clarification_does_not_consume_reply_advice_request(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.create_pending_action(
+        action_type="target_profile_clarification",
+        payload={"target_id": target.id, "missing_fields": ["how_met"]},
+    )
+    runtime, llm = _runtime(conn)
+    text = "What should I text back?"
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "推荐发法" in response
+    evidence_rows = conn.execute(
+        "SELECT source_type, raw_content FROM evidence_items WHERE target_id = ?",
+        (target.id,),
+    ).fetchall()
+    assert len(evidence_rows) == 1
+    assert evidence_rows[0]["source_type"] == "chat_text"
+    assert evidence_rows[0]["raw_content"] == text
+    assert _table_count(conn, "advice_records") == 1
+    assert len(llm.prompts) == 1
+    assert len(llm.target_profile_prompts) == 1
+    assert "chat_advice" in llm.prompts[0]
+    still_pending = repo.get_latest_open_pending_action(
+        action_type="target_profile_clarification",
+        target_id=target.id,
+    )
+    assert still_pending is not None
+
+
+def test_runtime_target_profile_clarification_does_not_consume_conflict_repair_request(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.create_pending_action(
+        action_type="target_profile_clarification",
+        payload={"target_id": target.id, "missing_fields": ["how_met"]},
+    )
+    runtime, llm = _runtime(
+        conn,
+        facts=[
+            {
+                "text": "She is upset because the user replied late.",
+                "evidence_ref": "current_input",
+            }
+        ],
+        strategy="Acknowledge the late reply once and give her room.",
+    )
+    text = "She is upset because I replied late. How should I repair it?"
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "冲突修复已保存" in response
+    evidence_rows = conn.execute(
+        "SELECT source_type, raw_content FROM evidence_items WHERE target_id = ?",
+        (target.id,),
+    ).fetchall()
+    assert len(evidence_rows) == 1
+    assert evidence_rows[0]["source_type"] == "conflict_repair"
+    assert evidence_rows[0]["raw_content"] == text
+    event = conn.execute(
+        "SELECT event_type FROM interaction_events WHERE target_id = ?",
+        (target.id,),
+    ).fetchone()
+    assert event is not None
+    assert event["event_type"] == "conflict_repair"
+    assert _table_count(conn, "advice_records") == 1
+    assert len(llm.prompts) == 1
+    assert "conflict_repair" in llm.prompts[0]
+    still_pending = repo.get_latest_open_pending_action(
+        action_type="target_profile_clarification",
+        target_id=target.id,
+    )
+    assert still_pending is not None
+
+
 def test_runtime_deep_context_evidence_template_reply_updates_active_target_without_advice(
     conn,
 ):

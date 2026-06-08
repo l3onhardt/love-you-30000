@@ -723,10 +723,7 @@ class AgentRuntime:
         pending_target_profile = self._active_target_pending_profile_clarification(
             telegram_user_id
         )
-        if pending_target_profile is not None and intent.name in {
-            "chat_advice",
-            "evidence_ingest",
-        }:
+        if pending_target_profile is not None and intent.name == "evidence_ingest":
             return self._handle_target_profile_clarification_followup(
                 telegram_user_id=telegram_user_id,
                 text=text,
