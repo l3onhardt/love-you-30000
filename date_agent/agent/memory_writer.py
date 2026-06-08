@@ -8,6 +8,7 @@ from date_agent.agent.output import (
     AgentOutput,
     validate_agent_output,
 )
+from date_agent.domain.stages import RelationshipStage
 
 
 @dataclass(frozen=True)
@@ -15,6 +16,9 @@ class MemoryWriteResult:
     insight_ids: list[int]
     advice_record_id: int
     updated_evidence_snapshots: dict[int, dict[str, object]]
+    event_ids: list[int]
+    target_snapshot: dict[str, object] | None
+    stage_updated: bool
 
 
 class MemoryWriter:
@@ -164,11 +168,152 @@ class MemoryWriter:
                 now,
             ),
         )
+        event_ids = self._persist_structured_events(
+            target_id=target_id,
+            output=output,
+            evidence_ref_map=evidence_ref_map,
+            now=now,
+        )
+        insight_ids.extend(
+            self._persist_structured_insights(
+                target_id=target_id,
+                output=output,
+                evidence_ref_map=evidence_ref_map,
+                now=now,
+            )
+        )
+        target_snapshot = self._update_target_stage(
+            target_id=target_id,
+            stage=output.memory_patch.updated_stage,
+            now=now,
+        )
         return MemoryWriteResult(
             insight_ids=insight_ids,
             advice_record_id=cur.lastrowid,
             updated_evidence_snapshots=updated_evidence_snapshots,
+            event_ids=event_ids,
+            target_snapshot=target_snapshot,
+            stage_updated=target_snapshot is not None,
         )
+
+    def _persist_structured_events(
+        self,
+        *,
+        target_id: str,
+        output: AgentOutput,
+        evidence_ref_map: dict[str, int],
+        now: float,
+    ) -> list[int]:
+        event_ids: list[int] = []
+        for event in output.memory_patch.new_events:
+            evidence_ids = self._resolve_evidence_refs(
+                event.evidence_refs,
+                target_id=target_id,
+                evidence_ref_map=evidence_ref_map,
+            )
+            row = self.conn.execute(
+                """
+                INSERT INTO interaction_events(
+                  target_id,
+                  event_type,
+                  event_time,
+                  summary,
+                  evidence_ids_json,
+                  created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    target_id,
+                    event.event_type,
+                    now,
+                    event.summary,
+                    json.dumps(evidence_ids),
+                    now,
+                ),
+            )
+            event_ids.append(row.lastrowid)
+        return event_ids
+
+    def _persist_structured_insights(
+        self,
+        *,
+        target_id: str,
+        output: AgentOutput,
+        evidence_ref_map: dict[str, int],
+        now: float,
+    ) -> list[int]:
+        insight_ids: list[int] = []
+        for insight in output.memory_patch.new_insights:
+            evidence_ids = self._resolve_evidence_refs(
+                insight.evidence_refs,
+                target_id=target_id,
+                evidence_ref_map=evidence_ref_map,
+            )
+            cur = self.conn.execute(
+                """
+                INSERT INTO insights(
+                  subject_type,
+                  subject_id,
+                  claim,
+                  confidence,
+                  evidence_ids_json,
+                  status,
+                  created_at,
+                  updated_at
+                )
+                VALUES ('target', ?, ?, ?, ?, 'active', ?, ?)
+                """,
+                (
+                    target_id,
+                    insight.claim,
+                    insight.confidence,
+                    json.dumps(evidence_ids),
+                    now,
+                    now,
+                ),
+            )
+            insight_ids.append(cur.lastrowid)
+        return insight_ids
+
+    def _update_target_stage(
+        self,
+        *,
+        target_id: str,
+        stage: RelationshipStage | None,
+        now: float,
+    ) -> dict[str, object] | None:
+        if stage is None:
+            return None
+        row = self.conn.execute(
+            """
+            SELECT
+              source,
+              relationship_stage,
+              current_strategy,
+              status,
+              created_at,
+              last_active_at
+            FROM targets
+            WHERE id = ?
+            """,
+            (target_id,),
+        ).fetchone()
+        if row is None:
+            raise ValueError(f"target does not exist: {target_id}")
+        snapshot = {column: row[column] for column in row.keys()}
+        if row["relationship_stage"] == stage.value:
+            return None
+        self.conn.execute(
+            """
+            UPDATE targets
+            SET relationship_stage = ?,
+                last_active_at = ?
+            WHERE id = ?
+            """,
+            (stage.value, now, target_id),
+        )
+        return snapshot
 
     def _persist_extracted_facts(
         self,

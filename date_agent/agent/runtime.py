@@ -4480,6 +4480,14 @@ class AgentRuntime:
                 )
                 for insight_id in write_result.insight_ids:
                     transaction.record_created("insights", insight_id)
+                for event_id in write_result.event_ids:
+                    transaction.record_created("interaction_events", event_id)
+                if write_result.target_snapshot is not None:
+                    transaction.record_updated(
+                        "targets",
+                        active_target.id,
+                        write_result.target_snapshot,
+                    )
                 transaction.record_created(
                     "advice_records", write_result.advice_record_id
                 )
@@ -4932,6 +4940,14 @@ class AgentRuntime:
             )
             for insight_id in write_result.insight_ids:
                 transaction.record_created("insights", insight_id)
+            for event_id in write_result.event_ids:
+                transaction.record_created("interaction_events", event_id)
+            if write_result.target_snapshot is not None:
+                transaction.record_updated(
+                    "targets",
+                    target.id,
+                    write_result.target_snapshot,
+                )
             transaction.record_created("advice_records", write_result.advice_record_id)
             self._record_memory_writer_evidence_updates(
                 transaction,
@@ -6963,6 +6979,14 @@ class AgentRuntime:
                 )
                 for insight_id in write_result.insight_ids:
                     transaction.record_created("insights", insight_id)
+                for event_id in write_result.event_ids:
+                    transaction.record_created("interaction_events", event_id)
+                if write_result.target_snapshot is not None:
+                    transaction.record_updated(
+                        "targets",
+                        active_target.id,
+                        write_result.target_snapshot,
+                    )
                 transaction.record_created(
                     "advice_records",
                     write_result.advice_record_id,

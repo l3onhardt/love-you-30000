@@ -612,6 +612,159 @@ def test_memory_writer_persists_multiple_inferences(target_with_evidence):
     ]
 
 
+def test_memory_writer_persists_structured_memory_patch(target_with_evidence):
+    conn, target, evidence = target_with_evidence
+    payload = valid_output_payload()
+    payload["memory_patch"] = {
+        "new_events": [
+            {
+                "event_type": "reply",
+                "summary": "She left next week as a possible window.",
+                "evidence_refs": ["current_input"],
+            }
+        ],
+        "new_insights": [
+            {
+                "claim": "She is open to continuing if pressure stays low.",
+                "confidence": 0.58,
+                "evidence_refs": ["current_input"],
+            }
+        ],
+        "updated_stage": "warming",
+        "pending_feedback": True,
+    }
+    output = AgentOutput.model_validate(payload)
+
+    result = MemoryWriter(conn).write_advice(
+        target_id=target.id,
+        trigger_evidence_id=evidence.id,
+        output=output,
+    )
+
+    event_rows = conn.execute(
+        """
+        SELECT event_type, summary, evidence_ids_json
+        FROM interaction_events
+        WHERE target_id = ?
+        """,
+        (target.id,),
+    ).fetchall()
+    insight_rows = conn.execute(
+        """
+        SELECT claim, confidence, evidence_ids_json
+        FROM insights
+        WHERE subject_type = 'target' AND subject_id = ?
+        ORDER BY id
+        """,
+        (target.id,),
+    ).fetchall()
+    target_row = conn.execute(
+        "SELECT relationship_stage FROM targets WHERE id = ?",
+        (target.id,),
+    ).fetchone()
+
+    assert len(event_rows) == 1
+    assert event_rows[0]["event_type"] == "reply"
+    assert event_rows[0]["summary"] == "She left next week as a possible window."
+    assert json.loads(event_rows[0]["evidence_ids_json"]) == [evidence.id]
+    assert [row["claim"] for row in insight_rows] == [
+        "She left the scheduling window open.",
+        "She is open to continuing if pressure stays low.",
+    ]
+    assert json.loads(insight_rows[1]["evidence_ids_json"]) == [evidence.id]
+    assert target_row["relationship_stage"] == "warming"
+    assert len(result.event_ids) == 1
+    assert len(result.insight_ids) == 2
+    assert result.stage_updated is True
+
+
+def test_memory_writer_resolves_structured_patch_refs_from_prompt_map(
+    target_with_evidence,
+):
+    conn, target, evidence = target_with_evidence
+    repo = Repository(conn)
+    timeline_evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="Earlier she kept the tone light.",
+    )
+    payload = valid_output_payload()
+    payload["memory_patch"]["new_events"] = [
+        {
+            "event_type": "followup_context",
+            "summary": "Earlier light tone still matters.",
+            "evidence_refs": ["timeline_event_1", "current_input"],
+        }
+    ]
+    payload["memory_patch"]["new_insights"] = [
+        {
+            "claim": "Use earlier light tone as pacing context.",
+            "confidence": 0.5,
+            "evidence_refs": ["timeline_event_1"],
+        }
+    ]
+    output = AgentOutput.model_validate(payload)
+
+    MemoryWriter(conn).write_advice(
+        target_id=target.id,
+        trigger_evidence_id=evidence.id,
+        output=output,
+        evidence_ref_map={"timeline_event_1": timeline_evidence.id},
+    )
+
+    event_row = conn.execute(
+        "SELECT evidence_ids_json FROM interaction_events WHERE target_id = ?",
+        (target.id,),
+    ).fetchone()
+    insight_row = conn.execute(
+        """
+        SELECT evidence_ids_json
+        FROM insights
+        WHERE claim = 'Use earlier light tone as pacing context.'
+        """
+    ).fetchone()
+    assert json.loads(event_row["evidence_ids_json"]) == [
+        timeline_evidence.id,
+        evidence.id,
+    ]
+    assert json.loads(insight_row["evidence_ids_json"]) == [timeline_evidence.id]
+
+
+def test_memory_writer_rejects_structured_patch_refs_from_another_target(
+    target_with_evidence,
+):
+    conn, target, evidence = target_with_evidence
+    repo = Repository(conn)
+    other_target = repo.create_target("target-b")
+    other_evidence = repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="Other target evidence.",
+    )
+    payload = valid_output_payload()
+    payload["memory_patch"]["new_events"] = [
+        {
+            "event_type": "reply",
+            "summary": "This must not cross targets.",
+            "evidence_refs": ["timeline_event_1"],
+        }
+    ]
+    output = AgentOutput.model_validate(payload)
+
+    with pytest.raises(ValueError, match="target"):
+        MemoryWriter(conn).write_advice(
+            target_id=target.id,
+            trigger_evidence_id=evidence.id,
+            output=output,
+            evidence_ref_map={"timeline_event_1": other_evidence.id},
+        )
+
+    assert _table_count(conn, "interaction_events") == 0
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "insights") == 0
+    assert conn.in_transaction is False
+
+
 def test_memory_writer_rejects_inference_without_evidence_and_writes_nothing(
     target_with_evidence,
 ):

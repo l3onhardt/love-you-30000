@@ -28,15 +28,28 @@ Return only valid JSON with this exact top-level structure:
   },
   "observe_after_send": ["string"],
   "memory_patch": {
-    "new_events": [],
-    "new_insights": [],
+    "new_events": [
+      {
+        "event_type": "string",
+        "summary": "string",
+        "evidence_refs": ["current_input or timeline_event_N"]
+      }
+    ],
+    "new_insights": [
+      {
+        "claim": "string",
+        "confidence": 0.0,
+        "evidence_refs": ["current_input or timeline_event_N"]
+      }
+    ],
     "updated_stage": null,
     "pending_feedback": true
   }
 }
 Each inference requires non-empty evidence_refs and confidence between 0 and 1.
-new_events and new_insights must be empty arrays in v0.1.
-updated_stage must be null in v0.1.
+new_events and new_insights may be empty arrays.
+Only write new_events and new_insights when they are directly supported by evidence refs from this prompt.
+updated_stage may be null or a valid relationship stage: unknown, discovered, opened, warming, flirting, inviting, dated, cooling, conflict, repairing, relationship, closed.
 pending_feedback must be boolean.
 Use only evidence refs present in the prompt.
 """.strip()

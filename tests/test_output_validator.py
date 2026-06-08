@@ -276,13 +276,12 @@ def test_unresolved_target_rejects_updated_stage():
         validate_agent_output(output, target_resolved=False)
 
 
-def test_updated_stage_is_not_supported_until_stage_writer_exists():
+def test_updated_stage_is_allowed_for_resolved_target():
     output = AgentOutput.model_validate(
         valid_output_payload(memory_patch=valid_memory_patch(updated_stage="warming"))
     )
 
-    with pytest.raises(ValueError, match="updated_stage|not yet supported"):
-        validate_agent_output(output, target_resolved=True)
+    validate_agent_output(output, target_resolved=True)
 
 
 @pytest.mark.parametrize("pending_feedback", ["false", "yes", 0, 1])
@@ -386,22 +385,77 @@ def test_drafts_must_be_non_empty(safe_draft):
         )
 
 
-def test_new_events_are_not_supported_until_structured_contract_exists():
+def test_new_events_require_structured_contract_fields():
+    with pytest.raises(ValidationError):
+        AgentOutput.model_validate(
+            valid_output_payload(memory_patch=valid_memory_patch(new_events=[{}]))
+        )
+
+
+def test_new_events_are_allowed_with_evidence_refs():
     output = AgentOutput.model_validate(
-        valid_output_payload(memory_patch=valid_memory_patch(new_events=[{}]))
+        valid_output_payload(
+            memory_patch=valid_memory_patch(
+                new_events=[
+                    {
+                        "event_type": "reply",
+                        "summary": "She left the scheduling window open.",
+                        "evidence_refs": ["current_input"],
+                    }
+                ]
+            )
+        )
     )
 
-    with pytest.raises(ValueError, match="structured|unsupported|not yet supported"):
-        validate_agent_output(output, target_resolved=True)
+    validate_agent_output(output, target_resolved=True)
 
 
-def test_new_insights_are_not_supported_until_structured_contract_exists():
+def test_new_events_reject_derived_evidence_refs():
     output = AgentOutput.model_validate(
-        valid_output_payload(memory_patch=valid_memory_patch(new_insights=[{}]))
+        valid_output_payload(
+            memory_patch=valid_memory_patch(
+                new_events=[
+                    {
+                        "event_type": "reply",
+                        "summary": "Derived context is not direct evidence.",
+                        "evidence_refs": ["memory_summary"],
+                    }
+                ]
+            )
+        )
     )
 
-    with pytest.raises(ValueError, match="structured|unsupported|not yet supported"):
-        validate_agent_output(output, target_resolved=True)
+    with pytest.raises(ValueError, match="derived context"):
+        validate_agent_output(
+            output,
+            target_resolved=True,
+            allowed_evidence_refs={"current_input", "memory_summary"},
+        )
+
+
+def test_new_insights_require_structured_contract_fields():
+    with pytest.raises(ValidationError):
+        AgentOutput.model_validate(
+            valid_output_payload(memory_patch=valid_memory_patch(new_insights=[{}]))
+        )
+
+
+def test_new_insights_are_allowed_with_evidence_refs():
+    output = AgentOutput.model_validate(
+        valid_output_payload(
+            memory_patch=valid_memory_patch(
+                new_insights=[
+                    {
+                        "claim": "She is open to a lighter follow-up.",
+                        "confidence": 0.58,
+                        "evidence_refs": ["current_input"],
+                    }
+                ]
+            )
+        )
+    )
+
+    validate_agent_output(output, target_resolved=True)
 
 
 def test_fake_llm_client_records_prompts_and_returns_configured_output():

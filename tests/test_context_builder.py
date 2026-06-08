@@ -244,14 +244,16 @@ def test_output_contract_declares_precise_json_fields_and_constraints():
 
     assert "non-empty evidence_refs" in OUTPUT_CONTRACT
     assert "confidence between 0 and 1" in OUTPUT_CONTRACT
-    assert '"new_events": []' in OUTPUT_CONTRACT
+    assert '"new_events": [' in OUTPUT_CONTRACT
+    assert '"event_type": "string"' in OUTPUT_CONTRACT
+    assert '"summary": "string"' in OUTPUT_CONTRACT
     assert '"new_events": ["string"]' not in OUTPUT_CONTRACT
-    assert '"new_insights": []' in OUTPUT_CONTRACT
+    assert '"new_insights": [' in OUTPUT_CONTRACT
     assert '"new_insights": ["string"]' not in OUTPUT_CONTRACT
     assert '"updated_stage": null' in OUTPUT_CONTRACT
     assert '"updated_stage": "string or null"' not in OUTPUT_CONTRACT
-    assert "updated_stage must be null in v0.1" in OUTPUT_CONTRACT
+    assert "updated_stage may be null or a valid relationship stage" in OUTPUT_CONTRACT
     assert '"pending_feedback": true' in OUTPUT_CONTRACT
     assert '"pending_feedback": ["string"]' not in OUTPUT_CONTRACT
     assert "pending_feedback must be boolean" in OUTPUT_CONTRACT
-    assert "new_events and new_insights must be empty arrays in v0.1" in OUTPUT_CONTRACT
+    assert "new_events and new_insights may be empty arrays" in OUTPUT_CONTRACT

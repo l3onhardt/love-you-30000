@@ -45,9 +45,21 @@ class Drafts(StrictOutputModel):
     progressive: NonEmptyStr
 
 
+class MemoryPatchEvent(StrictOutputModel):
+    event_type: NonEmptyStr
+    summary: NonEmptyStr
+    evidence_refs: list[NonEmptyStr]
+
+
+class MemoryPatchInsight(StrictOutputModel):
+    claim: NonEmptyStr
+    confidence: float = Field(ge=0.0, le=1.0)
+    evidence_refs: list[NonEmptyStr]
+
+
 class MemoryPatch(StrictOutputModel):
-    new_events: list[dict]
-    new_insights: list[dict]
+    new_events: list[MemoryPatchEvent]
+    new_insights: list[MemoryPatchInsight]
     updated_stage: RelationshipStage | None
     pending_feedback: StrictBool
 
@@ -80,6 +92,16 @@ def validate_agent_output(
                     for inference in output.inferences
                     for ref in inference.evidence_refs
                 ),
+                *(
+                    ref
+                    for event in output.memory_patch.new_events
+                    for ref in event.evidence_refs
+                ),
+                *(
+                    ref
+                    for insight in output.memory_patch.new_insights
+                    for ref in insight.evidence_refs
+                ),
             ],
             allowed_evidence_refs=allowed_evidence_refs,
             label="Agent output",
@@ -87,14 +109,15 @@ def validate_agent_output(
     for inference in output.inferences:
         if not inference.evidence_refs:
             raise ValueError("Inference requires at least one evidence reference")
-    if output.memory_patch.new_events:
-        raise ValueError("structured target events are not yet supported")
-    if output.memory_patch.new_insights:
-        raise ValueError("structured target insights are not yet supported")
+    for event in output.memory_patch.new_events:
+        if not event.evidence_refs:
+            raise ValueError("Structured target event requires evidence refs")
+    for insight in output.memory_patch.new_insights:
+        if not insight.evidence_refs:
+            raise ValueError("Structured target insight requires evidence refs")
     if output.memory_patch.updated_stage is not None:
         if not target_resolved:
             raise ValueError("Cannot write target stage without resolved target")
-        raise ValueError("updated_stage is not yet supported")
 
 
 def validate_allowed_evidence_refs(
@@ -128,6 +151,14 @@ def _agent_output_safety_texts(output: AgentOutput) -> list[tuple[str, str]]:
     texts.extend(
         (f"inferences.{index}", inference.claim)
         for index, inference in enumerate(output.inferences)
+    )
+    texts.extend(
+        (f"memory_patch.new_events.{index}", event.summary)
+        for index, event in enumerate(output.memory_patch.new_events)
+    )
+    texts.extend(
+        (f"memory_patch.new_insights.{index}", insight.claim)
+        for index, insight in enumerate(output.memory_patch.new_insights)
     )
     texts.extend(
         (f"observe_after_send.{index}", item)
