@@ -17221,21 +17221,21 @@ Rules:
             or self._looks_like_public_profile_context_text(current_input)
         ):
             return output
-        if not any(
+        draft_needs_calibration = any(
             self._draft_overreads_public_profile_context(draft)
             for draft in (
                 output.drafts.safe,
                 output.drafts.natural,
                 output.drafts.progressive,
             )
-        ):
+        )
+        filtered_output = self._filter_public_profile_boundary_memory_items(output)
+        memory_needs_calibration = filtered_output is not output
+        if not draft_needs_calibration and not memory_needs_calibration:
             return output
 
-        calibrated_draft = self._public_profile_boundary_calibrated_draft(
-            current_input
-        )
-        risk_for_user = list(output.risk_for_user)
-        observe_after_send = list(output.observe_after_send)
+        risk_for_user = list(filtered_output.risk_for_user)
+        observe_after_send = list(filtered_output.observe_after_send)
         calibration_note = (
             "公开资料校准：公开主页/评论区线索只能做低压开场，不假定她对你有好感。"
         )
@@ -17243,15 +17243,77 @@ Rules:
             risk_for_user.append(calibration_note)
         if calibration_note not in observe_after_send:
             observe_after_send.append(calibration_note)
-        return output.model_copy(
-            update={
-                "drafts": Drafts(
+        updates: dict[str, object] = {
+            "risk_for_user": risk_for_user,
+            "observe_after_send": observe_after_send,
+        }
+        if draft_needs_calibration:
+            calibrated_draft = self._public_profile_boundary_calibrated_draft(
+                current_input
+            )
+            updates["drafts"] = Drafts(
                     safe=calibrated_draft,
                     natural=calibrated_draft,
                     progressive=calibrated_draft,
-                ),
+            )
+        return filtered_output.model_copy(update=updates)
+
+    def _filter_public_profile_boundary_memory_items(
+        self,
+        output: AgentOutput,
+    ) -> AgentOutput:
+        facts = [
+            fact
+            for fact in output.facts
+            if not self._draft_overreads_public_profile_context(fact.text)
+        ]
+        inferences = [
+            inference
+            for inference in output.inferences
+            if not self._draft_overreads_public_profile_context(inference.claim)
+        ]
+        risk_for_user = [
+            risk
+            for risk in output.risk_for_user
+            if not self._draft_overreads_public_profile_context(risk)
+        ]
+        observe_after_send = [
+            observation
+            for observation in output.observe_after_send
+            if not self._draft_overreads_public_profile_context(observation)
+        ]
+        memory_patch = output.memory_patch
+        new_events = [
+            event
+            for event in memory_patch.new_events
+            if not self._draft_overreads_public_profile_context(event.summary)
+        ]
+        new_insights = [
+            insight
+            for insight in memory_patch.new_insights
+            if not self._draft_overreads_public_profile_context(insight.claim)
+        ]
+        if (
+            facts == output.facts
+            and inferences == output.inferences
+            and risk_for_user == output.risk_for_user
+            and observe_after_send == output.observe_after_send
+            and new_events == memory_patch.new_events
+            and new_insights == memory_patch.new_insights
+        ):
+            return output
+        return output.model_copy(
+            update={
+                "facts": facts,
+                "inferences": inferences,
                 "risk_for_user": risk_for_user,
                 "observe_after_send": observe_after_send,
+                "memory_patch": MemoryPatch(
+                    new_events=new_events,
+                    new_insights=new_insights,
+                    updated_stage=memory_patch.updated_stage,
+                    pending_feedback=memory_patch.pending_feedback,
+                ),
             }
         )
 
@@ -17297,6 +17359,9 @@ Rules:
             "crush",
             "like me",
             "like you",
+            "interested in me",
+            "interested in you",
+            "likely interested",
             "chemistry",
             "destiny",
         )

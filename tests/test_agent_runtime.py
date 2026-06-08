@@ -17119,6 +17119,107 @@ def test_runtime_social_profile_attachment_filters_light_social_advice_memory(
     assert "Profile visits and saved stories are visible platform actions." in stored_text
 
 
+def test_runtime_social_profile_attachment_filters_public_profile_advice_memory(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "profile.jpg"
+    local_path.write_bytes(b"fake image bytes")
+    overread_fact = "Her coffee profile means she may like me and we have chemistry."
+    overread_insight = "The public profile shows she is likely interested in me."
+    overread_event = "Public profile clues justify asking her on a date."
+    overread_risk = "Treat the public profile chemistry as enough to escalate."
+    overread_observe = "Watch if the profile-based chemistry turns into a date."
+    runtime, _llm = _runtime(
+        conn,
+        attachment_vision_overrides={
+            "source_kind": "social_profile",
+            "summary": "A profile screenshot with coffee and travel clues.",
+            "visible_text": ["Coffee, travel, weekend markets"],
+            "extracted_facts": ["Her profile mentions coffee and travel."],
+            "observations": ["These are public profile clues, not direct replies."],
+            "uncertainties": ["No direct interaction with the user is visible."],
+        },
+        target_profile_overrides={},
+        facts=[{"text": overread_fact, "evidence_ref": "current_input"}],
+        inferences=[
+            {
+                "claim": overread_insight,
+                "confidence": 0.8,
+                "evidence_refs": ["current_input"],
+            }
+        ],
+        risk_for_user=[overread_risk],
+        observe_after_send=[overread_observe],
+        memory_patch={
+            "new_events": [
+                {
+                    "event_type": "date_push",
+                    "summary": overread_event,
+                    "evidence_refs": ["current_input"],
+                }
+            ],
+            "new_insights": [
+                {
+                    "claim": overread_insight,
+                    "confidence": 0.8,
+                    "evidence_refs": ["current_input"],
+                }
+            ],
+            "updated_stage": None,
+            "pending_feedback": True,
+        },
+    )
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption="Douyin profile screenshot.",
+    )
+
+    evidence = repo.list_evidence_for_target(target.id)[0]
+    evidence_row = conn.execute(
+        """
+        SELECT extracted_facts_json
+        FROM evidence_items
+        WHERE id = ?
+        """,
+        (evidence.id,),
+    ).fetchone()
+    advice_row = conn.execute(
+        "SELECT observe_after_send_json FROM advice_records"
+    ).fetchone()
+    stored_text = "\n".join(
+        [
+            response,
+            evidence_row["extracted_facts_json"] or "",
+            advice_row["observe_after_send_json"] or "",
+            *[
+                row["claim"]
+                for row in conn.execute("SELECT claim FROM insights").fetchall()
+            ],
+            *[
+                row["summary"]
+                for row in conn.execute(
+                    "SELECT summary FROM interaction_events"
+                ).fetchall()
+            ],
+        ]
+    )
+    assert "公开资料校准" in response
+    assert overread_fact not in stored_text
+    assert overread_insight not in stored_text
+    assert overread_event not in stored_text
+    assert overread_risk not in stored_text
+    assert overread_observe not in stored_text
+    assert "Her profile mentions coffee and travel." in stored_text
+
+
 def test_runtime_social_profile_attachment_preserves_public_profile_date_prepare_pending(
     conn,
     tmp_path,
