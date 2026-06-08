@@ -2110,6 +2110,8 @@ class AgentRuntime:
             "Reality calibration layer:": "现实记忆：",
             "reality_calibration_note: ": "现实校准：",
             "reality_action: ": "现实动作：",
+            "Resource request calibration layer:": "资源记忆：",
+            "resource_action: ": "资源动作：",
             "Light social calibration layer:": "轻社交记忆：",
             "light_social_action: ": "轻社交动作：",
         }
@@ -2142,6 +2144,8 @@ class AgentRuntime:
             "自控记忆：",
             "优势记忆：",
             "语气记忆：",
+            "资源记忆：",
+            "资源动作：",
             "轻社交记忆：",
             "轻社交动作：",
             "档案摘要：",
@@ -9123,6 +9127,7 @@ class AgentRuntime:
     def _sanitize_target_memory_summary_content(self, content: str) -> str:
         filtered_public_profile_boundary = False
         filtered_light_social_boundary = False
+        filtered_resource_request_boundary = False
         content_changed = False
         cleaned_lines: list[str] = []
         for raw_line in content.splitlines():
@@ -9136,6 +9141,17 @@ class AgentRuntime:
                     replacement = (
                         "Current strategy: Use public context lightly and wait "
                         "for real replies."
+                    )
+                    if replacement not in cleaned_lines:
+                        cleaned_lines.append(replacement)
+                continue
+            if self._memory_summary_line_overreads_resource_request_context(line):
+                filtered_resource_request_boundary = True
+                content_changed = True
+                if line.startswith("Current strategy: "):
+                    replacement = (
+                        "Current strategy: Keep resource/help requests separate "
+                        "from intimacy or investment judgments."
                     )
                     if replacement not in cleaned_lines:
                         cleaned_lines.append(replacement)
@@ -9160,6 +9176,21 @@ class AgentRuntime:
                 cleaned_lines.append(PUBLIC_PROFILE_BOUNDARY_NOTE)
             if PUBLIC_PROFILE_BOUNDARY_ACTION not in cleaned_lines:
                 cleaned_lines.append(PUBLIC_PROFILE_BOUNDARY_ACTION)
+        if filtered_resource_request_boundary:
+            if "Resource request calibration layer:" not in cleaned_lines:
+                cleaned_lines.append("Resource request calibration layer:")
+            note = (
+                "资源边界：资源/帮忙请求不是亲密、投入、信任或喜欢证据；"
+                "不要用钱、礼物或帮忙去换关系推进。"
+            )
+            if note not in cleaned_lines:
+                cleaned_lines.append(note)
+            action = (
+                "resource_action: keep money/gifts/help separate from intimacy "
+                "or investment judgments"
+            )
+            if action not in cleaned_lines:
+                cleaned_lines.append(action)
         if filtered_light_social_boundary:
             if "Light social calibration layer:" not in cleaned_lines:
                 cleaned_lines.append("Light social calibration layer:")
@@ -9236,6 +9267,30 @@ class AgentRuntime:
         line: str,
     ) -> bool:
         return self._text_needs_light_social_interest_calibration(line)
+
+    def _memory_summary_line_overreads_resource_request_context(
+        self,
+        line: str,
+    ) -> bool:
+        normalized = line.lower()
+        if not self._has_resource_request_signal(normalized):
+            return False
+        overread_markers = (
+            "信任我",
+            "喜欢我",
+            "好感",
+            "亲密",
+            "投入",
+            "推进",
+            "trusts me",
+            "likes me",
+            "like me",
+            "intimacy",
+            "investment",
+            "deepen",
+            "relationship progress",
+        )
+        return any(marker in normalized for marker in overread_markers)
 
     def _prompt_context_audit_summary(
         self,
