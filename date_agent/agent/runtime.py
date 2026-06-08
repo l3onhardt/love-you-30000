@@ -1309,6 +1309,11 @@ class AgentRuntime:
         pending_date_prepare_line = self._brief_pending_date_prepare_line(target)
         if pending_date_prepare_line is not None:
             lines.append(pending_date_prepare_line)
+            pending_date_prepare_fill_line = (
+                self._pending_date_prepare_fill_template_line(target)
+            )
+            if pending_date_prepare_fill_line is not None:
+                lines.append(pending_date_prepare_fill_line)
         pending_date_review_line = self._brief_pending_date_review_line(target)
         if pending_date_review_line is not None:
             lines.append(pending_date_review_line)
@@ -1985,6 +1990,11 @@ class AgentRuntime:
         )
         if pending_date_prepare_line is not None:
             lines.append(pending_date_prepare_line)
+            pending_date_prepare_fill_line = (
+                self._pending_date_prepare_fill_template_line(active_target)
+            )
+            if pending_date_prepare_fill_line is not None:
+                lines.append(pending_date_prepare_fill_line)
         pending_date_review_line = self._brief_pending_date_review_line(
             active_target
         )
@@ -2192,6 +2202,11 @@ class AgentRuntime:
         )
         if pending_date_prepare_line is not None:
             lines.append(pending_date_prepare_line)
+            pending_date_prepare_fill_line = (
+                self._pending_date_prepare_fill_template_line(active_target)
+            )
+            if pending_date_prepare_fill_line is not None:
+                lines.append(pending_date_prepare_fill_line)
         pending_date_review_line = self._brief_pending_date_review_line(
             active_target
         )
@@ -2413,6 +2428,15 @@ class AgentRuntime:
         if pending.payload.get("public_profile_boundary") is True:
             return "待补约会准备：先补她对你本人的直接回应，再合并约会准备。"
         return "待补约会准备：补时间地点、关系阶段、偏好雷区和你的目标。"
+
+    def _pending_date_prepare_fill_template_line(self, target: Target) -> str | None:
+        pending = self.repo.get_latest_open_pending_action(
+            action_type=DATE_PREPARE_CLARIFICATION_ACTION,
+            target_id=target.id,
+        )
+        if pending is None or pending.payload.get("public_profile_boundary") is True:
+            return None
+        return "补约会：时间地点、关系阶段、她的偏好雷区、你的目标。"
 
     def _brief_pending_date_review_line(self, target: Target) -> str | None:
         pending = self.repo.get_latest_open_pending_action(
@@ -4365,6 +4389,11 @@ class AgentRuntime:
         pending_date_prepare_line = self._brief_pending_date_prepare_line(target)
         if pending_date_prepare_line is not None:
             lines.append(pending_date_prepare_line)
+            pending_date_prepare_fill_line = (
+                self._pending_date_prepare_fill_template_line(target)
+            )
+            if pending_date_prepare_fill_line is not None:
+                lines.append(pending_date_prepare_fill_line)
         pending_date_review_line = self._brief_pending_date_review_line(target)
         if pending_date_review_line is not None:
             lines.append(pending_date_review_line)

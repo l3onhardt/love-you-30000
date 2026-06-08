@@ -8064,6 +8064,81 @@ def test_runtime_thin_date_review_asks_for_clarification_without_llm(conn):
     assert action.payload["original_text"] == "帮我复盘今天见面"
 
 
+def test_runtime_read_only_views_show_pending_date_prepare_gap_without_leaking_context(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.create_pending_action(
+        action_type="date_prepare_clarification",
+        payload={
+            "target_id": target.id,
+            "original_text": "target-a private date prep details should stay private.",
+        },
+    )
+    repo.create_pending_action(
+        action_type="date_prepare_clarification",
+        payload={
+            "target_id": other_target.id,
+            "original_text": "Other target date prep details must not leak.",
+        },
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "pending_actions",
+        ]
+    }
+
+    responses = {
+        "/brief": runtime.handle_text(telegram_user_id=123, text="/brief"),
+        "/status": runtime.handle_text(telegram_user_id=123, text="/status"),
+        "/timeline": runtime.handle_text(telegram_user_id=123, text="/timeline"),
+        "/targets": runtime.handle_text(telegram_user_id=123, text="/targets"),
+        "/use": runtime.handle_text(telegram_user_id=123, text="/use target-a"),
+    }
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "待补约会准备：补时间地点、关系阶段、偏好雷区和你的目标。" in responses["/brief"]
+    assert (
+        "补约会：时间地点、关系阶段、她的偏好雷区、你的目标。"
+        in responses["/brief"]
+    )
+    assert "待补约会准备：补时间地点、关系阶段、偏好雷区和你的目标。" in responses["/status"]
+    assert (
+        "补约会：时间地点、关系阶段、她的偏好雷区、你的目标。"
+        in responses["/status"]
+    )
+    assert "- 待补约会准备：补时间地点、关系阶段、偏好雷区和你的目标。" in responses["/timeline"]
+    assert (
+        "- 补约会：时间地点、关系阶段、她的偏好雷区、你的目标。"
+        in responses["/timeline"]
+    )
+    assert "待补约会：细节" in responses["/targets"]
+    assert "待补约会准备：补时间地点、关系阶段、偏好雷区和你的目标。" in responses["/use"]
+    assert (
+        "补约会：时间地点、关系阶段、她的偏好雷区、你的目标。"
+        in responses["/use"]
+    )
+    for response in responses.values():
+        assert "target-a private date prep details should stay private" not in response
+        assert "Other target date prep details must not leak" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_read_only_views_show_pending_date_review_gap_without_leaking_context(
     conn,
 ):
