@@ -10355,6 +10355,64 @@ def test_runtime_feedback_refreshes_target_memory_summary(conn):
     assert len(llm.feedback_prompts) == 1
 
 
+def test_runtime_unsent_feedback_memory_summary_marks_user_calibration_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied with a short laugh.",
+    )
+    latest_advice_id = _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Reply lightly.",
+        draft_natural="You are such a radiant soul.",
+    )
+    runtime, llm = _runtime(
+        conn,
+        feedback_overrides={
+            "user_sent": False,
+            "voice_notes": [],
+            "user_voice_sample": None,
+            "target_strategy_adjustment": None,
+        },
+        target_profile_overrides={},
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback 我没发，太油、太戏剧化了，不像我的语气。",
+    )
+
+    summary = repo.get_latest_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+    )
+    advice_row = conn.execute(
+        """
+        SELECT user_sent, outcome_evidence_id
+        FROM advice_records
+        WHERE id = ?
+        """,
+        (latest_advice_id,),
+    ).fetchone()
+    assert summary is not None
+    assert "Recent events: user_feedback" in summary.content
+    assert "用户没有发送建议；本次反馈只用于语气和动作校准。" in summary.content
+    assert (
+        "user_feedback_boundary: unsent advice feedback is user-side voice/action "
+        "calibration only; not target response evidence"
+    ) in summary.content
+    assert advice_row["user_sent"] == 0
+    assert advice_row["outcome_evidence_id"] is None
+    assert len(llm.feedback_prompts) == 1
+
+
 def test_runtime_target_memory_summary_preserves_feedback_self_control_risk(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

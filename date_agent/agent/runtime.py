@@ -8919,9 +8919,25 @@ class AgentRuntime:
                     for event in events
                 )
             )
+            if self._has_unsent_feedback_event(events):
+                lines.append(
+                    "user_feedback_boundary: unsent advice feedback is "
+                    "user-side voice/action calibration only; not target "
+                    "response evidence"
+                )
         else:
             lines.append("Recent events: none recorded")
         return "\n".join(lines)
+
+    def _has_unsent_feedback_event(
+        self,
+        events: list[InteractionEvent],
+    ) -> bool:
+        return any(
+            event.event_type == "user_feedback"
+            and "用户没有发送建议" in event.summary
+            for event in events
+        )
 
     def _status_investment_guidance(
         self,
