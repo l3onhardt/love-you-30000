@@ -3329,6 +3329,7 @@ class AgentRuntime:
         )
         if relationship_boundary_timeline_lines:
             lines.extend(["", "关系边界时间线", "Relationship boundary timeline"])
+            lines.extend(self._derived_context_boundary_lines())
             self._append_list(lines, relationship_boundary_timeline_lines)
 
         offline_review_continuity_lines = (

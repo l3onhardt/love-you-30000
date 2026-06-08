@@ -5251,6 +5251,16 @@ def test_runtime_deep_report_marks_reopened_personal_thread_maturity(conn):
     after_counts = {table: _table_count(conn, table) for table in before_counts}
     assert "深度关系判断：reopened-mature" in response
     assert "关系边界时间线" in response
+    timeline_index = response.index("\n关系边界时间线\n")
+    forbidden_index = response.index(
+        "derived_context_forbidden_evidence_refs:",
+        timeline_index,
+    )
+    first_timeline_item_index = response.index("边界后重开", timeline_index)
+    assert forbidden_index < first_timeline_item_index
+    assert "relationship_boundary_timeline" in response[
+        forbidden_index:first_timeline_item_index
+    ]
     assert "边界后重开：对方后来主动打开了私人互动窗口。" in response
     assert "重开后连续延续：已有 2 条边界后的私人主动延续证据。" in response
     assert "这提高的是互动证据成熟度，不是长期匹配或稳定吸引结论。" in response
