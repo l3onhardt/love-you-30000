@@ -4144,6 +4144,7 @@ class AgentRuntime:
             priority_gap_lines = self._user_profile_priority_gap_lines(profile)
             if priority_gap_lines:
                 lines.extend(["用户画像优先缺口", *priority_gap_lines[:3]])
+                self._append_user_profile_direct_fill_template(lines, profile)
             pending_strength_line = self._pending_strength_discovery_line()
             if pending_strength_line is not None:
                 lines.append(pending_strength_line)

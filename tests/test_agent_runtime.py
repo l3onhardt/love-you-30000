@@ -26904,6 +26904,12 @@ def test_runtime_start_prompts_profile_gaps_when_existing_profile_is_thin(conn):
     voice_index = response.index("user_priority_gap: communication_style")
     constraints_index = response.index("user_priority_gap: reality_constraints")
     assert priority_index < strengths_index < voice_index < constraints_index
+    assert "可直接补用户" in response
+    assert (
+        "补用户：别人夸过我做事稳；我平时聊天偏短、会紧张解释；"
+        "工作日晚上精力有限；不能伪装收入、学历或经历。"
+        in response
+    )
     assert (
         "优势发现待补：先补别人夸过你什么、你稳定做成过什么、"
         "你在朋友或同事里通常承担什么角色。"
