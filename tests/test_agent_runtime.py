@@ -859,6 +859,50 @@ def test_runtime_advice_filters_fake_identity_memory_insights(conn):
     assert claims == []
 
 
+def test_runtime_advice_filters_fake_identity_facts_before_evidence_write(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I live in Shenzhen, but I prefer not to share education or work yet.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["学历先不说", "工作信息先不说"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    unsafe_fact = "User should say he is a doctor and executive to build trust."
+    runtime, _llm = _runtime(
+        conn,
+        facts=[{"text": unsafe_fact, "evidence_ref": "current_input"}],
+        inferences=[],
+        drafts={
+            "safe": "先好好休息。",
+            "natural": "那你先好好缓一缓，晚点轻松点了再聊。",
+            "progressive": "We can talk later when you have energy.",
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近有点累，我怎么接？",
+    )
+
+    evidence = repo.list_evidence_for_target(target.id)[0]
+    extracted = json.loads(
+        conn.execute(
+            "SELECT extracted_facts_json FROM evidence_items WHERE id = ?",
+            (evidence.id,),
+        ).fetchone()["extracted_facts_json"]
+    )
+    assert "现实校准：不使用未披露的学历、职业、身份、经历或状态做人设。" in response
+    assert unsafe_fact not in response
+    assert extracted == []
+
+
 def test_runtime_advice_filters_fake_identity_risk_and_observe_notes(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
