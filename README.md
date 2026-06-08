@@ -100,7 +100,8 @@ python -m date_agent --config config.yaml
   `下一条最该补` suggestion plus the same `对象优先问题队列`. Thin `/profile` and
   `/status` panels also include a read-only `对象优先问题队列` plus a `可直接补档` example such as `补对象：...`,
   so you can edit one Telegram reply instead of guessing which facts matter next;
-  the queue itself is task guidance, not target evidence.
+  the queue itself is task guidance, not target evidence, and the panel lists
+  the forbidden `target_question_queue:*` evidence refs beside it.
   The `补对象：...` prefix can also update the active target directly even when no
   explicit clarification is open; it still writes only to the currently selected
   target file.

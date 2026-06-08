@@ -17580,6 +17580,8 @@ def test_runtime_profile_shows_prioritized_target_questions_for_online_gap(conn)
     assert "target_question_queue: desired_next_step" in response
     assert "你下一步想破冰、继续观察、私聊，还是先停一停？" in response
     assert "这些问题不是对象证据" in response
+    assert "derived_context_forbidden_evidence_refs:" in response
+    assert "target_question_queue: direct_interaction" in response
     assert _table_count(conn, "evidence_items") == 0
     assert llm.prompts == []
 
@@ -17690,6 +17692,8 @@ def test_runtime_status_shows_prioritized_target_questions_for_offline_gap(conn)
     assert "target_question_queue: shared_circle_boundary" in response
     assert "同事/共同圈子里有哪些不能越界的成本或边界？" in response
     assert "这些问题不是对象证据" in response
+    assert "derived_context_forbidden_evidence_refs:" in response
+    assert "target_question_queue: offline_seen_count" in response
     assert _table_count(conn, "evidence_items") == 0
     assert llm.prompts == []
 
