@@ -7811,6 +7811,143 @@ def test_runtime_preserves_target_owned_luxury_preferences(conn):
     assert _table_count(conn, "target_profile_updates") == 1
 
 
+def test_runtime_filters_fake_identity_identity_field_from_target_profile(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work details are private for now.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["work is private"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    unsafe_identity = "she trusts your doctor and executive identity"
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "identity": {"source": "Douyin", "user_persona": unsafe_identity},
+        },
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="She likes coffee.")
+
+    profile = repo.get_target_profile(target.id)
+    stored_text = "\n".join([str(profile.identity), profile.risk_summary])
+    assert "现实校准：不使用未披露的学历、职业、身份、经历或状态做人设。" in response
+    assert unsafe_identity not in str(profile.identity)
+    assert "Douyin" in str(profile.identity)
+    assert "doctor" not in stored_text
+    assert "executive" not in stored_text
+    assert _table_count(conn, "target_profile_updates") == 1
+
+
+def test_runtime_preserves_target_owned_identity_field(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work details are private for now.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["work is private"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    target_identity = "she is a doctor"
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "identity": {"source": "Douyin", "profession": target_identity},
+        },
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="She likes coffee.")
+
+    profile = repo.get_target_profile(target.id)
+    assert target_identity in str(profile.identity)
+    assert "现实校准：不使用未披露的学历、职业、身份、经历或状态做人设。" not in response
+    assert _table_count(conn, "target_profile_updates") == 1
+
+
+def test_runtime_filters_fake_wealth_relationship_context_from_target_profile(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work as an engineer, but income is private for now.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["income is private"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    unsafe_context = "she agreed because your private jet sounded exciting"
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "relationship_context": {
+                "how_met": "social media",
+                "current_status": unsafe_context,
+            },
+        },
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="She likes coffee.")
+
+    profile = repo.get_target_profile(target.id)
+    stored_text = "\n".join([str(profile.relationship_context), profile.risk_summary])
+    assert "现实校准：不使用未披露的收入、资产、消费能力或身份地位做人设。" in response
+    assert unsafe_context not in str(profile.relationship_context)
+    assert "social media" in str(profile.relationship_context)
+    assert "private jet" not in stored_text
+    assert _table_count(conn, "target_profile_updates") == 1
+
+
+def test_runtime_preserves_target_owned_luxury_relationship_context(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work as an engineer, but income is private for now.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["income is private"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    target_context = "met at her yacht club event"
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "relationship_context": {
+                "how_met": target_context,
+                "current_status": "no private chat yet",
+            },
+        },
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="She likes coffee.")
+
+    profile = repo.get_target_profile(target.id)
+    assert target_context in str(profile.relationship_context)
+    assert "现实校准：不使用未披露的收入、资产、消费能力或身份地位做人设。" not in response
+    assert _table_count(conn, "target_profile_updates") == 1
+
+
 def test_runtime_blocks_stage_jump_to_relationship_from_single_chat_reply(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

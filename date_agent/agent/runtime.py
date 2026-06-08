@@ -13573,6 +13573,16 @@ class AgentRuntime:
             profile_update.get("preferences"),
             boundary_kind=target_profile_boundary_kind,
         )
+        calibrated_identity = self._calibrated_target_profile_nested_value(
+            profile_update.get("identity"),
+            boundary_kind=target_profile_boundary_kind,
+        )
+        calibrated_relationship_context = (
+            self._calibrated_target_profile_nested_value(
+                profile_update.get("relationship_context"),
+                boundary_kind=target_profile_boundary_kind,
+            )
+        )
 
         for signal in interest_signals:
             if (
@@ -13754,6 +13764,20 @@ class AgentRuntime:
                     target_profile_boundary_kind
                 ),
             )
+        if calibrated_identity != profile_update.get("identity"):
+            calibrated_risk = self._risk_summary_with_boundary_note(
+                calibrated_risk,
+                self._target_profile_reality_boundary_note(
+                    target_profile_boundary_kind
+                ),
+            )
+        if calibrated_relationship_context != profile_update.get("relationship_context"):
+            calibrated_risk = self._risk_summary_with_boundary_note(
+                calibrated_risk,
+                self._target_profile_reality_boundary_note(
+                    target_profile_boundary_kind
+                ),
+            )
         if calibrated_current_strategy != profile_update.get("current_strategy"):
             strategy_boundary_kind = self._target_profile_strategy_boundary_kind(
                 profile_update.get("current_strategy"),
@@ -13785,12 +13809,21 @@ class AgentRuntime:
             and calibrated_summary == profile_update.get("summary")
             and calibrated_open_questions == profile_update.get("open_questions")
             and calibrated_preferences == profile_update.get("preferences")
+            and calibrated_identity == profile_update.get("identity")
+            and calibrated_relationship_context
+            == profile_update.get("relationship_context")
             and calibrated_current_strategy == profile_update.get("current_strategy")
             and calibrated_relationship_stage == profile_update.get("relationship_stage")
         ):
             return profile_update
 
         calibrated = dict(profile_update)
+        if calibrated_identity != profile_update.get("identity"):
+            calibrated["identity"] = calibrated_identity
+        if calibrated_relationship_context != profile_update.get(
+            "relationship_context"
+        ):
+            calibrated["relationship_context"] = calibrated_relationship_context
         calibrated["interest_signals"] = calibrated_interest
         calibrated["hesitation_signals"] = calibrated_hesitation
         calibrated["relationship_stage"] = calibrated_relationship_stage
