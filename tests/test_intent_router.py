@@ -21,6 +21,24 @@ def test_routes_telegram_bot_mention_new_target_command():
     assert intent.args["alias"] == "target-a"
 
 
+@pytest.mark.parametrize(
+    ("text", "alias"),
+    [
+        ("New target Coffee Girl.", "Coffee Girl"),
+        ("Create target Coffee Girl.", "Coffee Girl"),
+        ("Create a target Coffee Girl.", "Coffee Girl"),
+        ("Add target Coffee Girl.", "Coffee Girl"),
+    ],
+)
+def test_routes_english_natural_target_creation_with_alias(text, alias):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "target_create"
+    assert intent.args["alias"] == alias
+
+
 def test_routes_natural_target_creation_request():
     router = IntentRouter()
 

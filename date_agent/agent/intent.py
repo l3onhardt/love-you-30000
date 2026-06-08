@@ -74,6 +74,9 @@ class IntentRouter:
             return Intent("undo")
         if _matches_command(text, "/start"):
             return Intent("onboarding")
+        natural_create_alias = _natural_target_creation_alias(text)
+        if natural_create_alias is not None:
+            return Intent("target_create", {"alias": natural_create_alias})
         if _looks_like_target_creation_request(text):
             return Intent("target_create_request")
         if _looks_like_status_question(text):
@@ -206,6 +209,21 @@ def _english_use_remainder_looks_like_bare_target_alias(remainder: str) -> bool:
     if any(marker in f" {normalized} " for marker in blocked_markers):
         return False
     return len(normalized.split()) <= 3
+
+
+def _natural_target_creation_alias(text: str) -> str | None:
+    stripped = text.strip()
+    normalized = stripped.casefold()
+    prefixes = [
+        "new target ",
+        "create target ",
+        "create a target ",
+        "add target ",
+    ]
+    for prefix in prefixes:
+        if normalized.startswith(prefix):
+            return _clean_natural_target_alias(stripped[len(prefix) :])
+    return None
 
 
 def _clean_natural_target_alias(raw_alias: str) -> str | None:
