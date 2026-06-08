@@ -2181,6 +2181,13 @@ def test_runtime_advice_prompt_includes_active_context_audit_only(conn):
         "judgment_confidence, latest_advice_outcome, memory_summary, next_action, "
         "relationship_boundary_timeline"
     ) in prompt
+    forbidden_refs_line = next(
+        line
+        for line in prompt.splitlines()
+        if line.startswith("derived_context_forbidden_evidence_refs:")
+    )
+    assert "user_advantage_profile" in forbidden_refs_line
+    assert "user_profile" in forbidden_refs_line
     assert "pending_feedback: none" in prompt
     assert "latest_advice_outcome: none" in prompt
     assert "feedback_loop: none" in prompt

@@ -91,6 +91,7 @@ Stable Layer:
 {STABLE_DATING_RULES}
 
 User Layer:
+Use <user_profile> as user-side baseline calibration only; never cite it as target evidence or proof of her interest.
 <user_profile>
 {user_summary}
 </user_profile>

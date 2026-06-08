@@ -475,6 +475,7 @@ def test_memory_writer_rejects_derived_context_inference_ref_even_if_mapped(
 @pytest.mark.parametrize(
     "context_ref",
     [
+        "user_profile",
         "memory_summary",
         "user_advantage_profile",
         "latest_advice_outcome",

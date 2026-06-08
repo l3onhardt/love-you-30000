@@ -206,6 +206,33 @@ def test_user_advantage_profile_ref_is_rejected_as_derived_context():
         )
 
 
+def test_user_profile_ref_is_rejected_as_derived_context():
+    output = AgentOutput.model_validate(
+        valid_output_payload(
+            facts=[
+                {
+                    "text": "The user profile is baseline context, not her behavior.",
+                    "evidence_ref": "user_profile",
+                }
+            ],
+            inferences=[
+                {
+                    "claim": "The user's profile proves she is interested.",
+                    "confidence": 0.66,
+                    "evidence_refs": ["user_profile"],
+                }
+            ],
+        )
+    )
+
+    with pytest.raises(ValueError, match="derived context"):
+        validate_agent_output(
+            output,
+            target_resolved=True,
+            allowed_evidence_refs={"current_input", "user_profile"},
+        )
+
+
 @pytest.mark.parametrize("derived_ref", ["current_action", "next_action"])
 def test_action_marker_refs_are_rejected_as_derived_context(derived_ref):
     output = AgentOutput.model_validate(

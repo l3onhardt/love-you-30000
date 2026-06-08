@@ -12,6 +12,7 @@ NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length
 
 DERIVED_CONTEXT_REFS = frozenset(
     {
+        "user_profile",
         "memory_summary",
         "user_advantage_profile",
         "latest_advice_outcome",

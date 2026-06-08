@@ -18,6 +18,11 @@ def test_context_includes_user_and_active_target_only():
     assert "Stable Layer" in prompt
     assert "<user_profile>" in prompt
     assert "用户慢热" in prompt
+    assert (
+        "Use <user_profile> as user-side baseline calibration only; "
+        "never cite it as target evidence or proof of her interest."
+        in prompt
+    )
     assert "<target_profile>" in prompt
     assert "target-a 回复慢" in prompt
     assert "<timeline>" in prompt
