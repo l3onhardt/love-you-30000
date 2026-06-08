@@ -17555,6 +17555,43 @@ def test_runtime_pending_target_creation_rejects_task_prefix_before_alias(
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_pending_target_creation_allows_user_profile_prefix(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    active_target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, active_target.id)
+    original_text = "I met a girl at a coffee shop and want to know her better."
+    user_profile_text = "我在深圳做工程师，平时聊天比较慢热，但比较稳定。"
+    runtime, llm = _runtime(
+        conn,
+        user_profile_overrides={
+            "summary": "A Shenzhen engineer who is slow to warm up but steady.",
+            "basic_facts": {"city": "Shenzhen", "work": "engineer"},
+            "communication_style": ["slow to warm up"],
+            "strengths": ["steady"],
+        },
+    )
+    runtime.handle_text(telegram_user_id=123, text=original_text)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=f"补用户：{user_profile_text}",
+    )
+
+    assert "已保存你的画像" in response
+    pending = repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    )
+    assert pending is not None
+    assert pending.payload["original_text"] == original_text
+    assert "pending_texts" not in pending.payload
+    assert repo.get_user_profile() is not None
+    assert len(llm.user_profile_prompts) == 1
+    assert user_profile_text in llm.user_profile_prompts[0]
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_pending_target_creation_appends_second_discovery_request(
     conn,
     tmp_path,

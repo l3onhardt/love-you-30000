@@ -552,20 +552,23 @@ class AgentRuntime:
             pending_target_creation is not None
             and pending_prefix is not None
         ):
-            if pending_prefix[2]:
+            if pending_prefix[0] == USER_PROFILE_CLARIFICATION_ACTION:
+                pass
+            elif pending_prefix[2]:
                 return self._target_creation_clarification_prompt()
-            if pending_prefix[0] != TARGET_PROFILE_CLARIFICATION_ACTION:
+            elif pending_prefix[0] != TARGET_PROFILE_CLARIFICATION_ACTION:
                 return self._target_creation_clarification_prompt()
-            text_count = self._save_pending_target_creation_text(
-                pending_target_creation,
-                pending_prefix[1],
-            )
-            return self._message_with_user_profile_grounding(
-                self._target_creation_text_pending_receipt(text_count)
-                + "\n"
-                + self._target_creation_clarification_prompt(),
-                include_onboarding_hint=True,
-            )
+            else:
+                text_count = self._save_pending_target_creation_text(
+                    pending_target_creation,
+                    pending_prefix[1],
+                )
+                return self._message_with_user_profile_grounding(
+                    self._target_creation_text_pending_receipt(text_count)
+                    + "\n"
+                    + self._target_creation_clarification_prompt(),
+                    include_onboarding_hint=True,
+                )
         if pending_prefix is not None:
             prefixed_response = self._handle_context_pending_reply_prefix(
                 telegram_user_id=telegram_user_id,
