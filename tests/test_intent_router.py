@@ -12,6 +12,15 @@ def test_routes_new_target_command():
     assert intent.args["alias"] == "target-a"
 
 
+def test_routes_telegram_bot_mention_new_target_command():
+    router = IntentRouter()
+
+    intent = router.route("/new@DateAgentBot target-a")
+
+    assert intent.name == "target_create"
+    assert intent.args["alias"] == "target-a"
+
+
 def test_routes_natural_target_creation_request():
     router = IntentRouter()
 
@@ -32,6 +41,15 @@ def test_routes_use_target_command():
     router = IntentRouter()
 
     intent = router.route("/use target-a")
+
+    assert intent.name == "target_switch"
+    assert intent.args["alias"] == "target-a"
+
+
+def test_routes_telegram_bot_mention_use_target_command():
+    router = IntentRouter()
+
+    intent = router.route("/use@DateAgentBot target-a")
 
     assert intent.name == "target_switch"
     assert intent.args["alias"] == "target-a"
@@ -100,6 +118,31 @@ def test_routes_context_command():
     intent = router.route("/context")
 
     assert intent.name == "context_panel"
+
+
+@pytest.mark.parametrize(
+    ("text", "intent_name"),
+    [
+        ("/targets@DateAgentBot", "target_list"),
+        ("/me@DateAgentBot", "user_profile_query"),
+        ("/profile@DateAgentBot", "target_profile_query"),
+        ("/status@DateAgentBot", "target_status_query"),
+        ("/brief@DateAgentBot", "target_brief_status"),
+        ("/context@DateAgentBot", "context_panel"),
+        ("/memory@DateAgentBot", "memory_panel"),
+        ("/timeline@DateAgentBot", "target_timeline"),
+        ("/help@DateAgentBot", "help"),
+        ("/cancel@DateAgentBot", "cancel"),
+        ("/undo@DateAgentBot", "undo"),
+        ("/start@DateAgentBot", "onboarding"),
+    ],
+)
+def test_routes_telegram_bot_mention_commands(text, intent_name):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == intent_name
 
 
 @pytest.mark.parametrize(
@@ -438,6 +481,8 @@ def test_use_target_command_requires_alias(text):
         "/briefing",
         "/feedbacked",
         "/targets2",
+        "/newbie@DateAgentBot",
+        "/memory2@DateAgentBot",
     ],
 )
 def test_similar_command_prefixes_route_as_evidence_ingest(text):

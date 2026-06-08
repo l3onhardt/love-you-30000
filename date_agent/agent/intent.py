@@ -9,7 +9,7 @@ class Intent:
 
 class IntentRouter:
     def route(self, text: str | None) -> Intent:
-        text = (text or "").strip()
+        text = _normalize_telegram_command_mention((text or "").strip())
         if _matches_command(text, "/new"):
             alias = text.removeprefix("/new").strip()
             if not alias:
@@ -72,6 +72,25 @@ def _matches_command(text: str, command: str) -> bool:
     if text == command:
         return True
     return text.startswith(command) and text[len(command)].isspace()
+
+
+def _normalize_telegram_command_mention(text: str) -> str:
+    if not text.startswith("/") or "@" not in text:
+        return text
+
+    parts = text.split(maxsplit=1)
+    command_token = parts[0]
+    if "@" not in command_token:
+        return text
+
+    command, mention = command_token.split("@", 1)
+    if not command or not mention or "/" in mention:
+        return text
+
+    normalized_token = command
+    if len(parts) == 1:
+        return normalized_token
+    return normalized_token + " " + parts[1]
 
 
 def _looks_like_conflict_repair(text: str) -> bool:

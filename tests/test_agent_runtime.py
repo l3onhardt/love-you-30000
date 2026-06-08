@@ -32082,6 +32082,25 @@ def test_runtime_explicit_read_only_commands_preserve_database_and_skip_llm(
     _assert_no_llm_calls(llm)
 
 
+def test_runtime_telegram_bot_mention_memory_command_is_read_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/memory@DateAgentBot",
+    )
+
+    assert "记忆面板：target-a" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert _database_snapshot(conn) == before_snapshot
+    _assert_no_llm_calls(llm)
+
+
 @pytest.mark.parametrize(
     "question",
     [
