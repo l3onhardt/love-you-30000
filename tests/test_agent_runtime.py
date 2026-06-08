@@ -201,6 +201,48 @@ def _table_count(conn: sqlite3.Connection, table: str) -> int:
     return conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
 
 
+READ_ONLY_SNAPSHOT_TABLES = [
+    "telegram_users",
+    "telegram_updates",
+    "app_config",
+    "user_profile",
+    "user_profile_evidence",
+    "targets",
+    "target_profile",
+    "target_profile_updates",
+    "evidence_items",
+    "interaction_events",
+    "insights",
+    "advice_records",
+    "memory_transactions",
+    "pending_actions",
+    "memory_summaries",
+]
+
+
+def _database_snapshot(
+    conn: sqlite3.Connection,
+    tables: list[str] | None = None,
+) -> dict[str, list[dict[str, object]]]:
+    snapshot = {}
+    for table in tables or READ_ONLY_SNAPSHOT_TABLES:
+        rows = conn.execute(f"SELECT * FROM {table}").fetchall()
+        serialized_rows = [dict(row) for row in rows]
+        snapshot[table] = sorted(
+            serialized_rows,
+            key=lambda row: json.dumps(row, sort_keys=True, ensure_ascii=False),
+        )
+    return snapshot
+
+
+def _assert_no_llm_calls(llm: FakeLlmClient) -> None:
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+    assert llm.feedback_prompts == []
+    assert llm.attachment_vision_prompts == []
+
+
 def _insert_insight(
     conn: sqlite3.Connection,
     *,
@@ -31901,6 +31943,106 @@ def test_runtime_timeline_shows_recent_active_target_history_only(conn):
     assert "B target insight." not in response
     assert before_counts == after_counts
     assert llm.prompts == []
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "/targets",
+        "/profile",
+        "/status",
+        "/brief",
+        "/context",
+        "/memory",
+        "/timeline",
+        "/me",
+        "/help",
+        "/cancel",
+    ],
+)
+def test_runtime_explicit_read_only_commands_preserve_database_and_skip_llm(
+    conn,
+    command,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, live in Shenzhen, work as an engineer, and prefer grounded advice.",
+        structured_profile=user_profile_payload(
+            summary="A grounded Shenzhen engineer who wants a serious relationship.",
+            strengths=["steady", "remembers details"],
+            constraints=["busy weekdays"],
+            boundaries=["no fake wealth or status"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She replies warmly but slowly after a coffee opener.",
+            relationship_context={
+                "how_met": "Douyin",
+                "what_happened_so_far": "she answered a coffee opener",
+            },
+            interest_signals=["she asked a follow-up about coffee"],
+            hesitation_signals=["she often replies after several hours"],
+            current_strategy="Keep rapport light and specific.",
+        ),
+    )
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied: coffee sounds nice, where do you usually go?",
+    )
+    event = repo.add_interaction_event(
+        target_id=target.id,
+        event_type="message_received",
+        summary="She asked where he usually goes for coffee.",
+        evidence_ids=[evidence.id],
+    )
+    _insert_insight(
+        conn,
+        target_id=target.id,
+        claim="She keeps the conversation open when the topic is concrete.",
+        confidence=0.72,
+        evidence_id=evidence.id,
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=evidence.id,
+        strategy="Answer with one real place and return a low-pressure question.",
+        draft_natural="I usually go to a quiet coffee shop near the park.",
+    )
+    repo.add_target_profile_update(
+        target_id=target.id,
+        task="chat_advice",
+        evidence_refs=["current_input"],
+        evidence_ids=[evidence.id],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content="She responds better to concrete, low-pressure plans.",
+        covered_event_ids=[event.id],
+    )
+    repo.create_pending_action(
+        action_type="target_profile_clarification",
+        payload={"target_id": target.id, "missing": ["pace"]},
+    )
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text=command)
+
+    assert response.strip()
+    assert _database_snapshot(conn) == before_snapshot
+    active_target = repo.get_active_target(123)
+    assert active_target is not None
+    assert active_target.id == target.id
+    _assert_no_llm_calls(llm)
 
 
 def test_runtime_timeline_marks_direct_profile_current_action_without_writing(conn):

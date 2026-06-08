@@ -742,6 +742,26 @@ def test_upsert_telegram_user_preserves_created_at_and_updates_allowed(conn, mon
     assert dict(row) == {"allowed": 1, "created_at": 10.0, "updated_at": 25.0}
 
 
+def test_upsert_telegram_user_is_noop_when_allowed_is_unchanged(conn, monkeypatch):
+    import date_agent.db.repositories as repositories
+
+    timestamps = iter([10.0, 25.0])
+    monkeypatch.setattr(repositories.time, "time", lambda: next(timestamps))
+    repo = Repository(conn)
+
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.upsert_telegram_user(123, allowed=True)
+
+    row = conn.execute(
+        """
+        SELECT allowed, created_at, updated_at
+        FROM telegram_users
+        WHERE telegram_user_id = 123
+        """
+    ).fetchone()
+    assert dict(row) == {"allowed": 1, "created_at": 10.0, "updated_at": 10.0}
+
+
 def test_try_record_telegram_update_records_once_and_can_mark_processed(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

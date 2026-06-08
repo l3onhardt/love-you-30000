@@ -102,6 +102,7 @@ class Repository:
             ON CONFLICT(telegram_user_id) DO UPDATE SET
               allowed = excluded.allowed,
               updated_at = excluded.updated_at
+            WHERE telegram_users.allowed != excluded.allowed
             """,
             (telegram_user_id, int(allowed), now, now),
         )
