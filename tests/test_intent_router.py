@@ -169,12 +169,46 @@ def test_routes_natural_discouragement_status_questions(text):
 @pytest.mark.parametrize(
     "text",
     [
+        "Is there still a chance with her?",
+        "Do I still have a chance?",
+        "Is it hopeless with her?",
+        "Is she not interested anymore?",
+    ],
+)
+def test_routes_english_natural_discouragement_status_questions(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "target_status_query"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
         "她为什么突然冷了",
         "她冷淡是什么意思",
         "她突然冷淡是不是有问题",
     ],
 )
 def test_routes_natural_coldness_status_questions(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "target_status_query"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Why did she suddenly become cold?",
+        "Why is she being cold now?",
+        "What does her coldness mean?",
+        "Did she lose interest because she became cold?",
+    ],
+)
+def test_routes_english_natural_coldness_status_questions(text):
     router = IntentRouter()
 
     intent = router.route(text)
@@ -201,6 +235,23 @@ def test_routes_natural_politeness_status_questions(text):
 @pytest.mark.parametrize(
     "text",
     [
+        "Is she just being polite?",
+        "Is she only being nice?",
+        "Is she just being friendly?",
+        "Is she humoring me?",
+    ],
+)
+def test_routes_english_natural_politeness_status_questions(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "target_status_query"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
         "她是不是只把我当朋友",
         "她是不是把我当普通朋友",
         "我是不是进友谊区了",
@@ -217,12 +268,46 @@ def test_routes_natural_friendzone_status_questions(text):
 @pytest.mark.parametrize(
     "text",
     [
+        "Did she friendzone me?",
+        "Am I in the friendzone?",
+        "Does she only see me as a friend?",
+        "Does she treat me like a normal friend?",
+    ],
+)
+def test_routes_english_natural_friendzone_status_questions(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "target_status_query"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
         "她是不是在试探我",
         "她是不是在考验我",
         "她是不是在测试我",
     ],
 )
 def test_routes_natural_testing_status_questions(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "target_status_query"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Is she testing me?",
+        "Is she trying to test me?",
+        "Is she probing me?",
+        "Is she challenging me on purpose?",
+    ],
+)
+def test_routes_english_natural_testing_status_questions(text):
     router = IntentRouter()
 
     intent = router.route(text)
