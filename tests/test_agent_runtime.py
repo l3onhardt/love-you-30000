@@ -18754,6 +18754,8 @@ def test_runtime_status_summarizes_investment_and_next_move(conn):
     }
 
     assert "关系状态：target-a" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "对象范围：仅当前对象 target-a" in response
     assert "阶段：warming" in response
     assert "证据基线：1 条证据，1 个事件，1 条判断，1 条建议记录" in response
     assert "证据锚点" in response
@@ -21893,6 +21895,8 @@ def test_runtime_brief_status_is_concise_and_read_only(conn):
     response = runtime.handle_text(telegram_user_id=123, text="/brief")
 
     assert "状态速览：target-a" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "对象范围：仅当前对象 target-a" in response
     assert "建议状态：cooling（只读建议，不自动改档案）" in response
     assert "投入信号：回复降温/未回：1 条；无替代方案/未落具体安排：1 条" in response
     assert "下一步：" in response

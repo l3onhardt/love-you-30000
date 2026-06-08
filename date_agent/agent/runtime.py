@@ -1965,6 +1965,8 @@ class AgentRuntime:
         )
         lines = [
             f"关系状态：{active_target.alias}",
+            "只读：这页不会写入新记忆。",
+            f"对象范围：仅当前对象 {active_target.alias}",
             f"阶段：{active_target.relationship_stage.value}",
             (
                 "证据基线："
@@ -2212,6 +2214,8 @@ class AgentRuntime:
         signal_summary = self._investment_signal_summary(evidence_items)
         lines = [
             f"状态速览：{active_target.alias}",
+            "只读：这页不会写入新记忆。",
+            f"对象范围：仅当前对象 {active_target.alias}",
             "阶段：" + active_target.relationship_stage.value,
             "建议状态："
             + self._status_stage_suggestion(active_target, evidence_items),
