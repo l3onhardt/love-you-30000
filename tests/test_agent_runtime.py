@@ -14902,6 +14902,37 @@ def test_runtime_attachment_during_pending_target_creation_reports_collected_cou
     assert llm.attachment_vision_prompts == []
 
 
+@pytest.mark.parametrize("text", ["她回复我哈哈哈", "She replied haha."])
+def test_runtime_pending_target_creation_collects_short_reply_context_as_text(
+    conn,
+    text,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    active_target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, active_target.id)
+    runtime, llm = _runtime(conn)
+    original_text = "我在抖音看到一个女生，她主页有咖啡和周末集市，我想认识一下。"
+
+    runtime.handle_text(telegram_user_id=123, text=original_text)
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "已收 1 段待建档文字背景" in response
+    pending = repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    )
+    assert pending is not None
+    assert pending.payload["original_text"] == original_text
+    assert pending.payload["pending_texts"] == [text]
+    assert repo.find_target_by_alias(text) is None
+    assert repo.get_active_target(123) == active_target
+    assert repo.list_evidence_for_target(active_target.id) == []
+    assert _table_count(conn, "advice_records") == 0
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_video_without_active_target_asks_alias_with_video_wording(conn, tmp_path):
     repo = Repository(conn)
     runtime, llm = _runtime(conn)

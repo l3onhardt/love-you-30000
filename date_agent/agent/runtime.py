@@ -630,6 +630,21 @@ class AgentRuntime:
             if (
                 intent.name == "evidence_ingest"
                 and alias == text.strip()
+                and self._looks_like_pending_target_creation_short_context(text)
+            ):
+                text_count = self._save_pending_target_creation_text(
+                    pending_target_creation,
+                    text,
+                )
+                return self._message_with_user_profile_grounding(
+                    self._target_creation_text_pending_receipt(text_count)
+                    + "\n"
+                    + self._target_creation_clarification_prompt(),
+                    include_onboarding_hint=True,
+                )
+            if (
+                intent.name == "evidence_ingest"
+                and alias == text.strip()
                 and self._looks_like_pending_target_creation_non_alias_question(text)
             ):
                 return self._target_creation_clarification_prompt()
@@ -1066,6 +1081,9 @@ class AgentRuntime:
         text_count: int,
     ) -> str:
         return f"已收 {text_count} 段待建档文字背景；直接回复代号后我会一起放进新对象档案。"
+
+    def _looks_like_pending_target_creation_short_context(self, text: str) -> bool:
+        return self._looks_like_target_reply_update(text)
 
     def _handle_target_creation_alias_followup(
         self,
