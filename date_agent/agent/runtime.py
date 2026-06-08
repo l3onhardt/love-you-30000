@@ -15834,6 +15834,7 @@ Rules:
         if action_judgment_lines:
             lines.append("")
             lines.append("执行判断")
+            lines.append("执行判断边界：行动校准，不是她的兴趣证据。")
             lines.extend(action_judgment_lines)
 
         lines.append("")

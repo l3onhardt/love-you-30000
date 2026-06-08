@@ -32655,6 +32655,7 @@ def test_runtime_format_response_shows_action_judgment(conn):
     action_judgment_section = response.split("执行判断", 1)[1].split("备选", 1)[0]
 
     assert "执行判断" in response
+    assert "执行判断边界：行动校准，不是她的兴趣证据。" in response
     assert "- 为什么这样发：Reply lightly and leave space for her to continue." in response
     assert "- 发完看什么：See whether she continues the thread." in response
     assert "- 这轮别做：Do not over-explain." in response
