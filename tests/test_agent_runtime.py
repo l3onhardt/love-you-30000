@@ -11774,6 +11774,66 @@ def test_runtime_feedback_filters_fake_wealth_outcome_summary(conn):
     assert "/feedback I sent natural. She laughed." in advice_row["outcome_summary"]
 
 
+def test_runtime_feedback_filters_fake_wealth_user_voice_sample(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work as an engineer, but income is private for now.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["收入范围先不说"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She said coffee sounds nice.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Keep it grounded.",
+        draft_natural="那下次找个顺路的咖啡店，轻松坐一会儿。",
+    )
+    unsafe_sample = "I'll take you on my private jet next time."
+    runtime, _llm = _runtime(
+        conn,
+        feedback_overrides={
+            "target_interest_delta": "uncertain",
+            "target_strategy_adjustment": None,
+            "voice_notes": [],
+            "user_voice_sample": unsafe_sample,
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She laughed.",
+    )
+
+    user_profile = repo.get_user_profile()
+    assert user_profile is not None
+    voice_learning = conn.execute(
+        """
+        SELECT raw_content, extracted_facts_json
+        FROM user_profile_evidence
+        WHERE source_type = 'feedback_voice_learning'
+        """
+    ).fetchone()
+    assert "现实校准：不使用未披露的收入、资产、消费能力或身份地位做人设。" in response
+    assert unsafe_sample not in response
+    assert unsafe_sample not in user_profile.voice_samples
+    if voice_learning is not None:
+        assert unsafe_sample not in voice_learning["raw_content"]
+        assert unsafe_sample not in voice_learning["extracted_facts_json"]
+
+
 def test_runtime_feedback_filters_fake_identity_strategy_and_voice_learning(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -11890,6 +11950,66 @@ def test_runtime_feedback_filters_fake_identity_outcome_summary(conn):
     assert advice_row["outcome_summary"] != unsafe_outcome
     assert unsafe_outcome not in [event.summary for event in events]
     assert "/feedback I sent natural. She replied haha." in advice_row["outcome_summary"]
+
+
+def test_runtime_feedback_filters_fake_identity_user_voice_sample(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I live in Shenzhen, but I prefer not to share education or work yet.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["学历先不说", "工作信息先不说"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She said she is tired.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Keep it grounded.",
+        draft_natural="那你先好好缓一缓，晚点轻松点了再聊。",
+    )
+    unsafe_sample = "I am a doctor and executive, so you can trust me."
+    runtime, _llm = _runtime(
+        conn,
+        feedback_overrides={
+            "target_interest_delta": "uncertain",
+            "target_strategy_adjustment": None,
+            "voice_notes": [],
+            "user_voice_sample": unsafe_sample,
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She replied haha.",
+    )
+
+    user_profile = repo.get_user_profile()
+    assert user_profile is not None
+    voice_learning = conn.execute(
+        """
+        SELECT raw_content, extracted_facts_json
+        FROM user_profile_evidence
+        WHERE source_type = 'feedback_voice_learning'
+        """
+    ).fetchone()
+    assert "现实校准：不使用未披露的学历、职业、身份、经历或状态做人设。" in response
+    assert unsafe_sample not in response
+    assert unsafe_sample not in user_profile.voice_samples
+    if voice_learning is not None:
+        assert unsafe_sample not in voice_learning["raw_content"]
+        assert unsafe_sample not in voice_learning["extracted_facts_json"]
 
 
 def test_runtime_feedback_adds_ai_voice_boundary_when_model_misses_it(conn):
