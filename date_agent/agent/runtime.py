@@ -4903,6 +4903,9 @@ class AgentRuntime:
                 target_profile_count=1 if target_profile_update is not None else 0,
                 pending_feedback=output.memory_patch.pending_feedback,
             ),
+            recent_feedback_self_control_risk=self._recent_feedback_self_control_risk(
+                interaction_events
+            ),
         )
 
     def _handle_date_prepare(self, *, telegram_user_id: int, text: str) -> str:
@@ -15510,6 +15513,7 @@ Rules:
         *,
         grounding_lines: list[str] | None = None,
         memory_receipt_lines: list[str] | None = None,
+        recent_feedback_self_control_risk: str | None = None,
     ) -> str:
         lines: list[str] = []
         if grounding_lines:
@@ -15541,7 +15545,10 @@ Rules:
         lines.append("推荐发法")
         lines.append(output.drafts.natural)
 
-        action_judgment_lines = self._advice_action_judgment_lines(output)
+        action_judgment_lines = self._advice_action_judgment_lines(
+            output,
+            recent_feedback_self_control_risk=recent_feedback_self_control_risk,
+        )
         if action_judgment_lines:
             lines.append("")
             lines.append("执行判断")
@@ -15571,10 +15578,22 @@ Rules:
 
         return "\n".join(lines)
 
-    def _advice_action_judgment_lines(self, output: AgentOutput) -> list[str]:
+    def _advice_action_judgment_lines(
+        self,
+        output: AgentOutput,
+        *,
+        recent_feedback_self_control_risk: str | None = None,
+    ) -> list[str]:
         lines = [f"- 为什么这样发：{output.strategy}"]
         if output.observe_after_send:
             lines.append(f"- 发完看什么：{output.observe_after_send[0]}")
+        if recent_feedback_self_control_risk is not None:
+            lines.append(
+                "- 这轮别做：近期这个对象上已经出现"
+                f"{recent_feedback_self_control_risk}风险；"
+                "只发一条低压短句，不追问、不解释、不加码。"
+            )
+            return lines
         if output.risk_for_user:
             lines.append(f"- 这轮别做：{output.risk_for_user[0]}")
         return lines

@@ -1171,6 +1171,50 @@ def test_runtime_advice_calibrates_long_draft_for_active_feedback_self_control_r
     assert len(llm.prompts) == 1
 
 
+def test_runtime_advice_action_judgment_uses_recent_feedback_self_control_risk(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    evidence_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="user_feedback",
+        raw_content="The user pushed too fast and she said it felt pressured.",
+    )
+    evidence_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="user_feedback",
+        raw_content="Other target pressure feedback must not leak.",
+    )
+    repo.add_interaction_event(
+        target_id=target_a.id,
+        event_type="user_feedback",
+        summary="The user pushed too fast and she said it felt pressured.",
+        evidence_ids=[evidence_a.id],
+    )
+    repo.add_interaction_event(
+        target_id=target_b.id,
+        event_type="user_feedback",
+        summary="Other target pressure feedback must not leak.",
+        evidence_ids=[evidence_b.id],
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(
+        conn,
+        risk_for_user=["Do not over-explain."],
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="她回：哈哈")
+    action_judgment_section = response.split("执行判断", 1)[1].split("备选", 1)[0]
+
+    assert "执行判断" in response
+    assert "这轮别做：近期这个对象上已经出现推进太快风险" in action_judgment_section
+    assert "只发一条低压短句，不追问、不解释、不加码" in action_judgment_section
+    assert "- 这轮别做：Do not over-explain." not in action_judgment_section
+    assert "Other target pressure feedback" not in response
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_advice_self_control_calibration_prefers_current_input_context(
     conn,
 ):
