@@ -1495,6 +1495,7 @@ class AgentRuntime:
             lines.extend(self._derived_context_boundary_lines())
         if has_open_question_marker:
             lines.append("待确认问题不是对象证据；补事实后再更新判断。")
+            lines.append("补对象：关于待确认问题，我观察到：")
         lines.extend(target_lines)
         return "\n".join(lines)
 
