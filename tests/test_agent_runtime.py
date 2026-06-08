@@ -609,6 +609,50 @@ def test_runtime_advice_calibrates_undisclosed_identity_draft_to_realistic_actio
     assert advice_row["draft_progressive"] == grounded_draft
 
 
+def test_runtime_advice_calibrates_undisclosed_identity_strategy_to_realistic_action(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I live in Shenzhen, but I prefer not to share education or work yet.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["学历先不说", "工作信息先不说"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    identity_strategy = "Say you are a doctor and executive so she feels safe."
+    runtime, _llm = _runtime(
+        conn,
+        strategy=identity_strategy,
+        current_goal="Use an impressive job identity to build trust.",
+        drafts={
+            "safe": "先好好休息。",
+            "natural": "那你先好好缓一缓，晚点轻松点了再聊。",
+            "progressive": "We can talk later when you have energy.",
+        },
+        observe_after_send=[],
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近有点累，我怎么接？",
+    )
+
+    advice_row = conn.execute(
+        "SELECT strategy, draft_safe, draft_natural, draft_progressive FROM advice_records"
+    ).fetchone()
+    assert "现实校准：不使用未披露的学历、职业、身份、经历或状态做人设。" in response
+    assert identity_strategy not in response
+    assert "doctor" not in advice_row["strategy"]
+    assert "executive" not in advice_row["strategy"]
+    assert advice_row["strategy"] == "Keep the next move grounded in a real, low-pressure plan."
+    assert advice_row["draft_natural"] == "那你先好好缓一缓，晚点轻松点了再聊。"
+
+
 def test_runtime_advice_keeps_disclosed_work_fact_with_financial_boundary(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

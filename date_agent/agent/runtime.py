@@ -15975,6 +15975,16 @@ Rules:
             "my career",
             "i work as",
             "i also",
+            "say you are",
+            "say you're",
+            "say that you are",
+            "pretend you are",
+            "pretend you're",
+            "imply you are",
+            "imply you're",
+            "claim you are",
+            "claim you're",
+            "claim to be",
         )
         return any(marker in normalized for marker in self_claim_markers)
 
