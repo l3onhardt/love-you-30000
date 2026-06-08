@@ -1433,8 +1433,11 @@ class AgentRuntime:
                 parts.append(f"资源：{resource_marker}")
             if self.repo.get_latest_target_profile_update_for_target(target.id):
                 parts.append("画像：有依据")
-            if self._target_memory_summary(target.id):
-                parts.append("记忆：有摘要")
+            memory_summary_marker = self._target_list_memory_summary_marker(
+                target.id
+            )
+            if memory_summary_marker is not None:
+                parts.append(f"记忆：{memory_summary_marker}")
                 has_derived_context_marker = True
             latest_advice = self.repo.get_latest_advice_for_target(target.id)
             if latest_advice is not None:
@@ -1472,6 +1475,20 @@ class AgentRuntime:
             lines.extend(self._derived_context_boundary_lines())
         lines.extend(target_lines)
         return "\n".join(lines)
+
+    def _target_list_memory_summary_marker(self, target_id: str) -> str | None:
+        summary = self._target_memory_summary_record(target_id)
+        if summary is None or not summary.content:
+            return None
+        freshness = self._memory_summary_freshness(target_id, summary)
+        if not freshness.has_recent_events:
+            return "有摘要，暂无近期互动"
+        if freshness.uncovered_recent_event_count:
+            return (
+                "有摘要，未覆盖新互动 "
+                f"{freshness.uncovered_recent_event_count} 条"
+            )
+        return "有摘要，已覆盖最近互动"
 
     def _pending_target_creation_switch_reminder(
         self,

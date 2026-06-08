@@ -15600,6 +15600,94 @@ def test_runtime_targets_marks_targets_with_memory_summary(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_targets_marks_memory_summary_freshness_per_target(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="offline")
+    first_evidence_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="A first direct reply that should stay out of list body.",
+    )
+    second_evidence_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="A newer direct reply that should stay out of list body.",
+    )
+    evidence_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="B direct reply that should stay out of list body.",
+    )
+    first_event_a = repo.add_interaction_event(
+        target_id=target_a.id,
+        event_type="chat_reply",
+        summary="A first direct reply that should stay out of list body.",
+        evidence_ids=[first_evidence_a.id],
+    )
+    repo.add_interaction_event(
+        target_id=target_a.id,
+        event_type="chat_reply",
+        summary="A newer direct reply that should stay out of list body.",
+        evidence_ids=[second_evidence_a.id],
+    )
+    event_b = repo.add_interaction_event(
+        target_id=target_b.id,
+        event_type="chat_reply",
+        summary="B direct reply that should stay out of list body.",
+        evidence_ids=[evidence_b.id],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_a.id,
+        content="Target A memory summary body must not leak.",
+        covered_event_ids=[first_event_a.id],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_b.id,
+        content="Target B memory summary body must not leak.",
+        covered_event_ids=[event_b.id],
+    )
+    repo.set_active_target(123, target_b.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/targets")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    target_a_line = next(
+        line for line in response.splitlines() if line.startswith("- target-a |")
+    )
+    target_b_line = next(
+        line for line in response.splitlines() if line.startswith("- target-b（当前）")
+    )
+    assert "记忆：有摘要，未覆盖新互动 1 条" in target_a_line
+    assert "记忆：有摘要，已覆盖最近互动" not in target_a_line
+    assert "记忆：有摘要，已覆盖最近互动" in target_b_line
+    assert "未覆盖新互动" not in target_b_line
+    assert "Target A memory summary body" not in response
+    assert "Target B memory summary body" not in response
+    assert "direct reply that should stay out" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_targets_shows_next_missing_context_for_thin_targets(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
