@@ -32155,6 +32155,8 @@ def test_runtime_help_lists_available_commands(conn):
     assert "只读状态判断，不写新记忆" in response
     assert "不写新记忆" in response
     assert "反馈闭环" in response
+    assert "反馈边界：反馈先用于校准你的动作和语气" in response
+    assert "不能直接升级成长期结论" in response
     assert "帮我建档" in response
     assert "照片" in response or "截图" in response
     assert "视频" in response
