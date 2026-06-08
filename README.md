@@ -150,8 +150,10 @@ python -m date_agent --config config.yaml
   structured user profile, keeps the raw intro as evidence, and uses the profile
   in later advice prompts. `/me` also shows profile maturity, missing user
   context gaps, and known user baseline details such as real strengths,
-  communication style, constraints, boundaries, and dating goals so advice does
-  not invent strengths, lifestyle, constraints, or dating goals. The empty
+  communication style, constraints, boundaries, and dating goals. `/me` reads
+  include a `真实性边界` section that reminds the user the agent only uses saved
+  facts and raw voice samples, and cannot invent identity, income, education,
+  work, experiences, lifestyle, or personality. The empty
   onboarding prompt includes a one-paragraph Chinese example so the user can
   answer naturally instead of filling a rigid form. If `/start` is used after a
   very thin profile already exists, it welcomes the user back but keeps the next

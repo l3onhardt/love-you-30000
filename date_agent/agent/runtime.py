@@ -4416,6 +4416,8 @@ class AgentRuntime:
         if profile_detail_lines:
             lines.extend(["", "现实基线"])
             lines.extend(profile_detail_lines)
+        lines.extend(["", "真实性边界"])
+        self._append_list(lines, self._user_profile_reality_boundary_lines(profile))
         lines.extend(["", "语气样本"])
         self._append_list(lines, profile.voice_samples[-3:])
         lines.extend(["", "用户画像成熟度"])
@@ -8957,6 +8959,20 @@ class AgentRuntime:
             lines.append("现实限制：" + self._format_collection(profile.constraints))
         if profile.boundaries:
             lines.append("边界：" + self._format_collection(profile.boundaries))
+        return lines
+
+    def _user_profile_reality_boundary_lines(
+        self,
+        profile: UserProfile,
+    ) -> list[str]:
+        lines = [
+            "只用已保存事实和你自己的原始语气。",
+            "不能替你编身份、收入、学历、工作、经历、生活方式或人格。",
+        ]
+        if profile.constraints:
+            lines.append("已知现实限制：" + self._format_collection(profile.constraints))
+        if profile.boundaries:
+            lines.append("已知不可越线：" + self._format_collection(profile.boundaries))
         return lines
 
     def _user_profile_gap_lines(self, profile: UserProfile) -> list[str]:

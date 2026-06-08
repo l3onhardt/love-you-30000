@@ -29210,6 +29210,39 @@ def test_runtime_me_shows_structured_user_profile_capital(conn):
     assert llm.prompts == []
 
 
+def test_runtime_me_shows_reality_boundary_without_writing(conn):
+    repo = Repository(conn)
+    repo.save_user_profile_intro(
+        "I am 29, live in Shenzhen, and do not want to fake status.",
+        structured_profile=user_profile_payload(
+            boundaries=["no fake wealth or status", "do not invent dating experience"],
+            constraints=["busy weekdays"],
+        ),
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "user_profile",
+            "user_profile_evidence",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/me")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "真实性边界" in response
+    assert "只用已保存事实和你自己的原始语气" in response
+    assert "不能替你编身份、收入、学历、工作、经历、生活方式或人格" in response
+    assert "no fake wealth or status" in response
+    assert "do not invent dating experience" in response
+    assert "busy weekdays" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+
+
 def test_runtime_me_shows_maturity_and_profile_gaps_for_thin_user_profile(conn):
     runtime, llm = _runtime(
         conn,
