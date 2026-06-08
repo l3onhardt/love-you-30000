@@ -16984,6 +16984,8 @@ def test_runtime_targets_empty_state(conn):
     response = runtime.handle_text(telegram_user_id=123, text="/targets")
 
     assert "还没有对象档案" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "对象范围：暂无对象；建档后每个对象独立显示。" in response
     assert "/new" in response
     assert llm.prompts == []
 
@@ -17015,6 +17017,8 @@ def test_runtime_targets_empty_state_reminds_open_pending_target_creation(conn):
 
     after_counts = {table: _table_count(conn, table) for table in before_counts}
     assert "还没有对象档案" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "对象范围：暂无对象；建档后每个对象独立显示。" in response
     assert "待建档提醒：还有一个新对象草稿在等代号" in response
     assert "已有文字背景；已有文字补充 1 段" in response
     assert "直接回复代号可完成建档" in response
@@ -17034,6 +17038,8 @@ def test_runtime_targets_empty_state_prompts_me_when_user_profile_missing(conn):
     response = runtime.handle_text(telegram_user_id=123, text="/targets")
 
     assert "还没有对象档案" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "对象范围：暂无对象；建档后每个对象独立显示。" in response
     assert "用户画像：未建立；用 /me 补一段自然自我介绍。" in response
     assert "落地提醒：不能替你编身份、收入、状态或经历。" in response
     assert "/new" in response
