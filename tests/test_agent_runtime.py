@@ -21999,6 +21999,14 @@ def test_runtime_context_panel_shows_active_memory_layers_without_writing(conn):
     assert "证据层：直聊" in response
     assert "学习闭环：最近建议还没有回传结果。" in response
     assert "长期记忆摘要" in response
+    memory_index = response.index("\n长期记忆摘要\n")
+    forbidden_index = response.index(
+        "derived_context_forbidden_evidence_refs:",
+        memory_index,
+    )
+    first_memory_item_index = response.index("记忆来源：覆盖事件 1 条", memory_index)
+    assert forbidden_index < first_memory_item_index
+    assert "memory_summary" in response[forbidden_index:first_memory_item_index]
     assert "记忆来源：覆盖事件 1 条" in response
     assert "档案摘要：She likes warm playful banter." in response
     assert "Other target context must not leak." not in response
