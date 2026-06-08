@@ -8057,6 +8057,10 @@ class AgentRuntime:
             "girl replied",
             "she replied",
             "she said",
+            "she asked",
+            "she texted",
+            "she messaged",
+            "she sent",
         ]
         normalized = text.lower()
         return any(marker in normalized for marker in target_reply_markers)

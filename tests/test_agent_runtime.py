@@ -14902,7 +14902,16 @@ def test_runtime_attachment_during_pending_target_creation_reports_collected_cou
     assert llm.attachment_vision_prompts == []
 
 
-@pytest.mark.parametrize("text", ["她回复我哈哈哈", "She replied haha."])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她回复我哈哈哈",
+        "She replied haha.",
+        "She asked about coffee.",
+        "She texted me haha.",
+        "She sent a sticker.",
+    ],
+)
 def test_runtime_pending_target_creation_collects_short_reply_context_as_text(
     conn,
     text,
