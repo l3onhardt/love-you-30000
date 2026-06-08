@@ -13102,6 +13102,7 @@ Rules:
 - Task: {task}
 - Use only <timeline> and <current_evidence ref="current_input">.
 - Use <memory_summary> as compact prior context, not as a new evidence ref.
+- Use <memory_summary_freshness> to tell whether compact memory covers recent interactions; prefer timeline/current evidence when it is stale.
 - Use <calibration_memory> as same-target calibration only, not as a new evidence ref or target evidence.
 - Use <latest_advice_outcome> to calibrate profile updates, not as a new evidence ref.
 - Use <evidence_type_summary> as context for evidence weight.
@@ -13141,6 +13142,14 @@ Memory Summary Layer:
 <memory_summary>
 {self._target_memory_summary(target.id) or "No target memory summary yet."}
 </memory_summary>
+
+Memory Summary Freshness Layer:
+<memory_summary_freshness>
+memory_freshness: {self._prompt_memory_summary_freshness_status(
+    target.id,
+    self._target_memory_summary_record(target.id),
+)}
+</memory_summary_freshness>
 
 Calibration Memory Layer:
 <calibration_memory>
@@ -13312,6 +13321,7 @@ Rules:
 - Active target alias: {target.alias}
 - Use <relationship_state> as context for pacing and uncertainty.
 - Use <memory_summary> as compact prior context, not as a new evidence ref.
+- Use <memory_summary_freshness> to tell whether compact memory covers recent interactions; prefer feedback/current evidence when it is stale.
 - Use <voice_style_calibration_memory> as same-target voice/style calibration only, not as target evidence.
 - Use <reality_calibration_memory> as same-target grounding calibration only; do not invent identity, income, assets, status, or experiences.
 - Use <strength_calibration_memory> as user-baseline/same-target calibration only; do not self-boast or treat strengths as target evidence.
@@ -13354,6 +13364,14 @@ Memory Summary Layer:
 <memory_summary>
 {self._target_memory_summary(target.id) or "No target memory summary yet."}
 </memory_summary>
+
+Memory Summary Freshness Layer:
+<memory_summary_freshness>
+memory_freshness: {self._prompt_memory_summary_freshness_status(
+    target.id,
+    self._target_memory_summary_record(target.id),
+)}
+</memory_summary_freshness>
 
 Voice Style Calibration Memory Layer:
 <voice_style_calibration_memory>

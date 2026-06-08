@@ -6347,7 +6347,18 @@ def test_runtime_target_profile_prompt_includes_active_target_memory_summary_onl
             "Profile: She warms up after low-pressure humor.\n"
             "Recent events: target-a memory stayed playful."
         ),
-        covered_event_ids=[1, 2],
+        covered_event_ids=[],
+    )
+    new_evidence = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She later sent a new direct reply.",
+    )
+    repo.add_interaction_event(
+        target_id=target_a.id,
+        event_type="chat_reply",
+        summary="She later sent a new direct reply.",
+        evidence_ids=[new_evidence.id],
     )
     repo.upsert_memory_summary(
         summary_type="target_rollup",
@@ -6373,6 +6384,10 @@ def test_runtime_target_profile_prompt_includes_active_target_memory_summary_onl
     assert "<memory_summary>" in prompt
     assert "She warms up after low-pressure humor." in prompt
     assert "target-a memory stayed playful." in prompt
+    assert "Memory Summary Freshness Layer" in prompt
+    assert "<memory_summary_freshness>" in prompt
+    assert "memory_freshness: stale; uncovered_recent_events=1" in prompt
+    assert "prefer timeline/current evidence over stale memory summary" in prompt
     assert "Other target memory must not leak into profile extraction." not in prompt
 
 
@@ -9301,7 +9316,18 @@ def test_runtime_feedback_prompt_includes_active_target_memory_summary_only(conn
             "Profile: She warms up after low-pressure humor.\n"
             "Recent events: target-a feedback stayed playful."
         ),
-        covered_event_ids=[1, 2],
+        covered_event_ids=[],
+    )
+    new_event_evidence = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She later asked about Thursday.",
+    )
+    repo.add_interaction_event(
+        target_id=target_a.id,
+        event_type="chat_reply",
+        summary="She later asked about Thursday.",
+        evidence_ids=[new_event_evidence.id],
     )
     repo.upsert_memory_summary(
         summary_type="target_rollup",
@@ -9351,6 +9377,10 @@ def test_runtime_feedback_prompt_includes_active_target_memory_summary_only(conn
     assert "<memory_summary>" in prompt
     assert "She warms up after low-pressure humor." in prompt
     assert "target-a feedback stayed playful." in prompt
+    assert "Memory Summary Freshness Layer" in prompt
+    assert "<memory_summary_freshness>" in prompt
+    assert "memory_freshness: stale; uncovered_recent_events=1" in prompt
+    assert "prefer timeline/current evidence over stale memory summary" in prompt
     assert "Other target memory must not leak into feedback prompt." not in prompt
     assert "Other target strategy must not leak." not in prompt
 
