@@ -13553,6 +13553,10 @@ class AgentRuntime:
             profile_update
         )
         filtered_reality_interest_signal = False
+        calibrated_summary = self._calibrated_target_profile_summary(
+            profile_update.get("summary"),
+            boundary_kind=target_profile_boundary_kind,
+        )
 
         for signal in interest_signals:
             if (
@@ -13678,6 +13682,13 @@ class AgentRuntime:
                     target_profile_boundary_kind
                 ),
             )
+        if calibrated_summary != profile_update.get("summary"):
+            calibrated_risk = self._risk_summary_with_boundary_note(
+                calibrated_risk,
+                self._target_profile_reality_boundary_note(
+                    target_profile_boundary_kind
+                ),
+            )
         if calibrated_current_strategy != profile_update.get("current_strategy"):
             strategy_boundary_kind = self._target_profile_strategy_boundary_kind(
                 profile_update.get("current_strategy"),
@@ -13706,6 +13717,7 @@ class AgentRuntime:
             and calibrated_boundaries == profile_update.get("boundaries_and_taboo")
             and calibrated_match == profile_update.get("match_assessment")
             and calibrated_risk == profile_update.get("risk_summary")
+            and calibrated_summary == profile_update.get("summary")
             and calibrated_current_strategy == profile_update.get("current_strategy")
             and calibrated_relationship_stage == profile_update.get("relationship_stage")
         ):
@@ -13722,6 +13734,8 @@ class AgentRuntime:
             calibrated["match_assessment"] = calibrated_match
         if calibrated_risk != profile_update.get("risk_summary"):
             calibrated["risk_summary"] = calibrated_risk
+        if calibrated_summary != profile_update.get("summary"):
+            calibrated["summary"] = calibrated_summary
         return calibrated
 
     def _target_profile_reality_boundary_kind(
@@ -13771,6 +13785,25 @@ class AgentRuntime:
             )
             for text in texts
         )
+
+    def _calibrated_target_profile_summary(
+        self,
+        summary: object,
+        *,
+        boundary_kind: str | None,
+    ) -> object:
+        if summary is None:
+            return None
+        if not isinstance(summary, str):
+            return summary
+        if boundary_kind is None:
+            return summary
+        if self._draft_needs_reality_boundary_calibration(
+            summary,
+            boundary_kind=boundary_kind,
+        ):
+            return "Target profile summary withheld because it relied on unsupported user persona claims."
+        return summary
 
     def _calibrated_target_profile_strategy(
         self,
