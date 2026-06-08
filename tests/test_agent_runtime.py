@@ -13722,6 +13722,9 @@ def test_runtime_target_profile_clarification_accepts_acknowledged_unknowns(conn
     assert "暂未发现明确边界/雷区" in response
     assert "还缺的对象信息" not in response
     assert "基础档案够用了" in response
+    assert "公开资料只适合找话题和避雷，不能替代她对你的实际投入。" in response
+    assert "先补她对你本人的直接回应、回复速度、是否主动延展。" in response
+    assert "只有公开资料时先问低压开场，不要直接问长期匹配。" in response
     assert (
         repo.get_latest_open_pending_action(
             action_type="target_profile_clarification",
