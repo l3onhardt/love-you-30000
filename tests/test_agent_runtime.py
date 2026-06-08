@@ -11768,6 +11768,62 @@ def test_runtime_feedback_downgrades_profile_visit_interest_increase(conn):
     assert "interest_delta=uncertain" in events[0].summary
 
 
+def test_runtime_feedback_downgrades_public_profile_interest_increase(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content=(
+            "她公开主页提到咖啡和旅行，评论区也回复别人说喜欢周末市集，"
+            "但我们还没有私聊。"
+        ),
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Use public context lightly and wait for real replies.",
+        draft_natural="看到你也喜欢咖啡，最近有喝到不错的吗？",
+    )
+    runtime, _llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": (
+                "I checked her public profile again; it mentions coffee and travel."
+            ),
+            "target_interest_delta": "increased",
+            "target_strategy_adjustment": (
+                "Keep it as public context and wait for direct replies."
+            ),
+            "voice_notes": [],
+            "user_voice_sample": None,
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "/feedback I sent natural. I checked her public profile again; "
+            "it mentions coffee and travel, but there is still no direct chat."
+        ),
+    )
+
+    assert "兴趣变化：uncertain" in response
+    assert "兴趣变化：increased" not in response
+    assert "公开资料边界：" in response
+    assert "公开主页/评论区/视频线索不是兴趣升温证据" in response
+    assert "先看她是否对你本人投入回应" in response
+    target_profile = repo.get_target_profile(target.id)
+    assert target_profile.interest_signals == []
+    assert target_profile.hesitation_signals == []
+    events = repo.list_recent_interaction_events_for_target(target.id)
+    assert events[0].event_type == "user_feedback"
+    assert "interest_delta=uncertain" in events[0].summary
+
+
 def test_runtime_feedback_downgrades_timing_only_interest_increase(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

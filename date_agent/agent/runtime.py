@@ -7697,6 +7697,7 @@ class AgentRuntime:
                 feedback.outcome_summary,
             )
             or self._has_light_social_action_signal(signal_text)
+            or self._has_public_profile_feedback_boundary_signal(signal_text)
             or self._has_reply_timing_only_signal(signal_text)
             or self._is_jealousy_attribution_request(signal_text)
             or self._has_control_or_possessive_signal(signal_text)
@@ -18403,6 +18404,12 @@ Rules:
         )
         if light_social_boundary is not None:
             lines.append(light_social_boundary)
+        public_profile_boundary = self._feedback_public_profile_boundary_line(
+            feedback=feedback,
+            feedback_evidence=feedback_evidence,
+        )
+        if public_profile_boundary is not None:
+            lines.append(public_profile_boundary)
         timing_boundary = self._feedback_reply_timing_boundary_line(
             feedback=feedback,
             feedback_evidence=feedback_evidence,
@@ -18720,6 +18727,36 @@ Rules:
             "轻社交边界：点赞/关注/分享/转发/看主页不是兴趣升温证据；"
             "先看她是否对你本人投入回应。"
         )
+
+    def _feedback_public_profile_boundary_line(
+        self,
+        *,
+        feedback: FeedbackOutput,
+        feedback_evidence: EvidenceItem | None,
+    ) -> str | None:
+        texts = [feedback.outcome_summary]
+        if feedback_evidence is not None:
+            texts.extend(
+                text
+                for text in (
+                    feedback_evidence.raw_content,
+                    feedback_evidence.caption,
+                )
+                if text
+            )
+        if not self._has_public_profile_feedback_boundary_signal(
+            "\n".join(texts).lower()
+        ):
+            return None
+        return (
+            "公开资料边界：公开主页/评论区/视频线索不是兴趣升温证据；"
+            "先看她是否对你本人投入回应。"
+        )
+
+    def _has_public_profile_feedback_boundary_signal(self, text: str) -> bool:
+        return self._looks_like_public_profile_context_text(
+            text
+        ) or self._looks_like_public_comment_or_video_context(text)
 
     def _feedback_reply_timing_boundary_line(
         self,
