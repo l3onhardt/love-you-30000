@@ -15877,6 +15877,10 @@ Rules:
             lines.append(
                 "- 可以用 /feedback <发生了什么>，我会把结果写进这个对象档案和你的语气学习里。"
             )
+            lines.append(
+                "- 反馈边界：回传结果先校准你的动作和语气；她的实际回应才是对象结果证据，"
+                "且不能直接升级成长期结论。"
+            )
 
         if memory_receipt_lines:
             lines.append("")

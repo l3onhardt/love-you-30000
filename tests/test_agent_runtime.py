@@ -32747,6 +32747,11 @@ def test_runtime_format_response_prompts_for_feedback_when_pending(conn):
     assert "/feedback <发生了什么>" in response
     assert "对象档案" in response
     assert "语气学习" in response
+    assert (
+        "反馈边界：回传结果先校准你的动作和语气；她的实际回应才是对象结果证据，"
+        "且不能直接升级成长期结论。"
+        in response
+    )
 
 
 def test_runtime_format_response_omits_feedback_prompt_when_not_pending(conn):
