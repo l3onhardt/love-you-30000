@@ -17892,6 +17892,47 @@ def test_runtime_natural_cancel_closes_pending_target_creation_only(conn):
     assert llm.target_profile_prompts == []
 
 
+@pytest.mark.parametrize(
+    "cancel_text",
+    [
+        "Never mind, don't create it.",
+        "Never mind, do not create this target.",
+        "Let's not create this one.",
+    ],
+)
+def test_runtime_english_natural_cancel_closes_pending_target_creation_only(
+    conn,
+    cancel_text,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.create_pending_action(
+        action_type="target_profile_clarification",
+        payload={"target_id": target.id, "alias": target.alias},
+    )
+    runtime, llm = _runtime(conn)
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="I met a girl at a coffee shop and want to know her better.",
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text=cancel_text)
+
+    assert "已取消这个新对象建档草稿" in response
+    assert repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    ) is None
+    assert repo.get_latest_open_pending_action(
+        action_type="target_profile_clarification",
+        target_id=target.id,
+    ) is not None
+    assert repo.find_target_by_alias("target-a") is not None
+    assert repo.find_target_by_alias(cancel_text) is None
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_cancel_without_pending_target_creation_is_read_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

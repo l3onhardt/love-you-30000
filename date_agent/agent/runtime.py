@@ -936,6 +936,13 @@ class AgentRuntime:
             "放弃建档",
             "cancel this",
             "skip this",
+            "never mind",
+            "don't create it",
+            "do not create it",
+            "don't create this",
+            "do not create this",
+            "not create this one",
+            "not create this target",
         ]
         return any(marker in normalized for marker in markers)
 
