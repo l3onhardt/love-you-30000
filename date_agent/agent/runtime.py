@@ -4132,6 +4132,13 @@ class AgentRuntime:
             lines.extend(["", "长期记忆摘要"])
             lines.extend(self._derived_context_boundary_lines())
             self._append_list(lines, memory_summary_lines)
+        else:
+            missing_memory_line = self._missing_memory_summary_recent_events_line(
+                active_target.id
+            )
+            if missing_memory_line is not None:
+                lines.extend(["", "长期记忆摘要"])
+                self._append_list(lines, [missing_memory_line])
         lines.extend(["", "近期判断"])
         self._append_list(
             lines,

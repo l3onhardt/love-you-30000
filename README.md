@@ -906,6 +906,10 @@ The app currently uses the real OpenAI-compatible client:
   compact audit trail for the recommendation, not an exhaustive timeline,
   psychological assessment, adaptive interview, or definitive relationship
   verdict.
+- `/timeline` shows the active target's recent evidence, interaction events,
+  advice, profile-update anchors, and target rolling memory summary. If recent
+  interactions exist before a rolling summary has been created, it shows the
+  same no-summary-yet marker without treating that marker as derived evidence.
 - If a `user_profile_clarification` is still waiting specifically for real
   strengths, `/start`, `/me`, `/use`, `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, `/context`, and `/help` show `优势发现待补` with concrete
   prompts such as what others have praised, what the user has reliably done
