@@ -4418,6 +4418,10 @@ class AgentRuntime:
             lines.extend(profile_detail_lines)
         lines.extend(["", "真实性边界"])
         self._append_list(lines, self._user_profile_reality_boundary_lines(profile))
+        strength_action_lines = self._user_profile_strength_action_lines(profile)
+        if strength_action_lines:
+            lines.extend(["", "优势转行动"])
+            self._append_list(lines, strength_action_lines)
         lines.extend(["", "语气样本"])
         self._append_list(lines, profile.voice_samples[-3:])
         lines.extend(["", "用户画像成熟度"])
@@ -8974,6 +8978,20 @@ class AgentRuntime:
         if profile.boundaries:
             lines.append("已知不可越线：" + self._format_collection(profile.boundaries))
         return lines
+
+    def _user_profile_strength_action_lines(
+        self,
+        profile: UserProfile,
+    ) -> list[str]:
+        if not profile.strengths:
+            return []
+        strengths_text = self._format_collection(profile.strengths)
+        return [
+            "可用优势：" + strengths_text,
+            "把优势做出来，而不是喊出来；不要直接自夸稳定、真诚或靠谱。",
+            "低压动作：准时、记得她说过的小事、给选择而不是施压。",
+            "表达方式：用短句和具体安排承接聊天，不用宏大承诺证明自己。",
+        ]
 
     def _user_profile_gap_lines(self, profile: UserProfile) -> list[str]:
         return [

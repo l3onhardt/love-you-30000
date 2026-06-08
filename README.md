@@ -153,7 +153,9 @@ python -m date_agent --config config.yaml
   communication style, constraints, boundaries, and dating goals. `/me` reads
   include a `真实性边界` section that reminds the user the agent only uses saved
   facts and raw voice samples, and cannot invent identity, income, education,
-  work, experiences, lifestyle, or personality. The empty
+  work, experiences, lifestyle, or personality. When real strengths are known,
+  `/me` reads also include an `优势转行动` section that turns them into low-pressure,
+  concrete, verifiable actions instead of direct self-praise. The empty
   onboarding prompt includes a one-paragraph Chinese example so the user can
   answer naturally instead of filling a rigid form. If `/start` is used after a
   very thin profile already exists, it welcomes the user back but keeps the next
@@ -284,10 +286,10 @@ python -m date_agent --config config.yaml
   summarize their own charm. The user-profile extraction prompt can then turn
   those facts into modest, evidence-shaped strengths, while still forbidding
   invented identity, status, lifestyle, or broad personality claims. When
-  strengths are extracted, the `/me` response shows the real advantages found
-  in that turn, reminds the user that future advice will use them without
-  inventing a persona, and turns them into low-pressure, concrete, verifiable
-  actions instead of direct self-praise. While that strength-discovery follow-up is still open,
+  strengths are extracted, the `/me` response and later `/me` reads show the
+  real advantages found, remind the user that future advice will use them
+  without inventing a persona, and turn them into low-pressure, concrete,
+  verifiable actions instead of direct self-praise. While that strength-discovery follow-up is still open,
   `/use`, `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, and `/help` keep a
   compact `优势发现待补` reminder so later advice stays conservative instead of
   inventing charm or attraction capital.

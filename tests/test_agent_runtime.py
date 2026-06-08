@@ -29243,6 +29243,37 @@ def test_runtime_me_shows_reality_boundary_without_writing(conn):
     assert llm.user_profile_prompts == []
 
 
+def test_runtime_me_turns_real_strengths_into_concrete_actions_without_writing(conn):
+    repo = Repository(conn)
+    repo.save_user_profile_intro(
+        "Friends say I am steady and I remember details.",
+        structured_profile=user_profile_payload(
+            strengths=["steady", "remembers details"],
+        ),
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "user_profile",
+            "user_profile_evidence",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/me")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "优势转行动" in response
+    assert "steady; remembers details" in response
+    assert "不要直接自夸稳定、真诚或靠谱" in response
+    assert "准时、记得她说过的小事、给选择而不是施压" in response
+    assert "把优势做出来，而不是喊出来" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+
+
 def test_runtime_me_shows_maturity_and_profile_gaps_for_thin_user_profile(conn):
     runtime, llm = _runtime(
         conn,
