@@ -1533,6 +1533,7 @@ class AgentRuntime:
         )
         if relationship_boundary_timeline_lines:
             lines.extend(["", "关系边界时间线"])
+            lines.extend(self._derived_context_boundary_lines())
             self._append_list(lines, relationship_boundary_timeline_lines)
         evidence_type_lines = self._status_evidence_type_lines(evidence_items)
         if evidence_type_lines:
