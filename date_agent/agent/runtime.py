@@ -1740,12 +1740,29 @@ class AgentRuntime:
         lines.append(
             f"记忆来源：覆盖事件 {len(summary.covered_event_ids)} 条"
         )
+        lines.extend(self._memory_summary_covered_event_preview_lines(summary))
         refresh_line = self._memory_summary_refresh_source_line(summary)
         if refresh_line is not None:
             lines.append(refresh_line)
         freshness_line = self._memory_summary_freshness_line(target_id, summary)
         if freshness_line is not None:
             lines.append(freshness_line)
+        return lines
+
+    def _memory_summary_covered_event_preview_lines(
+        self,
+        summary: MemorySummary,
+    ) -> list[str]:
+        lines: list[str] = []
+        for event_id in summary.covered_event_ids[:3]:
+            try:
+                event = self.repo.get_interaction_event(event_id)
+            except KeyError:
+                continue
+            lines.append(
+                "覆盖预览："
+                + self._compact_text(f"{event.event_type}：{event.summary}")
+            )
         return lines
 
     def _memory_summary_refresh_source_line(

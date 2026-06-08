@@ -23196,10 +23196,12 @@ def test_runtime_memory_panel_shows_active_target_memory_without_writing(conn):
     assert "长期记忆摘要" in response
     assert "档案摘要：She likes warm playful banter." in response
     assert "记忆来源：覆盖事件 1 条" in response
+    assert "覆盖预览：chat_reply：She replied warmly." in response
     assert "最近刷新：建议反馈学习；更新长期摘要。" in response
     assert "学习闭环：最近建议还没有回传结果。" in response
     assert "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。" in response
     assert "derived_context_forbidden_evidence_refs:" in response
+    assert "覆盖预览：chat_reply：She later suggested Saturday." not in response
     assert "Other target memory panel event must not leak." not in response
     assert "Other target memory panel summary must not leak." not in response
     assert "附件证据记忆；创建长期摘要" not in response
