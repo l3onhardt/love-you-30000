@@ -3416,6 +3416,7 @@ class AgentRuntime:
             f"Deep relationship read: {active_target.alias}",
             "读取类型：只读、基于证据、暂定",
             "Read type: read-only, evidence-grounded, provisional",
+            self._context_memory_summary_freshness_line(active_target.id),
             "判断置信度："
             + self._deep_report_confidence_label(
                 evidence_items=self._judgment_confidence_evidence_items(

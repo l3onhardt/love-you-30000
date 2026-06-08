@@ -230,7 +230,7 @@ python -m date_agent --config config.yaml
   fit, deterministic judgment-confidence labels, evidence anchors,
   evidence-weight reminders, target-profile update anchors, target risk, user
   risk patterns, boundaries, open questions, target rolling memory summary,
-  latest advice outcome when present, a derived-context boundary reminder for
+  fresh/stale memory-summary marker, latest advice outcome when present, a derived-context boundary reminder for
   compressed memory or advice outcomes, a self-control reminder that combines
   the user's risk pattern with the target's sensitive boundary, and the next
   observation, instead of writing a new advice record or treating the report as
