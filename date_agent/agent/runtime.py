@@ -1553,6 +1553,10 @@ class AgentRuntime:
 
         insights = self.repo.list_recent_insights_for_target(active_target.id)
         profile = self.repo.get_target_profile(active_target.id)
+        active_target, profile, reality_boundary_kind = self._target_summary_view(
+            active_target,
+            profile,
+        )
         evidence_items = self._recent_evidence(active_target.id)
         target_profile_depth = self._target_profile_depth_level(
             active_target,
@@ -1585,6 +1589,11 @@ class AgentRuntime:
             "",
             "档案成熟度",
         ]
+        if reality_boundary_kind is not None:
+            lines.append(
+                "Reality calibration: "
+                + self._reality_boundary_calibration_note(reality_boundary_kind)
+            )
         self._append_list(
             lines,
             self._target_profile_maturity_lines(active_target, profile),
@@ -2221,6 +2230,10 @@ class AgentRuntime:
             return self._read_only_missing_active_target_message()
 
         profile = self.repo.get_target_profile(active_target.id)
+        active_target, profile, reality_boundary_kind = self._target_summary_view(
+            active_target,
+            profile,
+        )
         user_profile = self.repo.get_user_profile()
         evidence_items = self._recent_evidence(active_target.id)
         insights = self.repo.list_recent_insights_for_target(active_target.id)
@@ -2243,6 +2256,11 @@ class AgentRuntime:
             "投入信号：" + self._brief_investment_signal_line(signal_summary),
             "下一步：" + self._next_status_move(active_target, profile),
         ]
+        if reality_boundary_kind is not None:
+            lines.append(
+                "Reality calibration: "
+                + self._reality_boundary_calibration_note(reality_boundary_kind)
+            )
         self._append_pending_target_creation_reminder(lines)
         pending_date_prepare_line = self._brief_pending_date_prepare_line(
             active_target
