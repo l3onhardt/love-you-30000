@@ -650,6 +650,8 @@ class AgentRuntime:
             return self._handle_target_brief_status(telegram_user_id)
         if intent.name == "context_panel":
             return self._handle_context_panel(telegram_user_id)
+        if intent.name == "memory_panel":
+            return self._handle_memory_panel(telegram_user_id)
         if intent.name == "target_timeline":
             return self._handle_target_timeline(telegram_user_id)
         if intent.name == "user_profile_query":
@@ -2512,6 +2514,58 @@ class AgentRuntime:
             self._append_list(lines, next_action_lines)
         lines.extend(self._status_self_control_watch_lines(interaction_events))
         lines.append("相关查看：/brief /status /timeline")
+        return "\n".join(lines)
+
+    def _handle_memory_panel(self, telegram_user_id: int) -> str:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return self._message_with_user_profile_grounding(
+                "还没有当前对象。你可以用 /new <代号> 建档，或用 /use <代号> 切换。"
+            )
+
+        advice_records = self.repo.list_recent_advice_for_target(active_target.id)
+        memory_summary_lines = self._status_memory_summary_lines(active_target.id)
+        lines = [
+            f"记忆面板：{active_target.alias}",
+            "只读：这页不会写入新记忆。",
+            f"对象范围：仅当前对象 {active_target.alias}",
+            self._context_memory_summary_freshness_line(active_target.id),
+        ]
+        memory_refresh_line = self._context_memory_refresh_queue_line(
+            active_target.id
+        )
+        if memory_refresh_line is not None:
+            lines.append(memory_refresh_line)
+        lines.extend(
+            [
+                "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。",
+                self._derived_context_forbidden_evidence_refs_line(),
+            ]
+        )
+        if memory_summary_lines:
+            lines.append("长期记忆摘要")
+            self._append_list(lines, memory_summary_lines)
+        else:
+            missing_memory_line = self._missing_memory_summary_recent_events_line(
+                active_target.id
+            )
+            if missing_memory_line is not None:
+                lines.append("长期记忆摘要")
+                self._append_list(lines, [missing_memory_line])
+        feedback_loop_lines = self._status_feedback_loop_lines(
+            active_target.id,
+            advice_records,
+        )
+        if feedback_loop_lines:
+            lines.append("反馈闭环")
+            self._append_list(lines, feedback_loop_lines)
+        latest_advice_outcome_lines = self._latest_advice_outcome_lines(
+            active_target.id
+        )
+        if latest_advice_outcome_lines:
+            lines.append("最近建议成效")
+            self._append_list(lines, latest_advice_outcome_lines)
+        lines.append("相关查看：/context /timeline /status")
         return "\n".join(lines)
 
     def _context_audit_lines(
@@ -4550,6 +4604,7 @@ class AgentRuntime:
                 "直接问“她是不是只是礼貌/在试探我/还要不要继续” - 只读状态判断，不写新记忆",
                 "/brief - 手机里快速看建议状态、投入信号和下一步",
                 "/context - 只读查看上下文审计、证据层、投入信号、资源/帮忙边界、关系边界时间线、长期记忆、最近建议成效和近期反馈趋势，不写新记忆",
+                "/memory - 只读查看当前对象长期记忆、覆盖事件、刷新队列和反馈闭环，不写新记忆",
                 "派生上下文：长期记忆、建议成效和关系边界时间线只作校准，不替代原始证据。",
                 self._derived_context_forbidden_evidence_refs_line(),
                 "/context 里的待补充项会给出补用户/补对象/补约会/补复盘/补视频；直接回复对应前缀即可补资料，补用户/补对象也可以直接更新你的画像或当前对象档案",

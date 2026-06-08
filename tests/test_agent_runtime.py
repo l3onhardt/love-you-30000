@@ -23066,6 +23066,133 @@ def test_runtime_context_panel_shows_active_memory_layers_without_writing(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_memory_panel_shows_active_target_memory_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target.id)
+    first_evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied warmly.",
+    )
+    second_evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She later suggested Saturday.",
+    )
+    other_evidence = repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="Other target memory panel event must not leak.",
+    )
+    first_event = repo.add_interaction_event(
+        target_id=target.id,
+        event_type="chat_reply",
+        summary="She replied warmly.",
+        evidence_ids=[first_evidence.id],
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="chat_reply",
+        summary="She later suggested Saturday.",
+        evidence_ids=[second_evidence.id],
+    )
+    repo.add_interaction_event(
+        target_id=other_target.id,
+        event_type="chat_reply",
+        summary="Other target memory panel event must not leak.",
+        evidence_ids=[other_evidence.id],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She likes warm playful banter.\n"
+            "Recent events: chat_reply: She replied warmly."
+        ),
+        covered_event_ids=[first_event.id],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=other_target.id,
+        content="Other target memory panel summary must not leak.",
+        covered_event_ids=[],
+    )
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She asked whether next week works.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Invite lightly.",
+        draft_natural="Next week works for me too.",
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/memory")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "记忆面板：target-a" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "长期记忆新鲜度：stale；未覆盖最近互动 1 条；优先看时间线和最新证据" in response
+    assert "记忆刷新队列：待压缩 1 条；后续写入会刷新长期摘要；当前判断优先看 /timeline 和最新证据。" in response
+    assert "长期记忆摘要" in response
+    assert "档案摘要：She likes warm playful banter." in response
+    assert "记忆来源：覆盖事件 1 条" in response
+    assert "学习闭环：最近建议还没有回传结果。" in response
+    assert "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。" in response
+    assert "derived_context_forbidden_evidence_refs:" in response
+    assert "Other target memory panel event must not leak." not in response
+    assert "Other target memory panel summary must not leak." not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_memory_panel_requires_active_target_without_writing(conn):
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/memory")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "还没有当前对象" in response
+    assert "/new <代号>" in response
+    assert "/use <代号>" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_context_audit_marks_stale_memory_summary_without_writing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -30832,6 +30959,7 @@ def test_runtime_help_lists_available_commands(conn):
         "/status",
         "/brief",
         "/context",
+        "/memory",
         "/timeline",
         "/feedback",
         "/cancel",

@@ -515,6 +515,10 @@ python -m date_agent --config config.yaml
   calibration/task guidance for what the user should supplement next; it is not
   target evidence, and `target_question_queue:*` markers are hard forbidden as
   `evidence_ref` values.
+- `/memory` gives a narrower read-only memory panel for the active target:
+  rolling-summary freshness, coverage count, refresh queue, derived-context
+  evidence boundary, pending feedback loop, and latest advice outcome. It does
+  not call the model, write memory, or mix in inactive targets.
 - Natural questions such as "Should I keep investing?", "她这么冷，我还要继续追吗",
   "她对我有兴趣吗", "她喜欢我吗", "我是不是没戏了", "她为什么突然冷了",
   "她是不是只是礼貌", "她是不是只把我当朋友", or "她是不是在试探我" route to
@@ -728,7 +732,7 @@ She replied: "haha, you are kind of funny." How should I answer?
     current strategy, and the next context gap instead of only saying it switched.
 11. Send another advice request for target A. The prompt and advice for target A
    should not include target B's history.
-12. Send `/targets`, `/profile`, `/status`, and `/timeline` to inspect stored target context.
+12. Send `/targets`, `/profile`, `/status`, `/memory`, and `/timeline` to inspect stored target context.
    `/profile` includes the structured target profile after the first active
    target message, including relationship context, preferences, match
    assessment, risks, open questions, current strategy, recent feedback
@@ -746,6 +750,9 @@ She replied: "haha, you are kind of funny." How should I answer?
    with the same forbidden-ref boundary, so a work-only/private-topic boundary
    followed by later target-initiated personal windows remains visible without
    being treated as a long-term fit verdict.
+   `/memory` shows the target rolling summary, whether it covers recent
+   interactions, pending compression/summary creation, and the feedback loop
+   without writing new memory.
    `/status` summarizes whether to observe, invest lightly, repair, or pause
    using the active target's stored evidence and profile only, and includes
    recent evidence anchors, judgment-basis lines, recent feedback trend when
@@ -1054,7 +1061,7 @@ The app currently uses the real OpenAI-compatible client:
 - The user-advantage layer is a prompt-level steering layer over the structured
   user profile. It does not yet score strengths, rank attraction capital, or run
   a full personality assessment.
-- `/new`, `/use`, `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, `/undo`, `/help`, and
+- `/new`, `/use`, `/targets`, `/profile`, `/brief`, `/status`, `/memory`, `/timeline`, `/undo`, `/help`, and
   `/start` have dedicated runtime behavior. `/me` has dedicated basic profile
   behavior. `/help` includes Telegram privacy/sending boundaries, pending-reply
   prefixes, attachment limits, pending strength-discovery reminders, and a
