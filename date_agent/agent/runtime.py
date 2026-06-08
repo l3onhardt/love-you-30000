@@ -1708,7 +1708,32 @@ class AgentRuntime:
         lines.append(
             f"记忆来源：覆盖事件 {len(summary.covered_event_ids)} 条"
         )
+        freshness_line = self._memory_summary_freshness_line(target_id, summary)
+        if freshness_line is not None:
+            lines.append(freshness_line)
         return lines
+
+    def _memory_summary_freshness_line(
+        self,
+        target_id: str,
+        summary: MemorySummary,
+    ) -> str | None:
+        recent_events = self.repo.list_recent_interaction_events_for_target(
+            target_id,
+            limit=5,
+        )
+        if not recent_events:
+            return None
+        covered_event_ids = set(summary.covered_event_ids)
+        uncovered_count = sum(
+            1 for event in recent_events if event.id not in covered_event_ids
+        )
+        if uncovered_count:
+            return (
+                f"记忆新鲜度：未覆盖新互动 {uncovered_count} 条；"
+                "长期记忆摘要还没覆盖最新互动；判断时优先看时间线和最新证据。"
+            )
+        return "记忆新鲜度：已覆盖最近互动。"
 
     def _advice_memory_summary_line(self, target_id: str) -> str | None:
         summary = self._target_memory_summary(target_id)

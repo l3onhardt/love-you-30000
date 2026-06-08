@@ -17922,6 +17922,107 @@ def test_runtime_status_shows_active_target_memory_summary_only(conn):
     assert llm.prompts == []
 
 
+def test_runtime_status_marks_memory_summary_stale_when_new_events_are_uncovered(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    first_evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied warmly.",
+    )
+    second_evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She later suggested Saturday.",
+    )
+    first_event = repo.add_interaction_event(
+        target_id=target.id,
+        event_type="chat_reply",
+        summary="She replied warmly.",
+        evidence_ids=[first_evidence.id],
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="chat_reply",
+        summary="She later suggested Saturday.",
+        evidence_ids=[second_evidence.id],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Recent events: chat_reply: She replied warmly."
+        ),
+        covered_event_ids=[first_event.id],
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "长期记忆摘要" in response
+    assert "记忆来源：覆盖事件 1 条" in response
+    assert "记忆新鲜度：未覆盖新互动 1 条" in response
+    assert "长期记忆摘要还没覆盖最新互动；判断时优先看时间线和最新证据。" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_status_marks_memory_summary_fresh_when_recent_events_are_covered(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied warmly.",
+    )
+    event = repo.add_interaction_event(
+        target_id=target.id,
+        event_type="chat_reply",
+        summary="She replied warmly.",
+        evidence_ids=[evidence.id],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Recent events: chat_reply: She replied warmly."
+        ),
+        covered_event_ids=[event.id],
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "长期记忆摘要" in response
+    assert "记忆来源：覆盖事件 1 条" in response
+    assert "记忆新鲜度：已覆盖最近互动。" in response
+    assert "未覆盖新互动" not in response
+    assert llm.prompts == []
+
+
 def test_runtime_status_shows_self_control_calibration_memory_without_empty_placeholders(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
