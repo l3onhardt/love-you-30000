@@ -25859,6 +25859,50 @@ def test_runtime_brief_status_shows_light_social_boundary_without_writing(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_brief_status_shows_polite_low_info_boundary_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她只回了哈哈好的，没有反问，也没有继续接话题。",
+    )
+    repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="Other target gave a short polite reply but later asked a question.",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+
+    assert "状态速览：target-a" in response
+    assert "投入信号：礼貌/低信息回应：1 条" in response
+    assert "礼貌边界：哈哈、嗯嗯、好的这类低信息回应不是稳定好感；只低压接住，看她是否主动延续或反问。" in response
+    assert "Other target" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.feedback_prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_brief_status_shows_current_action_judgment_without_writing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

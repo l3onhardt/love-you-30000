@@ -2221,6 +2221,11 @@ class AgentRuntime:
                 "性/身体边界：开黄腔、身材玩笑或暧昧暗示不是默认同意或稳定兴趣升级证据；"
                 "先看她是否明确舒适、主动延续、尊重边界。"
             )
+        if signal_summary.polite_low_info_count:
+            lines.append(
+                "礼貌边界：哈哈、嗯嗯、好的这类低信息回应不是稳定好感；"
+                "只低压接住，看她是否主动延续或反问。"
+            )
         if signal_summary.light_social_count:
             lines.append(
                 "轻社交边界：点赞/关注/分享/转发/看主页只能作为触达线索，"
@@ -11414,8 +11419,6 @@ class AgentRuntime:
             for char in text
             if char.isalnum() or "\u4e00" <= char <= "\u9fff"
         )
-        if len(compact) > 18:
-            return False
         markers = (
             "哈哈",
             "好的",
@@ -11438,7 +11441,42 @@ class AgentRuntime:
             "sticker",
             "gif",
         )
-        return any(marker in compact for marker in markers)
+        if len(compact) <= 18:
+            return any(marker in compact for marker in markers)
+
+        reply_only_markers = (
+            "只回",
+            "只回复",
+            "她回",
+            "她回复",
+            "对方回",
+            "对方回复",
+            "女生回",
+            "女生回复",
+            "only replied",
+            "just replied",
+        )
+        no_extension_markers = (
+            "没有反问",
+            "没反问",
+            "没有继续",
+            "没继续",
+            "没有延续",
+            "没延续",
+            "没有接话题",
+            "没接话题",
+            "没有问我",
+            "没问我",
+            "did not ask",
+            "didn't ask",
+            "did not continue",
+            "didn't continue",
+        )
+        return (
+            any(marker in text for marker in reply_only_markers)
+            and any(marker in compact for marker in markers)
+            and any(marker in text for marker in no_extension_markers)
+        )
 
     def _has_sticker_or_emoji_only_signal(self, text: str) -> bool:
         low_information_markers = (
