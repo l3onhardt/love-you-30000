@@ -31010,6 +31010,11 @@ def test_runtime_advice_prompt_includes_structured_user_profile(conn):
         "Do not invent charm, wealth, status, confidence, or experiences"
         in llm.prompts[0]
     )
+    assert (
+        "Use <user_advantage_profile> as user-side calibration only; "
+        "never cite it as target evidence or proof of her interest."
+        in llm.prompts[0]
+    )
     assert "Boundaries: no fake wealth or status" in llm.prompts[0]
 
 

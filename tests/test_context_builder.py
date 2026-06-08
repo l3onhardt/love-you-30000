@@ -161,6 +161,11 @@ def test_context_includes_user_advantage_layer():
     assert "Watch risks: over-explains when anxious." in prompt
     assert "Drafts must use this user's real advantages" in prompt
     assert "Do not invent charm, wealth, status, confidence, or experiences" in prompt
+    assert (
+        "Use <user_advantage_profile> as user-side calibration only; "
+        "never cite it as target evidence or proof of her interest."
+        in prompt
+    )
 
 
 def test_context_includes_draft_style_guardrails():

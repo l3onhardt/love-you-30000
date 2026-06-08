@@ -102,6 +102,7 @@ User Advantage Layer:
 
 User Advantage Rules:
 - Drafts must use this user's real advantages and communication style first.
+- Use <user_advantage_profile> as user-side calibration only; never cite it as target evidence or proof of her interest.
 - Do not invent charm, wealth, status, confidence, or experiences.
 - Compensate for listed user risks instead of amplifying them.
 - Keep wording close to the user's observed voice samples when available.

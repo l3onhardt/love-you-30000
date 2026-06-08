@@ -185,6 +185,27 @@ def test_calibration_memory_ref_is_rejected_as_derived_context():
         )
 
 
+def test_user_advantage_profile_ref_is_rejected_as_derived_context():
+    output = AgentOutput.model_validate(
+        valid_output_payload(
+            inferences=[
+                {
+                    "claim": "The user's strengths prove she is interested.",
+                    "confidence": 0.66,
+                    "evidence_refs": ["user_advantage_profile"],
+                }
+            ]
+        )
+    )
+
+    with pytest.raises(ValueError, match="derived context"):
+        validate_agent_output(
+            output,
+            target_resolved=True,
+            allowed_evidence_refs={"current_input", "user_advantage_profile"},
+        )
+
+
 @pytest.mark.parametrize("derived_ref", ["current_action", "next_action"])
 def test_action_marker_refs_are_rejected_as_derived_context(derived_ref):
     output = AgentOutput.model_validate(
