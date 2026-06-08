@@ -12508,10 +12508,20 @@ class AgentRuntime:
         if profile.risk_summary:
             basis.append(f"风险：{self._compact_text(profile.risk_summary)}")
         if profile.open_questions:
+            open_questions = [
+                str(question).strip()
+                for question in self._coerce_list(profile.open_questions)
+                if str(question).strip()
+            ]
             basis.append(
                 "待确认问题："
-                + self._format_collection(list(profile.open_questions))
+                + self._format_collection(open_questions)
             )
+            if open_questions:
+                basis.append(
+                    f"补对象：关于 {open_questions[0]}，我观察到："
+                )
+                basis.append("待确认问题不是对象证据；补事实后再更新判断。")
         return basis
 
     def _status_self_control_watch_lines(

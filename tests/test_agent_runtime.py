@@ -21185,6 +21185,11 @@ def test_runtime_status_explains_judgment_basis_from_active_profile_only(conn):
     assert "犹豫信号：slow replies" in response
     assert "风险：Avoid making the pace feel heavy." in response
     assert "待确认问题：Does she make time when invited concretely?" in response
+    assert (
+        "补对象：关于 Does she make time when invited concretely?，我观察到："
+        in response
+    )
+    assert "待确认问题不是对象证据；补事实后再更新判断。" in response
     assert "Other target" not in response
     assert llm.prompts == []
 
