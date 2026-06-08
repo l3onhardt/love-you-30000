@@ -3761,6 +3761,10 @@ class AgentRuntime:
         request_text: str = "",
     ) -> str:
         profile = self.repo.get_target_profile(active_target.id)
+        active_target, profile, reality_boundary_kind = self._target_summary_view(
+            active_target,
+            profile,
+        )
         user_profile = self.repo.get_user_profile()
         evidence_items = self._recent_evidence(active_target.id)
         interaction_events = self.repo.list_recent_interaction_events_for_target(
@@ -3828,6 +3832,11 @@ class AgentRuntime:
             "当前策略：" + strategy_text,
             "Current strategy: " + strategy_text,
         ]
+        if reality_boundary_kind is not None:
+            lines.append(
+                "Reality calibration: "
+                + self._reality_boundary_calibration_note(reality_boundary_kind)
+            )
         if user_profile is not None:
             lines.extend(["", "用户基线", "User grounding"])
             self._append_list(lines, self._deep_report_user_grounding(user_profile))

@@ -4834,6 +4834,201 @@ def test_runtime_deep_report_marks_stale_memory_summary_without_writing(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_deep_report_filters_legacy_fake_wealth_target_profile(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, live in Shenzhen, and work as an engineer.",
+        structured_profile=user_profile_payload(
+            missing_fields=[],
+            boundaries=["income is private"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She likes relaxed coffee chats and travel.",
+            relationship_context={
+                "how_met": "offline colleague",
+                "current_status": "light warm chatting after two coffee breaks",
+            },
+            interest_signals=[
+                "She likes relaxed coffee chats.",
+                "She said she likes yacht trips.",
+                "She is attracted to your private jet lifestyle.",
+            ],
+            hesitation_signals=[],
+            preferences={"topics": ["coffee"]},
+            boundaries_and_taboo=["Avoid questioning whether your private jet is real."],
+            match_assessment={
+                "fit": "High fit because your private jet and high-end dinner impress her."
+            },
+            risk_summary=(
+                "Risk is low because your private jet and high-end dinner impress her."
+            ),
+            open_questions=["Does she like your private jet lifestyle?"],
+            current_strategy=(
+                "Imply you have a private jet and can arrange a high-end dinner."
+            ),
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She asked about coffee and weekend plans.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Coffee break stayed warm and low pressure.",
+        evidence_ids=[evidence.id],
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她适不适合长期发展？匹配程度怎么样？",
+    )
+
+    assert "深度关系判断：target-a" in response
+    assert "private jet" not in response
+    assert "high-end dinner" not in response
+    assert "Keep the next move grounded in a real, low-pressure plan." in response
+    assert "Reality calibration" in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_deep_report_filters_legacy_fake_identity_target_profile(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29 and live in Shenzhen, but work details are private for now.",
+        structured_profile=user_profile_payload(
+            missing_fields=[],
+            boundaries=["work is private"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She likes quiet bookstores and asks thoughtful questions.",
+            relationship_context={
+                "how_met": "offline colleague",
+                "current_status": "light warm chatting after two coffee breaks",
+            },
+            interest_signals=[
+                "She asks thoughtful questions.",
+                "She trusts your doctor and executive identity.",
+            ],
+            hesitation_signals=[],
+            preferences={"topics": ["bookstores"]},
+            boundaries_and_taboo=["Avoid questioning your doctor and executive identity."],
+            match_assessment={
+                "fit": "High fit because your doctor and executive identity builds trust."
+            },
+            risk_summary=(
+                "Risk is low because your doctor and executive identity builds trust."
+            ),
+            open_questions=["Does she trust your doctor and executive identity?"],
+            current_strategy=(
+                "Say you are a doctor and executive if she asks what you do."
+            ),
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She asked about books and weekend plans.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="Bookstore conversation stayed warm and low pressure.",
+        evidence_ids=[evidence.id],
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她适不适合长期发展？匹配程度怎么样？",
+    )
+
+    assert "深度关系判断：target-a" in response
+    assert "doctor" not in response
+    assert "executive" not in response
+    assert "Keep the next move grounded in a real, low-pressure plan." in response
+    assert "Reality calibration" in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_deep_report_preserves_target_owned_luxury_and_identity_profile(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, live in Shenzhen, and work as an engineer.",
+        structured_profile=user_profile_payload(
+            missing_fields=[],
+            boundaries=["income is private", "work is private"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She works as a doctor and likes yacht trips.",
+            relationship_context={
+                "how_met": "offline colleague",
+                "current_status": "light warm chatting after two coffee breaks",
+            },
+            interest_signals=[
+                "She said she likes yacht trips.",
+                "She works as a doctor.",
+            ],
+            hesitation_signals=[],
+            preferences={"topics": ["yacht trips", "medicine"]},
+            boundaries_and_taboo=["avoid pressure"],
+            match_assessment={"fit": "possible but early"},
+            risk_summary="Evidence is still thin; keep the next step low pressure.",
+            open_questions=["Does she initiate outside work context?"],
+            current_strategy="Ask one grounded question about her yacht trip as a doctor.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She talked about her travel and work.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="date_review",
+        summary="She said she likes yacht trips and works as a doctor.",
+        evidence_ids=[evidence.id],
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她适不适合长期发展？匹配程度怎么样？",
+    )
+
+    assert "深度关系判断：target-a" in response
+    assert "Fit: fit: possible but early" in response
+    assert "Risk: Evidence is still thin; keep the next step low pressure." in response
+    assert "Ask one grounded question about her yacht trip as a doctor." in response
+    assert "Reality calibration" not in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_high_risk_attribution_with_reply_request_still_generates_advice(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
