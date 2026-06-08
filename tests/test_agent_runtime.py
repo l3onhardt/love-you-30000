@@ -23506,6 +23506,82 @@ def test_runtime_context_panel_shows_pending_context_without_writing(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_context_panel_shows_active_target_question_queue_without_writing(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She has public profile clues but no direct chat yet.",
+            relationship_context={
+                "how_met": "saw her public profile on Douyin",
+                "channel": "online",
+                "what_happened_so_far": "no direct chat yet",
+            },
+            interest_signals=["profile mentions coffee"],
+            preferences={"topics": ["coffee"]},
+            boundaries_and_taboo=[],
+            match_assessment={},
+            risk_summary="Public clues are not personal investment.",
+            open_questions=[],
+            current_strategy=None,
+        ),
+    )
+    repo.update_target_profile(
+        other_target.id,
+        structured_profile=target_profile_payload(
+            summary="Other target context must not leak.",
+            relationship_context={
+                "how_met": "coworkers",
+                "channel": "offline",
+            },
+            risk_summary="Other target risk must not leak.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "待办汇总" in response
+    assert "对象优先问题队列" in response
+    assert "target_question_queue: direct_interaction" in response
+    assert "她有没有对你本人直接回复？原话是什么、多久回、有没有反问或延续？" in response
+    assert "可直接补档" in response
+    assert (
+        "补对象：目前还没有私聊；公开资料来自抖音主页/评论区；"
+        "她还没有对我本人直接回应。"
+        in response
+    )
+    assert "这些问题不是对象证据" in response
+    assert "Other target context must not leak." not in response
+    assert "Other target risk must not leak." not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_context_panel_shows_pending_strength_discovery_gap_without_writing(
     conn,
 ):

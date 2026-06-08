@@ -2375,6 +2375,13 @@ class AgentRuntime:
         lines.extend(
             self._context_pending_action_lines(active_target_id=active_target.id)
         )
+        if profile is not None:
+            lines.extend(
+                self._context_active_target_task_lines(
+                    active_target,
+                    profile,
+                )
+            )
         lines.extend(self._status_feedback_loop_lines(advice_records))
         latest_advice_outcome_lines = self._latest_advice_outcome_lines(
             active_target.id
@@ -2560,6 +2567,25 @@ class AgentRuntime:
         if not items:
             return []
         return ["待补充", *items]
+
+    def _context_active_target_task_lines(
+        self,
+        target: Target,
+        profile: TargetProfile,
+    ) -> list[str]:
+        profile_dict = self._target_profile_dict(target, profile)
+        question_lines = self._target_profile_priority_question_lines(profile_dict)
+        template = self._target_profile_direct_fill_template(profile_dict)
+        if not question_lines and template is None:
+            return []
+        lines = ["待办汇总"]
+        if question_lines:
+            lines.append("对象优先问题队列")
+            lines.extend(question_lines[:3])
+        if template is not None:
+            lines.extend(["可直接补档", template])
+        lines.append("边界：只读查看，不会写入新记忆；这些问题不是对象证据。")
+        return lines
 
     def _context_pending_action_line(
         self,
