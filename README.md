@@ -540,9 +540,9 @@ python -m date_agent --config config.yaml
   latest same-target update anchors for high-risk fit reads, resource/help
   request anchors carry an explicit reminder that they are not intimacy or
   investment evidence, and reopened relationship-boundary timelines are shown
-  beside raw target evidence so later private windows are not overread as stable
-  attraction. `/undo` removes those audit rows together with the
-  memory transaction that created them.
+  beside raw target evidence with the forbidden derived `evidence_ref` list, so
+  later private windows are not overread as stable attraction. `/undo` removes
+  those audit rows together with the memory transaction that created them.
 - Target-profile updates are also calibrated before durable writes: if the model
   puts a resource/help request into `interest_signals`, the runtime removes it
   from interest and records it as a `资源/帮忙边界` hesitation signal instead; if
