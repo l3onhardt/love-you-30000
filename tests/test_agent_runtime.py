@@ -28127,6 +28127,12 @@ def test_runtime_me_prioritizes_user_profile_strength_gap(conn):
     assert "稳定做成过什么" in response
     assert "朋友或同事里通常承担什么角色" in response
     assert "不需要先总结魅力标签" in response
+    assert "可直接补用户" in response
+    assert (
+        "补用户：别人夸过我做事稳；我平时聊天偏短、会紧张解释；"
+        "工作日晚上精力有限；不能伪装收入、学历或经历。"
+        in response
+    )
     assert llm.prompts == []
     assert len(llm.user_profile_prompts) == 1
 

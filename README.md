@@ -155,7 +155,8 @@ python -m date_agent --config config.yaml
   very thin profile already exists, it welcomes the user back but keeps the next
   step focused on filling the most important `/me` gaps before generic help,
   including a `补用户：...` fill template and the same strength-discovery reminder
-  when real strengths are still pending. `/start`, `/me` write responses, `/me` reads, `/status`, and
+  when real strengths are still pending. `/me` reads also include the same
+  `补用户：...` template when priority user gaps remain. `/start`, `/me` write responses, `/me` reads, `/status`, and
   `/context` also show a `用户画像优先缺口` layer so the next follow-up prioritizes
   the facts that most change coaching quality: concrete strength evidence,
   natural communication style, real constraints, and no-fake-persona boundaries.
