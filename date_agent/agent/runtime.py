@@ -15826,6 +15826,10 @@ Rules:
         lines.append(output.drafts.natural)
         lines.append("发送边界：我只给你建议和草稿，不会替你把消息发给对方。")
         lines.append("真实性边界：不能替你编身份、收入、学历、工作、经历、生活方式或人格。")
+        profile_fill_lines = self._advice_user_profile_fill_lines(grounding_lines)
+        if profile_fill_lines:
+            lines.append("")
+            lines.extend(profile_fill_lines)
 
         action_judgment_lines = self._advice_action_judgment_lines(
             output,
@@ -15860,6 +15864,23 @@ Rules:
             lines.extend(memory_receipt_lines)
 
         return "\n".join(lines)
+
+    def _advice_user_profile_fill_lines(
+        self,
+        grounding_lines: list[str] | None,
+    ) -> list[str]:
+        if not grounding_lines:
+            return []
+        joined = "\n".join(grounding_lines)
+        if "用户画像：未建立" not in joined and "用户画像：偏薄" not in joined:
+            return []
+        return [
+            "补你自己",
+            (
+                "模板：/me 我在什么城市、做什么、平时聊天是什么风格、别人夸过我什么、"
+                "我不能伪装或不能越过的边界是什么。"
+            ),
+        ]
 
     def _advice_action_judgment_lines(
         self,

@@ -318,6 +318,12 @@ def test_runtime_generates_advice_for_active_target(conn):
     assert "推荐发法" in response
     assert "那我先收着点。" in response
     assert "发送边界：我只给你建议和草稿，不会替你把消息发给对方。" in response
+    assert "补你自己" in response
+    assert (
+        "模板：/me 我在什么城市、做什么、平时聊天是什么风格、别人夸过我什么、"
+        "我不能伪装或不能越过的边界是什么。"
+        in response
+    )
     evidence_rows = conn.execute(
         "SELECT id, target_id, source_type, raw_content FROM evidence_items"
     ).fetchall()
@@ -1944,6 +1950,12 @@ def test_runtime_advice_response_shows_thin_user_profile_grounding(conn):
     assert "落地提醒：不能替你编优势、生活方式、限制或恋爱目标。" in response
     assert "本轮会保守一点" in response
     assert "缺少你的基础信息、目标、沟通风格或真实优势" in response
+    assert "补你自己" in response
+    assert (
+        "模板：/me 我在什么城市、做什么、平时聊天是什么风格、别人夸过我什么、"
+        "我不能伪装或不能越过的边界是什么。"
+        in response
+    )
     assert "推荐发法" in response
     assert len(llm.prompts) == 1
     assert llm.user_profile_prompts == []
