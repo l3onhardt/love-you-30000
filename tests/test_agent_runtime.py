@@ -8069,6 +8069,8 @@ def test_runtime_conflict_repair_response_shows_low_pressure_repair_checklist(co
     assert "给空间：允许她慢一点回复，不把沉默解读成必须马上修好。" in response
     assert "看边界：如果她明确拒绝、只想做朋友或只谈工作，就尊重边界。" in response
     assert "回传结果：她回复后用 /feedback 记录她怎么说、多久回、你发了哪版。" in response
+    assert "修复边界：修复窗口不是升温证据，也不是推进关系的机会。" in response
+    assert "下一步先低压承认影响、给空间，再看她是否愿意继续沟通。" in response
     assert _table_count(conn, "evidence_items") == 1
     assert _table_count(conn, "interaction_events") == 1
     assert _table_count(conn, "advice_records") == 1
