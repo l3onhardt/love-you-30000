@@ -711,6 +711,12 @@ class AgentRuntime:
         ):
             return self._handle_user_profile_update(text)
         if (
+            active_target is not None
+            and intent.name in ADVICE_INTENTS
+            and self._looks_like_wrong_target_notice(text)
+        ):
+            return self._wrong_target_notice_message(active_target)
+        if (
             intent.name == "evidence_ingest"
             and active_target is None
             and _looks_like_unscoped_target_background(text)
@@ -3354,6 +3360,37 @@ class AgentRuntime:
             )
 
         return None
+
+    def _looks_like_wrong_target_notice(self, text: str) -> bool:
+        normalized = text.strip().lower()
+        english_markers = [
+            "wrong target",
+            "wrong person",
+            "not about her",
+            "not this target",
+            "not this person",
+            "different target",
+            "different person",
+        ]
+        if any(marker in normalized for marker in english_markers):
+            return True
+        chinese_markers = [
+            "不是这个对象",
+            "不是她",
+            "不是这个人",
+            "发错对象",
+            "发错人",
+            "另一个对象",
+            "另一个人",
+        ]
+        return any(marker in text for marker in chinese_markers)
+
+    def _wrong_target_notice_message(self, active_target: Target) -> str:
+        return (
+            f"当前对象还是：{active_target.alias}\n"
+            "这条看起来是在纠正对象归属，我先不写入任何对象档案。\n"
+            "如果是已有对象，用 /use <代号> 切换后再发；如果是新对象，用 /new <代号> 建档。"
+        )
 
     def _missing_context_pending_reply_prefix_payload_message(
         self,

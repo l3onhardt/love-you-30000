@@ -610,6 +610,52 @@ def test_runtime_active_target_allows_english_natural_new_target_request(conn):
     assert llm.prompts == []
 
 
+def test_runtime_wrong_target_notice_does_not_write_active_target_memory(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="Sorry, that was the wrong target. It was not about her.",
+    )
+
+    assert "当前对象" in response
+    assert "/use" in response
+    assert "/new" in response
+    assert _database_snapshot(conn) == before_snapshot
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+    assert llm.feedback_prompts == []
+
+
+def test_runtime_chinese_wrong_target_notice_does_not_write_active_target_memory(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="发错对象了，先别写。",
+    )
+
+    assert "当前对象" in response
+    assert "/use" in response
+    assert "/new" in response
+    assert _database_snapshot(conn) == before_snapshot
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+    assert llm.feedback_prompts == []
+
+
 def test_runtime_advice_response_shows_memory_write_receipt(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
