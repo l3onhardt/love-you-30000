@@ -4536,6 +4536,9 @@ class AgentRuntime:
             "已发送：" + sent,
             "结果：" + (advice.outcome_summary or "暂无回传结果"),
         ]
+        unsent_boundary = self._unsent_advice_outcome_boundary_line(advice)
+        if unsent_boundary is not None:
+            parts.append(unsent_boundary)
         if advice.outcome_evidence_id is not None:
             parts.append("闭环：已反馈")
             parts.append(
