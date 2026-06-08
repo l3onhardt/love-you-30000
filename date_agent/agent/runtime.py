@@ -15444,16 +15444,20 @@ Rules:
             output.drafts.natural,
             output.drafts.progressive,
         )
-        if not any(
+        draft_needs_calibration = any(
             self._draft_needs_reality_boundary_calibration(
                 draft,
                 boundary_kind=boundary_kind,
             )
             for draft in drafts
-        ):
+        )
+        strategy_needs_calibration = self._advice_strategy_needs_reality_boundary_calibration(
+            output,
+            boundary_kind=boundary_kind,
+        )
+        if not draft_needs_calibration and not strategy_needs_calibration:
             return output
 
-        calibrated_draft = self._reality_boundary_calibrated_draft(current_input)
         risk_for_user = list(output.risk_for_user)
         observe_after_send = list(output.observe_after_send)
         calibration_note = self._reality_boundary_calibration_note(boundary_kind)
@@ -15461,16 +15465,37 @@ Rules:
             risk_for_user.append(calibration_note)
         if calibration_note not in observe_after_send:
             observe_after_send.append(calibration_note)
-        return output.model_copy(
-            update={
-                "drafts": Drafts(
+
+        updates: dict[str, object] = {
+            "risk_for_user": risk_for_user,
+            "observe_after_send": observe_after_send,
+        }
+        if draft_needs_calibration:
+            calibrated_draft = self._reality_boundary_calibrated_draft(current_input)
+            updates["drafts"] = Drafts(
                     safe=calibrated_draft,
                     natural=calibrated_draft,
                     progressive=calibrated_draft,
-                ),
-                "risk_for_user": risk_for_user,
-                "observe_after_send": observe_after_send,
-            }
+            )
+        if strategy_needs_calibration:
+            updates["current_goal"] = "Keep the next move grounded in real context."
+            updates[
+                "strategy"
+            ] = "Keep the next move grounded in a real, low-pressure plan."
+        return output.model_copy(update=updates)
+
+    def _advice_strategy_needs_reality_boundary_calibration(
+        self,
+        output: AgentOutput,
+        *,
+        boundary_kind: str,
+    ) -> bool:
+        return any(
+            self._draft_needs_reality_boundary_calibration(
+                text,
+                boundary_kind=boundary_kind,
+            )
+            for text in (output.strategy, output.current_goal)
         )
 
     def _calibrated_advice_output_for_voice_style(

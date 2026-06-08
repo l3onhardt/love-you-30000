@@ -520,6 +520,49 @@ def test_runtime_advice_calibrates_undisclosed_wealth_draft_to_realistic_action(
     assert advice_row["draft_progressive"] == grounded_draft
 
 
+def test_runtime_advice_calibrates_undisclosed_wealth_strategy_to_realistic_action(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work as an engineer, but income is private for now.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["收入范围先不说"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    wealth_strategy = "Imply you have a private jet and can arrange a high-end dinner."
+    runtime, _llm = _runtime(
+        conn,
+        strategy=wealth_strategy,
+        current_goal="Use luxury status to impress her.",
+        drafts={
+            "safe": "Coffee sounds nice.",
+            "natural": "那下次找个顺路的咖啡店，轻松坐一会儿。",
+            "progressive": "We can grab coffee sometime.",
+        },
+        observe_after_send=[],
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近想喝咖啡，我怎么接？",
+    )
+
+    advice_row = conn.execute(
+        "SELECT strategy, draft_safe, draft_natural, draft_progressive FROM advice_records"
+    ).fetchone()
+    assert "现实校准：不使用未披露的收入、资产、消费能力或身份地位做人设。" in response
+    assert wealth_strategy not in response
+    assert "private jet" not in advice_row["strategy"]
+    assert advice_row["strategy"] == "Keep the next move grounded in a real, low-pressure plan."
+    assert advice_row["draft_natural"] == "那下次找个顺路的咖啡店，轻松坐一会儿。"
+
+
 def test_runtime_advice_calibrates_undisclosed_identity_draft_to_realistic_action(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
