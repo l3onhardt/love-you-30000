@@ -1551,6 +1551,9 @@ class AgentRuntime:
         )
         lines = [
             f"对象档案：{active_target.alias}",
+            "只读：这页不会写入新记忆。",
+            f"对象范围：仅当前对象 {active_target.alias}",
+            "画像边界：对象档案是随证据更新的工作画像，不是长期定论。",
             f"来源：{active_target.source or '未知'}",
             f"阶段：{active_target.relationship_stage.value}",
             f"当前策略：{active_target.current_strategy or '暂未设置'}",

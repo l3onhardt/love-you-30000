@@ -17111,10 +17111,27 @@ def test_runtime_profile_shows_active_target_summary_and_recent_insights(conn):
         evidence_id=evidence.id,
     )
     runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
 
     response = runtime.handle_text(telegram_user_id=123, text="/profile")
 
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
     assert "对象档案：target-a" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "对象范围：仅当前对象 target-a" in response
+    assert "画像边界：对象档案是随证据更新的工作画像，不是长期定论。" in response
     assert "来源：telegram" in response
     assert "阶段：unknown" in response
     assert "当前策略：暂未设置" in response
@@ -17124,6 +17141,7 @@ def test_runtime_profile_shows_active_target_summary_and_recent_insights(conn):
     assert "unknown" in response
     assert "She left the scheduling window open." in response
     assert "信心 0.72" in response
+    assert before_counts == after_counts
     assert llm.prompts == []
 
 
