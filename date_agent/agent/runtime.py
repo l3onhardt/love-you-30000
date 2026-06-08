@@ -1382,6 +1382,7 @@ class AgentRuntime:
         self._append_pending_target_creation_reminder(lines)
         target_lines: list[str] = []
         has_derived_context_marker = False
+        has_open_question_marker = False
         for target in targets:
             marker = "（当前）" if target.id == active_id else ""
             source = target.source or "未知"
@@ -1473,6 +1474,7 @@ class AgentRuntime:
             open_question_marker = self._target_list_open_question_marker(profile)
             if open_question_marker is not None:
                 parts.append(f"待确认：{open_question_marker}")
+                has_open_question_marker = True
             next_action_marker = self._target_list_next_action_marker(
                 target.id,
                 profile,
@@ -1491,6 +1493,8 @@ class AgentRuntime:
             )
         if has_derived_context_marker:
             lines.extend(self._derived_context_boundary_lines())
+        if has_open_question_marker:
+            lines.append("待确认问题不是对象证据；补事实后再更新判断。")
         lines.extend(target_lines)
         return "\n".join(lines)
 

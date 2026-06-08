@@ -15607,6 +15607,7 @@ def test_runtime_targets_show_target_profile_open_questions_without_leaking_cont
     )
     assert "待确认：Has she replied to the user directly?" in target_a_line
     assert "待确认：Can they talk outside the shared circle?" in target_b_line
+    assert "待确认问题不是对象证据；补事实后再更新判断。" in response
     assert "Can they talk outside the shared circle?" not in target_a_line
     assert "Has she replied to the user directly?" not in target_b_line
     assert before_counts == after_counts
