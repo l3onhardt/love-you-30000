@@ -2326,7 +2326,7 @@ class AgentRuntime:
         )
         if relationship_boundary_timeline_lines:
             lines.append("关系边界时间线")
-            lines.append("派生上下文：长期记忆/建议成效只作校准，不替代原始证据。")
+            lines.extend(self._derived_context_boundary_lines())
             self._append_list(lines, relationship_boundary_timeline_lines)
         evidence_anchor_lines = self._status_display_evidence_anchors(
             evidence_items=evidence_items,
