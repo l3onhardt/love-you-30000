@@ -622,6 +622,50 @@ def test_runtime_advice_filters_fake_wealth_memory_insights(conn):
     assert claims == []
 
 
+def test_runtime_advice_filters_fake_wealth_facts_before_evidence_write(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work as an engineer, but income is private for now.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["收入范围先不说"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    unsafe_fact = "User should imply a private jet and high-end dinner to impress her."
+    runtime, _llm = _runtime(
+        conn,
+        facts=[{"text": unsafe_fact, "evidence_ref": "current_input"}],
+        inferences=[],
+        drafts={
+            "safe": "Coffee sounds nice.",
+            "natural": "那下次找个顺路的咖啡店，轻松坐一会儿。",
+            "progressive": "We can grab coffee sometime.",
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近想喝咖啡，我怎么接？",
+    )
+
+    evidence = repo.list_evidence_for_target(target.id)[0]
+    extracted = json.loads(
+        conn.execute(
+            "SELECT extracted_facts_json FROM evidence_items WHERE id = ?",
+            (evidence.id,),
+        ).fetchone()["extracted_facts_json"]
+    )
+    assert "现实校准：不使用未披露的收入、资产、消费能力或身份地位做人设。" in response
+    assert unsafe_fact not in response
+    assert extracted == []
+
+
 def test_runtime_advice_calibrates_undisclosed_identity_draft_to_realistic_action(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

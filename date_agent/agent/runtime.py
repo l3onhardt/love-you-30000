@@ -15514,6 +15514,14 @@ Rules:
         *,
         boundary_kind: str,
     ) -> AgentOutput:
+        facts = [
+            fact
+            for fact in output.facts
+            if not self._draft_needs_reality_boundary_calibration(
+                fact.text,
+                boundary_kind=boundary_kind,
+            )
+        ]
         inferences = [
             inference
             for inference in output.inferences
@@ -15540,13 +15548,15 @@ Rules:
             )
         ]
         if (
-            inferences == output.inferences
+            facts == output.facts
+            and inferences == output.inferences
             and new_events == memory_patch.new_events
             and new_insights == memory_patch.new_insights
         ):
             return output
         return output.model_copy(
             update={
+                "facts": facts,
                 "inferences": inferences,
                 "memory_patch": MemoryPatch(
                     new_events=new_events,
