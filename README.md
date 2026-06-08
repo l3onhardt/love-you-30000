@@ -436,8 +436,8 @@ python -m date_agent --config config.yaml
   also shows the compact `优势发现待补` reminder so object strategy stays grounded
   in the user's actual advantages. `/profile` also surfaces reopened relationship-boundary
   timelines when a later target-initiated personal window appears after a
-  work-only/private-topic boundary, while reminding the user not to treat that
-  as stable attraction or a long-term fit verdict. When the latest advice has
+  work-only/private-topic boundary, with the same forbidden-ref boundary, while
+  reminding the user not to treat that as stable attraction or a long-term fit verdict. When the latest advice has
   no outcome yet, `/profile` asks the user to close the loop with `/feedback`.
   If the object file is mostly public-profile/video/comment context and still
   lacks direct interaction, `/profile` shows a `证据成熟度缺口` block, a compact
