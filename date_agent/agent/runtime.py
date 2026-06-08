@@ -582,6 +582,7 @@ class AgentRuntime:
             "conflict_repair",
             "date_prepare",
             "date_review",
+            "feedback",
         }:
             return self._target_creation_clarification_prompt()
         if pending_target_creation is not None and intent.name in {

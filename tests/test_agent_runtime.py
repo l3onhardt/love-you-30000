@@ -17453,6 +17453,43 @@ def test_runtime_pending_target_creation_does_not_let_date_review_pollute_active
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_pending_target_creation_does_not_let_feedback_pollute_active_target(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    active_target = repo.create_target(alias="target-a", source="telegram")
+    trigger = repo.add_evidence(
+        target_id=active_target.id,
+        source_type="chat_text",
+        raw_content="She replied haha.",
+    )
+    _insert_advice(
+        conn,
+        target_id=active_target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Reply lightly.",
+        draft_natural="Haha, fair.",
+    )
+    repo.set_active_target(123, active_target.id)
+    original_text = "I met a girl at a coffee shop and want to know her better."
+    feedback_text = "/feedback I sent the natural draft and she replied warmly."
+    runtime, llm = _runtime(conn, feedback_overrides={})
+    runtime.handle_text(telegram_user_id=123, text=original_text)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text=feedback_text)
+
+    assert "给她一个代号" in response
+    assert "直接回复代号" in response
+    assert repo.get_active_target(123) == active_target
+    assert [
+        evidence.raw_content for evidence in repo.list_evidence_for_target(active_target.id)
+    ] == ["She replied haha."]
+    assert _database_snapshot(conn) == before_snapshot
+    assert llm.feedback_prompts == []
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_pending_target_creation_appends_second_discovery_request(
     conn,
     tmp_path,
