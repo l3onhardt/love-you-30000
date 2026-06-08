@@ -2471,6 +2471,13 @@ class AgentRuntime:
         if voice_lines:
             lines.append("用户语气层")
             lines.extend(voice_lines)
+        if user_profile is not None and user_profile.summary.strip():
+            user_priority_gap_lines = self._user_profile_priority_gap_lines(
+                user_profile
+            )
+            if user_priority_gap_lines:
+                lines.append("用户画像优先缺口")
+                lines.extend(user_priority_gap_lines[:3])
         pending_strength_line = self._pending_strength_discovery_line()
         if pending_strength_line is not None:
             lines.append(pending_strength_line)
