@@ -260,7 +260,9 @@ python -m date_agent --config config.yaml
   user's real voice, amplifying real strengths, and keeping advice inside real
   time, money, lifestyle, and distance constraints. A direct follow-up or
   another `/me <more context>` updates the profile and closes the clarification
-  when extraction succeeds.
+  when extraction succeeds. The `补用户：...` prefix can also update the user
+  profile directly even when no clarification is open, and it never writes to a
+  target file.
   Missing education/work or income/lifestyle baseline prompts explain that
   these fields are for grounding real-life openings, date plans, and resource
   boundaries, not for boasting or inventing status.

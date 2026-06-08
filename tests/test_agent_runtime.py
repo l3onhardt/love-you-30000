@@ -27282,6 +27282,42 @@ def test_runtime_context_prefix_routes_profile_followup_even_with_active_target(
     )
 
 
+def test_runtime_user_profile_prefix_without_pending_action_updates_profile(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        user_profile_overrides={
+            "summary": "A Shenzhen backend engineer with a slower warm-up style.",
+            "basic_facts": {"city": "Shenzhen", "work": "backend engineer"},
+            "missing_fields": [],
+        },
+        target_profile_overrides={
+            "summary": "This should not be used for a user-profile prefix.",
+            "relationship_stage": None,
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="补用户：我在深圳，做后端，平时偏慢热，周末喜欢安静一点。",
+    )
+
+    assert "已保存你的画像" in response
+    assert len(llm.user_profile_prompts) == 1
+    assert llm.target_profile_prompts == []
+    assert _table_count(conn, "user_profile_evidence") == 1
+    assert _table_count(conn, "evidence_items") == 0
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="user_profile_clarification"
+        )
+        is None
+    )
+
+
 def test_runtime_context_profile_prefix_strips_nested_me_command(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

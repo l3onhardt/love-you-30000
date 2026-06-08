@@ -2716,10 +2716,6 @@ class AgentRuntime:
             )
 
         if prefix_action_type == USER_PROFILE_CLARIFICATION_ACTION:
-            if self._open_user_profile_clarification() is None:
-                return self._missing_context_pending_reply_prefix_message(
-                    prefix_action_type
-                )
             user_profile_text, user_profile_missing_payload = (
                 self._strip_context_profile_nested_me_command(text)
             )
