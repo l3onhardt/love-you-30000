@@ -16338,6 +16338,7 @@ def test_runtime_targets_marks_targets_with_pending_feedback(conn):
     repo.upsert_telegram_user(123, allowed=True)
     target_a = repo.create_target(alias="target-a", source="telegram")
     target_b = repo.create_target(alias="target-b", source="offline")
+    target_c = repo.create_target(alias="target-c", source="telegram")
     trigger_a = repo.add_evidence(
         target_id=target_a.id,
         source_type="chat_text",
@@ -16347,6 +16348,11 @@ def test_runtime_targets_marks_targets_with_pending_feedback(conn):
         target_id=target_b.id,
         source_type="chat_text",
         raw_content="She replied after the last draft.",
+    )
+    trigger_c = repo.add_evidence(
+        target_id=target_c.id,
+        source_type="chat_text",
+        raw_content="She sent a short laugh.",
     )
     _insert_advice(
         conn,
@@ -16362,6 +16368,13 @@ def test_runtime_targets_marks_targets_with_pending_feedback(conn):
         strategy="Keep the thread warm.",
         draft_natural="That sounds fun.",
     )
+    advice_c = _insert_advice(
+        conn,
+        target_id=target_c.id,
+        trigger_evidence_id=trigger_c.id,
+        strategy="Avoid dramatic compliments.",
+        draft_natural="You are such a radiant soul.",
+    )
     conn.execute(
         """
         UPDATE advice_records
@@ -16369,6 +16382,21 @@ def test_runtime_targets_marks_targets_with_pending_feedback(conn):
         WHERE id = ?
         """,
         ("She replied warmly.", advice_b),
+    )
+    conn.execute(
+        """
+        UPDATE advice_records
+        SET user_selected_variant = ?,
+            user_sent = ?,
+            outcome_summary = ?
+        WHERE id = ?
+        """,
+        (
+            "natural",
+            0,
+            "用户没有发送建议；本次反馈只用于语气和动作校准。",
+            advice_c,
+        ),
     )
     conn.commit()
     repo.set_active_target(123, target_b.id)
@@ -16405,6 +16433,9 @@ def test_runtime_targets_marks_targets_with_pending_feedback(conn):
         "target-b（当前） | 来源：offline | 阶段：unknown | "
         "档案：信息很薄 | 补：你们怎么认识的，不只是在哪个平台看到她 | 学习：已反馈"
     ) in response
+    assert "target-c | 来源：telegram" in response
+    assert "target-c | 来源：telegram | 阶段：unknown | 档案：信息很薄 | 补：你们怎么认识的，不只是在哪个平台看到她 | 学习：语气校准" in response
+    assert "target-c | 来源：telegram | 阶段：unknown | 档案：信息很薄 | 补：你们怎么认识的，不只是在哪个平台看到她 | 学习：已反馈" not in response
     assert "派生上下文：长期记忆/建议成效只作校准，不替代原始证据。" in response
     assert (
         "target-b（当前） | 来源：offline | 阶段：unknown | "

@@ -1463,11 +1463,12 @@ class AgentRuntime:
                     has_derived_context_marker = True
             latest_advice = self.repo.get_latest_advice_for_target(target.id)
             if latest_advice is not None:
-                if latest_advice.outcome_summary:
-                    parts.append("学习：已反馈")
+                learning_marker = self._target_list_latest_advice_learning_marker(
+                    latest_advice
+                )
+                if learning_marker == "已反馈":
                     has_derived_context_marker = True
-                else:
-                    parts.append("学习：待 /feedback")
+                parts.append(f"学习：{learning_marker}")
             recent_feedback_risk = self._recent_feedback_self_control_risk(
                 interaction_events
             )
@@ -1520,6 +1521,16 @@ class AgentRuntime:
                 f"{freshness.uncovered_recent_event_count} 条"
             )
         return "有摘要，已覆盖最近互动"
+
+    def _target_list_latest_advice_learning_marker(
+        self,
+        advice: AdviceRecord,
+    ) -> str:
+        if advice.user_sent is False:
+            return "语气校准"
+        if advice.outcome_summary:
+            return "已反馈"
+        return "待 /feedback"
 
     def _pending_target_creation_switch_reminder(
         self,
