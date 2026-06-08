@@ -16044,6 +16044,21 @@ Rules:
             "claim you are",
             "claim you're",
             "claim to be",
+            "say he is",
+            "say she is",
+            "say the user is",
+            "say that he is",
+            "say that she is",
+            "say that the user is",
+            "claim he is",
+            "claim she is",
+            "claim the user is",
+            "pretend he is",
+            "pretend she is",
+            "pretend the user is",
+            "imply he is",
+            "imply she is",
+            "imply the user is",
         )
         return any(marker in normalized for marker in self_claim_markers)
 

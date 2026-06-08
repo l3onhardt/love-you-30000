@@ -712,6 +712,65 @@ def test_runtime_advice_calibrates_undisclosed_identity_strategy_to_realistic_ac
     assert advice_row["draft_natural"] == "那你先好好缓一缓，晚点轻松点了再聊。"
 
 
+def test_runtime_advice_filters_fake_identity_memory_insights(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I live in Shenzhen, but I prefer not to share education or work yet.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["学历先不说", "工作信息先不说"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    unsafe_claim = "User should say he is a doctor and executive to build trust."
+    runtime, _llm = _runtime(
+        conn,
+        inferences=[
+            {
+                "claim": unsafe_claim,
+                "confidence": 0.8,
+                "evidence_refs": ["current_input"],
+            }
+        ],
+        memory_patch={
+            "new_events": [],
+            "new_insights": [
+                {
+                    "claim": unsafe_claim,
+                    "confidence": 0.8,
+                    "evidence_refs": ["current_input"],
+                }
+            ],
+            "updated_stage": None,
+            "pending_feedback": True,
+        },
+        drafts={
+            "safe": "先好好休息。",
+            "natural": "那你先好好缓一缓，晚点轻松点了再聊。",
+            "progressive": "We can talk later when you have energy.",
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她说最近有点累，我怎么接？",
+    )
+
+    claims = [
+        row["claim"]
+        for row in conn.execute("SELECT claim FROM insights").fetchall()
+    ]
+    assert "现实校准：不使用未披露的学历、职业、身份、经历或状态做人设。" in response
+    assert unsafe_claim not in response
+    assert unsafe_claim not in claims
+    assert claims == []
+
+
 def test_runtime_advice_keeps_disclosed_work_fact_with_financial_boundary(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
