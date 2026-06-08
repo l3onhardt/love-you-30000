@@ -1703,6 +1703,11 @@ def test_runtime_advice_prompt_marks_stale_memory_summary_when_new_events_exist(
     assert "memory_coverage_events: 1" in prompt
     assert "memory_freshness: stale; uncovered_recent_events=1" in prompt
     assert "prefer timeline/current evidence over stale memory summary" in prompt
+    assert (
+        "memory_refresh_queue: pending_compression; uncovered_recent_events=1; "
+        "prefer timeline/current evidence until next write refreshes compression"
+        in prompt
+    )
 
 
 def test_runtime_advice_prompt_marks_absent_memory_summary_when_recent_events_exist(conn):
@@ -1740,6 +1745,11 @@ def test_runtime_advice_prompt_marks_absent_memory_summary_when_recent_events_ex
     assert "memory_summary: absent" in prompt
     assert "memory_coverage_events: 0" in prompt
     assert "memory_freshness: absent; recent_events_present" in prompt
+    assert (
+        "memory_refresh_queue: pending_summary_creation; recent_events_present; "
+        "prefer timeline/current evidence until next write creates compression"
+        in prompt
+    )
     assert "prefer timeline/current evidence because no compact memory summary exists" in prompt
 
 
@@ -6532,6 +6542,11 @@ def test_runtime_target_profile_prompt_includes_active_target_memory_summary_onl
     assert "Memory Summary Freshness Layer" in prompt
     assert "<memory_summary_freshness>" in prompt
     assert "memory_freshness: stale; uncovered_recent_events=1" in prompt
+    assert (
+        "memory_refresh_queue: pending_compression; uncovered_recent_events=1; "
+        "prefer timeline/current evidence until next write refreshes compression"
+        in prompt
+    )
     assert "prefer timeline/current evidence over stale memory summary" in prompt
     assert "Other target memory must not leak into profile extraction." not in prompt
 
@@ -6565,6 +6580,11 @@ def test_runtime_target_profile_prompt_marks_absent_memory_summary_with_recent_e
     prompt = llm.target_profile_prompts[0]
     assert "<memory_summary_freshness>" in prompt
     assert "memory_freshness: absent; recent_events_present" in prompt
+    assert (
+        "memory_refresh_queue: pending_summary_creation; recent_events_present; "
+        "prefer timeline/current evidence until next write creates compression"
+        in prompt
+    )
     assert (
         "prefer timeline/current evidence when it is stale or absent with recent events"
         in prompt
@@ -9561,6 +9581,11 @@ def test_runtime_feedback_prompt_includes_active_target_memory_summary_only(conn
     assert "Memory Summary Freshness Layer" in prompt
     assert "<memory_summary_freshness>" in prompt
     assert "memory_freshness: stale; uncovered_recent_events=1" in prompt
+    assert (
+        "memory_refresh_queue: pending_compression; uncovered_recent_events=1; "
+        "prefer timeline/current evidence until next write refreshes compression"
+        in prompt
+    )
     assert "prefer timeline/current evidence over stale memory summary" in prompt
     assert "Other target memory must not leak into feedback prompt." not in prompt
     assert "Other target strategy must not leak." not in prompt
@@ -9607,6 +9632,11 @@ def test_runtime_feedback_prompt_marks_absent_memory_summary_with_recent_events(
     prompt = llm.feedback_prompts[0]
     assert "<memory_summary_freshness>" in prompt
     assert "memory_freshness: absent; recent_events_present" in prompt
+    assert (
+        "memory_refresh_queue: pending_summary_creation; recent_events_present; "
+        "prefer timeline/current evidence until next write creates compression"
+        in prompt
+    )
     assert (
         "prefer feedback/current evidence when it is stale or absent with recent events"
         in prompt

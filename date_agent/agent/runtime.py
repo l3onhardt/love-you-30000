@@ -8096,6 +8096,10 @@ class AgentRuntime:
             target.id,
             memory_summary_record,
         )
+        memory_refresh_queue = self._prompt_memory_refresh_queue_status(
+            target.id,
+            memory_summary_record,
+        )
         return "\n".join(
             [
                 f"active_target_alias: {target.alias}",
@@ -8124,6 +8128,7 @@ class AgentRuntime:
                 ),
                 f"memory_coverage_events: {memory_coverage_events}",
                 f"memory_freshness: {memory_freshness}",
+                f"memory_refresh_queue: {memory_refresh_queue}",
                 (
                     "derived_context_boundary: "
                     "memory_summary/latest_advice_outcome are "
@@ -8259,6 +8264,29 @@ class AgentRuntime:
                 "prefer timeline/current evidence over stale memory summary"
             )
         return "fresh; covered_recent_events"
+
+    def _prompt_memory_refresh_queue_status(
+        self,
+        target_id: str,
+        summary: MemorySummary | None,
+    ) -> str:
+        if summary is None:
+            if self._has_recent_interaction_events(target_id):
+                return (
+                    "pending_summary_creation; recent_events_present; "
+                    "prefer timeline/current evidence until next write creates "
+                    "compression"
+                )
+            return "none"
+        freshness = self._memory_summary_freshness(target_id, summary)
+        if freshness.uncovered_recent_event_count:
+            return (
+                "pending_compression; uncovered_recent_events="
+                f"{freshness.uncovered_recent_event_count}; "
+                "prefer timeline/current evidence until next write refreshes "
+                "compression"
+            )
+        return "none"
 
     def _memory_summary_freshness(
         self,
@@ -13290,6 +13318,10 @@ memory_freshness: {self._prompt_memory_summary_freshness_status(
     target.id,
     self._target_memory_summary_record(target.id),
 )}
+memory_refresh_queue: {self._prompt_memory_refresh_queue_status(
+    target.id,
+    self._target_memory_summary_record(target.id),
+)}
 </memory_summary_freshness>
 
 Calibration Memory Layer:
@@ -13509,6 +13541,10 @@ Memory Summary Layer:
 Memory Summary Freshness Layer:
 <memory_summary_freshness>
 memory_freshness: {self._prompt_memory_summary_freshness_status(
+    target.id,
+    self._target_memory_summary_record(target.id),
+)}
+memory_refresh_queue: {self._prompt_memory_refresh_queue_status(
     target.id,
     self._target_memory_summary_record(target.id),
 )}

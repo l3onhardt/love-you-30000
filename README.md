@@ -543,8 +543,10 @@ python -m date_agent --config config.yaml
   when recent active-target interactions are not yet covered by the rolling
   summary, or when recent interactions exist before a summary has been
   established; this tells the user to rely on `/timeline` and latest evidence
-  until a later write refreshes compression. Feedback analysis prompts include
-  the rolling summary,
+  until a later write refreshes compression. Advice, target-profile, and
+  feedback prompt audits include the same `memory_refresh_queue` status, so the
+  model also sees whether compression is waiting on a later write. Feedback
+  analysis prompts include the rolling summary,
   deterministic judgment confidence, and the investment-signal boundary layer
   boundary before judging the latest outcome, target-profile extraction prompts
   include that summary, the latest advice outcome, deterministic judgment
