@@ -7910,6 +7910,52 @@ def test_runtime_preserves_low_pressure_current_strategy_from_target_profile(con
     assert "strategy calibration" not in response
 
 
+def test_runtime_calibrates_public_profile_current_strategy_from_target_profile(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    unsafe_strategy = (
+        "Use the public profile chemistry to ask her on a date because she may like me."
+    )
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "They only have public profile clues so far.",
+            "relationship_context": {
+                "how_met": "saw her public Douyin profile",
+                "conversation_status": "no direct chat yet",
+            },
+            "interest_signals": [],
+            "hesitation_signals": [],
+            "preferences": {"topics": ["coffee", "travel"]},
+            "risk_summary": "Public profile clues are thin.",
+            "current_strategy": unsafe_strategy,
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "补充档案：我在抖音刷到她，她公开主页里有咖啡和旅行，"
+            "我们还没有私聊。"
+        ),
+    )
+
+    stored_target = repo.get_target(target.id)
+    profile = repo.get_target_profile(target.id)
+    assert stored_target.current_strategy == (
+        "Use public context lightly and wait for real replies."
+    )
+    assert unsafe_strategy not in stored_target.current_strategy
+    assert "public profile strategy calibration" in profile.risk_summary
+    assert "public profile strategy calibration" in response
+    assert "ask her on a date" not in stored_target.current_strategy
+
+
 def test_runtime_target_profile_strategy_receipt_includes_reality_calibration_note(
     conn,
 ):

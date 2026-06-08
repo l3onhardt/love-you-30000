@@ -14533,6 +14533,7 @@ class AgentRuntime:
         calibrated_current_strategy = self._calibrated_target_profile_strategy(
             profile_update.get("current_strategy"),
             boundary_kind=target_profile_boundary_kind,
+            guard_public_profile_interest=guard_public_profile_interest,
         )
         if filtered_reality_interest_signal:
             calibrated_risk = self._risk_summary_with_boundary_note(
@@ -14601,6 +14602,7 @@ class AgentRuntime:
             strategy_boundary_kind = self._target_profile_strategy_boundary_kind(
                 profile_update.get("current_strategy"),
                 boundary_kind=target_profile_boundary_kind,
+                guard_public_profile_interest=guard_public_profile_interest,
             )
             calibrated_risk = self._risk_summary_with_boundary_note(
                 calibrated_risk,
@@ -14820,6 +14822,7 @@ class AgentRuntime:
         strategy: object,
         *,
         boundary_kind: str | None,
+        guard_public_profile_interest: bool = False,
     ) -> object:
         if strategy is None:
             return None
@@ -14830,6 +14833,11 @@ class AgentRuntime:
             boundary_kind=boundary_kind,
         ):
             return "Keep the next move grounded in a real, low-pressure plan."
+        if (
+            guard_public_profile_interest
+            and self._draft_overreads_public_profile_context(strategy)
+        ):
+            return "Use public context lightly and wait for real replies."
         if not self._target_profile_strategy_needs_deescalation(strategy):
             return strategy
         return (
@@ -14842,14 +14850,27 @@ class AgentRuntime:
         strategy: object,
         *,
         boundary_kind: str | None,
+        guard_public_profile_interest: bool = False,
     ) -> str | None:
         if boundary_kind is None or not isinstance(strategy, str):
+            if (
+                guard_public_profile_interest
+                and isinstance(strategy, str)
+                and self._draft_overreads_public_profile_context(strategy)
+            ):
+                return "public_profile"
             return None
         if self._draft_needs_reality_boundary_calibration(
             strategy,
             boundary_kind=boundary_kind,
         ):
             return boundary_kind
+        if (
+            guard_public_profile_interest
+            and isinstance(strategy, str)
+            and self._draft_overreads_public_profile_context(strategy)
+        ):
+            return "public_profile"
         return None
 
     def _target_profile_strategy_needs_deescalation(self, strategy: str) -> bool:
@@ -14887,6 +14908,12 @@ class AgentRuntime:
         *,
         boundary_kind: str | None,
     ) -> str:
+        if boundary_kind == "public_profile":
+            return (
+                "public profile strategy calibration: public profile/comment clues "
+                "can support only a low-pressure opener; wait for direct replies "
+                "before dating or escalation strategy."
+            )
         if boundary_kind is not None:
             return self._target_profile_reality_boundary_note(boundary_kind)
         return (
@@ -18317,7 +18344,11 @@ Rules:
             line.strip()
             for line in risk_summary.splitlines()
             if line.strip().startswith(
-                ("strategy calibration:", "reality_calibration_note:")
+                (
+                    "strategy calibration:",
+                    "reality_calibration_note:",
+                    "public profile strategy calibration:",
+                )
             )
         ]
 
