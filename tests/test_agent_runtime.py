@@ -25629,6 +25629,19 @@ def test_runtime_timeline_shows_reopened_boundary_timeline_without_writing(conn)
     assert "这提高的是互动证据成熟度，不是长期匹配或稳定吸引结论。" in response
     assert "Other target" not in response
     assert "target-b" not in response
+    timeline_index = response.index("\n\u5173\u7cfb\u8fb9\u754c\u65f6\u95f4\u7ebf\n")
+    forbidden_index = response.index(
+        "derived_context_forbidden_evidence_refs:",
+        timeline_index,
+    )
+    first_timeline_item_index = response.index(
+        "\u8fb9\u754c\u540e\u91cd\u5f00",
+        timeline_index,
+    )
+    assert forbidden_index < first_timeline_item_index
+    assert "relationship_boundary_timeline" in response[
+        forbidden_index:first_timeline_item_index
+    ]
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.user_profile_prompts == []
