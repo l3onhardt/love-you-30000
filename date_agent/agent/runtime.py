@@ -2349,6 +2349,14 @@ class AgentRuntime:
         lines.extend(
             self._status_self_control_watch_lines(interaction_events)
         )
+        current_action_judgment_lines = self._status_current_action_judgment_lines(
+            advice_records=advice_records,
+            interaction_events=interaction_events,
+        )
+        if current_action_judgment_lines:
+            lines.append("当前执行判断")
+            lines.append("执行判断边界：行动校准，不是她的兴趣证据。")
+            self._append_list(lines, current_action_judgment_lines)
         next_action_lines = (
             self._target_profile_next_action_lines(active_target.id)
             if profile is not None
