@@ -32635,6 +32635,7 @@ def test_runtime_format_response_marks_empty_sections(conn):
     response = runtime._format_response(output)
 
     assert response.count("- 暂无") >= 4
+    assert "真实性边界：不能替你编身份、收入、学历、工作、经历、生活方式或人格。" in response
 
 
 def test_runtime_format_response_shows_action_judgment(conn):

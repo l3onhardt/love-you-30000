@@ -15825,6 +15825,7 @@ Rules:
         lines.append("推荐发法")
         lines.append(output.drafts.natural)
         lines.append("发送边界：我只给你建议和草稿，不会替你把消息发给对方。")
+        lines.append("真实性边界：不能替你编身份、收入、学历、工作、经历、生活方式或人格。")
 
         action_judgment_lines = self._advice_action_judgment_lines(
             output,
