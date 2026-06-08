@@ -471,7 +471,8 @@ python -m date_agent --config config.yaml
   when relationship-boundary timelines are shown, the single next fact most worth adding plus
   broader next context facts when the target profile is still thin, the current
   `下一步动作` routing, and `/me` grounding reminders when the
-  user profile is missing or very thin. If the only apparent interest comes from public-profile, video, or
+  user profile is missing or very thin, including user priority gaps with a
+  `补用户：...` fill template. If the only apparent interest comes from public-profile, video, or
   comment clues without direct interaction from her, `/status` keeps investment
   guidance, interest trend, and compatibility radar provisional instead of
   treating stored profile fields as relationship progress. In that same public-
@@ -486,7 +487,7 @@ python -m date_agent --config config.yaml
   direct interaction, the same compact public-profile strategy level when
   relevant, the latest profile-update evidence anchor when present, compact
   user-profile grounding such as missing `/me` context, usable real strengths,
-  and a compact `用户画像优先缺口` queue when key user baseline facts are still thin,
+  and a compact `用户画像优先缺口` queue plus a `补用户：...` fill template when key user baseline facts are still thin,
   compact user-voice reminders or anti-AI voice boundaries learned from feedback,
   a compact relationship-boundary reopen reminder when a later target-initiated
   personal window appears after a work-only/private-topic boundary,

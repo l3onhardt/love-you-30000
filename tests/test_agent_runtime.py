@@ -19666,6 +19666,12 @@ def test_runtime_status_prioritizes_user_profile_voice_and_constraints_gap(conn)
     assert "平时聊天更短还是更细" in response
     assert "时间、距离、预算、工作节奏" in response
     assert "不越界、不虚构" in response
+    assert "可直接补用户" in response
+    assert (
+        "补用户：别人夸过我做事稳；我平时聊天偏短、会紧张解释；"
+        "工作日晚上精力有限；不能伪装收入、学历或经历。"
+        in response
+    )
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.user_profile_prompts == []
@@ -24345,6 +24351,12 @@ def test_runtime_brief_status_shows_user_profile_priority_gaps_without_writing(
     assert "user_priority_gap: boundaries" in response
     assert "后续草稿才会更像你" in response
     assert "不越界、不虚构" in response
+    assert "可直接补用户" in response
+    assert (
+        "补用户：别人夸过我做事稳；我平时聊天偏短、会紧张解释；"
+        "工作日晚上精力有限；不能伪装收入、学历或经历。"
+        in response
+    )
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.user_profile_prompts == []

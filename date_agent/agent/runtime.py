@@ -2018,6 +2018,10 @@ class AgentRuntime:
             if user_priority_gap_lines:
                 status_lines.append("用户画像优先缺口")
                 status_lines.extend(user_priority_gap_lines[:3])
+                self._append_user_profile_direct_fill_template(
+                    status_lines,
+                    user_profile,
+                )
         pending_strength_line = self._pending_strength_discovery_line()
         if pending_strength_line is not None:
             status_lines.append(pending_strength_line)
@@ -2196,6 +2200,10 @@ class AgentRuntime:
             if user_priority_gap_lines:
                 lines.append("用户画像优先缺口")
                 lines.extend(user_priority_gap_lines[:3])
+                self._append_user_profile_direct_fill_template(
+                    lines,
+                    user_profile,
+                )
         pending_strength_line = self._pending_strength_discovery_line()
         if pending_strength_line is not None:
             lines.append(pending_strength_line)
@@ -2493,15 +2501,23 @@ class AgentRuntime:
             if user_priority_gap_lines:
                 lines.append("用户画像优先缺口")
                 lines.extend(user_priority_gap_lines[:3])
-                direct_fill_template = self._user_profile_direct_fill_template(
-                    user_profile
+                self._append_user_profile_direct_fill_template(
+                    lines,
+                    user_profile,
                 )
-                if direct_fill_template is not None:
-                    lines.extend(["可直接补用户", direct_fill_template])
         pending_strength_line = self._pending_strength_discovery_line()
         if pending_strength_line is not None:
             lines.append(pending_strength_line)
         return lines
+
+    def _append_user_profile_direct_fill_template(
+        self,
+        lines: list[str],
+        profile: UserProfile,
+    ) -> None:
+        direct_fill_template = self._user_profile_direct_fill_template(profile)
+        if direct_fill_template is not None:
+            lines.extend(["可直接补用户", direct_fill_template])
 
     def _user_profile_direct_fill_template(
         self,
