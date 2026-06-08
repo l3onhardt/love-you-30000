@@ -13671,6 +13671,10 @@ class AgentRuntime:
             guard_subjective_interest,
             calibrated_risk,
         )
+        calibrated_risk = self._calibrated_target_profile_risk_summary(
+            calibrated_risk,
+            boundary_kind=target_profile_boundary_kind,
+        )
         calibrated_current_strategy = self._calibrated_target_profile_strategy(
             profile_update.get("current_strategy"),
             boundary_kind=target_profile_boundary_kind,
@@ -13804,6 +13808,25 @@ class AgentRuntime:
         ):
             return "Target profile summary withheld because it relied on unsupported user persona claims."
         return summary
+
+    def _calibrated_target_profile_risk_summary(
+        self,
+        risk_summary: object,
+        *,
+        boundary_kind: str | None,
+    ) -> object:
+        if risk_summary is None:
+            return None
+        if not isinstance(risk_summary, str):
+            return risk_summary
+        if boundary_kind is None:
+            return risk_summary
+        if self._draft_needs_reality_boundary_calibration(
+            risk_summary,
+            boundary_kind=boundary_kind,
+        ):
+            return self._target_profile_reality_boundary_note(boundary_kind)
+        return risk_summary
 
     def _calibrated_target_profile_strategy(
         self,
