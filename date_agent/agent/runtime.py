@@ -2549,6 +2549,12 @@ class AgentRuntime:
         if feedback_trend_lines:
             lines.append("近期反馈趋势")
             lines.extend(feedback_trend_lines)
+        action_calibration_trend_lines = (
+            self._context_action_calibration_trend_lines(interaction_events)
+        )
+        if action_calibration_trend_lines:
+            lines.append("执行校准趋势")
+            lines.extend(action_calibration_trend_lines)
         memory_summary_lines = self._status_memory_summary_lines(active_target.id)
         if memory_summary_lines:
             lines.append("长期记忆摘要")
@@ -12573,6 +12579,31 @@ class AgentRuntime:
             (label, counts[delta])
             for delta, label in labels.items()
             if counts.get(delta)
+        ]
+
+    def _context_action_calibration_trend_lines(
+        self,
+        interaction_events: list[InteractionEvent],
+    ) -> list[str]:
+        counts: dict[str, int] = {}
+        for event in interaction_events:
+            if event.event_type != "user_feedback":
+                continue
+            normalized = event.summary.lower()
+            for risk, _note, markers in RECENT_FEEDBACK_SELF_CONTROL_RISKS:
+                if any(marker in normalized for marker in markers):
+                    counts[risk] = counts.get(risk, 0) + 1
+                    break
+        if not counts:
+            return []
+        current_risk = max(counts.items(), key=lambda item: item[1])[0]
+        ordered_risks = list(counts.items())
+        return [
+            "执行校准边界：同对象反馈形成的用户执行习惯校准，不是她的兴趣证据。",
+            "近期执行风险："
+            + "；".join(f"{risk} {count} 次" for risk, count in ordered_risks),
+            f"当前控制点：{current_risk}",
+            "下一轮动作：只发一条低压短句，不追问、不解释、不加码。",
         ]
 
     def _format_sent_status(self, user_sent: bool | None) -> str:

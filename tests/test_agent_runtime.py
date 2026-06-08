@@ -23031,6 +23031,71 @@ def test_runtime_context_panel_shows_pending_feedback_detail_without_writing(con
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_context_panel_shows_action_calibration_trend_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied warmly.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Keep it short and low pressure.",
+        draft_natural="哈哈，那我先收着点。",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="user_feedback",
+        summary="The user pushed too fast and she said it felt pressured.",
+        evidence_ids=[],
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="user_feedback",
+        summary="The user explained too much and she went cold.",
+        evidence_ids=[],
+    )
+    repo.add_interaction_event(
+        target_id=other_target.id,
+        event_type="user_feedback",
+        summary="Other target pushed too fast and must not leak.",
+        evidence_ids=[],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+
+    assert "执行校准趋势" in response
+    assert "执行校准边界：同对象反馈形成的用户执行习惯校准，不是她的兴趣证据。" in response
+    assert "近期执行风险：解释太多 1 次；推进太快 1 次" in response
+    assert "当前控制点：解释太多" in response
+    assert "下一轮动作：只发一条低压短句，不追问、不解释、不加码。" in response
+    assert "Other target" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.feedback_prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_context_panel_shows_latest_advice_outcome_without_writing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
