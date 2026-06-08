@@ -13723,55 +13723,55 @@ class AgentRuntime:
         if boundary_kind is None:
             return target, profile, None
 
-        current_strategy = self._target_summary_clean_text(
+        filtered_reality_boundary = False
+
+        def clean_text(
+            text: str | None,
+            *,
+            replacement: str | None = None,
+        ) -> str | None:
+            nonlocal filtered_reality_boundary
+            cleaned = self._target_summary_clean_text(
+                text,
+                boundary_kind=boundary_kind,
+                replacement=replacement,
+            )
+            if cleaned != text:
+                filtered_reality_boundary = True
+            return cleaned
+
+        def clean_value(value: object) -> object:
+            nonlocal filtered_reality_boundary
+            cleaned = self._target_summary_clean_value(
+                value,
+                boundary_kind=boundary_kind,
+            )
+            if cleaned != value:
+                filtered_reality_boundary = True
+            return cleaned
+
+        current_strategy = clean_text(
             target.current_strategy,
-            boundary_kind=boundary_kind,
             replacement="Keep the next move grounded in a real, low-pressure plan.",
         )
-        summary = self._target_summary_clean_text(
+        summary = clean_text(
             profile.summary,
-            boundary_kind=boundary_kind,
             replacement=(
                 "Target profile summary withheld because it relied on unsupported "
                 "user persona claims."
             ),
         )
-        relationship_context = self._target_summary_clean_value(
-            profile.relationship_context,
-            boundary_kind=boundary_kind,
-        )
-        communication_style = self._target_summary_clean_value(
-            profile.communication_style,
-            boundary_kind=boundary_kind,
-        )
-        interest_signals = self._target_summary_clean_value(
-            profile.interest_signals,
-            boundary_kind=boundary_kind,
-        )
-        hesitation_signals = self._target_summary_clean_value(
-            profile.hesitation_signals,
-            boundary_kind=boundary_kind,
-        )
-        preferences = self._target_summary_clean_value(
-            profile.preferences,
-            boundary_kind=boundary_kind,
-        )
-        boundaries_and_taboo = self._target_summary_clean_value(
-            profile.boundaries_and_taboo,
-            boundary_kind=boundary_kind,
-        )
-        match_assessment = self._target_summary_clean_value(
-            profile.match_assessment,
-            boundary_kind=boundary_kind,
-        )
-        risk_summary = self._target_summary_clean_text(
+        relationship_context = clean_value(profile.relationship_context)
+        communication_style = clean_value(profile.communication_style)
+        interest_signals = clean_value(profile.interest_signals)
+        hesitation_signals = clean_value(profile.hesitation_signals)
+        preferences = clean_value(profile.preferences)
+        boundaries_and_taboo = clean_value(profile.boundaries_and_taboo)
+        match_assessment = clean_value(profile.match_assessment)
+        risk_summary = clean_text(
             profile.risk_summary,
-            boundary_kind=boundary_kind,
         )
-        open_questions = self._target_summary_clean_value(
-            profile.open_questions,
-            boundary_kind=boundary_kind,
-        )
+        open_questions = clean_value(profile.open_questions)
         cleaned_target = Target(
             id=target.id,
             alias=target.alias,
@@ -13794,7 +13794,7 @@ class AgentRuntime:
             open_questions=open_questions or [],
             summary=summary or "",
         )
-        if cleaned_target == target and cleaned_profile == profile:
+        if not filtered_reality_boundary:
             return target, profile, None
         return cleaned_target, cleaned_profile, boundary_kind
 
@@ -16011,6 +16011,10 @@ Rules:
                 )
 
         target_profile = self.repo.get_target_profile(target.id)
+        target, target_profile, reality_boundary_kind = self._target_summary_view(
+            target,
+            target_profile,
+        )
         target_profile_depth = self._target_profile_depth_level(
             target,
             target_profile,
@@ -16050,6 +16054,11 @@ Rules:
             lines.append(
                 "要避开的边界/雷区："
                 + self._format_collection(target_profile.boundaries_and_taboo)
+            )
+        if reality_boundary_kind is not None:
+            lines.append(
+                "Reality calibration: "
+                + self._reality_boundary_calibration_note(reality_boundary_kind)
             )
         memory_summary_line = self._advice_memory_summary_line(target.id)
         feedback_advice = pending_feedback_advice
