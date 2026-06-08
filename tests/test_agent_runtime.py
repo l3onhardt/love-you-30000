@@ -11677,6 +11677,51 @@ def test_runtime_feedback_downgrades_light_social_action_interest_increase(conn)
     assert "interest_delta=uncertain" in events[0].summary
 
 
+def test_runtime_feedback_downgrades_profile_visit_interest_increase(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="Profile note: she visited my profile, but we have not chatted.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Use this only as a light touchpoint; wait for direct response.",
+        draft_natural="我先不急着解读，找个自然话题轻轻开场。",
+    )
+    runtime, _llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": "She visited my profile after I posted.",
+            "target_interest_delta": "increased",
+            "target_strategy_adjustment": "Treat it as light contact, not escalation.",
+            "voice_notes": [],
+            "user_voice_sample": None,
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She visited my profile after I posted.",
+    )
+
+    assert "兴趣变化：uncertain" in response
+    assert "兴趣变化：increased" not in response
+    assert "轻社交边界：" in response
+    assert "点赞/关注/分享/转发/看主页不是兴趣升温证据" in response
+    target_profile = repo.get_target_profile(target.id)
+    assert target_profile.interest_signals == []
+    assert target_profile.hesitation_signals == []
+    events = repo.list_recent_interaction_events_for_target(target.id)
+    assert events[0].event_type == "user_feedback"
+    assert "interest_delta=uncertain" in events[0].summary
+
+
 def test_runtime_feedback_downgrades_timing_only_interest_increase(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -32674,6 +32719,39 @@ def test_runtime_advice_guard_stops_share_or_repost_as_interest(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_advice_guard_stops_profile_visit_variant_as_interest(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她看过我的主页，是不是对我有好感？我怎么回",
+    )
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "轻社交边界提醒" in response
+    assert "轻社交动作：1 条" in response
+    assert "点赞/关注/分享/转发/看主页不是兴趣升温证据" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_advice_guard_stops_reply_timing_as_interest(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -37143,6 +37221,99 @@ def test_runtime_target_profile_update_moves_light_social_interest_to_hesitation
     assert profile.interest_signals == []
     assert profile.hesitation_signals == [
         "轻社交边界：她点赞并关注我，这说明她对我明显升温。"
+    ]
+
+
+def test_runtime_target_profile_update_moves_visited_profile_interest_to_hesitation(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "interest_signals": [
+                "She visited my profile, so she is clearly warming up.",
+            ],
+            "hesitation_signals": [],
+            "risk_summary": "Profile visits still need direct interaction.",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="Profile note: she visited my profile, but we have not chatted.",
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == []
+    assert profile.hesitation_signals == [
+        "轻社交边界：She visited my profile, so she is clearly warming up."
+    ]
+
+
+def test_runtime_target_profile_update_moves_viewed_profile_variant_to_hesitation(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "interest_signals": [
+                "她看过我的主页，这说明她对我明显升温。",
+            ],
+            "hesitation_signals": [],
+            "risk_summary": "看主页仍然需要等直接互动验证。",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="补充档案：她看过我的主页，但我们还没有私聊。",
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == []
+    assert profile.hesitation_signals == [
+        "轻社交边界：她看过我的主页，这说明她对我明显升温。"
+    ]
+
+
+def test_runtime_target_profile_update_moves_saved_story_interest_to_hesitation(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "interest_signals": [
+                "She saved my story, so she is definitely interested.",
+            ],
+            "hesitation_signals": [],
+            "risk_summary": "Saved stories still need direct interaction.",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="Profile note: she saved my story after I posted.",
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == []
+    assert profile.hesitation_signals == [
+        "轻社交边界：She saved my story, so she is definitely interested."
     ]
 
 
