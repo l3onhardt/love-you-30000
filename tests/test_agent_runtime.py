@@ -4292,6 +4292,19 @@ def test_runtime_deep_judgment_with_mature_profiles_is_read_only_report(conn):
     assert "Lunch sometime this week?" in response
     assert "She laughed and asked which day works." in response
     assert "长期记忆摘要" in response
+    memory_index = response.index("\n长期记忆摘要\n")
+    memory_forbidden_index = response.index(
+        "derived_context_forbidden_evidence_refs:",
+        memory_index,
+    )
+    first_memory_item_index = response.index(
+        "档案摘要：She likes warm playful banter.",
+        memory_index,
+    )
+    assert memory_forbidden_index < first_memory_item_index
+    assert "memory_summary" in response[
+        memory_forbidden_index:first_memory_item_index
+    ]
     assert "档案摘要：She likes warm playful banter." in response
     assert "近期事件：date_review: Coffee stayed warm and easy." in response
     assert "风险摘要：Keep workplace pace light." in response
