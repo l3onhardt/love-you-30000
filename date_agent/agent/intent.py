@@ -180,6 +180,23 @@ def _looks_like_target_creation_request(text: str) -> bool:
     ]
     if any(marker in normalized for marker in english_markers):
         return True
+    english_discovery_markers = [
+        "i met a girl",
+        "met a girl",
+        "i saw a girl",
+        "saw a girl",
+        "girl on douyin",
+        "girl from work",
+    ]
+    english_connection_markers = [
+        "want to know her better",
+        "want to get to know",
+        "want to talk to her",
+    ]
+    if any(marker in normalized for marker in english_discovery_markers) and any(
+        marker in normalized for marker in english_connection_markers
+    ):
+        return True
 
     chinese_markers = [
         "帮我建档",

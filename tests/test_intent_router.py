@@ -37,6 +37,22 @@ def test_routes_natural_douyin_discovery_as_target_creation_request():
     assert intent.name == "target_create_request"
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I met a girl at a coffee shop and want to know her better.",
+        "I saw a girl on Douyin and want to talk to her.",
+        "There is a new girl from work I want to get to know.",
+    ],
+)
+def test_routes_english_natural_target_background_as_creation_request(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "target_create_request"
+
+
 def test_routes_use_target_command():
     router = IntentRouter()
 
