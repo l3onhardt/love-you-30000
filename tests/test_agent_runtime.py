@@ -324,6 +324,12 @@ def test_runtime_generates_advice_for_active_target(conn):
         "我不能伪装或不能越过的边界是什么。"
         in response
     )
+    assert "补当前对象" in response
+    assert (
+        "模板：补对象：我们怎么认识；目前发生了什么；她怎么回应、多久回应；"
+        "我想下一步先低压延续。"
+        in response
+    )
     evidence_rows = conn.execute(
         "SELECT id, target_id, source_type, raw_content FROM evidence_items"
     ).fetchall()

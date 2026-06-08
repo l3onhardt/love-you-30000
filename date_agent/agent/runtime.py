@@ -15830,6 +15830,10 @@ Rules:
         if profile_fill_lines:
             lines.append("")
             lines.extend(profile_fill_lines)
+        target_fill_lines = self._advice_target_profile_fill_lines(grounding_lines)
+        if target_fill_lines:
+            lines.append("")
+            lines.extend(target_fill_lines)
 
         action_judgment_lines = self._advice_action_judgment_lines(
             output,
@@ -15879,6 +15883,23 @@ Rules:
             (
                 "模板：/me 我在什么城市、做什么、平时聊天是什么风格、别人夸过我什么、"
                 "我不能伪装或不能越过的边界是什么。"
+            ),
+        ]
+
+    def _advice_target_profile_fill_lines(
+        self,
+        grounding_lines: list[str] | None,
+    ) -> list[str]:
+        if not grounding_lines:
+            return []
+        joined = "\n".join(grounding_lines)
+        if "对象档案：信息很薄" not in joined and "深度判断先保守" not in joined:
+            return []
+        return [
+            "补当前对象",
+            (
+                "模板：补对象：我们怎么认识；目前发生了什么；她怎么回应、多久回应；"
+                "我想下一步先低压延续。"
             ),
         ]
 
