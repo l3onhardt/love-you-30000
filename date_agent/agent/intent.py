@@ -29,12 +29,16 @@ class IntentRouter:
             return Intent("target_switch", {"alias": natural_switch_alias})
         if _matches_command(text, "/targets"):
             return Intent("target_list")
+        if _looks_like_natural_target_list_request(text):
+            return Intent("target_list")
         if _matches_command(text, "/me"):
             intro = text.removeprefix("/me").strip()
             if intro:
                 return Intent("user_profile_update", {"intro": intro})
             return Intent("user_profile_query")
         if _matches_command(text, "/profile"):
+            return Intent("target_profile_query")
+        if _looks_like_natural_target_profile_request(text):
             return Intent("target_profile_query")
         if _matches_command(text, "/status"):
             return Intent("target_status_query")
@@ -174,6 +178,56 @@ def _clean_natural_target_alias(raw_alias: str) -> str | None:
     if not alias or len(alias) > 80:
         return None
     return alias
+
+
+def _looks_like_natural_target_list_request(text: str) -> bool:
+    normalized = text.strip().casefold().strip(".。!！?？")
+    english_markers = [
+        "show my targets",
+        "show targets",
+        "list my targets",
+        "list targets",
+        "what targets do i have",
+        "which targets do i have",
+    ]
+    if normalized in english_markers:
+        return True
+    chinese_markers = [
+        "有哪些对象",
+        "有几个对象",
+        "对象列表",
+        "看看对象列表",
+        "查看对象列表",
+        "列出对象",
+        "我的对象",
+    ]
+    return any(marker == normalized for marker in chinese_markers)
+
+
+def _looks_like_natural_target_profile_request(text: str) -> bool:
+    normalized = text.strip().casefold().strip(".。!！?？")
+    english_markers = [
+        "show current target profile",
+        "show target profile",
+        "show her profile",
+        "show her dossier",
+        "show current dossier",
+        "current target profile",
+        "current dossier",
+    ]
+    if normalized in english_markers:
+        return True
+    chinese_markers = [
+        "看当前对象档案",
+        "查看当前对象档案",
+        "看看当前对象档案",
+        "看她的档案",
+        "看看她的档案",
+        "查看她的档案",
+        "当前对象档案",
+        "她的档案",
+    ]
+    return any(marker == normalized for marker in chinese_markers)
 
 
 def _looks_like_natural_undo_request(text: str) -> bool:

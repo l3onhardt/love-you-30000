@@ -21267,6 +21267,37 @@ def test_runtime_targets_empty_state(conn):
     assert llm.prompts == []
 
 
+def test_runtime_natural_target_list_request_is_read_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "interaction_events",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="Show my targets.")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "对象列表" in response
+    assert "target-a（当前）" in response
+    assert "target-b" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_targets_empty_state_reminds_open_pending_target_creation(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

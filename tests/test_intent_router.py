@@ -105,6 +105,23 @@ def test_routes_targets_command():
     assert intent.name == "target_list"
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Show my targets.",
+        "List my targets.",
+        "有哪些对象",
+        "对象列表",
+    ],
+)
+def test_routes_natural_target_list_requests(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "target_list"
+
+
 def test_routes_user_profile_query_command():
     router = IntentRouter()
 
@@ -126,6 +143,23 @@ def test_routes_target_profile_query_command():
     router = IntentRouter()
 
     intent = router.route("/profile")
+
+    assert intent.name == "target_profile_query"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Show current target profile.",
+        "Show her dossier.",
+        "看当前对象档案",
+        "看看她的档案",
+    ],
+)
+def test_routes_natural_target_profile_requests(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
 
     assert intent.name == "target_profile_query"
 
