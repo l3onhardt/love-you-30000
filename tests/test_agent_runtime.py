@@ -2745,6 +2745,138 @@ def test_runtime_advice_prompt_marks_stale_memory_summary_when_new_events_exist(
     )
 
 
+def test_runtime_advice_prompt_sanitizes_legacy_public_profile_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She likes warm playful banter.",
+            current_strategy="Keep the next move light.",
+        ),
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: Her public profile chemistry means she may like me.\n"
+            "Current strategy: Use the public profile chemistry to ask her on a date.\n"
+            "Recent events: profile_ingest: Public profile mentions coffee and travel."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Memory Summary Layer" in prompt
+    assert "Public profile mentions coffee and travel." in prompt
+    assert "公开资料边界" in prompt
+    assert "public_profile_action: use a low-pressure opener and wait for direct replies" in prompt
+    assert "public profile chemistry" not in prompt
+    assert "may like me" not in prompt
+    assert "ask her on a date" not in prompt
+
+
+def test_runtime_advice_prompt_keeps_neutral_public_profile_memory_topics(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: Public profile mentions she likes date-night movie reviews.\n"
+            "Current strategy: Use the public profile chemistry to ask her on a date."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "date-night movie reviews" in prompt
+    assert "公开资料边界" in prompt
+    assert "public profile chemistry" not in prompt
+    assert "ask her on a date" not in prompt
+
+
+def test_runtime_advice_prompt_keeps_direct_interaction_interest_memory(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: Direct chat says she is interested in me.\n"
+            "Recent events: chat_reply: She answered plainly and continued."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Direct chat says she is interested in me." in prompt
+    assert "公开资料边界" not in prompt
+
+
+def test_runtime_advice_prompt_keeps_direct_interaction_comment_and_video_memory(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: Direct chat says she commented that she likes video games "
+            "and is interested in me.\n"
+            "Recent events: chat_reply: She answered plainly and continued."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "she likes video games and is interested in me" in prompt
+    assert "公开资料边界" not in prompt
+
+
 def test_runtime_advice_prompt_marks_absent_memory_summary_when_recent_events_exist(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -24765,6 +24897,59 @@ def test_runtime_status_shows_active_target_memory_summary_only(conn):
     assert "Self-control layer:" not in response
     assert "Recent events:" not in response
     assert "Other target rolling summary" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
+def test_runtime_status_sanitizes_legacy_public_profile_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: Her public profile chemistry means she may like me.\n"
+            "Current strategy: Use the public profile chemistry to ask her on a date.\n"
+            "Recent events: profile_ingest: Public profile mentions coffee and travel."
+        ),
+        covered_event_ids=[1],
+    )
+    runtime, llm = _runtime(conn)
+
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    assert "长期记忆摘要" in response
+    assert "Public profile mentions coffee and travel." in response
+    assert "公开资料边界" in response
+    assert "public profile chemistry" not in response
+    assert "may like me" not in response
+    assert "ask her on a date" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
 

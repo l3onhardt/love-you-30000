@@ -38,6 +38,13 @@ from date_agent.domain.stages import RelationshipStage
 from date_agent.llm.client import LlmClient
 
 
+PUBLIC_PROFILE_BOUNDARY_NOTE = (
+    "公开资料边界：公开主页/评论区/视频线索只能作为话题和避雷线索，"
+    "不是兴趣升温证据。"
+)
+PUBLIC_PROFILE_BOUNDARY_ACTION = (
+    "public_profile_action: use a low-pressure opener and wait for direct replies"
+)
 ADVICE_INTENTS = {"chat_advice", "evidence_ingest"}
 MAX_RECENT_EVENTS = 5
 FEEDBACK_EVIDENCE_REFS = {"current_feedback", "last_advice"}
@@ -9084,11 +9091,117 @@ class AgentRuntime:
         self,
         target_id: str,
     ) -> MemorySummary | None:
-        return self.repo.get_latest_memory_summary(
+        summary = self.repo.get_latest_memory_summary(
             summary_type=TARGET_MEMORY_SUMMARY_TYPE,
             subject_type="target",
             subject_id=target_id,
         )
+        if summary is None:
+            return None
+        return self._sanitized_target_memory_summary_record(summary)
+
+    def _sanitized_target_memory_summary_record(
+        self,
+        summary: MemorySummary,
+    ) -> MemorySummary:
+        content = self._sanitize_target_memory_summary_content(summary.content)
+        if content == summary.content:
+            return summary
+        return MemorySummary(
+            id=summary.id,
+            summary_type=summary.summary_type,
+            subject_type=summary.subject_type,
+            subject_id=summary.subject_id,
+            content=content,
+            covered_event_ids=summary.covered_event_ids,
+        )
+
+    def _sanitize_target_memory_summary_content(self, content: str) -> str:
+        filtered_public_profile_boundary = False
+        content_changed = False
+        cleaned_lines: list[str] = []
+        for raw_line in content.splitlines():
+            line = raw_line.strip()
+            if not line:
+                continue
+            if self._memory_summary_line_overreads_public_profile_context(line):
+                filtered_public_profile_boundary = True
+                content_changed = True
+                if line.startswith("Current strategy: "):
+                    replacement = (
+                        "Current strategy: Use public context lightly and wait "
+                        "for real replies."
+                    )
+                    if replacement not in cleaned_lines:
+                        cleaned_lines.append(replacement)
+                continue
+            cleaned_lines.append(line)
+
+        if filtered_public_profile_boundary:
+            if "Public profile calibration layer:" not in cleaned_lines:
+                cleaned_lines.append("Public profile calibration layer:")
+            if PUBLIC_PROFILE_BOUNDARY_NOTE not in cleaned_lines:
+                cleaned_lines.append(PUBLIC_PROFILE_BOUNDARY_NOTE)
+            if PUBLIC_PROFILE_BOUNDARY_ACTION not in cleaned_lines:
+                cleaned_lines.append(PUBLIC_PROFILE_BOUNDARY_ACTION)
+        if not content_changed:
+            return content
+        return "\n".join(cleaned_lines)
+
+    def _memory_summary_line_overreads_public_profile_context(
+        self,
+        line: str,
+    ) -> bool:
+        normalized = line.lower()
+        if "public_profile_action:" in normalized:
+            return False
+        if normalized.startswith("公开资料边界："):
+            return False
+        public_context_markers = (
+            "公开主页",
+            "公开资料",
+            "评论区",
+            "评论里",
+            "视频线索",
+            "视频里",
+            "视频中",
+            "public profile",
+            "comment section",
+            "comment area",
+            "comment thread",
+            "comment_thread",
+            "in comments",
+            "in the comments",
+            "replied in comments",
+            "video caption",
+            "in the video",
+            "video_caption_followup",
+            "social_profile",
+        )
+        if not any(marker in normalized for marker in public_context_markers):
+            return False
+        overread_markers = (
+            "好感",
+            "喜欢我",
+            "喜欢你",
+            "对我有意思",
+            "对你有意思",
+            "约你",
+            "约会",
+            "chemistry",
+            "may like me",
+            "may like you",
+            "might like me",
+            "might like you",
+            "likely interested",
+            "interested in me",
+            "interested in you",
+            "ask her on a date",
+            "ask him on a date",
+            "ask them on a date",
+            "enough to escalate",
+        )
+        return any(marker in normalized for marker in overread_markers)
 
     def _prompt_context_audit_summary(
         self,
@@ -9760,13 +9873,8 @@ class AgentRuntime:
             )
         if filtered_public_profile_boundary:
             lines.append("Public profile calibration layer:")
-            lines.append(
-                "公开资料边界：公开主页/评论区/视频线索只能作为话题和避雷线索，"
-                "不是兴趣升温证据。"
-            )
-            lines.append(
-                "public_profile_action: use a low-pressure opener and wait for direct replies"
-            )
+            lines.append(PUBLIC_PROFILE_BOUNDARY_NOTE)
+            lines.append(PUBLIC_PROFILE_BOUNDARY_ACTION)
         voice_style_calibration_notes = (
             self._recent_voice_style_calibration_notes(target_id)
         )
