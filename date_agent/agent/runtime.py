@@ -1470,6 +1470,9 @@ class AgentRuntime:
                 parts.append(f"层：{evidence_type_marker}")
             if self._target_strategy_level_line(target) is not None:
                 parts.append("策略：公开资料层")
+            open_question_marker = self._target_list_open_question_marker(profile)
+            if open_question_marker is not None:
+                parts.append(f"待确认：{open_question_marker}")
             next_action_marker = self._target_list_next_action_marker(
                 target.id,
                 profile,
@@ -11959,6 +11962,19 @@ class AgentRuntime:
         if pending is None:
             return None
         return "说明"
+
+    def _target_list_open_question_marker(
+        self,
+        profile: TargetProfile,
+    ) -> str | None:
+        open_questions = [
+            str(question).strip()
+            for question in self._coerce_list(profile.open_questions)
+            if str(question).strip()
+        ]
+        if not open_questions:
+            return None
+        return self._compact_text(open_questions[0])
 
     def _target_list_judgment_confidence_marker(
         self,

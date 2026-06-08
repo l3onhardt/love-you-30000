@@ -15562,6 +15562,58 @@ def test_runtime_targets_show_each_target_profile_maturity(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_targets_show_target_profile_open_questions_without_leaking_context(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="offline")
+    repo.update_target_profile(
+        target_a.id,
+        structured_profile=target_profile_payload(
+            summary="Target A has one unresolved direct-reply question.",
+            open_questions=["Has she replied to the user directly?"],
+        ),
+    )
+    repo.update_target_profile(
+        target_b.id,
+        structured_profile=target_profile_payload(
+            summary="Target B has one offline-boundary question.",
+            open_questions=["Can they talk outside the shared circle?"],
+        ),
+    )
+    repo.set_active_target(123, target_b.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/targets")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    target_a_line = next(
+        line for line in response.splitlines() if line.startswith("- target-a |")
+    )
+    target_b_line = next(
+        line for line in response.splitlines() if line.startswith("- target-b（当前）")
+    )
+    assert "待确认：Has she replied to the user directly?" in target_a_line
+    assert "待确认：Can they talk outside the shared circle?" in target_b_line
+    assert "Can they talk outside the shared circle?" not in target_a_line
+    assert "Has she replied to the user directly?" not in target_b_line
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_targets_show_target_scoped_post_date_quality(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
