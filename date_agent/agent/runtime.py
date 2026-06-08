@@ -13654,13 +13654,23 @@ class AgentRuntime:
             guard_subjective_interest,
             calibrated_risk,
         )
+        target_profile_boundary_kind = self._target_profile_reality_boundary_kind(
+            profile_update
+        )
         calibrated_current_strategy = self._calibrated_target_profile_strategy(
-            profile_update.get("current_strategy")
+            profile_update.get("current_strategy"),
+            boundary_kind=target_profile_boundary_kind,
         )
         if calibrated_current_strategy != profile_update.get("current_strategy"):
+            strategy_boundary_kind = self._target_profile_strategy_boundary_kind(
+                profile_update.get("current_strategy"),
+                boundary_kind=target_profile_boundary_kind,
+            )
             calibrated_risk = self._risk_summary_with_boundary_note(
                 calibrated_risk,
-                self._target_profile_strategy_boundary_note(),
+                self._target_profile_strategy_boundary_note(
+                    boundary_kind=strategy_boundary_kind,
+                ),
             )
         relationship_stage = self._target_profile_relationship_stage(profile_update)
         calibrated_relationship_stage = profile_update.get("relationship_stage")
@@ -13697,17 +13707,90 @@ class AgentRuntime:
             calibrated["risk_summary"] = calibrated_risk
         return calibrated
 
-    def _calibrated_target_profile_strategy(self, strategy: object) -> object:
+    def _target_profile_reality_boundary_kind(
+        self,
+        profile_update: dict[str, object],
+    ) -> str | None:
+        user_profile = self.repo.get_user_profile()
+        boundary_kind = (
+            "unprofiled"
+            if user_profile is None
+            else self._reality_boundary_kind(user_profile.boundaries)
+        )
+        if (
+            boundary_kind != "identity"
+            and user_profile is not None
+            and self._target_profile_update_has_user_profile_persona_conflict(
+                profile_update,
+                user_profile=user_profile,
+            )
+        ):
+            return "profile_conflict"
+        return boundary_kind
+
+    def _target_profile_update_has_user_profile_persona_conflict(
+        self,
+        profile_update: dict[str, object],
+        *,
+        user_profile: UserProfile,
+    ) -> bool:
+        texts = [
+            text
+            for text in (
+                profile_update.get("current_strategy"),
+                profile_update.get("summary"),
+                profile_update.get("risk_summary"),
+            )
+            if isinstance(text, str)
+        ]
+        texts.extend(self._coerce_list(profile_update.get("interest_signals")))
+        texts.extend(self._coerce_list(profile_update.get("hesitation_signals")))
+        texts.extend(self._coerce_list(profile_update.get("boundaries_and_taboo")))
+        texts.extend(self._coerce_list(profile_update.get("open_questions")))
+        return any(
+            self._draft_has_user_profile_persona_conflict(
+                text,
+                user_profile=user_profile,
+            )
+            for text in texts
+        )
+
+    def _calibrated_target_profile_strategy(
+        self,
+        strategy: object,
+        *,
+        boundary_kind: str | None,
+    ) -> object:
         if strategy is None:
             return None
         if not isinstance(strategy, str):
             return strategy
+        if boundary_kind is not None and self._draft_needs_reality_boundary_calibration(
+            strategy,
+            boundary_kind=boundary_kind,
+        ):
+            return "Keep the next move grounded in a real, low-pressure plan."
         if not self._target_profile_strategy_needs_deescalation(strategy):
             return strategy
         return (
             "Keep the next move low-pressure: one short reply, no confession, "
             "no relationship questioning, and wait for clear reciprocal effort."
         )
+
+    def _target_profile_strategy_boundary_kind(
+        self,
+        strategy: object,
+        *,
+        boundary_kind: str | None,
+    ) -> str | None:
+        if boundary_kind is None or not isinstance(strategy, str):
+            return None
+        if self._draft_needs_reality_boundary_calibration(
+            strategy,
+            boundary_kind=boundary_kind,
+        ):
+            return boundary_kind
+        return None
 
     def _target_profile_strategy_needs_deescalation(self, strategy: str) -> bool:
         normalized = strategy.lower()
@@ -13739,7 +13822,15 @@ class AgentRuntime:
         )
         return any(marker in normalized for marker in pressure_markers)
 
-    def _target_profile_strategy_boundary_note(self) -> str:
+    def _target_profile_strategy_boundary_note(
+        self,
+        *,
+        boundary_kind: str | None,
+    ) -> str:
+        if boundary_kind is not None:
+            return "reality_calibration_note: " + self._reality_boundary_calibration_note(
+                boundary_kind
+            )
         return (
             "strategy calibration: target profile strategy cannot escalate to "
             "confession, relationship questioning, or pressure from a profile "
@@ -16756,7 +16847,9 @@ Rules:
         return [
             line.strip()
             for line in risk_summary.splitlines()
-            if line.strip().startswith("strategy calibration:")
+            if line.strip().startswith(
+                ("strategy calibration:", "reality_calibration_note:")
+            )
         ]
 
     def _format_feedback_response(

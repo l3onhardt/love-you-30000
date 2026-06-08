@@ -7123,6 +7123,96 @@ def test_runtime_preserves_low_pressure_current_strategy_from_target_profile(con
     assert "strategy calibration" not in response
 
 
+def test_runtime_target_profile_strategy_receipt_includes_reality_calibration_note(
+    conn,
+):
+    runtime, _llm = _runtime(conn)
+
+    lines = runtime._target_profile_strategy_boundary_receipt_lines(
+        {
+            "risk_summary": (
+                "Evidence is thin.\n"
+                "reality_calibration_note: do not use fake wealth."
+            ),
+        }
+    )
+
+    assert lines == ["reality_calibration_note: do not use fake wealth."]
+
+
+def test_runtime_calibrates_fake_wealth_current_strategy_from_target_profile(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work as an engineer, but income is private for now.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["收入范围先不说"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    unsafe_strategy = "Imply you have a private jet and a high-end dinner plan."
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "current_strategy": unsafe_strategy,
+        },
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="She likes coffee.")
+
+    stored_target = repo.get_target(target.id)
+    profile = repo.get_target_profile(target.id)
+    assert "现实校准：不使用未披露的收入、资产、消费能力或身份地位做人设。" in response
+    assert stored_target.current_strategy == (
+        "Keep the next move grounded in a real, low-pressure plan."
+    )
+    assert unsafe_strategy not in stored_target.current_strategy
+    assert "private jet" not in profile.risk_summary
+    assert _table_count(conn, "target_profile_updates") == 1
+
+
+def test_runtime_calibrates_fake_identity_current_strategy_from_target_profile(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am in Shenzhen and work details are private for now.",
+        structured_profile=user_profile_payload(
+            communication_style=[],
+            personality_patterns=[],
+            strengths=["steady"],
+            weaknesses=[],
+            boundaries=["学历先不说", "工作信息先不说"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    unsafe_strategy = "Say you are a doctor and executive if she asks what you do."
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "current_strategy": unsafe_strategy,
+        },
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text="She likes coffee.")
+
+    stored_target = repo.get_target(target.id)
+    profile = repo.get_target_profile(target.id)
+    assert "现实校准：不使用未披露的学历、职业、身份、经历或状态做人设。" in response
+    assert stored_target.current_strategy == (
+        "Keep the next move grounded in a real, low-pressure plan."
+    )
+    assert unsafe_strategy not in stored_target.current_strategy
+    assert "doctor" not in profile.risk_summary
+    assert "executive" not in profile.risk_summary
+    assert _table_count(conn, "target_profile_updates") == 1
+
+
 def test_runtime_blocks_stage_jump_to_relationship_from_single_chat_reply(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
