@@ -16935,6 +16935,53 @@ def test_runtime_attachment_during_pending_target_creation_reports_collected_cou
     assert llm.attachment_vision_prompts == []
 
 
+def test_runtime_voice_during_pending_target_creation_opens_transcript_after_alias(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    active_target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, active_target.id)
+    runtime, llm = _runtime(conn)
+    local_path = tmp_path / "new-target-voice.ogg"
+
+    first_response = runtime.handle_text(
+        telegram_user_id=123,
+        text="这是新认识的女生，帮我建档。She sent a voice note.",
+    )
+    attachment_response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_voice",
+        attachment_path=str(local_path),
+        caption=None,
+    )
+    alias_response = runtime.handle_text(telegram_user_id=123, text="语音女生")
+
+    new_target = repo.find_target_by_alias("语音女生")
+    assert new_target is not None
+    assert "给她一个代号" in first_response
+    assert "这条语音" in attachment_response
+    assert repo.get_active_target(123) == new_target
+    assert repo.list_evidence_for_target(active_target.id) == []
+    evidence = repo.list_evidence_for_target(new_target.id)
+    assert len(evidence) >= 2
+    assert any(item.source_type == "telegram_voice" for item in evidence)
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="voice_transcript_followup",
+            target_id=new_target.id,
+        )
+        is not None
+    )
+    assert "补语音" in alias_response
+    assert "不会自动" in alias_response
+    assert str(local_path) not in alias_response
+    assert _table_count(conn, "advice_records") == 0
+    assert llm.prompts == []
+    assert llm.attachment_vision_prompts == []
+
+
 @pytest.mark.parametrize(
     "text",
     [
@@ -35558,6 +35605,32 @@ def test_runtime_context_panel_labels_pending_target_creation_video(conn, tmp_pa
     response = runtime.handle_text(telegram_user_id=123, text="/context")
 
     assert "新对象建档：状态：等待对象代号；资料：已有视频" in response
+    assert "已有图片" not in response
+    assert str(attachment_path) not in response
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_context_panel_labels_pending_target_creation_voice(conn, tmp_path):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    attachment_path = tmp_path / "voice.ogg"
+    repo.create_pending_action(
+        action_type="target_creation_clarification",
+        payload={
+            "pending_attachment": {
+                "message_type": "telegram_voice",
+                "attachment_path": str(attachment_path),
+                "caption": None,
+            },
+        },
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    assert "已有语音" in response
     assert "已有图片" not in response
     assert str(attachment_path) not in response
     assert llm.prompts == []

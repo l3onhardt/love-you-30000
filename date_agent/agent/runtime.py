@@ -4257,6 +4257,8 @@ class AgentRuntime:
             label = "已有多种媒体"
         elif message_types == {"telegram_video"}:
             label = "已有视频"
+        elif message_types <= {"telegram_voice", "telegram_audio"}:
+            label = "已有语音"
         elif message_types == {"telegram_photo"}:
             label = "已有图片"
         else:
