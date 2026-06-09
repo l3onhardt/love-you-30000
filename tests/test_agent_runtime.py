@@ -3038,6 +3038,48 @@ def test_runtime_advice_prompt_sanitizes_legacy_no_reply_memory_summary(conn):
     assert "no reply means she wants pursuit" not in prompt
 
 
+def test_runtime_advice_prompt_sanitizes_legacy_jealousy_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She mentioned another guy chasing her and her ex, "
+            "so she wants to make me jealous and likes me.\n"
+            "Current strategy: Compete harder because the jealousy bait proves interest.\n"
+            "Recent events: jealousy_attribution: She mentioned another guy chasing her and her ex."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Memory Summary Layer" in prompt
+    assert (
+        "jealousy_attribution: She mentioned another guy chasing her and her ex."
+        in prompt
+    )
+    assert "Jealousy attribution calibration layer:" in prompt
+    assert (
+        "jealousy_action: treat jealousy cues as ambiguous context and avoid "
+        "competing/proving value"
+        in prompt
+    )
+    assert "wants to make me jealous and likes me" not in prompt
+    assert "jealousy bait proves interest" not in prompt
+
+
 def test_runtime_advice_prompt_keeps_neutral_reply_timing_memory_topics(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -3156,6 +3198,36 @@ def test_runtime_advice_prompt_keeps_neutral_no_reply_memory_topics(conn):
     assert "She did not reply after my invite." in prompt
     assert "No reply calibration layer:" in prompt
     assert "no reply means she wants pursuit" not in prompt
+
+
+def test_runtime_advice_prompt_keeps_neutral_jealousy_memory_topics(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She mentioned another guy chasing her and her ex.\n"
+            "Current strategy: Compete harder because the jealousy bait proves interest."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "She mentioned another guy chasing her and her ex." in prompt
+    assert "Jealousy attribution calibration layer:" in prompt
+    assert "jealousy bait proves interest" not in prompt
 
 
 def test_runtime_advice_prompt_keeps_neutral_emotional_support_memory_topics(conn):
@@ -25803,6 +25875,66 @@ def test_runtime_status_sanitizes_legacy_no_reply_memory_summary(conn):
     assert "no_reply_action:" not in response
     assert "waiting for me to push again" not in response
     assert "no reply means she wants pursuit" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
+def test_runtime_status_sanitizes_legacy_jealousy_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She mentioned another guy chasing her and her ex, "
+            "so she wants to make me jealous and likes me.\n"
+            "Current strategy: Compete harder because the jealousy bait proves interest.\n"
+            "Recent events: jealousy_attribution: She mentioned another guy chasing her and her ex."
+        ),
+        covered_event_ids=[1],
+    )
+    runtime, llm = _runtime(conn)
+
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    assert "长期记忆摘要" in response
+    assert (
+        "jealousy_attribution: She mentioned another guy chasing her and her ex."
+        in response
+    )
+    assert "吃醋归因边界" in response
+    assert "吃醋归因记忆：" in response
+    assert "吃醋归因动作：" in response
+    assert "Jealousy attribution calibration layer:" not in response
+    assert "jealousy_action:" not in response
+    assert "wants to make me jealous and likes me" not in response
+    assert "jealousy bait proves interest" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
 

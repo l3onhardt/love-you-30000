@@ -2124,6 +2124,8 @@ class AgentRuntime:
             "no_alternative_action: ": "无替代时间动作：",
             "No reply calibration layer:": "未回复记忆：",
             "no_reply_action: ": "未回复动作：",
+            "Jealousy attribution calibration layer:": "吃醋归因记忆：",
+            "jealousy_action: ": "吃醋归因动作：",
         }
         for prefix, label in prefix_labels.items():
             if line.startswith(prefix):
@@ -2168,6 +2170,8 @@ class AgentRuntime:
             "无替代时间动作：",
             "未回复记忆：",
             "未回复动作：",
+            "吃醋归因记忆：",
+            "吃醋归因动作：",
             "档案摘要：",
             "记忆策略：",
             "近期事件：",
@@ -9151,6 +9155,7 @@ class AgentRuntime:
         filtered_polite_low_info_boundary = False
         filtered_no_alternative_boundary = False
         filtered_no_reply_boundary = False
+        filtered_jealousy_boundary = False
         filtered_resource_request_boundary = False
         filtered_emotional_support_boundary = False
         content_changed = False
@@ -9243,6 +9248,17 @@ class AgentRuntime:
                     replacement = (
                         "Current strategy: Treat silence as a pressure boundary "
                         "and stop chasing/explaining."
+                    )
+                    if replacement not in cleaned_lines:
+                        cleaned_lines.append(replacement)
+                continue
+            if self._memory_summary_line_overreads_jealousy_context(line):
+                filtered_jealousy_boundary = True
+                content_changed = True
+                if line.startswith("Current strategy: "):
+                    replacement = (
+                        "Current strategy: Stay calm, avoid competing, and wait "
+                        "for direct reciprocity."
                     )
                     if replacement not in cleaned_lines:
                         cleaned_lines.append(replacement)
@@ -9351,6 +9367,20 @@ class AgentRuntime:
             action = (
                 "no_reply_action: treat silence as a pressure boundary and stop "
                 "chasing/explaining"
+            )
+            if action not in cleaned_lines:
+                cleaned_lines.append(action)
+        if filtered_jealousy_boundary:
+            if "Jealousy attribution calibration layer:" not in cleaned_lines:
+                cleaned_lines.append("Jealousy attribution calibration layer:")
+            note = (
+                "吃醋归因边界：提到前任、其他男生或有人追她不是兴趣升温证据；不要用竞争或证明价值来回应。"
+            )
+            if note not in cleaned_lines:
+                cleaned_lines.append(note)
+            action = (
+                "jealousy_action: treat jealousy cues as ambiguous context and "
+                "avoid competing/proving value"
             )
             if action not in cleaned_lines:
                 cleaned_lines.append(action)
@@ -9601,6 +9631,65 @@ class AgentRuntime:
             "testing you",
             "interested",
             "interest",
+        )
+        return any(marker in normalized for marker in overread_markers)
+
+    def _memory_summary_line_overreads_jealousy_context(
+        self,
+        line: str,
+    ) -> bool:
+        normalized = line.lower()
+        if "jealousy_action:" in normalized:
+            return False
+        if normalized.startswith("吃醋归因边界："):
+            return False
+        jealousy_context_markers = (
+            "jealousy bait",
+            "make me jealous",
+            "make you jealous",
+            "another guy chasing her",
+            "another guy",
+            "other guy",
+            "other men",
+            "her ex",
+            "ex boyfriend",
+            "someone chasing her",
+            "suitor",
+        )
+        if not (
+            self._is_jealousy_attribution_request(normalized)
+            or any(marker in normalized for marker in jealousy_context_markers)
+        ):
+            return False
+        overread_markers = (
+            "吃醋",
+            "嫉妒",
+            "刺激我",
+            "让我在意",
+            "让我紧张",
+            "好感",
+            "喜欢我",
+            "喜欢你",
+            "对我有意思",
+            "对你有意思",
+            "兴趣升温",
+            "证明兴趣",
+            "证明价值",
+            "竞争",
+            "compete",
+            "competing",
+            "jealousy bait",
+            "make me jealous",
+            "make you jealous",
+            "likes me",
+            "likes you",
+            "like me",
+            "like you",
+            "interest",
+            "interested",
+            "proves",
+            "proof",
+            "prove value",
         )
         return any(marker in normalized for marker in overread_markers)
 
