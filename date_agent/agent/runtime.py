@@ -2120,6 +2120,8 @@ class AgentRuntime:
             "reply_timing_action: ": "回复时机动作：",
             "Polite low-information calibration layer:": "礼貌记忆：",
             "polite_low_info_action: ": "礼貌动作：",
+            "No alternative time calibration layer:": "无替代时间记忆：",
+            "no_alternative_action: ": "无替代时间动作：",
         }
         for prefix, label in prefix_labels.items():
             if line.startswith(prefix):
@@ -2160,6 +2162,8 @@ class AgentRuntime:
             "回复时机动作：",
             "礼貌记忆：",
             "礼貌动作：",
+            "无替代时间记忆：",
+            "无替代时间动作：",
             "档案摘要：",
             "记忆策略：",
             "近期事件：",
@@ -9141,6 +9145,7 @@ class AgentRuntime:
         filtered_light_social_boundary = False
         filtered_reply_timing_boundary = False
         filtered_polite_low_info_boundary = False
+        filtered_no_alternative_boundary = False
         filtered_resource_request_boundary = False
         filtered_emotional_support_boundary = False
         content_changed = False
@@ -9211,6 +9216,17 @@ class AgentRuntime:
                     replacement = (
                         "Current strategy: Treat polite/short replies as low "
                         "information and wait for active continuation."
+                    )
+                    if replacement not in cleaned_lines:
+                        cleaned_lines.append(replacement)
+                continue
+            if self._memory_summary_line_overreads_no_alternative_context(line):
+                filtered_no_alternative_boundary = True
+                content_changed = True
+                if line.startswith("Current strategy: "):
+                    replacement = (
+                        "Current strategy: Treat vague deferrals as no "
+                        "commitment and wait for her to suggest specifics."
                     )
                     if replacement not in cleaned_lines:
                         cleaned_lines.append(replacement)
@@ -9291,6 +9307,20 @@ class AgentRuntime:
             action = (
                 "polite_low_info_action: treat polite/short replies as low "
                 "information and wait for active continuation"
+            )
+            if action not in cleaned_lines:
+                cleaned_lines.append(action)
+        if filtered_no_alternative_boundary:
+            if "No alternative time calibration layer:" not in cleaned_lines:
+                cleaned_lines.append("No alternative time calibration layer:")
+            note = (
+                "无替代时间边界：下次吧/最近忙/没给具体时间不是机会承诺；只看她之后是否主动补安排。"
+            )
+            if note not in cleaned_lines:
+                cleaned_lines.append(note)
+            action = (
+                "no_alternative_action: treat vague deferrals as no commitment "
+                "and wait for her to suggest specifics"
             )
             if action not in cleaned_lines:
                 cleaned_lines.append(action)
@@ -9449,6 +9479,47 @@ class AgentRuntime:
             "proves",
             "proof",
             "escalate",
+            "ask her on a date",
+            "ask him on a date",
+            "ask them on a date",
+        )
+        return any(marker in normalized for marker in overread_markers)
+
+    def _memory_summary_line_overreads_no_alternative_context(
+        self,
+        line: str,
+    ) -> bool:
+        normalized = line.lower()
+        if "no_alternative_action:" in normalized:
+            return False
+        if normalized.startswith("无替代时间边界："):
+            return False
+        if not self._has_no_alternative_time_boundary_signal(normalized):
+            return False
+        overread_markers = (
+            "机会",
+            "承诺",
+            "保留机会",
+            "还有机会",
+            "愿意",
+            "想继续",
+            "推进",
+            "升级",
+            "约会",
+            "继续约",
+            "继续推",
+            "keep the chance open",
+            "keep the door open",
+            "still a chance",
+            "another chance",
+            "wants to keep",
+            "want to keep",
+            "wants to continue",
+            "want to continue",
+            "interested",
+            "interest",
+            "keep pushing",
+            "push for a date",
             "ask her on a date",
             "ask him on a date",
             "ask them on a date",

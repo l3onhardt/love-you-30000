@@ -2962,6 +2962,44 @@ def test_runtime_advice_prompt_sanitizes_legacy_polite_low_info_memory_summary(c
     assert "short reply shows interest" not in prompt
 
 
+def test_runtime_advice_prompt_sanitizes_legacy_no_alternative_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She said maybe next time, so she wants to keep the chance open.\n"
+            "Current strategy: Keep pushing for a date because she said next time.\n"
+            "Recent events: vague_deferral: She said maybe next time."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She said maybe next time but gave no time, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Memory Summary Layer" in prompt
+    assert "vague_deferral: She said maybe next time." in prompt
+    assert "No alternative time calibration layer:" in prompt
+    assert (
+        "no_alternative_action: treat vague deferrals as no commitment and wait "
+        "for her to suggest specifics"
+        in prompt
+    )
+    assert "keep the chance open" not in prompt
+    assert "Keep pushing for a date" not in prompt
+
+
 def test_runtime_advice_prompt_keeps_neutral_reply_timing_memory_topics(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -3020,6 +3058,36 @@ def test_runtime_advice_prompt_keeps_neutral_polite_low_info_memory_topics(conn)
     assert "She replied haha after I joked about coffee." in prompt
     assert "Polite low-information calibration layer:" in prompt
     assert "short reply shows interest" not in prompt
+
+
+def test_runtime_advice_prompt_keeps_neutral_no_alternative_memory_topics(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She said maybe next time but did not suggest another time.\n"
+            "Current strategy: Keep pushing for a date because she said next time."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She said maybe next time but gave no time, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "She said maybe next time but did not suggest another time." in prompt
+    assert "No alternative time calibration layer:" in prompt
+    assert "Keep pushing for a date" not in prompt
 
 
 def test_runtime_advice_prompt_keeps_neutral_emotional_support_memory_topics(conn):
@@ -25555,6 +25623,62 @@ def test_runtime_status_sanitizes_legacy_polite_low_info_memory_summary(conn):
     assert "polite_low_info_action:" not in response
     assert "so she is warming up" not in response
     assert "short reply shows interest" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
+def test_runtime_status_sanitizes_legacy_no_alternative_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She said maybe next time, so she wants to keep the chance open.\n"
+            "Current strategy: Keep pushing for a date because she said next time.\n"
+            "Recent events: vague_deferral: She said maybe next time."
+        ),
+        covered_event_ids=[1],
+    )
+    runtime, llm = _runtime(conn)
+
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    assert "长期记忆摘要" in response
+    assert "vague_deferral: She said maybe next time." in response
+    assert "无替代时间边界" in response
+    assert "无替代时间记忆：" in response
+    assert "无替代时间动作：" in response
+    assert "No alternative time calibration layer:" not in response
+    assert "no_alternative_action:" not in response
+    assert "keep the chance open" not in response
+    assert "Keep pushing for a date" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
 
