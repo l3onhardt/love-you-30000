@@ -91,6 +91,9 @@ CONTEXT_PENDING_REPLY_PREFIX_ALIASES = {
         "补充认识背景",
         "更新关系背景",
         "对象背景",
+        "我们怎么认识的",
+        "我和她的情况",
+        "目前进展",
     ),
 }
 UNDO_TRANSACTION_TYPE_LABELS = {

@@ -396,6 +396,9 @@ def test_routes_target_profile_query_command():
         "补充认识背景：她是我同事，见过 3 次。",
         "更新关系背景：她是我同事，见过 3 次。",
         "对象背景：她是我同事，见过 3 次。",
+        "我们怎么认识的：她是我同事，见过 3 次。",
+        "我和她的情况：她是我同事，见过 3 次。",
+        "目前进展：她是我同事，见过 3 次。",
     ],
 )
 def test_target_profile_update_alias_prefixes_are_not_read_only_queries(text):
