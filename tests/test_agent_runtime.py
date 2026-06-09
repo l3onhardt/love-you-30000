@@ -21723,6 +21723,14 @@ def test_runtime_natural_cancel_closes_pending_target_creation_only(conn):
         "Never mind, don't create it.",
         "Never mind, do not create this target.",
         "Let's not create this one.",
+        "Cancel current action.",
+        "Cancel current draft.",
+        "Cancel the pending action.",
+        "Stop the pending draft.",
+        "取消当前操作",
+        "取消当前草稿",
+        "取消待处理操作",
+        "停止当前草稿",
     ],
 )
 def test_runtime_english_natural_cancel_closes_pending_target_creation_only(
@@ -21777,6 +21785,53 @@ def test_runtime_cancel_without_pending_target_creation_is_read_only(conn):
     }
 
     response = runtime.handle_text(telegram_user_id=123, text="/cancel")
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "当前没有正在等待代号的新对象草稿" in response
+    assert before_counts == after_counts
+    assert repo.get_active_target(123) == target
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+@pytest.mark.parametrize(
+    "cancel_text",
+    [
+        "Cancel current action.",
+        "Cancel current draft.",
+        "Cancel the pending action.",
+        "Stop the pending draft.",
+        "取消当前操作",
+        "取消当前草稿",
+        "取消待处理操作",
+        "停止当前草稿",
+    ],
+)
+def test_runtime_natural_cancel_without_pending_target_creation_is_read_only(
+    conn,
+    cancel_text,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text=cancel_text)
 
     after_counts = {
         table: _table_count(conn, table)

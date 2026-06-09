@@ -1200,6 +1200,44 @@ def test_routes_cancel_command(text):
     assert intent.name == "cancel"
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Cancel current action.",
+        "Cancel current draft.",
+        "Cancel the pending action.",
+        "Stop the pending draft.",
+        "取消当前操作",
+        "取消当前草稿",
+        "取消待处理操作",
+        "停止当前草稿",
+    ],
+)
+def test_routes_natural_cancel_current_action_requests(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "cancel"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "She cancelled the date tomorrow.",
+        "She asked me to cancel dinner.",
+        "她取消了明天约会",
+        "她让我取消晚饭",
+    ],
+)
+def test_does_not_route_target_cancel_events_as_cancel(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name != "cancel"
+
+
 def test_routes_start_command():
     router = IntentRouter()
 

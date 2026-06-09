@@ -92,6 +92,8 @@ class IntentRouter:
             return Intent("feedback")
         if _matches_command(text, "/cancel"):
             return Intent("cancel")
+        if _looks_like_natural_cancel_request(text):
+            return Intent("cancel")
         if _matches_command(text, "/undo"):
             return Intent("undo")
         if _looks_like_natural_undo_request(text):
@@ -1068,6 +1070,27 @@ def _looks_like_natural_help_request(text: str) -> bool:
         "可用命令",
     ]
     return any(marker == normalized for marker in chinese_markers)
+
+
+def _looks_like_natural_cancel_request(text: str) -> bool:
+    normalized = text.strip().casefold().strip(".。!！?？")
+    english_markers = [
+        "cancel current action",
+        "cancel current draft",
+        "cancel the pending action",
+        "cancel pending action",
+        "stop the pending draft",
+        "stop current draft",
+    ]
+    if normalized in english_markers:
+        return True
+    chinese_markers = [
+        "取消当前操作",
+        "取消当前草稿",
+        "取消待处理操作",
+        "停止当前草稿",
+    ]
+    return normalized in chinese_markers
 
 
 def _looks_like_natural_undo_request(text: str) -> bool:
