@@ -3696,18 +3696,21 @@ class AgentRuntime:
         *,
         active_target_id: str | None,
     ) -> list[str]:
-        items: list[str] = []
+        pending_entries: list[tuple[PendingAction, str]] = []
         user_profile_pending = self.repo.get_latest_open_pending_action(
             action_type=USER_PROFILE_CLARIFICATION_ACTION,
         )
         if user_profile_pending is not None:
-            items.append(
-                self._context_pending_action_line(
-                    label="用户画像",
-                    pending_action=user_profile_pending,
-                    missing_field_labels=USER_PROFILE_DISPLAY_GAP_PROMPTS,
-                    fallback="补充自然自我介绍里的关键缺口",
-                    action_hint="用 /me <补充信息> 继续补画像",
+            pending_entries.append(
+                (
+                    user_profile_pending,
+                    self._context_pending_action_line(
+                        label="用户画像",
+                        pending_action=user_profile_pending,
+                        missing_field_labels=USER_PROFILE_DISPLAY_GAP_PROMPTS,
+                        fallback="补充自然自我介绍里的关键缺口",
+                        action_hint="用 /me <补充信息> 继续补画像",
+                    ),
                 )
             )
 
@@ -3715,9 +3718,12 @@ class AgentRuntime:
             action_type=TARGET_CREATION_CLARIFICATION_ACTION,
         )
         if target_creation_pending is not None:
-            items.append(
-                self._context_target_creation_pending_line(
-                    target_creation_pending
+            pending_entries.append(
+                (
+                    target_creation_pending,
+                    self._context_target_creation_pending_line(
+                        target_creation_pending
+                    ),
                 )
             )
 
@@ -3778,31 +3784,62 @@ class AgentRuntime:
                     target_id=active_target_id,
                 )
                 if pending is not None:
-                    items.append(
-                        self._context_pending_action_line(
-                            label=label,
-                            pending_action=pending,
-                            missing_field_labels=missing_field_labels,
-                            fallback=(
-                                self._context_date_prepare_pending_fallback(
-                                    pending=pending
-                                )
-                                if action_type == DATE_PREPARE_CLARIFICATION_ACTION
-                                else fallback
-                            ),
-                            action_hint=(
-                                self._context_date_prepare_pending_action_hint(
-                                    pending
-                                )
-                                if action_type == DATE_PREPARE_CLARIFICATION_ACTION
-                                else action_hint
+                    pending_entries.append(
+                        (
+                            pending,
+                            self._context_pending_action_line(
+                                label=label,
+                                pending_action=pending,
+                                missing_field_labels=missing_field_labels,
+                                fallback=(
+                                    self._context_date_prepare_pending_fallback(
+                                        pending=pending
+                                    )
+                                    if action_type
+                                    == DATE_PREPARE_CLARIFICATION_ACTION
+                                    else fallback
+                                ),
+                                action_hint=(
+                                    self._context_date_prepare_pending_action_hint(
+                                        pending
+                                    )
+                                    if action_type
+                                    == DATE_PREPARE_CLARIFICATION_ACTION
+                                    else action_hint
+                                ),
                             ),
                         )
                     )
 
-        if not items:
+        if not pending_entries:
             return []
-        return ["待补充", *items]
+        summary = self._context_pending_queue_summary_line(
+            active_target_id=active_target_id,
+            pending_actions=[entry[0] for entry in pending_entries],
+        )
+        items = [entry[1] for entry in pending_entries]
+        return ["待补充", summary, *items]
+
+    def _context_pending_queue_summary_line(
+        self,
+        *,
+        active_target_id: str | None,
+        pending_actions: list[PendingAction],
+    ) -> str:
+        scope = "当前对象" if active_target_id is not None else "全局"
+        prefixes: list[str] = []
+        for pending_action in pending_actions:
+            prefix = self._context_pending_action_reply_prefix(
+                pending_action.action_type
+            )
+            if prefix is None:
+                continue
+            prefixes.append(prefix.removesuffix("："))
+        line = f"待补充队列：{scope} {len(pending_actions)} 项"
+        if prefixes:
+            line += "；可用前缀：" + "/".join(prefixes)
+        line += "；直接复制对应前缀继续。"
+        return line
 
     def _context_active_target_task_lines(
         self,

@@ -35794,6 +35794,7 @@ def test_runtime_context_panel_shows_event_pending_actions_without_writing(conn)
         "video_caption_followup",
         "image_context_followup",
         "voice_transcript_followup",
+        "attachment_context_followup",
     ]:
         repo.create_pending_action(
             action_type=action_type,
@@ -35828,6 +35829,10 @@ def test_runtime_context_panel_shows_event_pending_actions_without_writing(conn)
     response = runtime.handle_text(telegram_user_id=123, text="/context")
 
     after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert (
+        "待补充队列：当前对象 6 项；可用前缀：补约会/补复盘/补视频/补语音/补附件/补图片"
+        in response
+    )
     assert "约会准备：状态：待补充" in response
     assert "缺口：补充时间地点、关系阶段、她的偏好或雷区、你的目标" in response
     assert "示例：周六下午咖啡，刚认识两周，她喜欢安静" in response
@@ -35843,6 +35848,16 @@ def test_runtime_context_panel_shows_event_pending_actions_without_writing(conn)
     assert "示例：只描述视频可见内容、字幕、评论和她的回应" in response
     assert "回复前缀：补视频：" in response
     assert "下一步：直接回复视频里的可见文字、评论或关键场景" in response
+    assert "语音转写：状态：待补充" in response
+    assert "缺口：补充语音原话、摘要、语气、前后文和你想判断的问题" in response
+    assert "示例：她语音原话/摘要是...；语气...；前后文...；我想判断..." in response
+    assert "回复前缀：补语音：" in response
+    assert "下一步：直接回复语音原话/摘要、语气、前后文和你想判断什么" in response
+    assert "附件说明：状态：待补充" in response
+    assert "缺口：补充附件里的关键文字、摘要、来源位置和你想判断的问题" in response
+    assert "示例：这是聊天导出的关键文字：她说周末可以喝咖啡；我想判断怎么回。" in response
+    assert "回复前缀：补附件：" in response
+    assert "下一步：直接回复附件关键文字/摘要、来源位置和你想判断什么" in response
     assert "图片说明：状态：待补充" in response
     assert "缺口：补充这张图是什么、关键文字、你想判断的问题" in response
     assert "示例：这是主页截图；图里写了咖啡；我想低压开场" in response
