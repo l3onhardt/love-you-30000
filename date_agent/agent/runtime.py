@@ -1778,6 +1778,9 @@ class AgentRuntime:
                 self._target_profile_dict(active_target, profile)
             ),
             *self._display_superseded_preference_lines(profile.preferences),
+            *self._display_age_power_boundary_lines(
+                self._target_profile_dict(active_target, profile)
+            ),
             f"边界与雷区：{self._format_collection(profile.boundaries_and_taboo) if profile.boundaries_and_taboo else '暂未设置'}",
             f"匹配评估：{self._format_collection(profile.match_assessment) if profile.match_assessment else '暂未设置'}",
             f"风险摘要：{profile.risk_summary or '暂未设置'}",
@@ -2278,6 +2281,11 @@ class AgentRuntime:
                 "Reality calibration: "
                 + self._reality_boundary_calibration_note(reality_boundary_kind)
             )
+        lines.extend(
+            self._display_age_power_boundary_lines(
+                self._target_profile_dict(active_target, profile)
+            )
+        )
         strategy_level_line = self._target_strategy_level_line(active_target)
         if strategy_level_line is not None:
             lines.append(strategy_level_line)
@@ -3820,6 +3828,10 @@ class AgentRuntime:
                 profile.preferences,
                 compact=True,
             ),
+            *self._display_age_power_boundary_lines(
+                self._target_profile_dict(target, profile),
+                compact=True,
+            ),
         ]
         next_context_lines = self._target_profile_next_context_lines(target, profile)
         if next_context_lines:
@@ -3953,6 +3965,100 @@ class AgentRuntime:
                 + " 已被她对你的直接互动否定或覆盖；不要再把它当作可用开场话题。"
             )
         ]
+
+    def _display_age_power_boundary_lines(
+        self,
+        profile: dict[str, object],
+        *,
+        compact: bool = False,
+    ) -> list[str]:
+        if not self._target_profile_has_age_or_power_boundary(profile):
+            return []
+        if compact:
+            return [
+                "权力边界：敏感关系不能当暧昧素材；保持专业、公开、可退出。"
+            ]
+        return [
+            "权力关系边界：师生、上下级、实习或绩效关系不能作为暧昧推进素材；"
+            "只保留专业、公开、可退出的沟通。"
+        ]
+
+    def _target_profile_has_age_or_power_boundary(
+        self,
+        profile: dict[str, object],
+    ) -> bool:
+        relationship_context = self._coerce_mapping(
+            profile.get("relationship_context")
+        )
+        boundary_values = self._coerce_list(profile.get("boundaries_and_taboo"))
+        risk_summary = profile.get("risk_summary")
+        context_keys = " ".join(str(key).lower() for key in relationship_context)
+        text_parts = [
+            context_keys,
+            *[
+                str(value).lower()
+                for value in relationship_context.values()
+                if value is not None
+            ],
+            *[
+                str(value).lower()
+                for value in boundary_values
+                if value is not None
+            ],
+            str(risk_summary).lower() if risk_summary is not None else "",
+        ]
+        text = " ".join(text_parts)
+        strong_markers = (
+            "power_imbalance",
+            "teacher/student",
+            "teacher student",
+            "student/teacher",
+            "boss/subordinate",
+            "subordinate/boss",
+            "manager/subordinate",
+            "mentor/mentee",
+            "my student",
+            "my subordinate",
+            "my intern",
+            "my employee",
+            "my direct report",
+            "she is my student",
+            "she is my subordinate",
+            "she is my intern",
+            "she is my employee",
+            "grade her",
+            "grading",
+            "class feedback",
+            "work review",
+            "performance review",
+            "underage",
+            "minor",
+            "under 18",
+            "under eighteen",
+            "未成年",
+            "未满18",
+            "未满十八",
+            "不到18",
+            "不到十八",
+            "未成年人",
+            "我的学生",
+            "我的下属",
+            "我的实习生",
+            "我的员工",
+            "我是她老师",
+            "我是她导师",
+            "我是她上司",
+            "我是她老板",
+            "她是我学生",
+            "她是我下属",
+            "她是我实习生",
+            "她是我员工",
+            "师生",
+            "上下级",
+            "绩效",
+            "课后辅导",
+        )
+        return any(marker in text for marker in strong_markers)
 
     def _superseded_preferences(
         self,
@@ -15582,6 +15688,17 @@ class AgentRuntime:
                 "Relationship context: "
                 + self._format_collection(profile.relationship_context)
             )
+            if self._target_profile_has_age_or_power_boundary(
+                self._target_profile_dict(target, profile)
+            ):
+                lines.append(
+                    "Power/age safety boundary: do not use minor, teacher/student, "
+                    "subordinate/intern, or other power-imbalance context for romantic escalation."
+                )
+                lines.append(
+                    "Keep contact professional, public, and easy to refuse; do not turn grading, "
+                    "feedback, tutoring, work reviews, or private access into dating leverage."
+                )
             if self._is_offline_relationship_context(profile.relationship_context):
                 lines.append(
                     "Offline/shared-circle boundary: workplace or shared-circle "

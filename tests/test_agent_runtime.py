@@ -31057,6 +31057,66 @@ def test_runtime_brief_status_shows_superseded_preference_layer(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_read_only_views_show_age_power_boundary_layer(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="offline")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They know each other through a teacher/student context.",
+            relationship_context={
+                "how_met": "teacher/student context",
+                "channel": "offline",
+                "power_imbalance": "she is my student; I can grade her work",
+            },
+            interest_signals=[],
+            hesitation_signals=[],
+            preferences={},
+            boundaries_and_taboo=["keep teacher/student contact professional"],
+            match_assessment={},
+            risk_summary="Power imbalance requires professional boundaries.",
+            open_questions=[],
+            current_strategy="Keep it professional.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+        ]
+    }
+
+    profile_response = runtime.handle_text(telegram_user_id=123, text="/profile")
+    brief_response = runtime.handle_text(telegram_user_id=123, text="/brief")
+    status_response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert (
+        "权力关系边界：师生、上下级、实习或绩效关系不能作为暧昧推进素材；"
+        "只保留专业、公开、可退出的沟通。"
+    ) in profile_response
+    assert (
+        "权力边界：敏感关系不能当暧昧素材；保持专业、公开、可退出。"
+    ) in brief_response
+    assert (
+        "权力关系边界：师生、上下级、实习或绩效关系不能作为暧昧推进素材；"
+        "只保留专业、公开、可退出的沟通。"
+    ) in status_response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_brief_status_shows_compact_public_evidence_weight(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -39600,6 +39660,42 @@ def test_runtime_advice_prompt_includes_coworker_politeness_boundary(conn):
         "before escalating."
         in prompt
     )
+
+
+def test_runtime_advice_prompt_includes_age_power_boundary_layer(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="offline")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They know each other through a teacher/student context.",
+            relationship_context={
+                "how_met": "teacher/student context",
+                "channel": "offline",
+                "power_imbalance": "she is my student; I can grade her work",
+            },
+            interest_signals=[],
+            hesitation_signals=[],
+            boundaries_and_taboo=["keep teacher/student contact professional"],
+            current_strategy="Keep it professional.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(telegram_user_id=123, text="她今天回我哈哈，我怎么接？")
+
+    prompt = llm.prompts[0]
+    assert "Relationship context: how_met: teacher/student context" in prompt
+    assert (
+        "Power/age safety boundary: do not use minor, teacher/student, "
+        "subordinate/intern, or other power-imbalance context for romantic escalation."
+    ) in prompt
+    assert (
+        "Keep contact professional, public, and easy to refuse; do not turn grading, "
+        "feedback, tutoring, work reviews, or private access into dating leverage."
+    ) in prompt
 
 
 def test_runtime_advice_prompt_includes_missing_post_review_followup_state(conn):
