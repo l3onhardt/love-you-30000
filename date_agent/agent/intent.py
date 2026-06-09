@@ -568,7 +568,15 @@ def _looks_like_natural_storage_request(text: str) -> bool:
         "local storage",
         "show local storage",
     ]
-    return normalized in english_markers
+    if normalized in english_markers:
+        return True
+    chinese_markers = [
+        "看存储",
+        "查看存储",
+        "当前存储",
+        "存储审计",
+    ]
+    return normalized in chinese_markers
 
 
 def _natural_memory_search_query(text: str) -> str | None:

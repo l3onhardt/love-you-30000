@@ -39426,7 +39426,8 @@ def test_runtime_storage_panel_requires_active_target_without_writing(conn):
     _assert_no_llm_calls(llm)
 
 
-def test_runtime_natural_storage_panel_request_is_read_only(conn):
+@pytest.mark.parametrize("text", ["Show storage.", "看存储"])
+def test_runtime_natural_storage_panel_request_is_read_only(conn, text):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
     target_a = repo.create_target(alias="target-a", source="telegram")
@@ -39453,7 +39454,7 @@ def test_runtime_natural_storage_panel_request_is_read_only(conn):
     runtime, llm = _runtime(conn)
     before_snapshot = _database_snapshot(conn)
 
-    response = runtime.handle_text(telegram_user_id=123, text="Show storage.")
+    response = runtime.handle_text(telegram_user_id=123, text=text)
 
     assert "存储审计：target-a" in response
     assert "只读：这页不会写入新记忆，也不会调用模型。" in response

@@ -1197,8 +1197,8 @@ The app currently uses the real OpenAI-compatible client:
   layers.
   `/storage` is a read-only current-target storage audit that shows object-level
   local counts without exposing draft text, attachment paths, or other targets'
-  content. Exact natural requests such as `Show storage.` route to the same
-  read-only audit instead of being stored as evidence.
+  content. Exact natural requests such as `Show storage.` or `看存储` route to
+  the same read-only audit instead of being stored as evidence.
   `/privacy` shows global and active-target pending-action counts for local
   memory audit without exposing pending payload text or attachment paths.
   `/help` includes Telegram privacy/sending boundaries, pending-reply

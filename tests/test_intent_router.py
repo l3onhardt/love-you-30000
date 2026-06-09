@@ -328,6 +328,10 @@ def test_routes_storage_command():
         "Storage panel.",
         "Current storage.",
         "Show current storage.",
+        "看存储",
+        "查看存储",
+        "当前存储",
+        "存储审计",
     ],
 )
 def test_routes_natural_storage_panel_requests(text):
