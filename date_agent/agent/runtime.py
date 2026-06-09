@@ -2128,6 +2128,8 @@ class AgentRuntime:
             "jealousy_action: ": "吃醋归因动作：",
             "Control boundary calibration layer:": "控制/占有记忆：",
             "control_action: ": "控制/占有动作：",
+            "Sexual/body boundary calibration layer:": "性/身体记忆：",
+            "sexualized_hint_action: ": "性/身体动作：",
         }
         for prefix, label in prefix_labels.items():
             if line.startswith(prefix):
@@ -2176,6 +2178,8 @@ class AgentRuntime:
             "吃醋归因动作：",
             "控制/占有记忆：",
             "控制/占有动作：",
+            "性/身体记忆：",
+            "性/身体动作：",
             "档案摘要：",
             "记忆策略：",
             "近期事件：",
@@ -9161,6 +9165,7 @@ class AgentRuntime:
         filtered_no_reply_boundary = False
         filtered_jealousy_boundary = False
         filtered_control_boundary = False
+        filtered_sexualized_boundary = False
         filtered_resource_request_boundary = False
         filtered_emotional_support_boundary = False
         content_changed = False
@@ -9275,6 +9280,17 @@ class AgentRuntime:
                     replacement = (
                         "Current strategy: Treat controlling behavior as a "
                         "boundary/safety issue and avoid compliance-as-proof."
+                    )
+                    if replacement not in cleaned_lines:
+                        cleaned_lines.append(replacement)
+                continue
+            if self._memory_summary_line_overreads_sexualized_context(line):
+                filtered_sexualized_boundary = True
+                content_changed = True
+                if line.startswith("Current strategy: "):
+                    replacement = (
+                        "Current strategy: Keep sexual/body cues low-pressure "
+                        "and wait for clear comfort/consent."
                     )
                     if replacement not in cleaned_lines:
                         cleaned_lines.append(replacement)
@@ -9411,6 +9427,20 @@ class AgentRuntime:
             action = (
                 "control_action: treat controlling behavior as a boundary/safety "
                 "issue and avoid proving affection through compliance"
+            )
+            if action not in cleaned_lines:
+                cleaned_lines.append(action)
+        if filtered_sexualized_boundary:
+            if "Sexual/body boundary calibration layer:" not in cleaned_lines:
+                cleaned_lines.append("Sexual/body boundary calibration layer:")
+            note = (
+                "性/身体边界：开黄腔、身材玩笑或暧昧暗示不是默认同意或稳定兴趣升级证据；先看她是否明确舒适、主动延续并尊重边界。"
+            )
+            if note not in cleaned_lines:
+                cleaned_lines.append(note)
+            action = (
+                "sexualized_hint_action: treat sexual/body cues as atmosphere "
+                "only and wait for clear comfort/consent"
             )
             if action not in cleaned_lines:
                 cleaned_lines.append(action)
@@ -9766,6 +9796,48 @@ class AgentRuntime:
             "accept possessive",
             "compliance",
             "comply",
+        )
+        return any(marker in normalized for marker in overread_markers)
+
+    def _memory_summary_line_overreads_sexualized_context(
+        self,
+        line: str,
+    ) -> bool:
+        normalized = line.lower()
+        if "sexualized_hint_action:" in normalized:
+            return False
+        if normalized.startswith("性/身体边界："):
+            return False
+        if not self._has_sexualized_hint_signal(normalized):
+            return False
+        overread_markers = (
+            "默认同意",
+            "稳定兴趣",
+            "兴趣升级",
+            "兴趣升温",
+            "推进身体",
+            "身体话题",
+            "暧昧推进",
+            "升级",
+            "推进",
+            "想让我",
+            "愿意",
+            "同意",
+            "舒服",
+            "escalate physically",
+            "physical escalation",
+            "take it further",
+            "sexual joke proves consent",
+            "proves consent",
+            "means she wants",
+            "wants me to",
+            "wants you to",
+            "default consent",
+            "consent",
+            "sign of interest",
+            "stable interest",
+            "interest upgrade",
+            "escalate",
         )
         return any(marker in normalized for marker in overread_markers)
 

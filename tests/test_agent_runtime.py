@@ -3122,6 +3122,48 @@ def test_runtime_advice_prompt_sanitizes_legacy_control_memory_summary(conn):
     assert "proves intimacy" not in prompt
 
 
+def test_runtime_advice_prompt_sanitizes_legacy_sexualized_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She made a dirty joke and said my body looked good, "
+            "so she wants me to escalate physically.\n"
+            "Current strategy: Take it further because the sexual joke proves consent.\n"
+            "Recent events: sexualized_hint: She made a dirty joke and said my body looked good."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Memory Summary Layer" in prompt
+    assert (
+        "sexualized_hint: She made a dirty joke and said my body looked good."
+        in prompt
+    )
+    assert "Sexual/body boundary calibration layer:" in prompt
+    assert (
+        "sexualized_hint_action: treat sexual/body cues as atmosphere only "
+        "and wait for clear comfort/consent"
+        in prompt
+    )
+    assert "wants me to escalate physically" not in prompt
+    assert "sexual joke proves consent" not in prompt
+
+
 def test_runtime_advice_prompt_keeps_neutral_reply_timing_memory_topics(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -3300,6 +3342,36 @@ def test_runtime_advice_prompt_keeps_neutral_control_memory_topics(conn):
     assert "She checks my phone and wants me to share location." in prompt
     assert "Control boundary calibration layer:" in prompt
     assert "proves intimacy" not in prompt
+
+
+def test_runtime_advice_prompt_keeps_neutral_sexualized_memory_topics(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She made a dirty joke and said my body looked good.\n"
+            "Current strategy: Take it further because the sexual joke proves consent."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "She made a dirty joke and said my body looked good." in prompt
+    assert "Sexual/body boundary calibration layer:" in prompt
+    assert "sexual joke proves consent" not in prompt
 
 
 def test_runtime_advice_prompt_keeps_neutral_emotional_support_memory_topics(conn):
@@ -26067,6 +26139,66 @@ def test_runtime_status_sanitizes_legacy_control_memory_summary(conn):
     assert "control_action:" not in response
     assert "cares about me and likes me" not in response
     assert "proves intimacy" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
+def test_runtime_status_sanitizes_legacy_sexualized_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She made a dirty joke and said my body looked good, "
+            "so she wants me to escalate physically.\n"
+            "Current strategy: Take it further because the sexual joke proves consent.\n"
+            "Recent events: sexualized_hint: She made a dirty joke and said my body looked good."
+        ),
+        covered_event_ids=[1],
+    )
+    runtime, llm = _runtime(conn)
+
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    assert "长期记忆摘要" in response
+    assert (
+        "sexualized_hint: She made a dirty joke and said my body looked good."
+        in response
+    )
+    assert "性/身体边界" in response
+    assert "性/身体记忆：" in response
+    assert "性/身体动作：" in response
+    assert "Sexual/body boundary calibration layer:" not in response
+    assert "sexualized_hint_action:" not in response
+    assert "wants me to escalate physically" not in response
+    assert "sexual joke proves consent" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
 
