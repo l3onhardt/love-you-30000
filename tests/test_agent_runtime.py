@@ -44986,6 +44986,12 @@ def test_runtime_privacy_panel_is_read_only_and_shows_memory_controls(conn):
         "聊天记录会不会泄露",
         "会不会上传云端",
         "会不会被平台看到",
+        "怎么导出记忆",
+        "怎么备份聊天记录",
+        "怎么删除全部记忆",
+        "怎么清空我的数据",
+        "How do I export memory?",
+        "How do I delete my data?",
     ],
 )
 def test_runtime_natural_privacy_boundary_questions_are_read_only(conn, text):

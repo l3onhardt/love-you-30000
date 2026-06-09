@@ -64,6 +64,8 @@ class IntentRouter:
             return Intent("privacy_panel")
         if _looks_like_natural_privacy_boundary_question(text):
             return Intent("privacy_panel")
+        if _looks_like_natural_memory_control_question(text):
+            return Intent("privacy_panel")
         if _matches_command(text, "/storage"):
             return Intent("storage_panel")
         if _looks_like_natural_storage_request(text):
@@ -792,6 +794,78 @@ def _looks_like_natural_privacy_boundary_question(text: str) -> bool:
         any(marker in stripped for marker in auto_send_markers)
         or any(marker in stripped for marker in visibility_markers)
         or any(marker in stripped for marker in storage_leak_markers)
+    )
+
+
+def _looks_like_natural_memory_control_question(text: str) -> bool:
+    stripped = text.strip().casefold().strip(".。！？?!")
+    if not stripped:
+        return False
+
+    target_event_markers = [
+        "she told me",
+        "she asked me",
+        "her message",
+        "她让我",
+        "她叫我",
+        "她说",
+        "对方让我",
+        "对方说",
+    ]
+    if any(marker in stripped for marker in target_event_markers):
+        return False
+
+    english_question_prefixes = [
+        "how do i ",
+        "how can i ",
+        "where do i ",
+        "can i ",
+    ]
+    english_actions = [
+        "export",
+        "back up",
+        "backup",
+        "delete",
+        "clear",
+        "erase",
+        "remove",
+    ]
+    english_objects = [
+        "memory",
+        "data",
+        "chat history",
+        "records",
+    ]
+    if stripped.startswith(tuple(english_question_prefixes)):
+        return any(action in stripped for action in english_actions) and any(
+            obj in stripped for obj in english_objects
+        )
+
+    chinese_question_markers = [
+        "怎么",
+        "如何",
+        "怎样",
+        "能不能",
+        "可以",
+    ]
+    chinese_actions = [
+        "导出",
+        "备份",
+        "删除",
+        "清空",
+        "清除",
+    ]
+    chinese_objects = [
+        "记忆",
+        "数据",
+        "聊天记录",
+        "本地记录",
+        "资料",
+    ]
+    return (
+        any(marker in stripped for marker in chinese_question_markers)
+        and any(action in stripped for action in chinese_actions)
+        and any(obj in stripped for obj in chinese_objects)
     )
 
 

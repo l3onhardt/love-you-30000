@@ -1232,7 +1232,10 @@ The app currently uses the real OpenAI-compatible client:
   memory audit without exposing pending payload text or attachment paths.
   Natural boundary questions such as `会不会自动发给她`, `会不会被她看到`,
   `聊天记录会不会泄露`, or `会不会上传云端` route to the same read-only privacy
-  panel instead of being stored as evidence.
+  panel instead of being stored as evidence. Natural memory-control questions
+  such as `怎么导出记忆`, `怎么备份聊天记录`, `怎么删除全部记忆`, or
+  `How do I delete my data?` also route there so the bot explains the local
+  export/backup/delete workflow without writing a new target memory.
   `/help` includes Telegram privacy/sending boundaries, pending-reply
   prefixes, attachment limits, pending strength-discovery reminders, a
   public-profile boundary reminder, and a plain manipulation boundary against
