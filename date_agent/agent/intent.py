@@ -1090,20 +1090,43 @@ def _looks_like_natural_feedback_request(text: str) -> bool:
         "i used the natural draft",
         "i used your draft",
         "i sent the natural draft",
+        "i sent what you suggested",
+        "i sent your line",
     ]
     if any(marker in normalized for marker in english_markers):
         return True
 
-    chinese_user_markers = ["我按", "我照", "我用了", "我用你", "我发了"]
+    target_reply_markers = [
+        "她回",
+        "她回复",
+        "她说",
+        "对方回",
+        "对方回复",
+        "对方说",
+    ]
+    if not any(marker in normalized for marker in target_reply_markers):
+        return False
+
+    chinese_user_markers = [
+        "我按",
+        "我照",
+        "我用了",
+        "我用你",
+        "我发了",
+        "我刚发了",
+        "刚照",
+    ]
     chinese_advice_markers = [
         "你建议",
         "你的建议",
         "你给的建议",
         "你给的草稿",
+        "你那句",
+        "你说的",
         "自然稿",
         "自然版",
     ]
-    chinese_action_markers = ["发了", "用了", "照做了", "按了"]
+    chinese_action_markers = ["发了", "发过去了", "用了", "照做了", "按了"]
     return (
         any(marker in normalized for marker in chinese_user_markers)
         and any(marker in normalized for marker in chinese_advice_markers)

@@ -196,9 +196,14 @@ def test_does_not_route_topic_or_opener_changes_as_target_switch(text):
         "我按你建议发了，她回哈哈哈",
         "我照你的建议发了，她说晚点聊",
         "我用了你给的草稿，她回了个表情",
+        "我刚发了你那句，她回哈哈哈",
+        "我按你说的发过去了，她说晚点聊",
+        "刚照你说的发了，对方回复了个表情",
         "I sent your suggested draft and she laughed.",
         "I followed your advice and she replied later.",
         "I used the natural draft and she kept chatting.",
+        "I sent what you suggested and she laughed.",
+        "I sent your line and she replied later.",
     ],
 )
 def test_routes_feedback_natural_language(text):
@@ -214,8 +219,11 @@ def test_routes_feedback_natural_language(text):
     [
         "她说她按建议发给客户了",
         "她照老板建议发了邮件",
+        "她刚发了你那句给同事看",
+        "她说她按你说的发给客户了",
         "She said she followed her manager's advice.",
         "She said she used the suggested draft at work.",
+        "She said she sent your line to her coworker.",
     ],
 )
 def test_does_not_route_target_advice_followup_words_as_feedback(text):

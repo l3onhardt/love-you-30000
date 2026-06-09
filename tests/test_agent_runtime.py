@@ -16403,6 +16403,51 @@ def test_runtime_target_reply_after_pending_advice_records_feedback_without_new_
     assert "她回复我哈哈哈" in llm.feedback_prompts[0]
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "我刚发了你那句，她回哈哈哈",
+        "我按你说的发过去了，她说晚点聊",
+    ],
+)
+def test_runtime_colloquial_sent_feedback_updates_latest_advice(conn, text):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She asked about coffee.",
+    )
+    advice_id = _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Reply lightly.",
+        draft_natural="Haha, fair.",
+    )
+    runtime, llm = _runtime(conn, feedback_overrides={})
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "反馈已保存" in response
+    advice_row = conn.execute(
+        """
+        SELECT outcome_summary
+        FROM advice_records
+        WHERE id = ?
+        """,
+        (advice_id,),
+    ).fetchone()
+    assert advice_row["outcome_summary"] == (
+        "She replied with a laugh and kept the thread open."
+    )
+    assert len(llm.feedback_prompts) == 1
+    assert text in llm.feedback_prompts[0]
+    assert _table_count(conn, "advice_records") == 1
+
+
 def test_runtime_feedback_records_timeline_event_for_active_target_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

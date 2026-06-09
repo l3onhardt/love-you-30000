@@ -334,7 +334,9 @@ python -m date_agent --config config.yaml
   low-pressure strategy, voice calibration, and single-result boundary. Advice replies that are waiting for outcome learning show a `回传结果`
   reminder with the
   `/feedback <发生了什么>` shape. Natural feedback such as `我按你建议发了，她回哈哈哈`
-  or `I followed your advice and she replied later.` routes to the same feedback
+  `我刚发了你那句，她回哈哈哈`, `我按你说的发过去了，她说晚点聊`,
+  `I sent what you suggested and she laughed.`, or
+  `I followed your advice and she replied later.` routes to the same feedback
   learning path. If the same feedback message also asks how to reply next, the
   bot saves the outcome first and then generates the next advice from the
   updated context. When the latest advice has not received outcome feedback yet,
