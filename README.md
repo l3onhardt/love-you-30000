@@ -55,19 +55,23 @@ python -m date_agent --config config.yaml
   baseline context such as how you met, online/offline status, what happened so
   far, interests, boundaries, sensitive context, and the desired next step.
 - Natural new-target requests such as `这是新认识的女生，帮我建档` or `我在抖音看到一个女生`
-  open a lightweight alias clarification. After you reply with a nickname or
-  alias, the bot creates the active target and processes the original message as
-  that target's first isolated profile context. If that first context is a public
-  profile, video, or comment clue, the saved profile reply includes the public
-  material boundary so it is treated as opener material rather than investment
-  evidence. If you send both the initial text background and a video before
-  choosing the alias, the bot saves them together as the new target's initial
-  context without asking you to repeat video/comment notes already present in
-  the text. The read-only `/context` panel also labels pending media as image,
-  video, or attachment so you can see what is waiting without leaking paths or
-  raw payload text. When a target is already active, ambiguous discovery phrases
-  like `刷到一个女生` stay with the active target unless you clearly ask to add a
-  new object, which helps prevent accidental cross-target context drift. If a
+  open a lightweight alias clarification. You can also include the alias in the
+  same Telegram message, such as `帮她建档，代号咖啡女生，她是我同事，今天一起喝了咖啡。`
+  or `新对象叫咖啡女生，她是我同事，今天一起喝了咖啡。`; the bot creates the
+  target immediately and processes that whole message as the target's first
+  isolated profile context. After you reply with a nickname or alias, the bot
+  creates the active target and processes the original message as that target's
+  first isolated profile context. If that first context is a public profile,
+  video, or comment clue, the saved profile reply includes the public material
+  boundary so it is treated as opener material rather than investment evidence.
+  If you send both the initial text background and a video before choosing the
+  alias, the bot saves them together as the new target's initial context without
+  asking you to repeat video/comment notes already present in the text. The
+  read-only `/context` panel also labels pending media as image, video, or
+  attachment so you can see what is waiting without leaking paths or raw payload
+  text. When a target is already active, ambiguous discovery phrases like
+  `刷到一个女生` stay with the active target unless you clearly ask to add a new
+  object, which helps prevent accidental cross-target context drift. If a
   new-object clarification is waiting for an alias, any following attachment is
   kept with that pending new object instead of being written to the active
   target. Multiple screenshots, videos, or files sent before the alias are kept
@@ -860,20 +864,28 @@ I saw her on Douyin. We have not chatted yet. Her profile mentions coffee and we
    Verify the bot asks for an alias. Reply with `target-a`, then verify it
    creates and activates that target and stores the original context as the
    target's first profile clarification evidence.
-8. Send a short dating-context message, for example:
+8. From a blank target state, you can also send:
+
+```text
+帮她建档，代号咖啡女生，她是我同事，今天一起喝了咖啡。
+```
+
+   Verify the bot creates `咖啡女生` immediately and stores that message as the
+   target's first profile clarification evidence.
+9. Send a short dating-context message, for example:
 
 ```text
 She replied: "haha, you are kind of funny." How should I answer?
 ```
 
-9. Verify the bot replies with facts, inferences, risk reminders, a current goal,
+10. Verify the bot replies with facts, inferences, risk reminders, a current goal,
    a strategy, a recommended draft, alternatives, and observation points.
-10. Send `/new target-b`, add different context, then switch with `/use target-a`.
+11. Send `/new target-b`, add different context, then switch with `/use target-a`.
     Verify the switch response echoes target A's stage, profile maturity,
     current strategy, and the next context gap instead of only saying it switched.
-11. Send another advice request for target A. The prompt and advice for target A
+12. Send another advice request for target A. The prompt and advice for target A
    should not include target B's history.
-12. Send `/targets`, `/profile`, `/status`, `/memory`, `/timeline`, and
+13. Send `/targets`, `/profile`, `/status`, `/memory`, `/timeline`, and
    `/privacy` to inspect stored target context and local memory controls.
    `/profile` includes the structured target profile after the first active
    target message, including relationship context, preferences, match

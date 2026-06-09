@@ -21039,6 +21039,111 @@ def test_runtime_natural_target_creation_request_asks_alias_and_preserves_contex
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_natural_target_creation_with_alias_and_context_saves_initial_profile(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    text = "帮她建档，代号咖啡女生，她是我同事，今天一起喝了咖啡。"
+    runtime, llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "They are coworkers who had coffee together.",
+            "identity": {"source": "offline coworker"},
+            "relationship_context": {
+                "how_met": "coworkers",
+                "channel": "offline",
+                "conversation_status": "had coffee together",
+                "sensitive_context": "coworker context",
+            },
+            "interest_signals": [],
+            "hesitation_signals": ["workplace politeness is not attraction evidence"],
+            "preferences": {"topics": ["coffee"]},
+            "boundaries_and_taboo": ["respect workplace boundaries"],
+            "match_assessment": {"desired_next_step": "keep chatting low pressure"},
+            "risk_summary": "Workplace context means the next step should stay respectful.",
+            "open_questions": [],
+            "relationship_stage": RelationshipStage.DISCOVERED.value,
+            "current_strategy": "Continue with a low-pressure coffee-related thread.",
+        },
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "已创建并切换到对象：咖啡女生" in response
+    assert "已把你刚才这段作为这个对象的初始背景处理" in response
+    assert "对象背景已保存" in response
+    target = repo.find_target_by_alias("咖啡女生")
+    assert target is not None
+    assert repo.get_active_target(123) == target
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 1
+    assert evidence[0].source_type == "target_profile_clarification"
+    assert evidence[0].raw_content == text
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="target_creation_clarification"
+        )
+        is None
+    )
+    profile = repo.get_target_profile(target.id)
+    assert profile.summary == "They are coworkers who had coffee together."
+    assert len(llm.target_profile_prompts) == 1
+    assert text in llm.target_profile_prompts[0]
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert _table_count(conn, "user_profile") == 0
+
+
+def test_runtime_natural_target_creation_with_alias_preserves_pending_context(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    original_text = "这是新认识的女生，帮我建档。她是我同事，今天一起吃了午饭。"
+    alias_context_text = "帮她建档，代号咖啡女生，她后来又提到喜欢手冲咖啡。"
+    first_runtime, _first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text=original_text)
+    second_runtime, second_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "They are coworkers who had lunch and talked about coffee.",
+            "identity": {"source": "offline coworker"},
+            "relationship_context": {
+                "how_met": "coworkers",
+                "channel": "offline",
+                "conversation_status": "had lunch and later mentioned coffee",
+                "sensitive_context": "coworker context",
+            },
+            "interest_signals": [],
+            "hesitation_signals": ["workplace politeness is not attraction evidence"],
+            "preferences": {"topics": ["coffee"]},
+            "boundaries_and_taboo": ["respect workplace boundaries"],
+            "match_assessment": {"desired_next_step": "keep chatting low pressure"},
+            "risk_summary": "Workplace context means the next step should stay respectful.",
+            "open_questions": [],
+            "relationship_stage": RelationshipStage.DISCOVERED.value,
+            "current_strategy": "Continue with a low-pressure coffee-related thread.",
+        },
+    )
+
+    response = second_runtime.handle_text(
+        telegram_user_id=123,
+        text=alias_context_text,
+    )
+
+    assert "已创建并切换到对象：咖啡女生" in response
+    assert "已把你刚才这段作为这个对象的初始背景处理" in response
+    target = repo.find_target_by_alias("咖啡女生")
+    assert target is not None
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 1
+    assert evidence[0].source_type == "target_profile_clarification"
+    assert original_text in evidence[0].raw_content
+    assert alias_context_text in evidence[0].raw_content
+    assert original_text in second_llm.target_profile_prompts[0]
+    assert alias_context_text in second_llm.target_profile_prompts[0]
+    assert second_llm.prompts == []
+
+
 def test_runtime_target_creation_request_shows_age_power_boundary(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

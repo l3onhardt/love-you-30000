@@ -68,6 +68,31 @@ def test_routes_natural_target_creation_request():
     assert intent.name == "target_create_request"
 
 
+@pytest.mark.parametrize(
+    ("text", "alias"),
+    [
+        ("帮她建档，代号咖啡女生，她是我同事，今天一起喝了咖啡。", "咖啡女生"),
+        ("新对象叫咖啡女生，她是我同事，今天一起喝了咖啡。", "咖啡女生"),
+        ("给她建档，叫同事A，我们同部门，见过三次。", "同事A"),
+    ],
+)
+def test_routes_natural_target_creation_with_alias_and_context(text, alias):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "target_create_with_context"
+    assert intent.args["alias"] == alias
+
+
+def test_does_not_route_third_party_target_creation_phrase_as_alias_context():
+    router = IntentRouter()
+
+    intent = router.route("她让我帮她建档，代号咖啡女生，说工作上要用。")
+
+    assert intent.name == "evidence_ingest"
+
+
 def test_routes_natural_douyin_discovery_as_target_creation_request():
     router = IntentRouter()
 

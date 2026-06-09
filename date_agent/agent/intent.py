@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass, field
 
 
@@ -104,6 +105,14 @@ class IntentRouter:
             return Intent("undo")
         if _matches_command(text, "/start"):
             return Intent("onboarding")
+        natural_create_with_context_alias = _natural_target_creation_alias_with_context(
+            text
+        )
+        if natural_create_with_context_alias is not None:
+            return Intent(
+                "target_create_with_context",
+                {"alias": natural_create_with_context_alias},
+            )
         natural_create_alias = _natural_target_creation_alias(text)
         if natural_create_alias is not None:
             return Intent("target_create", {"alias": natural_create_alias})
@@ -347,6 +356,61 @@ def _natural_target_creation_alias(text: str) -> str | None:
         if stripped.startswith(prefix):
             return _clean_natural_target_alias(stripped[len(prefix) :])
     return None
+
+
+def _natural_target_creation_alias_with_context(text: str) -> str | None:
+    stripped = text.strip()
+    if _looks_like_third_party_target_creation_phrase(stripped):
+        return None
+
+    patterns = [
+        (
+            r"^(?:帮她建档|给她建档|帮我给她建档|帮这个女生建档|给这个女生建档|"
+            r"帮这个女孩建档|给这个女孩建档)"
+            r"[\s，,：:]*"
+            r"(?:代号叫|名字叫|备注叫|代号|叫|名字|备注)"
+            r"[\s，,：:]*"
+            r"(?P<alias>[^，,。.!！?？;；]{1,20})"
+            r"[，,。.;；]"
+            r"(?P<context>.+)$"
+        ),
+        (
+            r"^(?:新对象|新认识的女生|新认识的女孩|新认识的对象)"
+            r"[\s，,：:]*"
+            r"(?:代号叫|名字叫|备注叫|代号|叫|名字|备注)"
+            r"[\s，,：:]*"
+            r"(?P<alias>[^，,。.!！?？;；]{1,20})"
+            r"[，,。.;；]"
+            r"(?P<context>.+)$"
+        ),
+    ]
+    for pattern in patterns:
+        match = re.match(pattern, stripped)
+        if match is None:
+            continue
+        context = match.group("context").strip()
+        if not context:
+            continue
+        return _clean_natural_target_alias(match.group("alias"))
+    return None
+
+
+def _looks_like_third_party_target_creation_phrase(text: str) -> bool:
+    normalized = text.strip()
+    third_party_prefixes = [
+        "她让我",
+        "她叫我",
+        "她说让我",
+        "她让我帮她",
+        "她叫我帮她",
+        "她问我能不能",
+        "对方让我",
+        "女生让我",
+        "他让我",
+        "他叫我",
+        "他说让我",
+    ]
+    return any(normalized.startswith(prefix) for prefix in third_party_prefixes)
 
 
 def _clean_natural_target_alias(raw_alias: str) -> str | None:

@@ -857,6 +857,12 @@ class AgentRuntime:
             ):
                 return self._handle_target_creation_request(text)
             intent = Intent("evidence_ingest")
+        if intent.name == "target_create_with_context":
+            return self._handle_target_create_with_context(
+                telegram_user_id=telegram_user_id,
+                alias=intent.args["alias"],
+                text=text,
+            )
         if intent.name == "target_create":
             return self._handle_target_create(
                 telegram_user_id=telegram_user_id,
@@ -1166,6 +1172,31 @@ class AgentRuntime:
         return self._message_with_user_profile_grounding(
             message,
             include_onboarding_hint=True,
+        )
+
+    def _handle_target_create_with_context(
+        self,
+        *,
+        telegram_user_id: int,
+        alias: str,
+        text: str,
+    ) -> str:
+        pending_action = self._pending_target_creation_clarification()
+        if pending_action is not None:
+            self._save_pending_target_creation_text(pending_action, text)
+            pending_action = self._pending_target_creation_clarification()
+        else:
+            self._handle_target_creation_request(text)
+            pending_action = self._pending_target_creation_clarification()
+        if pending_action is None:
+            return self._handle_target_create(
+                telegram_user_id=telegram_user_id,
+                alias=alias,
+            )
+        return self._handle_target_creation_alias_followup(
+            telegram_user_id=telegram_user_id,
+            alias=alias,
+            pending_action=pending_action,
         )
 
     def _handle_target_creation_request(self, text: str) -> str:
