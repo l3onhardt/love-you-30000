@@ -157,7 +157,9 @@ python -m date_agent --config config.yaml
   `/brief`, and `/status` when an alias clarification is still open.
 - `/me` for user onboarding: stores a natural self-introduction, extracts a
   structured user profile, keeps the raw intro as evidence, and uses the profile
-  in later advice prompts. `/me` also shows profile maturity, missing user
+  in later advice prompts. Natural write prefixes such as `补充我的资料：...`,
+  `更新我的资料：...`, and `更新我的画像：...` route to the same user-profile update
+  path as `补用户：...`. `/me` also shows profile maturity, missing user
   context gaps, and known user baseline details such as real strengths,
   communication style, constraints, boundaries, and dating goals. `/me` reads
   are also reachable through natural self-profile questions such as
@@ -1011,7 +1013,9 @@ The app currently uses the real OpenAI-compatible client:
   plain self-introduction when no user profile and no active target exist, then
   runs structured user-profile extraction. It now has a basic missing-field
   follow-up loop with field-specific "why this matters" reminders and a natural
-  one-paragraph example. It can also guide users who do not know their strengths
+  one-paragraph example; natural write prefixes such as `补充我的资料：...` and
+  `更新我的画像：...` also update the user profile without touching target memory.
+  It can also guide users who do not know their strengths
   by asking for concrete facts first; when there is no active target and no
   stored user profile yet, clear self-focused strength/charm insecurity can
   enter this flow even without the `/me` command. Extraction then turns

@@ -78,6 +78,13 @@ CONTEXT_PENDING_REPLY_PREFIXES = {
     VOICE_TRANSCRIPT_FOLLOWUP_ACTION: "补语音",
     ATTACHMENT_CONTEXT_FOLLOWUP_ACTION: "补附件",
 }
+CONTEXT_PENDING_REPLY_PREFIX_ALIASES = {
+    USER_PROFILE_CLARIFICATION_ACTION: (
+        "补充我的资料",
+        "更新我的资料",
+        "更新我的画像",
+    ),
+}
 UNDO_TRANSACTION_TYPE_LABELS = {
     "attachment_ingest": "附件证据记忆",
     "evidence_ingest": "文字证据与建议记忆",
@@ -4286,9 +4293,21 @@ class AgentRuntime:
     ) -> tuple[str, str, bool] | None:
         normalized = text.strip()
         for action_type, prefix in CONTEXT_PENDING_REPLY_PREFIXES.items():
-            if not normalized.startswith(prefix):
+            prefixes = (
+                prefix,
+                *CONTEXT_PENDING_REPLY_PREFIX_ALIASES.get(action_type, ()),
+            )
+            matched_prefix = next(
+                (
+                    candidate
+                    for candidate in prefixes
+                    if normalized.startswith(candidate)
+                ),
+                None,
+            )
+            if matched_prefix is None:
                 continue
-            remainder = normalized.removeprefix(prefix).lstrip()
+            remainder = normalized.removeprefix(matched_prefix).lstrip()
             if not remainder:
                 return action_type, "", True
             for separator in ("：", ":"):

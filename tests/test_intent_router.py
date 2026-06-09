@@ -332,6 +332,22 @@ def test_routes_natural_user_profile_query_requests(text):
 @pytest.mark.parametrize(
     "text",
     [
+        "补充我的资料：我在深圳，做后端。",
+        "更新我的画像：我在深圳，做后端。",
+        "更新我的资料: 我在深圳，做后端。",
+    ],
+)
+def test_user_profile_update_alias_prefixes_are_not_read_only_queries(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name != "user_profile_query"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
         "她说我的画像不好看",
         "她问我为什么 profile photo 这么严肃",
         "她说我的语气太硬",
