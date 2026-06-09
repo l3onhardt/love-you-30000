@@ -588,8 +588,15 @@ def _looks_like_natural_next_request(text: str) -> bool:
         "what next",
         "what should i do now",
         "what should i do next",
+        "what should i check next",
+        "what should i focus on next",
         "next step",
+        "next action",
         "show next",
+        "show next action",
+        "what's the next move",
+        "whats the next move",
+        "what is the next move",
     ]
     if normalized in english_markers:
         return True
@@ -599,6 +606,7 @@ def _looks_like_natural_next_request(text: str) -> bool:
         "看下一步",
         "现在该干嘛",
         "现在该干什么",
+        "现在最该做什么",
         "现在怎么办",
         "我现在该干嘛",
         "我现在该干什么",
@@ -608,6 +616,9 @@ def _looks_like_natural_next_request(text: str) -> bool:
         "接下来怎么做",
         "接下来怎么办",
         "下一步怎么走",
+        "下一步看什么",
+        "下一步重点是什么",
+        "下一步动作",
     ]
     return any(marker == normalized for marker in chinese_markers)
 

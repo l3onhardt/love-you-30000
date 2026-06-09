@@ -35014,6 +35014,14 @@ def test_runtime_next_panel_requires_active_target_without_writing(conn):
         "下一步怎么走",
         "what now?",
         "what should I do next?",
+        "What's the next move?",
+        "What should I check next?",
+        "What should I focus on next?",
+        "Show next action.",
+        "现在最该做什么",
+        "下一步看什么",
+        "下一步重点是什么",
+        "下一步动作",
     ],
 )
 def test_runtime_natural_next_question_uses_read_only_next_panel(conn, text):

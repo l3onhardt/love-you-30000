@@ -527,10 +527,18 @@ def test_does_not_route_reply_advice_search_phrasing_as_memory_search(text):
         ("Show memory.", "memory_panel"),
         ("What do you remember about her?", "memory_panel"),
         ("What is in memory about her?", "memory_panel"),
+        ("What's the next move?", "next_panel"),
+        ("What should I check next?", "next_panel"),
+        ("What should I focus on next?", "next_panel"),
+        ("Show next action.", "next_panel"),
         ("看记忆", "memory_panel"),
         ("你还记得她什么", "memory_panel"),
         ("你记得关于她什么", "memory_panel"),
         ("记忆里关于她有什么", "memory_panel"),
+        ("现在最该做什么", "next_panel"),
+        ("下一步看什么", "next_panel"),
+        ("下一步重点是什么", "next_panel"),
+        ("下一步动作", "next_panel"),
     ],
 )
 def test_routes_natural_read_only_memory_panel_requests(text, intent_name):
