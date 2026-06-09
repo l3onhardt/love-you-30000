@@ -39125,6 +39125,54 @@ def test_runtime_search_does_not_match_advice_draft_text(conn):
     _assert_no_llm_calls(llm)
 
 
+@pytest.mark.parametrize("query", ["a", "!", "."])
+def test_runtime_search_rejects_too_short_non_chinese_queries_without_writing(
+    conn,
+    query,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She asked about coffee after work.",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text=f"/search {query}")
+
+    assert "关键词太短" in response
+    assert "请换一个更具体的关键词，例如：/search 咖啡" in response
+    assert "She asked about coffee after work." not in response
+    assert _database_snapshot(conn) == before_snapshot
+    _assert_no_llm_calls(llm)
+
+
+def test_runtime_search_allows_single_chinese_character_query(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她说这周工作很忙。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/search 忙")
+
+    assert "搜索：target-a" in response
+    assert "关键词：忙" in response
+    assert "她说这周工作很忙。" in response
+    assert _database_snapshot(conn) == before_snapshot
+    _assert_no_llm_calls(llm)
+
+
 def test_runtime_search_requires_active_target_and_query_without_writing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -3537,6 +3537,11 @@ class AgentRuntime:
         normalized_query = query.strip()
         if not normalized_query:
             return "请提供搜索关键词，例如：/search 咖啡"
+        if not self._search_query_has_enough_signal(normalized_query):
+            return (
+                "关键词太短。请换一个更具体的关键词，例如：/search 咖啡；"
+                "英文或数字建议至少 2 个有效字符。"
+            )
 
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
@@ -3641,6 +3646,12 @@ class AgentRuntime:
 
     def _search_matches_text(self, text: str, query: str) -> bool:
         return query.casefold() in text.casefold()
+
+    def _search_query_has_enough_signal(self, query: str) -> bool:
+        meaningful_chars = [char for char in query if char.isalnum()]
+        if any("\u4e00" <= char <= "\u9fff" for char in meaningful_chars):
+            return True
+        return len(meaningful_chars) >= 2
 
     def _search_evidence_display_line(self, item: EvidenceItem) -> str:
         content = item.raw_content or item.caption or self._format_collection(
