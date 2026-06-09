@@ -253,6 +253,7 @@ python -m date_agent --config config.yaml
 - Deep-context questions about long-term fit, compatibility, hidden taboo, or
   a target's real red flags, including short natural questions such as
   "她适合我吗", "我们合适吗", "她是不是我的灵魂伴侣", "我们是不是命中注定",
+  "我们有没有未来", "我们有没有结果", "她值不值得我认真发展",
   "怎么攻略她的心", or "怎么走进她内心", are guarded by profile maturity checks. If the
   user or target profile is too thin, the bot returns missing-context prompts
   instead of calling the model or writing advice memory, plus the next
@@ -639,10 +640,11 @@ python -m date_agent --config config.yaml
   "她对我有兴趣吗", "她喜欢我吗", "我是不是没戏了", "她为什么突然冷了",
   "她是不是只是礼貌", "她是不是只把我当朋友", or "她是不是在试探我" route to
   the same read-only `/status` engine instead of creating a new advice record.
-  Compatibility questions such as "我们合适吗", "她适合我吗", "Are we compatible?",
-  or "Are we a good match?" also route through the read-only deep-context
-  maturity guard/report, so thin evidence stays provisional instead of being
-  written as a new fact.
+  Compatibility and future-result questions such as "我们合适吗", "她适合我吗",
+  "我们有没有未来", "我们有没有结果", "她值不值得我认真发展",
+  "Are we compatible?", or "Are we a good match?" also route through the
+  read-only deep-context maturity guard/report, so thin evidence stays
+  provisional instead of being written as a new fact.
   Testing/teasing attribution questions also show a visible reminder that
   "试探/考验" is only an explanatory hypothesis until grounded by clear needs,
   initiative, boundary respect, or concrete action.

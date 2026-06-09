@@ -6315,6 +6315,89 @@ def test_runtime_guards_destiny_language_as_deep_judgment_when_profiles_are_thin
     assert llm.target_profile_prompts == []
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "我们有没有未来？",
+        "我们有没有结果？",
+        "我和她有没有可能长期发展？",
+        "她值不值得我认真发展？",
+        "当前对象值不值得继续认真投入？",
+    ],
+)
+def test_runtime_guards_future_result_questions_as_deep_judgment_when_profiles_are_thin(
+    conn,
+    text,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "上下文成熟度提醒" in response
+    assert "Context maturity guard" in response
+    assert "长期匹配" in response
+    assert "not enough grounded context for deep compatibility" in response
+    assert "低压补证据模板" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她说先别想有没有未来，顺其自然",
+        "她问我你觉得我们以后会有结果吗",
+        "她说值不值得认真发展要看相处",
+    ],
+)
+def test_runtime_keeps_target_side_future_words_as_evidence(conn, text):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        facts=[
+            {"text": "她提到未来/结果需要看相处。", "evidence_ref": "current_input"}
+        ],
+        inferences=[
+            {
+                "claim": "她暂时不想把关系下成长期结论。",
+                "confidence": 0.45,
+                "evidence_refs": ["current_input"],
+            }
+        ],
+        strategy="低压接住，不追问长期结论。",
+    )
+    before_count = _table_count(conn, "evidence_items")
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    evidence_rows = conn.execute(
+        "SELECT raw_content FROM evidence_items WHERE target_id = ?",
+        (target.id,),
+    ).fetchall()
+    assert "上下文成熟度提醒" not in response
+    assert _table_count(conn, "evidence_items") == before_count + 1
+    assert evidence_rows[-1]["raw_content"] == text
+    assert llm.prompts
+
+
 def test_runtime_deep_guard_shows_next_context_for_thin_online_target(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

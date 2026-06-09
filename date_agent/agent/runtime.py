@@ -652,6 +652,13 @@ DEEP_CONTEXT_REQUEST_MARKERS = [
     "长期关系",
     "长期匹配",
     "长期适合",
+    "有没有未来",
+    "有没有结果",
+    "有没有可能长期",
+    "值不值得认真发展",
+    "值不值得我认真发展",
+    "值得认真发展",
+    "值不值得继续认真投入",
     "适不适合",
     "她适合我",
     "他适合我",
@@ -14228,6 +14235,8 @@ class AgentRuntime:
         )
 
     def _looks_like_deep_context_request(self, text: str) -> bool:
+        if self._looks_like_target_reply_update(text):
+            return False
         normalized = text.lower()
         if any(marker in normalized for marker in DEEP_CONTEXT_REQUEST_MARKERS):
             return True

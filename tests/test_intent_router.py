@@ -1228,6 +1228,11 @@ def test_routes_english_natural_discouragement_status_questions(text):
         "\u5979\u9002\u5408\u6211\u5417",
         "\u6211\u4eec\u5339\u914d\u5417",
         "\u5979\u662f\u4e0d\u662f\u6211\u7684\u771f\u547d\u5929\u5973",
+        "我们有没有未来",
+        "我们有没有结果",
+        "我和她有没有可能长期发展",
+        "她值不值得我认真发展",
+        "当前对象值不值得继续认真投入",
     ],
 )
 def test_routes_natural_compatibility_questions_as_evidence_for_runtime_deep_guard(text):
@@ -1249,6 +1254,23 @@ def test_routes_natural_compatibility_questions_as_evidence_for_runtime_deep_gua
     ],
 )
 def test_routes_english_natural_compatibility_questions_as_evidence_for_runtime_deep_guard(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "evidence_ingest"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她说先别想有没有未来，顺其自然",
+        "她问我你觉得我们以后会有结果吗",
+        "她说值不值得认真发展要看相处",
+        "她提到她朋友问她和前任有没有结果",
+    ],
+)
+def test_does_not_route_target_side_future_words_as_status_question(text):
     router = IntentRouter()
 
     intent = router.route(text)
