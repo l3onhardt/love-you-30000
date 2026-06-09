@@ -8005,6 +8005,7 @@ class AgentRuntime:
                 feedback_text,
                 feedback.outcome_summary,
             )
+            or self._has_ai_or_robotic_voice_complaint(signal_text)
             or self._has_subjective_attribution_marker(signal_text)
         ):
             return feedback
@@ -20400,6 +20401,12 @@ Rules:
         )
         if polite_boundary is not None:
             lines.append(polite_boundary)
+        voice_complaint_boundary = self._feedback_voice_complaint_boundary_line(
+            feedback=feedback,
+            feedback_evidence=feedback_evidence,
+        )
+        if voice_complaint_boundary is not None:
+            lines.append(voice_complaint_boundary)
         strength_calibration_line = self._feedback_strength_calibration_line(
             latest_advice
         )
@@ -20866,6 +20873,28 @@ Rules:
             "礼貌边界：礼貌/低信息回应不是兴趣升温证据；"
             "先看她后续是否主动延续或给具体安排。"
         )
+
+    def _feedback_voice_complaint_boundary_line(
+        self,
+        *,
+        feedback: FeedbackOutput,
+        feedback_evidence: EvidenceItem | None,
+    ) -> str | None:
+        texts = [feedback.outcome_summary, *feedback.voice_notes]
+        if feedback.user_voice_sample is not None:
+            texts.append(feedback.user_voice_sample)
+        if feedback_evidence is not None:
+            texts.extend(
+                text
+                for text in (
+                    feedback_evidence.raw_content,
+                    feedback_evidence.caption,
+                )
+                if text
+            )
+        if not self._has_ai_or_robotic_voice_complaint("\n".join(texts).lower()):
+            return None
+        return "语气边界：这次反馈主要校准你的表达，不是她兴趣升温证据。"
 
     def _feedback_memory_receipt_line(
         self,

@@ -2052,6 +2052,46 @@ def test_runtime_feedback_response_shows_voice_style_calibration_context(conn):
     )
 
 
+def test_runtime_feedback_voice_complaint_is_not_interest_evidence(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    advice_runtime, _advice_llm = _runtime(conn)
+    advice_runtime.handle_text(
+        telegram_user_id=123,
+        text="她回了哈哈哈，我怎么接？",
+    )
+    feedback_runtime, _feedback_llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": "She kept chatting, but the user said the draft sounded robotic and unlike him.",
+            "target_interest_delta": "increased",
+            "target_strategy_adjustment": "Keep the next reply light.",
+            "voice_notes": ["The next draft should sound more natural."],
+            "user_voice_sample": "我平时不会这么说。",
+        },
+    )
+
+    response = feedback_runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback 我发了自然稿，她继续聊了，但我觉得这句像机器人，不像我的语气。",
+    )
+
+    advice = repo.get_latest_advice_for_target(target.id)
+    profile = repo.get_target_profile(target.id)
+    assert "兴趣变化：uncertain" in response
+    assert "语气边界：这次反馈主要校准你的表达，不是她兴趣升温证据。" in response
+    assert advice is not None
+    assert advice.outcome_summary == (
+        "She kept chatting, but the user said the draft sounded robotic and unlike him."
+    )
+    assert not any(
+        "Feedback outcome increased interest" in signal
+        for signal in profile.interest_signals
+    )
+
+
 def test_runtime_advice_calibrates_long_draft_when_user_self_control_risk(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
