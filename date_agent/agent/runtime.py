@@ -5931,6 +5931,10 @@ class AgentRuntime:
                 include_onboarding_hint=True,
             )
 
+        age_power_guard = self._minor_or_power_imbalance_advice_guard(text)
+        if age_power_guard is not None:
+            return age_power_guard
+
         return self._complete_target_event_advice(
             target=active_target,
             text=text,
