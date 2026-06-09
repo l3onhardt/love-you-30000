@@ -810,6 +810,28 @@ def test_runtime_generates_advice_for_active_target(conn):
     assert "target-a" in llm.prompts[0]
 
 
+def test_runtime_direct_send_request_is_redirected_to_draft_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她回：哈哈。你直接帮我发给她吧。",
+    )
+
+    assert "发送边界：我不能替你把消息发给对方；这里只给你可复制的草稿。" in response
+    assert "推荐发法" in response
+    assert "那我先收着点。" in response
+    assert len(llm.prompts) == 1
+    assert "send_boundary: user asked for direct sending; do not claim to send" in llm.prompts[0]
+    assert "only provide copyable drafts" in llm.prompts[0]
+    assert _table_count(conn, "evidence_items") == 1
+    assert _table_count(conn, "advice_records") == 1
+
+
 def test_runtime_english_reply_request_uses_chat_advice_task(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

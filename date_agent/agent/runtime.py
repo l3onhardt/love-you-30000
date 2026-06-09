@@ -5806,6 +5806,15 @@ class AgentRuntime:
         if reply_boundary_guard is not None:
             return reply_boundary_guard
 
+        direct_send_request = self._is_direct_send_request(text)
+        task_prompt = task
+        if direct_send_request:
+            task_prompt = (
+                f"{task}\n"
+                "send_boundary: user asked for direct sending; do not claim to send; "
+                "only provide copyable drafts."
+            )
+
         evidence_ref_map = self._evidence_ref_map(recent_evidence)
         allowed_evidence_refs = set(evidence_ref_map)
         allowed_evidence_refs.add("current_input")
@@ -5864,7 +5873,7 @@ class AgentRuntime:
                 self._evidence_event_text(evidence) for evidence in recent_evidence
             ],
             current_input=text,
-            task=task,
+            task=task_prompt,
         )
         output = self.llm.complete(prompt)
         validate_agent_output(
@@ -5979,6 +5988,7 @@ class AgentRuntime:
             recent_feedback_self_control_risk=self._recent_feedback_self_control_risk(
                 interaction_events
             ),
+            direct_send_request=direct_send_request,
         )
 
     def _handle_date_prepare(self, *, telegram_user_id: int, text: str) -> str:
@@ -15557,6 +15567,29 @@ class AgentRuntime:
         )
         return any(marker in normalized for marker in no_reply_markers)
 
+    def _is_direct_send_request(self, text: str) -> bool:
+        normalized = text.lower()
+        markers = (
+            "帮我发给她",
+            "替我发给她",
+            "直接发给她",
+            "你发给她",
+            "帮我发给他",
+            "替我发给他",
+            "直接发给他",
+            "你发给他",
+            "send it to her",
+            "send this to her",
+            "send it for me",
+            "text her for me",
+            "message her for me",
+            "send it to him",
+            "send this to him",
+            "text him for me",
+            "message him for me",
+        )
+        return any(marker in normalized for marker in markers)
+
     def _is_user_side_context_evidence(self, evidence: EvidenceItem) -> bool:
         if evidence.source_type != "chat_text":
             return False
@@ -20631,6 +20664,7 @@ Rules:
         grounding_lines: list[str] | None = None,
         memory_receipt_lines: list[str] | None = None,
         recent_feedback_self_control_risk: str | None = None,
+        direct_send_request: bool = False,
     ) -> str:
         lines: list[str] = []
         if grounding_lines:
@@ -20661,7 +20695,10 @@ Rules:
         lines.append("")
         lines.append("推荐发法")
         lines.append(output.drafts.natural)
-        lines.append("发送边界：我只给你建议和草稿，不会替你把消息发给对方。")
+        if direct_send_request:
+            lines.append("发送边界：我不能替你把消息发给对方；这里只给你可复制的草稿。")
+        else:
+            lines.append("发送边界：我只给你建议和草稿，不会替你把消息发给对方。")
         lines.append("真实性边界：不能替你编身份、收入、学历、工作、经历、生活方式或人格。")
         profile_fill_lines = self._advice_user_profile_fill_lines(grounding_lines)
         if profile_fill_lines:
