@@ -723,7 +723,13 @@ python -m date_agent --print-telegram-checklist
 python -m date_agent --config config.yaml --export-memory memory-export.json
 ```
 
-11. Run:
+11. Optionally delete local memory after exporting a backup and stopping polling:
+
+```powershell
+python -m date_agent --config config.yaml --delete-memory --confirm-delete-memory DELETE_ALL_LOCAL_DATE_AGENT_MEMORY
+```
+
+12. Run:
 
 ```powershell
 python -m date_agent --config config.yaml

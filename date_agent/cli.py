@@ -4,7 +4,7 @@ from collections.abc import Sequence
 
 from date_agent.app import build_application
 from date_agent.config import load_config
-from date_agent.db.export import export_memory_json
+from date_agent.db.export import delete_local_memory, export_memory_json
 from date_agent.paths import resolve_data_dir
 
 
@@ -97,6 +97,16 @@ def main(argv: Sequence[str] | None = None) -> None:
         metavar="PATH",
         help="export local SQLite memory to a JSON file without starting Telegram",
     )
+    parser.add_argument(
+        "--delete-memory",
+        action="store_true",
+        help="delete local SQLite memory and attachments after exact confirmation",
+    )
+    parser.add_argument(
+        "--confirm-delete-memory",
+        metavar="PHRASE",
+        help="required phrase for --delete-memory",
+    )
     args = parser.parse_args(argv)
     if args.print_first_run:
         print(FIRST_RUN_SCRIPT)
@@ -127,6 +137,23 @@ def main(argv: Sequence[str] | None = None) -> None:
             output_path=args.export_memory,
         )
         print(f"记忆导出完成：{output_path}")
+        return
+    if args.delete_memory:
+        try:
+            removed_paths = delete_local_memory(
+                data_dir=config.storage.data_dir,
+                confirmation=args.confirm_delete_memory,
+            )
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            raise SystemExit(2) from None
+        print("本地记忆已删除。")
+        if removed_paths:
+            print("删除路径：")
+            for path in removed_paths:
+                print(f"- {path}")
+        else:
+            print("没有找到可删除的本地记忆文件。")
         return
     app = build_application(config)
     app.run_polling()

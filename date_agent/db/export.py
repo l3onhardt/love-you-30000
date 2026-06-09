@@ -1,4 +1,5 @@
 import json
+import shutil
 import sqlite3
 import time
 from pathlib import Path
@@ -8,6 +9,7 @@ from date_agent.paths import attachments_dir, database_path, resolve_data_dir
 
 
 EXPORT_SCHEMA = "date-agent-memory-export-v1"
+DELETE_CONFIRMATION_PHRASE = "DELETE_ALL_LOCAL_DATE_AGENT_MEMORY"
 
 EXPORT_TABLES = [
     "telegram_users",
@@ -68,6 +70,31 @@ def export_memory_json(*, data_dir: str, output_path: str | Path) -> Path:
         encoding="utf-8",
     )
     return output
+
+
+def delete_local_memory(*, data_dir: str, confirmation: str | None) -> list[Path]:
+    if confirmation != DELETE_CONFIRMATION_PHRASE:
+        raise ValueError(
+            "确认短语不匹配；如确实要删除，请输入 "
+            f"{DELETE_CONFIRMATION_PHRASE}"
+        )
+    db_path = database_path(data_dir)
+    paths = [
+        db_path,
+        Path(str(db_path) + "-wal"),
+        Path(str(db_path) + "-shm"),
+        attachments_dir(data_dir),
+    ]
+    removed: list[Path] = []
+    for path in paths:
+        if not path.exists():
+            continue
+        if path.is_dir():
+            shutil.rmtree(path)
+        else:
+            path.unlink()
+        removed.append(path)
+    return removed
 
 
 def build_memory_export(

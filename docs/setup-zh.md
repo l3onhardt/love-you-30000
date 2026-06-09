@@ -133,6 +133,12 @@ python -m date_agent --print-telegram-checklist
 python -m date_agent --config config.yaml --export-memory memory-export.json
 ```
 
+如果你确认要清空本机记忆，先导出备份，再关闭 Telegram 轮询窗口，然后使用强确认短语：
+
+```powershell
+python -m date_agent --config config.yaml --delete-memory --confirm-delete-memory DELETE_ALL_LOCAL_DATE_AGENT_MEMORY
+```
+
 然后启动 agent：
 
 ```powershell

@@ -42506,6 +42506,8 @@ def test_runtime_privacy_panel_is_read_only_and_shows_memory_controls(conn):
     assert "--export-memory" in response
     assert "备份" in response
     assert "删除" in response
+    assert "--delete-memory" in response
+    assert "DELETE_ALL_LOCAL_DATE_AGENT_MEMORY" in response
     assert "停止程序后" in response
     assert "不会连接 Telegram" not in response
     assert before_snapshot == after_snapshot

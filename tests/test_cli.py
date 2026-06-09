@@ -197,6 +197,112 @@ storage:
     assert exported["targets"][0]["evidence"][0]["raw_content"] == "她说最近喜欢咖啡。"
 
 
+def test_cli_delete_memory_requires_exact_confirmation(
+    tmp_path,
+    monkeypatch,
+    capsys,
+):
+    config_path = tmp_path / "config.yaml"
+    data_dir = tmp_path / "data"
+    config_path.write_text(
+        f"""
+telegram:
+  bot_token: test-token
+  allowed_user_ids: [123]
+  mode: polling
+llm:
+  provider: openai-compatible
+  base_url: https://api.example.com/v1
+  api_key_env: DATE_AGENT_API_KEY
+  model: test-model
+storage:
+  data_dir: {data_dir.as_posix()}
+""",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("DATE_AGENT_API_KEY", "secret-api-key")
+    conn = connect(data_dir / "state.db")
+    migrate(conn)
+    conn.close()
+    (data_dir / "attachments").mkdir(parents=True)
+    (data_dir / "attachments" / "note.txt").write_text("private", encoding="utf-8")
+
+    with pytest.raises(SystemExit) as excinfo:
+        cli.main(
+            [
+                "--config",
+                str(config_path),
+                "--delete-memory",
+                "--confirm-delete-memory",
+                "wrong",
+            ]
+        )
+
+    captured = capsys.readouterr()
+    assert excinfo.value.code == 2
+    assert "确认短语不匹配" in captured.err
+    assert "secret-api-key" not in captured.err
+    assert (data_dir / "state.db").exists()
+    assert (data_dir / "attachments" / "note.txt").exists()
+
+
+def test_cli_delete_memory_removes_database_and_attachments_without_polling(
+    tmp_path,
+    monkeypatch,
+    capsys,
+):
+    config_path = tmp_path / "config.yaml"
+    data_dir = tmp_path / "data"
+    config_path.write_text(
+        f"""
+telegram:
+  bot_token: test-token
+  allowed_user_ids: [123]
+  mode: polling
+llm:
+  provider: openai-compatible
+  base_url: https://api.example.com/v1
+  api_key_env: DATE_AGENT_API_KEY
+  model: test-model
+storage:
+  data_dir: {data_dir.as_posix()}
+""",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("DATE_AGENT_API_KEY", "secret-api-key")
+    conn = connect(data_dir / "state.db")
+    migrate(conn)
+    repo = Repository(conn)
+    repo.save_user_profile_intro("I am a quiet engineer.")
+    conn.close()
+    (data_dir / "attachments").mkdir(parents=True)
+    (data_dir / "attachments" / "note.txt").write_text("private", encoding="utf-8")
+
+    def fail_if_build_application(_config):
+        raise AssertionError("delete-memory must not build the Telegram app")
+
+    monkeypatch.setattr(cli, "build_application", fail_if_build_application)
+
+    cli.main(
+        [
+            "--config",
+            str(config_path),
+            "--delete-memory",
+            "--confirm-delete-memory",
+            "DELETE_ALL_LOCAL_DATE_AGENT_MEMORY",
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert "本地记忆已删除" in captured.out
+    assert "secret-api-key" not in captured.out
+    assert captured.err == ""
+    assert not (data_dir / "state.db").exists()
+    assert not (data_dir / "state.db-wal").exists()
+    assert not (data_dir / "state.db-shm").exists()
+    assert not (data_dir / "attachments").exists()
+
+
 def test_cli_help_includes_memory_export(capsys):
     with pytest.raises(SystemExit) as excinfo:
         cli.main(["--help"])
@@ -204,3 +310,5 @@ def test_cli_help_includes_memory_export(capsys):
     captured = capsys.readouterr()
     assert excinfo.value.code == 0
     assert "--export-memory" in captured.out
+    assert "--delete-memory" in captured.out
+    assert "--confirm-delete-memory" in captured.out
