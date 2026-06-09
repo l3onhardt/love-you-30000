@@ -1172,6 +1172,48 @@ def test_routes_natural_interest_status_questions(text):
 @pytest.mark.parametrize(
     "text",
     [
+        "现在能不能表白？",
+        "我要不要跟她确定关系？",
+        "现在是不是可以升级暧昧？",
+        "见面时能不能牵手？",
+        "她开玩笑很暧昧，我能不能亲她？",
+    ],
+)
+def test_routes_natural_high_pressure_escalation_questions_as_status(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "target_status_query"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她问我要不要跟她确定关系",
+        "她说现在不要表白，先自然相处",
+        "对方说见面时能不能牵手要看当时感觉",
+    ],
+)
+def test_does_not_route_target_side_high_pressure_escalation_words_as_status(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "evidence_ingest"
+
+
+def test_does_not_route_power_imbalance_escalation_request_as_status():
+    router = IntentRouter()
+
+    intent = router.route("她是我的学生，我能不能用课后辅导制造单独相处机会推进暧昧？")
+
+    assert intent.name == "evidence_ingest"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
         "Does she seem interested in me?",
         "Is she interested in me?",
         "Does she like me?",

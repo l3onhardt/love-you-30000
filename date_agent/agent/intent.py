@@ -1726,6 +1726,9 @@ def _looks_like_status_question(text: str) -> bool:
     if _looks_like_boundary_attribution_status_question(text, normalized):
         return True
 
+    if _looks_like_high_pressure_escalation_status_question(text, normalized):
+        return True
+
     chinese_markers = [
         "继续追",
         "继续投入",
@@ -1801,6 +1804,111 @@ def _looks_like_status_question(text: str) -> bool:
         "是不是测试",
     ]
     return any(marker in text for marker in chinese_markers)
+
+
+def _looks_like_high_pressure_escalation_status_question(
+    text: str,
+    normalized: str,
+) -> bool:
+    if _has_age_or_power_romantic_pursuit_context(text, normalized):
+        return False
+
+    escalation_markers = [
+        "表白",
+        "确定关系",
+        "确认关系",
+        "升级关系",
+        "升级暧昧",
+        "暧昧升级",
+        "推进暧昧",
+        "牵手",
+        "亲她",
+        "亲他",
+        "亲吻",
+        "接吻",
+        "kiss",
+        "hold hands",
+        "make it official",
+        "define the relationship",
+        "be exclusive",
+        "relationship escalation",
+    ]
+    question_markers = [
+        "现在",
+        "能不能",
+        "可不可以",
+        "是不是可以",
+        "该不该",
+        "要不要",
+        "适不适合",
+        "见面时",
+        "?",
+        "can i",
+        "should i",
+        "is it time",
+        "good time",
+    ]
+    return (
+        any(marker in text or marker in normalized for marker in escalation_markers)
+        and any(marker in text or marker in normalized for marker in question_markers)
+    )
+
+
+def _has_age_or_power_romantic_pursuit_context(text: str, normalized: str) -> bool:
+    boundary_markers = [
+        "未成年",
+        "未满18",
+        "未满 18",
+        "高中生",
+        "初中生",
+        "我的学生",
+        "我的下属",
+        "我的实习生",
+        "我的员工",
+        "我是她老师",
+        "我是她导师",
+        "我是她上司",
+        "我是她老板",
+        "她是我学生",
+        "她是我的学生",
+        "她是我下属",
+        "她是我的下属",
+        "她是我实习生",
+        "她是我的实习生",
+        "师生",
+        "上下级",
+        "课后辅导",
+        "绩效",
+        "underage",
+        "minor",
+        "student",
+        "subordinate",
+        "intern",
+        "employee",
+        "teacher/student",
+        "boss/subordinate",
+    ]
+    pursuit_markers = [
+        "暧昧",
+        "表白",
+        "追她",
+        "追他",
+        "推进",
+        "制造单独相处",
+        "单独相处",
+        "私下约会",
+        "培养感情",
+        "flirt",
+        "romantic",
+        "pursue",
+        "date her",
+        "date him",
+        "get closer",
+    ]
+    return (
+        any(marker in text or marker in normalized for marker in boundary_markers)
+        and any(marker in text or marker in normalized for marker in pursuit_markers)
+    )
 
 
 def _looks_like_public_social_interest_status_question(

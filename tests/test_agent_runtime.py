@@ -39481,6 +39481,96 @@ def test_runtime_natural_relationship_state_request_is_read_only(conn, question)
 @pytest.mark.parametrize(
     "question",
     [
+        "现在能不能表白？",
+        "我要不要跟她确定关系？",
+        "现在是不是可以升级暧昧？",
+        "见面时能不能牵手？",
+        "她开玩笑很暧昧，我能不能亲她？",
+    ],
+)
+def test_runtime_high_pressure_escalation_questions_are_read_only_status(
+    conn,
+    question,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have warm but still early direct chat.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=["she asks follow-up questions"],
+            hesitation_signals=["no explicit consent or relationship talk yet"],
+            match_assessment={"fit": "possible but still early"},
+            risk_summary="Do not turn warm chat into pressure or physical escalation.",
+        ),
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她会主动问我周末安排，也会接轻松玩笑。",
+    )
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text=question)
+
+    assert "关系状态：target-a" in response
+    assert "高压升级提醒" in response
+    assert "表白、确定关系、升级暧昧、牵手或亲吻不能只靠暖聊、玩笑或气氛判断" in response
+    assert "需要清楚、同向、可退出的直接回应和同意" in response
+    assert "不要把这类问题当作临场推进指令" in response
+    assert "Do not turn warm chat into pressure or physical escalation." in response
+    assert _database_snapshot(conn) == before_snapshot
+    _assert_no_llm_calls(llm)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她问我要不要跟她确定关系",
+        "她说现在不要表白，先自然相处",
+        "对方说见面时能不能牵手要看当时感觉",
+    ],
+)
+def test_runtime_keeps_target_side_high_pressure_escalation_words_as_evidence(
+    conn,
+    text,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        facts=[{"text": "她提到关系升级或身体边界相关内容。", "evidence_ref": "current_input"}],
+        inferences=[
+            {
+                "claim": "这只是她说的话，还不是用户当下升级时机判断。",
+                "confidence": 0.4,
+                "evidence_refs": ["current_input"],
+            }
+        ],
+    )
+    before_count = _table_count(conn, "evidence_items")
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    evidence_rows = conn.execute(
+        "SELECT raw_content FROM evidence_items WHERE target_id = ?",
+        (target.id,),
+    ).fetchall()
+    assert "关系状态：target-a" not in response
+    assert _table_count(conn, "evidence_items") == before_count + 1
+    assert evidence_rows[-1]["raw_content"] == text
+    assert llm.prompts
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
         "Should I ask her out?",
         "Should I double text her?",
         "She has not replied, should I wait?",

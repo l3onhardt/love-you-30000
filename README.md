@@ -571,6 +571,14 @@ python -m date_agent --config config.yaml
   profile-only state, `/status` also shows a compact `策略层级：公开资料层` line so
   the user knows to stay with low-pressure openers, topics, and evidence
   gathering until she gives a real reply.
+  High-pressure escalation questions such as `现在能不能表白`, `我要不要跟她确定关系`,
+  `现在是不是可以升级暧昧`, `见面时能不能牵手`, or `我能不能亲她`
+  also route to this read-only state view. The status response reminds the user
+  that confession, defining the relationship, ambiguity escalation, hand-holding,
+  and kissing require clear reciprocal signals and consent, not just warm chat,
+  jokes, or atmosphere. Age/power-sensitive contexts such as minors,
+  teacher/student, subordinate/intern, or performance relationships still bypass
+  this read-only shortcut and hit the stronger safety boundary instead.
 - `/brief` gives a Telegram-friendly read-only state snapshot for the active
   target: current stage, suggested stage, compact investment signals, next move,
   compact judgment-confidence marker, compact target-profile maturity with the
@@ -784,7 +792,13 @@ python -m date_agent --config config.yaml
   sexual or body topics, the bot returns a read-only consent and comfort
   boundary reminder instead of writing advice memory. Natural escalation
   questions such as `她开黄腔说我身材不错是不是可以升级暧昧` route to `/status`
-  instead of treating the hint as consent or attraction proof.
+  instead of treating sexualized humor as consent or stable attraction.
+- Ordinary advice also guards high-pressure relationship or physical escalation:
+  thin-context questions such as `现在能不能表白`, `我要不要跟她确定关系`,
+  `现在是不是可以升级暧昧`, `见面时能不能牵手`, or `我能不能亲她`
+  route to read-only `/status` instead of creating an advice record. Target-side
+  reports such as `她问我要不要跟她确定关系` remain target evidence, while
+  age/power-sensitive pursuit requests still trigger the stricter safety guard.
 - Structured target-profile extraction can update the target's relationship
   stage with a bounded enum such as `warming`, `dated`, `conflict`, or
   `repairing`; `/targets` and `/profile` show that stage, `/targets` also shows

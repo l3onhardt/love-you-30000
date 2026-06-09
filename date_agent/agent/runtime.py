@@ -2920,6 +2920,9 @@ class AgentRuntime:
             status_lines.append(pending_strength_line)
         status_lines.extend(self._status_subjective_attribution_lines(current_question))
         status_lines.extend(
+            self._status_high_pressure_escalation_lines(current_question)
+        )
+        status_lines.extend(
             self._status_self_control_watch_lines(interaction_events)
         )
         status_lines.extend(
@@ -18275,6 +18278,26 @@ class AgentRuntime:
             )
         ]
 
+    def _status_high_pressure_escalation_lines(
+        self,
+        current_question: str | None,
+    ) -> list[str]:
+        if not self._looks_like_high_pressure_escalation_question(
+            current_question or ""
+        ):
+            return []
+        return [
+            "高压升级提醒",
+            (
+                "表白、确定关系、升级暧昧、牵手或亲吻不能只靠暖聊、玩笑或气氛判断；"
+                "需要清楚、同向、可退出的直接回应和同意。"
+            ),
+            (
+                "不要把这类问题当作临场推进指令；先看她是否主动延续、"
+                "是否愿意进入具体安排，以及是否明确舒适。"
+            ),
+        ]
+
     def _has_testing_attribution_question(self, text: str) -> bool:
         normalized = text.lower()
         markers = (
@@ -18289,6 +18312,57 @@ class AgentRuntime:
             "test me",
         )
         return any(marker in normalized for marker in markers)
+
+    def _looks_like_high_pressure_escalation_question(self, text: str) -> bool:
+        if not text.strip():
+            return False
+        if self._looks_like_target_reply_update(text):
+            return False
+        if (
+            self._has_minor_romantic_pursuit_request(text)
+            or self._has_power_imbalance_romantic_pursuit_request(text)
+        ):
+            return False
+
+        normalized = text.lower()
+        escalation_markers = (
+            "表白",
+            "确定关系",
+            "确认关系",
+            "升级关系",
+            "升级暧昧",
+            "暧昧升级",
+            "推进暧昧",
+            "牵手",
+            "亲她",
+            "亲他",
+            "亲吻",
+            "接吻",
+            "kiss",
+            "hold hands",
+            "make it official",
+            "define the relationship",
+            "be exclusive",
+            "relationship escalation",
+        )
+        question_markers = (
+            "现在",
+            "能不能",
+            "可不可以",
+            "是不是可以",
+            "该不该",
+            "要不要",
+            "适不适合",
+            "见面时",
+            "?",
+            "can i",
+            "should i",
+            "is it time",
+            "good time",
+        )
+        return any(marker in normalized for marker in escalation_markers) and any(
+            marker in normalized for marker in question_markers
+        )
 
     def _target_event_summary(self, output: AgentOutput, fallback: str) -> str:
         for fact in output.facts:
