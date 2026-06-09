@@ -37344,6 +37344,8 @@ def test_runtime_me_without_profile_returns_onboarding_prompt(conn):
     assert "我29岁，在深圳做工程师" in response
     assert "慢热" in response
     assert "如果这些先不说" in response
+    assert "敏感项可以直接说先不说" in response
+    assert "我会把它记成边界" in response
     assert llm.prompts == []
 
 
@@ -37760,6 +37762,8 @@ def test_runtime_me_clarification_explains_real_baseline_gaps(conn):
     assert "为什么要补" in response
     assert "学历/工作基线：我会用它判断哪些开场、约会安排和自我表达是你真实生活里能承接的" in response
     assert "收入/生活条件：这不是让你炫耀，而是为了避免建议用未披露的消费能力、身份或资源做人设" in response
+    assert "敏感项可以直接说先不说" in response
+    assert "我会把它记成边界" in response
 
 
 def test_runtime_me_respects_declined_sensitive_profile_field(conn):

@@ -17589,6 +17589,7 @@ Rules:
                 "",
                 "用法：/me <你的自我介绍>；第一次也可以直接把这段自我介绍发给我。",
                 "如果这些先不说，我也能帮你，但建议会更保守，因为我不能替你编身份、收入、状态或经历。",
+                "敏感项可以直接说先不说；我会把它记成边界，后续不拿它做人设或推进关系。",
             ]
         )
 
@@ -17609,6 +17610,12 @@ Rules:
         if explanations:
             lines.extend(["", "为什么要补"])
             self._append_list(lines, explanations)
+        if self._user_profile_missing_fields_include_declinable(
+            missing_fields
+        ):
+            lines.append(
+                "敏感项可以直接说先不说；我会把它记成边界，后续不拿它做人设或推进关系。"
+            )
         if self._user_profile_missing_fields_include_strengths(missing_fields):
             lines.extend(["", self._user_profile_strength_evidence_hint()])
         return "\n".join(lines)
@@ -17639,6 +17646,18 @@ Rules:
         return any(
             "strength" in field.lower() or "优势" in field
             for field in missing_fields
+        )
+
+    def _user_profile_missing_fields_include_declinable(
+        self,
+        missing_fields: list[str],
+    ) -> bool:
+        normalized_fields = [field.lower() for field in missing_fields]
+        return any(
+            marker in field
+            for field in normalized_fields
+            for markers, _note in USER_PROFILE_DECLINABLE_FIELD_MARKERS
+            for marker in markers
         )
 
     def _declined_user_profile_field_notes(
