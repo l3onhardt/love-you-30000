@@ -105,6 +105,15 @@ llm:
 python -m pip install -e .
 ```
 
+建议先做一次配置自检：
+
+```powershell
+python -m date_agent --config config.yaml --check-config
+```
+
+如果看到 `配置检查通过。`，说明 bot token、白名单 user ID、模型配置、API key
+环境变量和数据目录这些基础项能被正确读取。自检不会连接 Telegram，也不会调用模型。
+
 然后启动 agent：
 
 ```powershell

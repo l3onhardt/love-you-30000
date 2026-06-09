@@ -699,7 +699,13 @@ python -m pip install -e .
 4. Set `telegram.bot_token` in `config.yaml` to the token from BotFather.
 5. Set your Telegram user ID in `allowed_user_ids`; use one operator ID for v0.1.
 6. Set `DATE_AGENT_API_KEY` in your environment.
-7. Run:
+7. Check the config without starting Telegram polling:
+
+```powershell
+python -m date_agent --config config.yaml --check-config
+```
+
+8. Run:
 
 ```powershell
 python -m date_agent --config config.yaml
