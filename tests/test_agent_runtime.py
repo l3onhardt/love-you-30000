@@ -970,6 +970,40 @@ def test_runtime_saved_long_text_summary_prompt_uses_summary_not_raw_trace(
     assert raw_marker not in llm.prompts[0]
 
 
+def test_runtime_save_long_text_summary_does_not_cross_active_targets(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+    long_text = "她说今天有点累，我回她要不要早点休息。\n" * 120
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=long_text,
+    )
+    repo.set_active_target(123, target_b.id)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="保存长文本：她说今天有点累；我建议她早点休息。",
+    )
+
+    assert "当前没有正在等待保存的长文本摘要" in response
+    assert _table_count(conn, "evidence_items") == 0
+    assert llm.prompts == []
+    pending_a = repo.get_latest_open_pending_action(
+        action_type="long_text_confirmation",
+        target_id=target_a.id,
+    )
+    assert pending_a is not None
+    assert pending_a.payload["original_text"] == long_text.strip()
+    assert repo.get_latest_open_pending_action(
+        action_type="long_text_confirmation",
+        target_id=target_b.id,
+    ) is None
+
+
 def test_runtime_english_reply_request_uses_chat_advice_task(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -42442,6 +42476,41 @@ def test_runtime_undo_reopens_pending_date_prepare_after_followup(conn):
     )
     assert reopened is not None
     assert reopened.payload["original_text"] == "明天约会帮我准备"
+
+
+def test_runtime_undo_reopens_pending_long_text_after_summary_save(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(conn)
+    long_text = "她说今天有点累，我回她要不要早点休息。\n" * 120
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=long_text,
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="保存长文本：她说今天有点累；我建议她早点休息。",
+    )
+    assert repo.get_latest_open_pending_action(
+        action_type="long_text_confirmation",
+        target_id=target.id,
+    ) is None
+    assert _table_count(conn, "evidence_items") == 1
+
+    response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    assert "已撤销最近一次记忆写入（长文本摘要记忆）。" in response
+    assert "对象：target-a" in response
+    assert "撤销内容：证据 1、待补充问题 1" in response
+    assert _table_count(conn, "evidence_items") == 0
+    reopened = repo.get_latest_open_pending_action(
+        action_type="long_text_confirmation",
+        target_id=target.id,
+    )
+    assert reopened is not None
+    assert reopened.payload["original_text"] == long_text.strip()
 
 
 def test_runtime_undo_empty_state(conn):

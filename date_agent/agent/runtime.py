@@ -75,6 +75,7 @@ UNDO_TRANSACTION_TYPE_LABELS = {
     "attachment_ingest": "附件证据记忆",
     "evidence_ingest": "文字证据与建议记忆",
     "feedback": "建议反馈学习",
+    LONG_TEXT_CONFIRMATION_ACTION: "长文本摘要记忆",
     "user_profile": "用户画像记忆",
 }
 TARGET_PROFILE_BASELINE_FIELD_PROMPTS = {
