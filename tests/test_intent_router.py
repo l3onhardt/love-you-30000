@@ -596,6 +596,10 @@ def test_routes_target_status_query_command():
         "我们现在什么状态",
         "目前进展怎么样",
         "她现在对我什么态度",
+        "我们现在算什么关系",
+        "现在进展到哪一步了",
+        "目前推进到哪了",
+        "我和她现在到哪一步了",
     ],
 )
 def test_routes_natural_read_only_status_requests(text):
@@ -611,6 +615,8 @@ def test_routes_natural_read_only_status_requests(text):
     [
         "她今天状态不好",
         "她工作进展很忙",
+        "她说我们现在算普通朋友",
+        "她问我项目现在进展到哪一步了",
         "She sounded tired today.",
         "Things at her job are going slowly.",
     ],

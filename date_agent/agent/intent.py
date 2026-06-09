@@ -722,6 +722,10 @@ def _looks_like_natural_status_request(text: str) -> bool:
         "她现在对我什么态度",
         "她对我什么态度",
         "她现在是什么态度",
+        "我们现在算什么关系",
+        "现在进展到哪一步了",
+        "目前推进到哪了",
+        "我和她现在到哪一步了",
     ]
     return any(marker == normalized for marker in chinese_markers)
 
