@@ -42076,6 +42076,9 @@ def test_runtime_help_lists_available_commands(conn):
     assert "视频/评论线索只能用来找话题和避雷" in response
     assert "公开资料边界：主页/视频/评论线索只能做低压开场和避雷" in response
     assert "先补她对你本人的真实回应" in response
+    assert "长聊天记录" in response
+    assert "保存长文本：" in response
+    assert "只保存压缩事实摘要" in response
     assert llm.prompts == []
     assert llm.user_profile_prompts == []
     assert _table_count(conn, "user_profile") == 0
