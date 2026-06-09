@@ -152,8 +152,9 @@ python -m date_agent --config config.yaml
   of being stored as target evidence.
   Natural list/current-target questions such as `有哪些档案`,
   `当前有哪些对象档案`, `当前对象是谁`, `现在选中哪个对象`,
-  `我现在看的是谁`, `当前用哪个档案`, `Show my dossiers.`, or
-  `Which target is active?` route to the same read-only target list instead of
+  `当前聊的是谁`, `现在是哪一个对象`, `我现在看的是谁`,
+  `我现在聊的是谁`, `有哪些女生`, `我有几个档案`, `当前用哪个档案`,
+  `Show my dossiers.`, or `Which target is active?` route to the same read-only target list instead of
   being stored as evidence.
   `/targets` includes compact user-profile grounding,
   shows each target's current stage, compact profile maturity, and next missing
