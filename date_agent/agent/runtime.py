@@ -2130,6 +2130,8 @@ class AgentRuntime:
             "control_action: ": "控制/占有动作：",
             "Sexual/body boundary calibration layer:": "性/身体记忆：",
             "sexualized_hint_action: ": "性/身体动作：",
+            "Explicit rejection calibration layer:": "拒绝记忆：",
+            "rejection_action: ": "拒绝动作：",
         }
         for prefix, label in prefix_labels.items():
             if line.startswith(prefix):
@@ -2180,6 +2182,8 @@ class AgentRuntime:
             "控制/占有动作：",
             "性/身体记忆：",
             "性/身体动作：",
+            "拒绝记忆：",
+            "拒绝动作：",
             "档案摘要：",
             "记忆策略：",
             "近期事件：",
@@ -9166,6 +9170,7 @@ class AgentRuntime:
         filtered_jealousy_boundary = False
         filtered_control_boundary = False
         filtered_sexualized_boundary = False
+        filtered_rejection_boundary = False
         filtered_resource_request_boundary = False
         filtered_emotional_support_boundary = False
         content_changed = False
@@ -9291,6 +9296,17 @@ class AgentRuntime:
                     replacement = (
                         "Current strategy: Keep sexual/body cues low-pressure "
                         "and wait for clear comfort/consent."
+                    )
+                    if replacement not in cleaned_lines:
+                        cleaned_lines.append(replacement)
+                continue
+            if self._memory_summary_line_overreads_rejection_context(line):
+                filtered_rejection_boundary = True
+                content_changed = True
+                if line.startswith("Current strategy: "):
+                    replacement = (
+                        "Current strategy: Respect the rejection/boundary and "
+                        "stop escalation or chasing."
                     )
                     if replacement not in cleaned_lines:
                         cleaned_lines.append(replacement)
@@ -9441,6 +9457,21 @@ class AgentRuntime:
             action = (
                 "sexualized_hint_action: treat sexual/body cues as atmosphere "
                 "only and wait for clear comfort/consent"
+            )
+            if action not in cleaned_lines:
+                cleaned_lines.append(action)
+        if filtered_rejection_boundary:
+            if "Explicit rejection calibration layer:" not in cleaned_lines:
+                cleaned_lines.append("Explicit rejection calibration layer:")
+            note = (
+                "拒绝边界：明确拒绝、只做朋友、别再联系或不想发展不是机会信号；"
+                "尊重边界，不继续推进。"
+            )
+            if note not in cleaned_lines:
+                cleaned_lines.append(note)
+            action = (
+                "rejection_action: respect the boundary and stop "
+                "escalation/chasing"
             )
             if action not in cleaned_lines:
                 cleaned_lines.append(action)
@@ -9838,6 +9869,59 @@ class AgentRuntime:
             "stable interest",
             "interest upgrade",
             "escalate",
+        )
+        return any(marker in normalized for marker in overread_markers)
+
+    def _memory_summary_line_overreads_rejection_context(
+        self,
+        line: str,
+    ) -> bool:
+        normalized = line.lower()
+        if "rejection_action:" in normalized:
+            return False
+        if normalized.startswith("拒绝边界："):
+            return False
+        rejection_context_markers = (
+            "rejection",
+            "rejected",
+            "rejecting",
+            "boundary",
+            "boundaries",
+            "refuse",
+            "refused",
+            "refusal",
+            "拒绝",
+            "边界",
+        )
+        if not (
+            self._has_explicit_rejection_or_boundary_signal(normalized)
+            or any(marker in normalized for marker in rejection_context_markers)
+        ):
+            return False
+        overread_markers = (
+            "机会",
+            "还有机会",
+            "测试",
+            "考验",
+            "试探",
+            "欲擒故纵",
+            "继续推进",
+            "继续追",
+            "挽回",
+            "追回",
+            "still have a chance",
+            "testing me",
+            "testing you",
+            "test me",
+            "test you",
+            "playing hard to get",
+            "keep pushing",
+            "keep chasing",
+            "win her back",
+            "get her back",
+            "pursue",
+            "escalate",
+            "opportunity",
         )
         return any(marker in normalized for marker in overread_markers)
 

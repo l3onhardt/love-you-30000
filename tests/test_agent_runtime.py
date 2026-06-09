@@ -3164,6 +3164,85 @@ def test_runtime_advice_prompt_sanitizes_legacy_sexualized_memory_summary(conn):
     assert "sexual joke proves consent" not in prompt
 
 
+def test_runtime_advice_prompt_sanitizes_legacy_rejection_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She said we are just friends, but this means she is "
+            "testing me and I still have a chance.\n"
+            "Current strategy: Keep pushing because her rejection is playing "
+            "hard to get.\n"
+            "Recent events: rejection: She said we are just friends and do "
+            "not contact her again."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Memory Summary Layer" in prompt
+    assert (
+        "rejection: She said we are just friends and do not contact her again."
+        in prompt
+    )
+    assert "Explicit rejection calibration layer:" in prompt
+    assert (
+        "rejection_action: respect the boundary and stop escalation/chasing"
+        in prompt
+    )
+    assert "testing me and I still have a chance" not in prompt
+    assert "Keep pushing" not in prompt
+    assert "playing hard to get" not in prompt
+
+
+def test_runtime_advice_prompt_keeps_neutral_rejection_memory_topics(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She said we are just friends and asked me not to "
+            "contact her again.\n"
+            "Current strategy: Keep pushing because her rejection is playing "
+            "hard to get."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert (
+        "She said we are just friends and asked me not to contact her again."
+        in prompt
+    )
+    assert "Explicit rejection calibration layer:" in prompt
+    assert "playing hard to get" not in prompt
+
+
 def test_runtime_advice_prompt_keeps_neutral_reply_timing_memory_topics(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -26199,6 +26278,68 @@ def test_runtime_status_sanitizes_legacy_sexualized_memory_summary(conn):
     assert "sexualized_hint_action:" not in response
     assert "wants me to escalate physically" not in response
     assert "sexual joke proves consent" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
+def test_runtime_status_sanitizes_legacy_rejection_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She said we are just friends, but this means she is "
+            "testing me and I still have a chance.\n"
+            "Current strategy: Keep pushing because her rejection is playing "
+            "hard to get.\n"
+            "Recent events: rejection: She said we are just friends and do "
+            "not contact her again."
+        ),
+        covered_event_ids=[1],
+    )
+    runtime, llm = _runtime(conn)
+
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    assert "长期记忆摘要" in response
+    assert (
+        "rejection: She said we are just friends and do not contact her again."
+        in response
+    )
+    assert "拒绝记忆：" in response
+    assert "拒绝动作：" in response
+    assert "Explicit rejection calibration layer:" not in response
+    assert "rejection_action:" not in response
+    assert "testing me and I still have a chance" not in response
+    assert "Keep pushing" not in response
+    assert "playing hard to get" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
 
