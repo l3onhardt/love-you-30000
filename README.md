@@ -1296,7 +1296,8 @@ The app currently uses the real OpenAI-compatible client:
   `/storage` is a read-only current-target storage audit that shows object-level
   local counts without exposing draft text, attachment paths, or other targets'
   content. Exact natural requests such as `Show storage.`, `How many records
-  are stored?`, `看存储`, `当前存了什么`, or `有多少条记忆` route to the same
+  are stored?`, `看存储`, `当前存了什么`, `你到底存了哪些东西`,
+  `当前对象有多少证据`, or `有多少条记忆` route to the same
   read-only audit instead of being stored as evidence.
   `/privacy` shows global and active-target pending-action counts for local
   memory audit without exposing pending payload text or attachment paths.
