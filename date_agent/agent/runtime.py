@@ -2901,25 +2901,12 @@ class AgentRuntime:
                 + self._reality_boundary_calibration_note(reality_boundary_kind)
             )
         self._append_pending_target_creation_reminder(lines)
-        pending_date_prepare_line = self._brief_pending_date_prepare_line(
+        pending_queue_lines = self._active_target_pending_queue_display_lines(
             active_target
         )
-        if pending_date_prepare_line is not None:
-            lines.append(pending_date_prepare_line)
-            pending_date_prepare_fill_line = (
-                self._pending_date_prepare_fill_template_line(active_target)
-            )
-            if pending_date_prepare_fill_line is not None:
-                lines.append(pending_date_prepare_fill_line)
-        pending_date_review_line = self._brief_pending_date_review_line(
-            active_target
-        )
-        if pending_date_review_line is not None:
-            lines.append(pending_date_review_line)
-            lines.append(self._pending_date_review_fill_template_line())
-        lines.extend(self._pending_video_caption_display_lines(active_target))
-        lines.extend(self._pending_attachment_context_display_lines(active_target))
-        lines.extend(self._pending_image_context_display_lines(active_target))
+        if pending_queue_lines:
+            lines.extend(["", "待补充"])
+            self._append_list(lines, pending_queue_lines)
         if signal_summary.resource_count:
             lines.append(
                 "资源边界：资源/帮忙请求不是亲密或投入证据；"

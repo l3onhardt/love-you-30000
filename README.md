@@ -529,8 +529,8 @@ python -m date_agent --config config.yaml
   reminder and forbidden derived `evidence_ref` list when present, pending
   `/feedback` reminders when the latest advice has no outcome yet or recent feedback trends when completed outcomes exist,
   recent self-control reminders learned from feedback, current strategy when
-  present, active-target pending actions with safe reply prefixes, and a pointer
-  back to `/status` for the full report.
+  present, active-target pending-action queue summaries with safe reply
+  prefixes, and a pointer back to `/status` for the full report.
 - `/context` gives a read-only audit panel for the active target's prompt
   layers: user grounding, target maturity, evidence type and weight, investment
   maturity gaps when public clues still lack direct interaction, investment
@@ -1161,9 +1161,9 @@ The app currently uses the real OpenAI-compatible client:
   a full personality assessment.
 - `/new`, `/use`, `/targets`, `/profile`, `/brief`, `/status`, `/memory`, `/timeline`, `/undo`, `/help`, and
   `/start` have dedicated runtime behavior. `/me` has dedicated basic profile
-  behavior. `/status`, `/timeline`, and `/memory` can show active-target
-  pending-action queue summaries with safe reply prefixes without exposing
-  payload text or attachment paths.
+  behavior. `/brief`, `/status`, `/timeline`, and `/memory` can show
+  active-target pending-action queue summaries with safe reply prefixes without
+  exposing payload text or attachment paths.
   `/help` includes Telegram privacy/sending boundaries, pending-reply
   prefixes, attachment limits, pending strength-discovery reminders, and a
   public-profile boundary reminder. Text
