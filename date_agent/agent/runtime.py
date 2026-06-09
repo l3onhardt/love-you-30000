@@ -5873,6 +5873,10 @@ class AgentRuntime:
                 include_onboarding_hint=True,
             )
 
+        age_power_guard = self._minor_or_power_imbalance_advice_guard(text)
+        if age_power_guard is not None:
+            return age_power_guard
+
         if self._date_prepare_from_public_profile_needs_clarification(
             active_target,
             text,
@@ -5949,6 +5953,9 @@ class AgentRuntime:
             return self._date_prepare_clarification_prompt(still_thin=True)
         original_text = str(pending_action.payload.get("original_text") or "").strip()
         combined_text = self._combined_date_prepare_text(original_text, text)
+        age_power_guard = self._minor_or_power_imbalance_advice_guard(combined_text)
+        if age_power_guard is not None:
+            return age_power_guard
         if self._date_prepare_from_public_profile_needs_clarification(
             active_target,
             combined_text,
