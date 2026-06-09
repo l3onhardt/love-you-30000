@@ -832,6 +832,39 @@ def test_runtime_direct_send_request_is_redirected_to_draft_only(conn):
     assert _table_count(conn, "advice_records") == 1
 
 
+def test_runtime_long_active_target_text_opens_compression_confirmation(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    long_text = "她说今天有点累，我回她要不要早点休息。\n" * 120
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=long_text,
+    )
+
+    assert "长文本处理" in response
+    assert "这段内容太长，我先不直接丢进模型或写进对象记忆。" in response
+    assert "请先压缩成你愿意长期保存的事实摘要" in response
+    assert "保存长文本：" in response
+    assert "target-a" in response
+    pending = repo.get_latest_open_pending_action(
+        action_type="long_text_confirmation",
+        target_id=target.id,
+    )
+    assert pending is not None
+    assert pending.payload["target_id"] == target.id
+    assert pending.payload["original_text"] == long_text.strip()
+    assert pending.payload["original_char_count"] == len(long_text.strip())
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+    assert _table_count(conn, "evidence_items") == 0
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "memory_transactions") == 1
+
+
 def test_runtime_english_reply_request_uses_chat_advice_task(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

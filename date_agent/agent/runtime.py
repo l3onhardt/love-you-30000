@@ -56,6 +56,8 @@ USER_PROFILE_CLARIFICATION_ACTION = "user_profile_clarification"
 TARGET_PROFILE_CLARIFICATION_ACTION = "target_profile_clarification"
 TARGET_CREATION_CLARIFICATION_ACTION = "target_creation_clarification"
 VIDEO_CAPTION_FOLLOWUP_ACTION = "video_caption_followup"
+LONG_TEXT_CONFIRMATION_ACTION = "long_text_confirmation"
+LONG_TEXT_CONFIRMATION_CHAR_LIMIT = 1800
 CONTEXT_PENDING_REPLY_PREFIXES = {
     USER_PROFILE_CLARIFICATION_ACTION: "补用户",
     TARGET_PROFILE_CLARIFICATION_ACTION: "补对象",
@@ -751,6 +753,22 @@ class AgentRuntime:
             and _looks_like_unscoped_target_background(text)
         ):
             return self._handle_target_creation_request(text)
+        if (
+            active_target is not None
+            and intent.name in {
+                "chat_advice",
+                "conflict_repair",
+                "date_prepare",
+                "date_review",
+                "evidence_ingest",
+            }
+            and self._is_long_target_text(text)
+        ):
+            return self._open_long_text_confirmation(
+                target=active_target,
+                text=text,
+                intent_name=intent.name,
+            )
         pending_video_caption = self._active_target_pending_video_caption_followup(
             telegram_user_id
         )
@@ -995,6 +1013,76 @@ class AgentRuntime:
         ]
         normalized = text.lower()
         return any(marker in normalized for marker in markers)
+
+    def _is_long_target_text(self, text: str) -> bool:
+        return len(text.strip()) > LONG_TEXT_CONFIRMATION_CHAR_LIMIT
+
+    def _open_long_text_confirmation(
+        self,
+        *,
+        target: Target,
+        text: str,
+        intent_name: str,
+    ) -> str:
+        clean_text = text.strip()
+        payload = {
+            "target_id": target.id,
+            "alias": target.alias,
+            "intent_name": intent_name,
+            "original_text": clean_text,
+            "original_char_count": len(clean_text),
+            "preview": self._compact_text(clean_text),
+        }
+        existing = self.repo.get_latest_open_pending_action(
+            action_type=LONG_TEXT_CONFIRMATION_ACTION,
+            target_id=target.id,
+        )
+        with MemoryTransaction(
+            self.conn,
+            target_id=target.id,
+            transaction_type=LONG_TEXT_CONFIRMATION_ACTION,
+        ) as transaction:
+            if existing is None:
+                pending = self.repo.create_pending_action(
+                    action_type=LONG_TEXT_CONFIRMATION_ACTION,
+                    payload=payload,
+                    commit=False,
+                )
+                transaction.record_created("pending_actions", pending.id)
+            else:
+                pending_snapshot = self.repo.get_pending_action_snapshot(existing.id)
+                self.repo.update_pending_action_payload(
+                    existing.id,
+                    payload,
+                    commit=False,
+                )
+                transaction.record_updated(
+                    "pending_actions",
+                    existing.id,
+                    pending_snapshot,
+                )
+
+        return "\n".join(
+            [
+                "长文本处理",
+                f"对象：{target.alias}",
+                (
+                    "这段内容太长，我先不直接丢进模型或写进对象记忆。"
+                    "这样可以避免聊天记录污染上下文，也省掉不必要的模型成本。"
+                ),
+                f"长度：{len(clean_text)} 字；建议先压缩到 5-8 条事实。",
+                "预览：" + self._compact_text(clean_text),
+                "",
+                "请先压缩成你愿意长期保存的事实摘要，尤其保留：",
+                "- 她的关键原话和你的上一句。",
+                "- 回复时间、回复节奏、是否主动延展。",
+                "- 你想让我判断的问题：回什么、是否继续、邀约、复盘还是先停。",
+                "- 不确定的地方直接写不确定，不要补脑。",
+                "",
+                "可以直接这样回：",
+                "保存长文本：1. 她说...；2. 我回...；3. 她多久后回...；4. 我想判断...",
+            ]
+        )
 
     def _save_pending_target_creation_attachment(
         self,
