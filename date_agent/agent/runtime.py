@@ -3985,6 +3985,25 @@ class AgentRuntime:
             "只保留专业、公开、可退出的沟通。"
         ]
 
+    def _age_power_boundary_lines_for_text_or_profile(
+        self,
+        *,
+        text: str,
+        profile: dict[str, object] | None,
+        compact: bool = False,
+    ) -> list[str]:
+        has_text_boundary = self._feedback_text_has_age_power_boundary_signal(text)
+        has_profile_boundary = (
+            profile is not None and self._target_profile_has_age_or_power_boundary(profile)
+        )
+        if not has_text_boundary and not has_profile_boundary:
+            return []
+        display_profile = {"risk_summary": text} if has_text_boundary else profile
+        return self._display_age_power_boundary_lines(
+            display_profile,
+            compact=compact,
+        )
+
     def _target_profile_has_age_or_power_boundary(
         self,
         profile: dict[str, object],
@@ -6473,6 +6492,13 @@ class AgentRuntime:
             lines.append(
                 "职场/共同圈子边界：礼貌互动不等于好感；不要在工作或共同圈子里施压，先看她是否愿意在私下、低压地延续。"
             )
+        if original_text:
+            lines.extend(
+                self._age_power_boundary_lines_for_text_or_profile(
+                    text=original_text,
+                    profile=None,
+                )
+            )
         lines.append("如果不想建档，发 /cancel 就能取消这个草稿。")
         return "\n".join(lines)
 
@@ -6721,6 +6747,13 @@ class AgentRuntime:
                         "attachment_caption_ingest"
                     ),
                 ]
+            boundary_lines = [
+                *boundary_lines,
+                *self._age_power_boundary_lines_for_text_or_profile(
+                    text=text,
+                    profile=target_profile_update,
+                ),
+            ]
             self._append_list(lines, boundary_lines)
             evidence_level_lines = self._target_profile_evidence_level_update_lines(
                 active_target.id

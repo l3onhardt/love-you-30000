@@ -19484,6 +19484,31 @@ def test_runtime_natural_target_creation_request_asks_alias_and_preserves_contex
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_target_creation_request_shows_age_power_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    runtime, llm = _runtime(conn)
+    text = "这是新认识的女生，帮我建档。她是我的学生，我想追她。"
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "给她一个代号" in response
+    assert "权力关系边界" in response
+    assert "师生、上下级、实习或绩效关系不能作为暧昧推进素材" in response
+    assert "只保留专业、公开、可退出的沟通" in response
+    assert repo.list_targets() == []
+    action = repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    )
+    assert action is not None
+    assert action.payload["original_text"] == text
+    assert _table_count(conn, "evidence_items") == 0
+    assert _table_count(conn, "advice_records") == 0
+    assert llm.user_profile_prompts == []
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_natural_douyin_discovery_opens_target_creation(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -40630,6 +40655,81 @@ def test_runtime_target_profile_update_moves_age_power_interest_to_hesitation(co
     ]
     assert "权力/年龄边界" in profile.risk_summary
     assert target_after.current_strategy != "Use tutoring time to get closer."
+
+
+def test_runtime_target_profile_background_shows_age_power_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    first_runtime, _first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text="/new target-a")
+    target = repo.find_target_by_alias("target-a")
+    assert target is not None
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "They know each other through a teacher/student context.",
+            "relationship_context": {
+                "how_met": "teacher/student context",
+                "power_imbalance": "she is my student; I can grade her work",
+            },
+            "interest_signals": [
+                "She laughed after class, so tutoring gives me a chance to get closer.",
+            ],
+            "hesitation_signals": [],
+            "boundaries_and_taboo": [],
+            "risk_summary": "She seems warmer after class.",
+            "current_strategy": "Use tutoring time to get closer.",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "补充档案：她是我的学生，我能给她作业打分。"
+            "课后辅导时她笑了几下。"
+        ),
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert "对象背景已保存" in response
+    assert "权力关系边界" in response
+    assert "师生、上下级、实习或绩效关系不能作为暧昧推进素材" in response
+    assert "只保留专业、公开、可退出的沟通" in response
+    assert profile.interest_signals == []
+    assert any("权力/年龄边界" in item for item in profile.hesitation_signals)
+
+
+def test_runtime_target_profile_background_uses_text_for_age_power_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    first_runtime, _first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text="/new target-a")
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "They talked after class.",
+            "relationship_context": {
+                "how_met": "offline",
+                "conversation_status": "talked after class",
+            },
+            "interest_signals": [],
+            "hesitation_signals": [],
+            "boundaries_and_taboo": [],
+            "risk_summary": "Evidence remains thin.",
+            "current_strategy": "Keep it low pressure.",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="补充档案：她是我的学生，我能给她作业打分。",
+    )
+
+    assert "对象背景已保存" in response
+    assert "权力关系边界" in response
+    assert "师生、上下级、实习或绩效关系不能作为暧昧推进素材" in response
 
 
 def test_runtime_target_profile_update_moves_sticker_only_interest_to_hesitation(conn):
