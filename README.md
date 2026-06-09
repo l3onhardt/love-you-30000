@@ -705,7 +705,13 @@ python -m pip install -e .
 python -m date_agent --config config.yaml --check-config
 ```
 
-8. Run:
+8. Optionally print a first-run Telegram script:
+
+```powershell
+python -m date_agent --print-first-run
+```
+
+9. Run:
 
 ```powershell
 python -m date_agent --config config.yaml

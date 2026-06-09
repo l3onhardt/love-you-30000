@@ -67,3 +67,28 @@ def test_cli_check_config_reports_missing_api_key_without_traceback(
     assert "配置检查失败" in captured.err
     assert "MISSING_DATE_AGENT_API_KEY" in captured.err
     assert "Traceback" not in captured.err
+
+
+def test_cli_print_first_run_does_not_load_config_or_start_polling(
+    monkeypatch,
+    capsys,
+):
+    def fail_if_load_config(_path):
+        raise AssertionError("print-first-run must not load config")
+
+    def fail_if_build_application(_config):
+        raise AssertionError("print-first-run must not build the Telegram app")
+
+    monkeypatch.setattr(cli, "load_config", fail_if_load_config)
+    monkeypatch.setattr(cli, "build_application", fail_if_build_application)
+
+    cli.main(["--print-first-run"])
+
+    captured = capsys.readouterr()
+    assert "首次 Telegram 试聊脚本" in captured.out
+    assert "/start" in captured.out
+    assert "/me 我 28 岁" in captured.out
+    assert "/new 抖音咖啡女生" in captured.out
+    assert "补图片：这是主页截图" in captured.out
+    assert "config.yaml" not in captured.out
+    assert captured.err == ""
