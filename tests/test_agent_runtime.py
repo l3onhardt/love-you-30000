@@ -39566,7 +39566,19 @@ def test_runtime_search_returns_active_target_matches_without_writing(conn):
     assert llm.target_profile_prompts == []
 
 
-def test_runtime_natural_search_returns_active_target_matches_without_writing(conn):
+@pytest.mark.parametrize(
+    "search_text",
+    [
+        "搜一下 coffee",
+        "搜搜 coffee",
+        "查查 coffee",
+        "找找 coffee",
+    ],
+)
+def test_runtime_natural_search_returns_active_target_matches_without_writing(
+    conn,
+    search_text,
+):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
     target_a = repo.create_target(alias="target-a", source="telegram")
@@ -39595,7 +39607,7 @@ def test_runtime_natural_search_returns_active_target_matches_without_writing(co
         ]
     }
 
-    response = runtime.handle_text(telegram_user_id=123, text="搜一下 coffee")
+    response = runtime.handle_text(telegram_user_id=123, text=search_text)
 
     after_counts = {table: _table_count(conn, table) for table in before_counts}
     assert "搜索：target-a" in response

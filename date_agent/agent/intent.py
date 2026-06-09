@@ -800,6 +800,9 @@ def _natural_memory_search_query(text: str) -> str | None:
         "找一下",
         "搜索一下",
         "搜索",
+        "搜搜",
+        "查查",
+        "找找",
     ]
     for prefix in chinese_prefixes:
         if stripped.startswith(prefix):

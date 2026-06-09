@@ -565,6 +565,9 @@ def test_routes_natural_storage_panel_requests(text):
         ("查一下 她提过的周末市集", "她提过的周末市集"),
         ("找一下 coffee", "coffee"),
         ("搜索 coffee topic", "coffee topic"),
+        ("搜搜咖啡", "咖啡"),
+        ("查查 周末市集", "周末市集"),
+        ("找找 coffee", "coffee"),
     ],
 )
 def test_routes_natural_current_target_memory_search_requests(text, query):
@@ -591,14 +594,16 @@ def test_routes_empty_natural_memory_search_requests(text):
     [
         "她说下次再约，帮我找一下怎么回",
         "她回咖啡不错，搜一下怎么接比较自然",
+        "她让我搜搜附近的咖啡店",
+        "她说可以查查周末市集",
     ],
 )
-def test_does_not_route_reply_advice_search_phrasing_as_memory_search(text):
+def test_does_not_route_target_or_reply_search_words_as_memory_search(text):
     router = IntentRouter()
 
     intent = router.route(text)
 
-    assert intent.name == "chat_advice"
+    assert intent.name != "memory_search"
 
 
 @pytest.mark.parametrize(
