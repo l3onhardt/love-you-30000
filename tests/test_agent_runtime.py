@@ -42386,17 +42386,46 @@ def test_runtime_me_falls_back_to_raw_profile_when_extraction_fails(conn):
     assert profile.basic_facts == {}
 
 
-def test_runtime_me_shows_existing_profile(conn):
+@pytest.mark.parametrize(
+    "text",
+    [
+        "/me",
+        "Show my profile.",
+        "What do you know about me?",
+        "看我的画像",
+        "你现在知道我什么",
+    ],
+)
+def test_runtime_me_shows_existing_profile(conn, text):
     repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
     repo.save_user_profile_intro("I am a quiet engineer.")
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
     runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "user_profile",
+            "user_profile_evidence",
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "interaction_events",
+            "memory_transactions",
+        ]
+    }
 
-    response = runtime.handle_text(telegram_user_id=123, text="/me")
+    response = runtime.handle_text(telegram_user_id=123, text=text)
 
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
     assert "你的画像" in response
     assert "语气样本" in response
     assert "I am a quiet engineer." in response
+    assert before_counts == after_counts
     assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
 
 
 def test_runtime_me_shows_structured_user_profile_capital(conn):

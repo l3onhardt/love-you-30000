@@ -252,6 +252,43 @@ def test_routes_user_profile_query_command():
     assert intent.name == "user_profile_query"
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Show my profile.",
+        "Show my user profile.",
+        "What do you know about me?",
+        "看我的画像",
+        "我的画像",
+        "查看用户画像",
+        "你现在知道我什么",
+    ],
+)
+def test_routes_natural_user_profile_query_requests(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "user_profile_query"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她说我的画像不好看",
+        "她问我为什么 profile photo 这么严肃",
+        "She said my profile photo looks serious.",
+        "She asked what I know about her.",
+    ],
+)
+def test_routes_neutral_user_profile_words_as_evidence_ingest(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "evidence_ingest"
+
+
 def test_routes_user_profile_update_command():
     router = IntentRouter()
 

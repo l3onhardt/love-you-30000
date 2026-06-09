@@ -36,6 +36,8 @@ class IntentRouter:
             if intro:
                 return Intent("user_profile_update", {"intro": intro})
             return Intent("user_profile_query")
+        if _looks_like_natural_user_profile_request(text):
+            return Intent("user_profile_query")
         if _matches_command(text, "/profile"):
             return Intent("target_profile_query")
         if _looks_like_natural_target_profile_request(text):
@@ -409,6 +411,35 @@ def _looks_like_natural_target_list_request(text: str) -> bool:
         "我有哪些对象档案",
         "当前有哪些对象档案",
         "当前对象档案列表",
+    ]
+    return any(marker == normalized for marker in chinese_markers)
+
+
+def _looks_like_natural_user_profile_request(text: str) -> bool:
+    normalized = text.strip().casefold().strip(".。!！?？")
+    english_markers = [
+        "show my profile",
+        "show my user profile",
+        "my profile",
+        "my user profile",
+        "what do you know about me",
+        "what do we know about me",
+        "what is in my profile",
+    ]
+    if normalized in english_markers:
+        return True
+    chinese_markers = [
+        "看我的画像",
+        "查看我的画像",
+        "我的画像",
+        "看用户画像",
+        "查看用户画像",
+        "用户画像",
+        "看我的资料",
+        "我的资料",
+        "你现在知道我什么",
+        "现在知道我什么",
+        "你知道我什么",
     ]
     return any(marker == normalized for marker in chinese_markers)
 
