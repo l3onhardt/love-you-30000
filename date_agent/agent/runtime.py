@@ -88,6 +88,9 @@ CONTEXT_PENDING_REPLY_PREFIX_ALIASES = {
         "补充她的资料",
         "更新她的资料",
         "更新对象画像",
+        "补充认识背景",
+        "更新关系背景",
+        "对象背景",
     ),
 }
 UNDO_TRANSACTION_TYPE_LABELS = {

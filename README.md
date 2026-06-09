@@ -104,7 +104,8 @@ python -m date_agent --config config.yaml
   the queue itself is task guidance, not target evidence, and the panel lists
   the forbidden `target_question_queue:*` evidence refs beside it.
   The `补对象：...` prefix, plus natural aliases such as `补充她的资料：...`,
-  `更新她的资料：...`, and `更新对象画像：...`, can also update the active target
+  `更新她的资料：...`, `更新对象画像：...`, `补充认识背景：...`,
+  `更新关系背景：...`, and `对象背景：...`, can also update the active target
   directly even when no explicit clarification is open; it still writes only to
   the currently selected target file.
   Offline/coworker/shared-circle profiles get an extra
