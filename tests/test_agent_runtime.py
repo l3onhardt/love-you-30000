@@ -29645,6 +29645,41 @@ def test_runtime_status_shows_direct_preference_evidence_layer(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_status_shows_superseded_preference_layer(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="Direct reply corrected older public profile clues.",
+            relationship_context={
+                "how_met": "saw her public Douyin profile",
+                "conversation_status": "direct chat exists; she replied to me",
+            },
+            preferences={
+                "topics": ["books"],
+                "denied_or_superseded": ["coffee"],
+            },
+            interest_signals=[],
+            hesitation_signals=["她直接说不喜欢咖啡。"],
+            risk_summary="Use direct wording over old public profile clues.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    assert "偏好：topics: ['books']; denied_or_superseded: ['coffee']" in response
+    assert (
+        "偏好覆盖层：coffee 已被她对你的直接互动否定或覆盖；"
+        "不要再把它当作可用开场话题。"
+    ) in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_status_shows_investment_signal_layer_from_direct_chat(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -40664,7 +40699,10 @@ def test_runtime_target_profile_update_drops_public_preference_denied_by_direct_
     )
 
     profile = repo.get_target_profile(target.id)
-    assert profile.preferences == {"topics": ["books"]}
+    assert profile.preferences == {
+        "topics": ["books"],
+        "denied_or_superseded": ["coffee"],
+    }
     assert "直接互动偏好边界" in profile.risk_summary
     assert "coffee" not in profile.preferences["topics"]
 

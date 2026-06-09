@@ -3923,6 +3923,26 @@ class AgentRuntime:
         )
         return any(marker in context_text for marker in direct_markers)
 
+    def _display_superseded_preference_lines(
+        self,
+        preferences: dict[str, object],
+    ) -> list[str]:
+        superseded = [
+            str(item)
+            for item in self._coerce_list(
+                preferences.get("denied_or_superseded")
+            )
+        ]
+        if not superseded:
+            return []
+        return [
+            (
+                "偏好覆盖层："
+                + self._format_collection(superseded)
+                + " 已被她对你的直接互动否定或覆盖；不要再把它当作可用开场话题。"
+            )
+        ]
+
     def _target_profile_evidence_level_update_lines(self, target_id: str) -> list[str]:
         evidence_items = self.repo.list_evidence_for_target(target_id)
         if not evidence_items:
@@ -14962,6 +14982,9 @@ class AgentRuntime:
                     target_profile_dict
                 )
             )
+            basis.extend(
+                self._display_superseded_preference_lines(profile.preferences)
+            )
         if profile.risk_summary:
             basis.append(f"风险：{self._compact_text(profile.risk_summary)}")
         if profile.open_questions:
@@ -16244,7 +16267,20 @@ class AgentRuntime:
         denied_topics = self._directly_denied_preference_topics(current_input)
         if not denied_topics:
             return value
-        return self._filter_denied_preference_topics(value, denied_topics)
+        filtered = self._filter_denied_preference_topics(value, denied_topics)
+        if isinstance(filtered, dict):
+            superseded = [
+                str(item)
+                for item in self._coerce_list(
+                    filtered.get("denied_or_superseded")
+                )
+            ]
+            for topic in sorted(denied_topics):
+                if topic not in superseded:
+                    superseded.append(topic)
+            filtered = dict(filtered)
+            filtered["denied_or_superseded"] = superseded
+        return filtered
 
     def _directly_denied_preference_topics(self, text: str) -> set[str]:
         if not self._looks_like_current_direct_reply_context(text):
