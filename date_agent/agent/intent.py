@@ -1005,6 +1005,9 @@ def _looks_like_status_question(text: str) -> bool:
     if any(marker in normalized for marker in english_markers):
         return True
 
+    if _looks_like_public_social_interest_status_question(text, normalized):
+        return True
+
     chinese_markers = [
         "继续追",
         "继续投入",
@@ -1065,6 +1068,56 @@ def _looks_like_status_question(text: str) -> bool:
         "是不是测试",
     ]
     return any(marker in text for marker in chinese_markers)
+
+
+def _looks_like_public_social_interest_status_question(
+    text: str,
+    normalized: str,
+) -> bool:
+    social_markers = [
+        "点赞",
+        "点了赞",
+        "关注",
+        "收藏",
+        "转发",
+        "分享",
+        "看我主页",
+        "看了我主页",
+        "浏览我主页",
+        "主页",
+        "liked my",
+        "followed me",
+        "saved my",
+        "viewed my profile",
+        "profile view",
+    ]
+    interest_markers = [
+        "喜欢我",
+        "好感",
+        "有兴趣",
+        "对我有意思",
+        "interested in me",
+        "like me",
+        "likes me",
+        "feelings for me",
+    ]
+    question_markers = [
+        "是不是",
+        "算不算",
+        "说明",
+        "代表",
+        "吗",
+        "?",
+        "does",
+        "is she",
+        "mean",
+        "means",
+    ]
+    return (
+        any(marker in text or marker in normalized for marker in social_markers)
+        and any(marker in text or marker in normalized for marker in interest_markers)
+        and any(marker in text or marker in normalized for marker in question_markers)
+    )
 
 
 def _looks_like_reply_advice_request(text: str) -> bool:

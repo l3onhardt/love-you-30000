@@ -496,6 +496,8 @@ def test_routes_natural_investment_status_questions(text):
         "她对我有兴趣吗？",
         "她喜欢我吗",
         "她是不是对我有好感",
+        "她点赞我主页是不是喜欢我",
+        "她关注我是不是对我有好感",
     ],
 )
 def test_routes_natural_interest_status_questions(text):

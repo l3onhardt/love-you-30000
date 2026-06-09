@@ -670,6 +670,9 @@ python -m date_agent --config config.yaml
   read-only public-profile boundary reminder, includes the current evidence
   maturity gap, and asks for her direct reply, reply timing, active
   continuation, or a real offline interaction review before judging investment.
+  Natural light-social questions such as `她点赞我主页是不是喜欢我` or
+  `她关注我是不是对我有好感` route to the same read-only `/status` view instead
+  of writing new evidence or advice.
   If public-profile evidence is still the main context and no direct
   interaction exists, over-escalating draft variants are downgraded into
   low-pressure openers instead of letting public clues imply mutual attraction

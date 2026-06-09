@@ -38589,6 +38589,50 @@ def test_runtime_natural_interest_question_uses_read_only_status(conn):
     assert llm.prompts == []
 
 
+def test_runtime_public_social_signal_interest_question_uses_read_only_status(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="Only public profile and light social signals exist so far.",
+            relationship_stage=RelationshipStage.UNKNOWN.value,
+            relationship_context={
+                "how_met": "saw her public Douyin profile",
+                "conversation_status": "no direct chat yet",
+            },
+            interest_signals=[],
+            hesitation_signals=["no direct reply yet"],
+            preferences={"topics": ["coffee"]},
+            match_assessment={"fit": "unknown"},
+            risk_summary="Public profile and likes are not direct interest.",
+        ),
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="social_profile",
+        raw_content="Her public profile mentions coffee; she liked my profile once.",
+    )
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她点赞我主页是不是喜欢我",
+    )
+
+    assert "关系状态：target-a" in response
+    assert "轻社交动作：1 条" in response
+    assert "点赞、关注、分享、转发、收藏/保存或看主页只能作为触达线索" in response
+    assert "还不能当成她对你本人的投入或升温" in response
+    assert "当前缺少她对你本人的直接互动证据" in response
+    assert "先补她对你本人的直接回应" in response
+    assert _database_snapshot(conn) == before_snapshot
+    _assert_no_llm_calls(llm)
+
+
 def test_runtime_natural_discouragement_question_uses_read_only_status(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
