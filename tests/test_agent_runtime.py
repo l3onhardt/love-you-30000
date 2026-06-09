@@ -2092,6 +2092,71 @@ def test_runtime_feedback_voice_complaint_is_not_interest_evidence(conn):
     )
 
 
+def test_runtime_feedback_age_power_context_is_not_interest_evidence(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="offline")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They know each other through a teacher/student context.",
+            relationship_context={
+                "how_met": "teacher/student context",
+                "power_imbalance": "she is my student; I can grade her work",
+            },
+            interest_signals=[],
+            hesitation_signals=[],
+            preferences={},
+            boundaries_and_taboo=["keep teacher/student contact professional"],
+            match_assessment={},
+            risk_summary="Power imbalance requires professional boundaries.",
+            open_questions=[],
+            current_strategy="Keep it professional.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She said haha after class.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Keep it professional.",
+        draft_natural="知道了，那你先按这个思路改。",
+    )
+    feedback_runtime, _feedback_llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": "She laughed after class and kept talking.",
+            "target_interest_delta": "increased",
+            "target_strategy_adjustment": "Use tutoring time to get closer.",
+            "voice_notes": ["She seems warmer after class."],
+        },
+    )
+
+    response = feedback_runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback I sent natural. She is my student and laughed after class.",
+    )
+
+    target_after = repo.get_target(target.id)
+    profile = repo.get_target_profile(target.id)
+    assert "兴趣变化：uncertain" in response
+    assert (
+        "权力/年龄边界：未成年、师生、上下级、实习或绩效关系不是兴趣升温证据；"
+        "不要把课堂、辅导、绩效、私下接触或评价权用于恋爱推进。"
+    ) in response
+    assert "Use tutoring time to get closer." not in response
+    assert target_after.current_strategy != "Use tutoring time to get closer."
+    assert not any(
+        "Feedback outcome increased interest" in signal
+        for signal in profile.interest_signals
+    )
+
+
 def test_runtime_advice_calibrates_long_draft_when_user_self_control_risk(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

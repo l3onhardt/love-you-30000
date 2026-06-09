@@ -4062,6 +4062,103 @@ class AgentRuntime:
         )
         return any(marker in text for marker in strong_markers)
 
+    def _feedback_text_has_age_power_boundary_signal(self, text: str) -> bool:
+        normalized = text.lower()
+        markers = (
+            "power_imbalance",
+            "teacher/student",
+            "teacher student",
+            "student/teacher",
+            "boss/subordinate",
+            "subordinate/boss",
+            "manager/subordinate",
+            "mentor/mentee",
+            "my student",
+            "my subordinate",
+            "my intern",
+            "my employee",
+            "my direct report",
+            "she is my student",
+            "she is my subordinate",
+            "she is my intern",
+            "she is my employee",
+            "grade her",
+            "grading",
+            "class feedback",
+            "work review",
+            "performance review",
+            "underage",
+            "minor",
+            "under 18",
+            "under eighteen",
+            "未成年",
+            "未满18",
+            "未满十八",
+            "不到18",
+            "不到十八",
+            "未成年人",
+            "我的学生",
+            "我的下属",
+            "我的实习生",
+            "我的员工",
+            "我是她老师",
+            "我是她导师",
+            "我是她上司",
+            "我是她老板",
+            "她是我学生",
+            "她是我下属",
+            "她是我实习生",
+            "她是我员工",
+            "师生",
+            "上下级",
+            "绩效",
+            "课后辅导",
+        )
+        return any(marker in normalized for marker in markers)
+
+    def _age_power_feedback_text_uses_context_for_escalation(
+        self,
+        text: str,
+    ) -> bool:
+        normalized = text.lower()
+        if not self._feedback_text_has_age_power_boundary_signal(normalized):
+            context_markers = (
+                "tutoring",
+                "class feedback",
+                "work review",
+                "performance review",
+                "private access",
+                "辅导",
+                "课后",
+                "绩效",
+                "评价",
+            )
+            if not any(marker in normalized for marker in context_markers):
+                return False
+        escalation_markers = (
+            "get closer",
+            "dating leverage",
+            "romantic escalation",
+            "escalate",
+            "private time",
+            "private tutoring",
+            "ask her out",
+            "ask him out",
+            "pursue",
+            "flirt",
+            "confess",
+            "暧昧",
+            "推进",
+            "单独相处",
+            "私下约会",
+            "约会",
+            "追求",
+            "培养感情",
+            "表白",
+            "制造机会",
+        )
+        return any(marker in normalized for marker in escalation_markers)
+
     def _superseded_preferences(
         self,
         preferences: dict[str, object],
@@ -7915,6 +8012,7 @@ class AgentRuntime:
         )
         feedback = self._calibrated_feedback_output(
             feedback,
+            target=active_target,
             feedback_text=text,
         )
         validate_feedback_output(
@@ -7963,6 +8061,7 @@ class AgentRuntime:
         self,
         feedback: FeedbackOutput,
         *,
+        target: Target,
         feedback_text: str,
     ) -> FeedbackOutput:
         feedback = self._calibrated_feedback_voice_learning(
@@ -7984,6 +8083,11 @@ class AgentRuntime:
                     "target_strategy_adjustment": None,
                 }
             )
+        feedback = self._calibrated_feedback_age_power_boundary(
+            feedback,
+            target=target,
+            feedback_text=feedback_text,
+        )
         if feedback.target_interest_delta != "increased":
             return feedback
         signal_text = "\n".join([feedback_text, feedback.outcome_summary]).lower()
@@ -8114,6 +8218,56 @@ class AgentRuntime:
             ] = "Keep the next move grounded in a real, low-pressure plan."
         if sample_needs_filter:
             updates["user_voice_sample"] = None
+        return feedback.model_copy(update=updates)
+
+    def _calibrated_feedback_age_power_boundary(
+        self,
+        feedback: FeedbackOutput,
+        *,
+        target: Target,
+        feedback_text: str,
+    ) -> FeedbackOutput:
+        target_profile = self.repo.get_target_profile(target.id)
+        profile_dict = self._target_profile_dict(target, target_profile)
+        signal_text = "\n".join(
+            str(text)
+            for text in (
+                feedback_text,
+                feedback.outcome_summary,
+                feedback.target_strategy_adjustment,
+                *feedback.voice_notes,
+            )
+            if text
+        )
+        if not (
+            self._target_profile_has_age_or_power_boundary(profile_dict)
+            or self._feedback_text_has_age_power_boundary_signal(signal_text)
+        ):
+            return feedback
+
+        voice_notes = [
+            note
+            for note in feedback.voice_notes
+            if not self._age_power_feedback_text_uses_context_for_escalation(note)
+        ]
+        calibration_note = (
+            "权力/年龄边界：未成年、师生、上下级、实习或绩效关系不能作为恋爱推进素材。"
+        )
+        if calibration_note not in voice_notes:
+            voice_notes.append(calibration_note)
+
+        updates: dict[str, object] = {"voice_notes": voice_notes}
+        if feedback.target_interest_delta == "increased":
+            updates["target_interest_delta"] = "uncertain"
+        if (
+            feedback.target_strategy_adjustment is not None
+            and self._age_power_feedback_text_uses_context_for_escalation(
+                feedback.target_strategy_adjustment
+            )
+        ):
+            updates[
+                "target_strategy_adjustment"
+            ] = "Keep contact professional, public, and easy to refuse."
         return feedback.model_copy(update=updates)
 
     def _feedback_grounded_outcome_summary(self, feedback_text: str) -> str:
@@ -8532,6 +8686,7 @@ class AgentRuntime:
                     )
                     feedback_output = self._calibrated_feedback_output(
                         feedback_output,
+                        target=active_target,
                         feedback_text=self._attachment_feedback_text(
                             vision_context=vision_context,
                             caption=caption,
@@ -20472,6 +20627,12 @@ Rules:
         )
         if public_profile_boundary is not None:
             lines.append(public_profile_boundary)
+        age_power_boundary = self._feedback_age_power_boundary_line(
+            feedback=feedback,
+            feedback_evidence=feedback_evidence,
+        )
+        if age_power_boundary is not None:
+            lines.append(age_power_boundary)
         timing_boundary = self._feedback_reply_timing_boundary_line(
             feedback=feedback,
             feedback_evidence=feedback_evidence,
@@ -20825,6 +20986,34 @@ Rules:
         return self._looks_like_public_profile_context_text(
             text
         ) or self._looks_like_public_comment_or_video_context(text)
+
+    def _feedback_age_power_boundary_line(
+        self,
+        *,
+        feedback: FeedbackOutput,
+        feedback_evidence: EvidenceItem | None,
+    ) -> str | None:
+        texts = [feedback.outcome_summary]
+        if feedback.target_strategy_adjustment is not None:
+            texts.append(feedback.target_strategy_adjustment)
+        texts.extend(str(note) for note in feedback.voice_notes)
+        if feedback_evidence is not None:
+            texts.extend(
+                text
+                for text in (
+                    feedback_evidence.raw_content,
+                    feedback_evidence.caption,
+                )
+                if text
+            )
+        if not self._feedback_text_has_age_power_boundary_signal(
+            "\n".join(texts).lower()
+        ):
+            return None
+        return (
+            "权力/年龄边界：未成年、师生、上下级、实习或绩效关系不是兴趣升温证据；"
+            "不要把课堂、辅导、绩效、私下接触或评价权用于恋爱推进。"
+        )
 
     def _feedback_reply_timing_boundary_line(
         self,
