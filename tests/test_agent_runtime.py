@@ -37680,6 +37680,69 @@ def test_runtime_status_shows_sexualized_hint_as_boundary_signal(conn):
     assert llm.prompts == []
 
 
+@pytest.mark.parametrize(
+    (
+        "raw_content",
+        "question",
+        "count_line",
+        "boundary_line",
+        "action_line",
+    ),
+    [
+        (
+            "她提到最近有人追她，也聊到前任，像是在刺激我吃醋。",
+            "她提到前任是不是想让我吃醋",
+            "吃醋归因信号：1 条",
+            "提到前任、其他男生或有人追她不是兴趣升温证据",
+            "不要用竞争或证明价值来回应",
+        ),
+        (
+            "她经常查岗，让我报备行程，还不让我和异性聊天。",
+            "她经常查岗报备是不是说明她在乎我",
+            "控制/占有信号：1 条",
+            "查岗、要求报备、限制社交或看手机不是健康亲密或投入证据",
+            "先看她是否尊重边界、信任你、愿意沟通不安",
+        ),
+        (
+            "她跟我开黄腔，还说我身材不错。",
+            "她开黄腔说我身材不错是不是可以升级暧昧",
+            "性/身体信号：1 条",
+            "开黄腔、身材玩笑或暧昧暗示不是默认同意或稳定兴趣升级证据",
+            "先看她是否明确舒适、主动延续、尊重边界",
+        ),
+    ],
+)
+def test_runtime_boundary_attribution_question_uses_read_only_status(
+    conn,
+    raw_content,
+    question,
+    count_line,
+    boundary_line,
+    action_line,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content=raw_content,
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text=question)
+
+    assert "关系状态：target-a" in response
+    assert "投入信号层" in response
+    assert count_line in response
+    assert boundary_line in response
+    assert action_line in response
+    assert _database_snapshot(conn) == before_snapshot
+    _assert_no_llm_calls(llm)
+
+
 def test_runtime_advice_guard_stops_resource_payment_as_progress(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

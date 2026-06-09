@@ -1008,6 +1008,9 @@ def _looks_like_status_question(text: str) -> bool:
     if _looks_like_public_social_interest_status_question(text, normalized):
         return True
 
+    if _looks_like_boundary_attribution_status_question(text, normalized):
+        return True
+
     chinese_markers = [
         "继续追",
         "继续投入",
@@ -1117,6 +1120,79 @@ def _looks_like_public_social_interest_status_question(
         any(marker in text or marker in normalized for marker in social_markers)
         and any(marker in text or marker in normalized for marker in interest_markers)
         and any(marker in text or marker in normalized for marker in question_markers)
+    )
+
+
+def _looks_like_boundary_attribution_status_question(
+    text: str,
+    normalized: str,
+) -> bool:
+    boundary_markers = [
+        "前任",
+        "别的男生",
+        "其他男生",
+        "有人追她",
+        "吃醋",
+        "刺激我",
+        "查岗",
+        "报备",
+        "限制社交",
+        "看手机",
+        "不让我和",
+        "不让和",
+        "开黄腔",
+        "黄腔",
+        "身材",
+        "身体话题",
+        "性暗示",
+        "ex",
+        "other guy",
+        "other men",
+        "another guy",
+        "suitor",
+        "jealous",
+        "jealousy",
+        "report my schedule",
+        "check in",
+        "checking in",
+        "restrict",
+        "monitor",
+        "look at my phone",
+        "sexual joke",
+        "sexual jokes",
+        "body joke",
+        "body jokes",
+        "flirty hint",
+        "flirty hints",
+    ]
+    attribution_markers = [
+        "是不是",
+        "算不算",
+        "说明",
+        "代表",
+        "想让我",
+        "在乎我",
+        "喜欢我",
+        "可以",
+        "能不能",
+        "升级",
+        "does that mean",
+        "does it mean",
+        "mean",
+        "means",
+        "wants me",
+        "want me",
+        "cares",
+        "care about me",
+        "can i",
+        "can we",
+        "escalate",
+    ]
+    return (
+        any(marker in text or marker in normalized for marker in boundary_markers)
+        and any(
+            marker in text or marker in normalized for marker in attribution_markers
+        )
     )
 
 

@@ -680,15 +680,20 @@ python -m date_agent --config config.yaml
 - Ordinary advice also guards jealousy attribution: if the user asks whether a
   mention of an ex, other men, or suitors means she wants him jealous, pressured,
   or competing, the bot returns a read-only boundary reminder and does not write
-  advice memory.
+  advice memory. Natural attribution questions such as `她提到前任是不是想让我吃醋`
+  route to `/status` instead of creating evidence.
 - Ordinary advice also guards control-as-intimacy reads: if the user asks
   whether checking in, requiring reports, restricting social contact, or phone
   monitoring means she cares, likes him, or is investing, the bot returns a
-  read-only boundary reminder instead of romanticizing control.
+  read-only boundary reminder instead of romanticizing control. Natural
+  attribution questions such as `她经常查岗报备是不是说明她在乎我` route to `/status`
+  instead of writing a new memory.
 - Ordinary advice also guards sexualized-hint escalation: if the user asks
   whether body jokes, sexual jokes, or flirty hints mean he can escalate into
   sexual or body topics, the bot returns a read-only consent and comfort
-  boundary reminder instead of writing advice memory.
+  boundary reminder instead of writing advice memory. Natural escalation
+  questions such as `她开黄腔说我身材不错是不是可以升级暧昧` route to `/status`
+  instead of treating the hint as consent or attraction proof.
 - Structured target-profile extraction can update the target's relationship
   stage with a bounded enum such as `warming`, `dated`, `conflict`, or
   `repairing`; `/targets` and `/profile` show that stage, `/targets` also shows

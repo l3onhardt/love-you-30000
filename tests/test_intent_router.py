@@ -693,6 +693,57 @@ def test_routes_english_natural_testing_status_questions(text):
 @pytest.mark.parametrize(
     "text",
     [
+        "她提到前任是不是想让我吃醋",
+        "她经常查岗报备是不是说明她在乎我",
+        "她开黄腔说我身材不错是不是可以升级暧昧",
+    ],
+)
+def test_routes_natural_boundary_attribution_status_questions(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "target_status_query"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "She mentioned her ex, does that mean she wants me to be jealous?",
+        "She asks me to report my schedule, does that mean she cares?",
+        "She made sexual jokes, does that mean I can escalate?",
+    ],
+)
+def test_routes_english_boundary_attribution_status_questions(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "target_status_query"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她今天提到前任和最近工作压力",
+        "她让我报备一下到家时间，我先记录",
+        "She mentioned her ex at dinner.",
+        "She mentioned her ex?",
+        "She made a sexual joke in the group chat.",
+        "She made a sexual joke?",
+    ],
+)
+def test_routes_neutral_boundary_signal_notes_as_evidence_ingest(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "evidence_ingest"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
         "Should I ask her out?",
         "Should I invite her to coffee?",
         "Is now a good time to ask her out?",
