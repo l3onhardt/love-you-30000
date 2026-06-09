@@ -64,11 +64,16 @@ TELEGRAM_CHECKLIST = """Telegram 手动验收清单
 发送：/status
 应该看到：当前关系状态、证据缺口、投入建议、下一步，不写新记忆。
 
-7. 反馈闭环
+7. 隐私和本地记忆控制
+发送：/privacy
+应该看到：本地 SQLite/附件目录、记忆计数、不会替你发送消息、/undo、导出、备份和删除边界。
+需要备份或清空时：先导出，停止 bot，再在本机运行 --export-memory；确认 JSON 备份可用后，只有确实要清空才运行 --delete-memory --confirm-delete-memory DELETE_ALL_LOCAL_DATE_AGENT_MEMORY。
+
+8. 反馈闭环
 发送：/feedback 我发了自然版，她隔了半小时回了...
 应该看到：反馈被记录，用来校准后续建议和你的说话风格。
 
-8. 撤销
+9. 撤销
 发送：/undo
 应该看到：最近一次记忆写入被撤销；只读命令不会制造可撤销写入。
 """

@@ -123,8 +123,14 @@ def test_cli_print_telegram_checklist_does_not_load_config_or_start_polling(
     assert "公开资料" in captured.out
     assert "补图片：" in captured.out
     assert "/status" in captured.out
+    assert "/privacy" in captured.out
     assert "/feedback" in captured.out
     assert "/undo" in captured.out
+    assert "--export-memory" in captured.out
+    assert "--delete-memory" in captured.out
+    assert "DELETE_ALL_LOCAL_DATE_AGENT_MEMORY" in captured.out
+    assert "先导出" in captured.out
+    assert "停止 bot" in captured.out
     assert "不会替你发送" in captured.out
     assert "config.yaml" not in captured.out
     assert captured.err == ""

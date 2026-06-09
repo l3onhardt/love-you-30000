@@ -3348,6 +3348,13 @@ class AgentRuntime:
                 "- 导出：在本机运行 python -m date_agent --config config.yaml --export-memory memory-export.json。",
                 "- 备份：也可以停止程序后复制本地 SQLite 数据库和本地附件目录。",
                 "- 删除：先导出备份；停止程序后运行 python -m date_agent --config config.yaml --delete-memory --confirm-delete-memory DELETE_ALL_LOCAL_DATE_AGENT_MEMORY。",
+                "",
+                "推荐顺序",
+                "1. 先在 Telegram 发送 /privacy，确认这里显示的本地记忆范围和计数。",
+                "2. 停止 bot 程序，避免导出或删除时还有新消息写入。",
+                "3. 在本机运行 python -m date_agent --config config.yaml --export-memory memory-export.json。",
+                "4. 打开导出的 JSON，确认你要保留或审计的资料已经在备份里。",
+                "5. 只有确认要清空时，再运行带强确认短语的 --delete-memory 命令。",
             ]
         )
 

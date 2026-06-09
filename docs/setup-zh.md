@@ -127,13 +127,17 @@ python -m date_agent --print-first-run
 python -m date_agent --print-telegram-checklist
 ```
 
-如果你想备份或审计本地长期记忆，可以在关闭 Telegram 轮询窗口后导出 JSON：
+如果你想备份或审计本地长期记忆，推荐顺序是：先在 Telegram 里发送
+`/privacy` 看本地记忆范围和计数；关闭 Telegram 轮询窗口；导出 JSON；打开
+JSON 确认备份可用；只有真的要清空时再删除。
+
+导出命令：
 
 ```powershell
 python -m date_agent --config config.yaml --export-memory memory-export.json
 ```
 
-如果你确认要清空本机记忆，先导出备份，再关闭 Telegram 轮询窗口，然后使用强确认短语：
+如果你确认要清空本机记忆，先完成上面的导出和检查，然后使用强确认短语：
 
 ```powershell
 python -m date_agent --config config.yaml --delete-memory --confirm-delete-memory DELETE_ALL_LOCAL_DATE_AGENT_MEMORY
@@ -214,7 +218,7 @@ python -m date_agent --config config.yaml
 - `/timeline`：看当前对象时间线
 - `/context`：看当前有哪些待补资料和上下文边界
 - `/memory`：看当前对象长期记忆摘要
-- `/privacy`：看本地 SQLite/附件存储、记忆计数、撤销、备份和删除边界
+- `/privacy`：看本地 SQLite/附件存储、记忆计数、撤销、备份、导出和强确认删除顺序
 - `/feedback <发生了什么>`：记录建议发出后的结果
 - `/undo`：撤销最近一次记忆写入
 - `/help`：查看 bot 内帮助

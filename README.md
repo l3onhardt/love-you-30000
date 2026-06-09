@@ -729,6 +729,11 @@ python -m date_agent --config config.yaml --export-memory memory-export.json
 python -m date_agent --config config.yaml --delete-memory --confirm-delete-memory DELETE_ALL_LOCAL_DATE_AGENT_MEMORY
 ```
 
+Recommended privacy workflow: start the bot, send `/privacy` in Telegram to
+inspect the local memory scope and counts, stop the bot, export JSON, inspect the
+export, and only then run the confirmed delete command if you truly want to
+clear local memory.
+
 12. Run:
 
 ```powershell
@@ -777,7 +782,8 @@ She replied: "haha, you are kind of funny." How should I answer?
     current strategy, and the next context gap instead of only saying it switched.
 11. Send another advice request for target A. The prompt and advice for target A
    should not include target B's history.
-12. Send `/targets`, `/profile`, `/status`, `/memory`, and `/timeline` to inspect stored target context.
+12. Send `/targets`, `/profile`, `/status`, `/memory`, `/timeline`, and
+   `/privacy` to inspect stored target context and local memory controls.
    `/profile` includes the structured target profile after the first active
    target message, including relationship context, preferences, match
    assessment, risks, open questions, current strategy, recent feedback
@@ -791,6 +797,9 @@ She replied: "haha, you are kind of funny." How should I answer?
    memory is shown beside raw timeline evidence.
    If public-profile clues still lack direct interaction, `/timeline` also shows
    the compact public-profile strategy level beside the evidence trail.
+   `/privacy` is read-only and shows local SQLite/attachment storage, memory
+   counts, `/undo`, export, backup, and confirmed-delete guidance without
+   calling the model or writing new memory.
    It also shows reopened relationship-boundary timelines beside raw evidence
    with the same forbidden-ref boundary, so a work-only/private-topic boundary
    followed by later target-initiated personal windows remains visible without

@@ -42503,6 +42503,12 @@ def test_runtime_privacy_panel_is_read_only_and_shows_memory_controls(conn):
     assert "证据：1 条" in response
     assert "/undo" in response
     assert "撤销最近一次记忆写入" in response
+    assert "推荐顺序" in response
+    assert "1. 先在 Telegram 发送 /privacy" in response
+    assert "2. 停止 bot 程序" in response
+    assert "3. 在本机运行 python -m date_agent --config config.yaml --export-memory memory-export.json" in response
+    assert "4. 打开导出的 JSON" in response
+    assert "5. 只有确认要清空时" in response
     assert "--export-memory" in response
     assert "备份" in response
     assert "删除" in response
