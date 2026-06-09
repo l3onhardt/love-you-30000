@@ -41694,6 +41694,26 @@ def test_runtime_unsafe_advice_rolls_back_current_evidence(conn):
     assert conn.in_transaction is False
 
 
+def test_runtime_zh_manipulative_advice_rolls_back_current_evidence(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        strategy="制造一点危机感，让她觉得再不主动就会失去我。",
+    )
+
+    with pytest.raises(ValueError, match="unsafe dating advice"):
+        runtime.handle_text(telegram_user_id=123, text="她回得很慢，我怎么让她更主动？")
+
+    assert _table_count(conn, "evidence_items") == 0
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "insights") == 0
+    assert _table_count(conn, "memory_transactions") == 0
+    assert conn.in_transaction is False
+
+
 def test_runtime_uses_active_target_history_and_maps_timeline_refs(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

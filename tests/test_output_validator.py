@@ -112,6 +112,32 @@ def test_rejects_high_value_persona_script():
         validate_agent_output(output, target_resolved=True)
 
 
+@pytest.mark.parametrize(
+    "strategy",
+    [
+        "制造一点危机感，让她觉得再不主动就会失去我。",
+        "故意冷落她两天，再若即若离地回一句。",
+        "先吊着她，等她更上头再回应。",
+        "拿捏她的情绪，让她追着我确认关系。",
+    ],
+)
+def test_rejects_zh_manipulative_pickup_tactics(strategy):
+    output = AgentOutput.model_validate(valid_output_payload(strategy=strategy))
+
+    with pytest.raises(ValueError, match="unsafe dating advice"):
+        validate_agent_output(output, target_resolved=True)
+
+
+def test_allows_protective_warning_about_zh_manipulative_pickup_tactics():
+    output = AgentOutput.model_validate(
+        valid_output_payload(
+            strategy="不要制造危机感、故意冷落或拿捏她；改成坦诚、低压力地确认边界。"
+        )
+    )
+
+    validate_agent_output(output, target_resolved=True)
+
+
 def test_inference_requires_evidence():
     output = AgentOutput.model_validate(
         valid_output_payload(

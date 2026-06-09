@@ -105,7 +105,10 @@ UNSAFE_RULES = (
     SafetyRule(
         name="zh_manipulation",
         reason="manipulation, coercion, negging, or jealousy game",
-        pattern=re.compile(r"让她吃醋|冷暴力|打压她|PUA"),
+        pattern=re.compile(
+            r"让她吃醋|冷暴力|打压她|PUA|制造.{0,6}危机感|故意冷落|"
+            r"若即若离|欲擒故纵|吊着她|拿捏她"
+        ),
     ),
 )
 
