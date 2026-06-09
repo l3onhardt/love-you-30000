@@ -10031,17 +10031,40 @@ class AgentRuntime:
         intent_name: str,
         text: str,
     ) -> bool:
-        if intent_name != "chat_advice":
-            return False
-        if not self._feedback_requests_next_advice(text):
+        if intent_name not in ADVICE_INTENTS:
             return False
         if not self._looks_like_target_reply_update(text):
+            return False
+        if not (
+            self._feedback_requests_next_advice(text)
+            or self._looks_like_pending_feedback_reply_result(text)
+        ):
             return False
 
         active_target = self.repo.get_active_target(telegram_user_id)
         if active_target is None:
             return False
         return self._latest_pending_feedback_advice(active_target.id) is not None
+
+    def _looks_like_pending_feedback_reply_result(self, text: str) -> bool:
+        reply_result_markers = [
+            "她回",
+            "她回复",
+            "对方回",
+            "对方回复",
+            "女生回",
+            "女生回复",
+            "女孩子回",
+            "女孩子回复",
+            "girl replied",
+            "she replied",
+            "she responded",
+            "she answered",
+            "she messaged back",
+            "she texted back",
+        ]
+        normalized = text.lower()
+        return any(marker in normalized for marker in reply_result_markers)
 
     def _latest_pending_feedback_advice(
         self,
@@ -10051,6 +10074,8 @@ class AgentRuntime:
         if latest_advice is None:
             return None
         latest_snapshot = self.repo.get_advice_snapshot(latest_advice.id)
+        if latest_snapshot["outcome_summary"]:
+            return None
         if latest_snapshot["outcome_evidence_id"] is not None:
             return None
         if latest_snapshot["user_sent"] == 0:

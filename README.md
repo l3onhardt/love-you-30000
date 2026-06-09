@@ -323,7 +323,8 @@ python -m date_agent --config config.yaml
   reply next, the bot saves the outcome first and then generates the next
   advice from the updated context. When the latest advice has not received
   outcome feedback yet, a natural target-reply message such as
-  `她回哈哈哈，我怎么回` is treated the same way. A chat screenshot sent after
+  `她回复我哈哈哈` closes the feedback loop first; if it also asks `我怎么回`, the
+  bot then generates the next advice from the updated context. A chat screenshot sent after
   pending advice can also be used as the feedback evidence for that prior
   advice while still producing fresh screenshot-based advice. The fresh
   screenshot advice receives an immediate feedback-learning block with the

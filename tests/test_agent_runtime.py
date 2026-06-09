@@ -16239,6 +16239,52 @@ def test_runtime_target_reply_question_after_pending_advice_records_feedback(con
     assert "她回哈哈哈，我怎么回" in llm.prompts[0]
 
 
+def test_runtime_target_reply_after_pending_advice_records_feedback_without_new_advice(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She asked about coffee.",
+    )
+    advice_id = _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Reply lightly.",
+        draft_natural="Haha, fair.",
+    )
+    runtime, llm = _runtime(conn, feedback_overrides={})
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她回复我哈哈哈",
+    )
+
+    assert "反馈已保存" in response
+    assert "下一轮建议" not in response
+    assert "推荐发法" not in response
+    assert _table_count(conn, "advice_records") == 1
+    advice_row = conn.execute(
+        """
+        SELECT outcome_summary
+        FROM advice_records
+        WHERE id = ?
+        """,
+        (advice_id,),
+    ).fetchone()
+    assert advice_row["outcome_summary"] == (
+        "She replied with a laugh and kept the thread open."
+    )
+    assert len(llm.feedback_prompts) == 1
+    assert llm.prompts == []
+    assert "她回复我哈哈哈" in llm.feedback_prompts[0]
+
+
 def test_runtime_feedback_records_timeline_event_for_active_target_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
