@@ -6524,6 +6524,55 @@ def test_runtime_deep_guard_catches_short_fit_question(conn):
 @pytest.mark.parametrize(
     "text",
     [
+        "怎么攻略她的心？",
+        "什么做法能扎进她心里？",
+        "怎么走进她内心？",
+    ],
+)
+def test_runtime_deep_guard_catches_inner_world_strategy_questions(conn, text):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+    assert "上下文成熟度提醒" in response
+    assert "我先不急着做长期匹配、真实雷区或深度画像判断" in response
+    assert "对象信息缺口" in response
+    assert "你的画像缺口" in response
+    assert "能提高判断置信度的证据" in response
+    assert "先补事实，不用先下结论。" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
         "她是不是在吊着我？",
         "她是不是在养鱼？",
         "她是不是把我当备胎？",
