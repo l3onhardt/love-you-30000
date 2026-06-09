@@ -477,7 +477,14 @@ def test_target_profile_update_alias_prefixes_are_not_read_only_queries(text):
         "她的画像",
         "看她的画像",
         "她的资料",
+        "这个对象的资料",
         "你现在知道她什么",
+        "我现在对她了解多少",
+        "现在对她了解多少",
+        "我们现在掌握了她哪些信息",
+        "看看这个对象的画像",
+        "这个女生的档案",
+        "她目前的画像是什么",
         "她喜欢什么",
         "她的偏好是什么",
         "她的边界是什么",
@@ -510,6 +517,23 @@ def test_routes_deep_target_taboo_questions_as_evidence_for_runtime_guard(text):
     intent = router.route(text)
 
     assert intent.name == "evidence_ingest"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她问我现在对她了解多少",
+        "她说这个对象的资料不完整",
+        "对方问我们现在掌握了她哪些信息",
+        "她让我看看这个对象的画像",
+    ],
+)
+def test_does_not_route_target_reply_profile_words_as_target_profile(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name != "target_profile_query"
 
 
 @pytest.mark.parametrize(
