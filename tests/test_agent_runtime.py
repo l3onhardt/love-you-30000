@@ -44096,6 +44096,8 @@ def test_runtime_help_lists_available_commands(conn):
     assert "发送边界：我只给你建议和草稿，不会替你把消息发给对方。" in response
     assert "隐私边界：只处理授权用户的 Telegram 私聊" in response
     assert "群聊消息会忽略" in response
+    assert "操控边界：不帮你拿捏、吊胃口、故意冷落、打压或制造吃醋" in response
+    assert "只给真实、低压、可拒绝的建议" in response
     assert "Date Agent commands" not in response
     assert "derived_context_forbidden_evidence_refs:" in response
     assert "latest_advice_outcome" in response

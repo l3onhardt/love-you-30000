@@ -1176,8 +1176,9 @@ The app currently uses the real OpenAI-compatible client:
   `/privacy` shows global and active-target pending-action counts for local
   memory audit without exposing pending payload text or attachment paths.
   `/help` includes Telegram privacy/sending boundaries, pending-reply
-  prefixes, attachment limits, pending strength-discovery reminders, and a
-  public-profile boundary reminder. Text
+  prefixes, attachment limits, pending strength-discovery reminders, a
+  public-profile boundary reminder, and a plain manipulation boundary against
+  拿捏、吊胃口、故意冷落、打压, or jealousy games. Text
   advice/evidence works after an active target is selected.
 - `/feedback` updates the latest advice outcome fields and lightweight voice
   memory. It still requires a prior advice record for the active target and does
