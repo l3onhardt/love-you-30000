@@ -816,6 +816,10 @@ def test_does_not_route_target_or_reply_search_words_as_memory_search(text):
         ("你记住了她哪些事", "memory_panel"),
         ("现在最该做什么", "next_panel"),
         ("现在该怎么推进", "next_panel"),
+        ("我下一步该怎么做", "next_panel"),
+        ("接下来我该做什么", "next_panel"),
+        ("现在最应该干嘛", "next_panel"),
+        ("下一步我该关注什么", "next_panel"),
         ("当前对象下一步做什么", "next_panel"),
         ("接下来该补什么信息", "next_panel"),
         ("我接下来该补什么资料", "next_panel"),
@@ -838,6 +842,8 @@ def test_routes_natural_read_only_memory_panel_requests(text, intent_name):
         "她问我下一步怎么走",
         "她说接下来该补什么资料",
         "对方问现在该怎么推进",
+        "她问我下一步该怎么做",
+        "对方问接下来我该做什么",
     ],
 )
 def test_does_not_route_target_reply_next_words_as_read_only_next(text):
