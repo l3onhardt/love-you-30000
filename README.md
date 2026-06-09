@@ -977,7 +977,9 @@ The app currently uses the real OpenAI-compatible client:
   allowed. Results include a compact hit overview across evidence, interaction
   events, target memory summaries, and advice strategies. This is still a
   compact structured-fact and keyword layer, not semantic search or a full
-  knowledge graph.
+  knowledge graph. When no match is found, the reply explains the searched
+  layers and excluded layers so users know drafts, attachment paths, other
+  targets, and semantic search are outside this command.
 - Active-target messages run structured target-profile extraction. This is still
   text-first and depends on evidence visible in the current prompt; image
   attachments can now contribute model-extracted visible text and observations,
@@ -1191,7 +1193,8 @@ The app currently uses the real OpenAI-compatible client:
   or draft bodies. Very short Latin/number-only queries are rejected, while
   single Chinese-character queries remain allowed. Search results show a compact
   hit overview so the user can distinguish evidence, interaction, summary, and
-  strategy matches.
+  strategy matches. No-match replies explain the searched layers and excluded
+  layers.
   `/storage` is a read-only current-target storage audit that shows object-level
   local counts without exposing draft text, attachment paths, or other targets'
   content.

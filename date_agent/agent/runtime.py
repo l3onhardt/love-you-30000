@@ -3601,6 +3601,8 @@ class AgentRuntime:
             and not advice_matches
         ):
             lines.append("未找到当前对象里的匹配记录。")
+            lines.append("搜索范围：证据原文/说明/结构化事实、互动摘要、长期摘要、建议策略。")
+            lines.append("不搜索：草稿正文、附件路径、其他对象记忆；这也不是语义搜索。")
             lines.append("提示：这是本地关键词搜索，不是语义检索；可以换一个原文里的词。")
             return "\n".join(lines)
 

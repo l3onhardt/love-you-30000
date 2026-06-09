@@ -39127,6 +39127,37 @@ def test_runtime_search_does_not_match_advice_draft_text(conn):
     _assert_no_llm_calls(llm)
 
 
+def test_runtime_search_miss_explains_search_scope_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She asked where he usually drinks coffee.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=evidence.id,
+        strategy="Use one concrete place and return a low-pressure question.",
+        draft_natural="Secret draft-only phrase.",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/search secret")
+
+    assert "未找到当前对象里的匹配记录。" in response
+    assert "命中概览：证据 0，互动 0，长期摘要 0，建议策略 0" in response
+    assert "搜索范围：证据原文/说明/结构化事实、互动摘要、长期摘要、建议策略。" in response
+    assert "不搜索：草稿正文、附件路径、其他对象记忆；这也不是语义搜索。" in response
+    assert "Secret draft-only phrase." not in response
+    assert _database_snapshot(conn) == before_snapshot
+    _assert_no_llm_calls(llm)
+
+
 @pytest.mark.parametrize("query", ["a", "!", "."])
 def test_runtime_search_rejects_too_short_non_chinese_queries_without_writing(
     conn,
