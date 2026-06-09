@@ -737,6 +737,8 @@ class AgentRuntime:
             return self._handle_target_brief_status(telegram_user_id)
         if intent.name == "context_panel":
             return self._handle_context_panel(telegram_user_id)
+        if intent.name == "privacy_panel":
+            return self._handle_privacy_panel(telegram_user_id)
         if intent.name == "memory_panel":
             return self._handle_memory_panel(telegram_user_id)
         if intent.name == "target_timeline":
@@ -3307,6 +3309,56 @@ class AgentRuntime:
             self._append_list(lines, current_action_judgment_lines)
         lines.append("相关查看：/context /timeline /status")
         return "\n".join(lines)
+
+    def _handle_privacy_panel(self, telegram_user_id: int) -> str:
+        self.repo.upsert_telegram_user(telegram_user_id, allowed=True)
+        active_target = self.repo.get_active_target(telegram_user_id)
+        user_profile_count = self._count_table_rows("user_profile")
+        target_count = self._count_table_rows("targets")
+        evidence_count = self._count_table_rows("evidence_items")
+        advice_count = self._count_table_rows("advice_records")
+        summary_count = self._count_table_rows("memory_summaries")
+        pending_count = self._count_open_pending_actions()
+        active_target_line = (
+            f"当前对象：{active_target.alias}"
+            if active_target is not None
+            else "当前对象：未选择"
+        )
+        return "\n".join(
+            [
+                "隐私与记忆控制",
+                "只读：这页不会写入新记忆，也不会调用模型。",
+                "存储位置：用户画像、对象档案、证据、建议、反馈、长期摘要和待补问题保存在本地 SQLite；截图/文件保存在本地附件目录。",
+                "使用范围：只处理授权用户的 Telegram 私聊；群聊消息会忽略。",
+                "发送边界：我只给你建议和草稿，不会替你把消息发给对方。",
+                "",
+                "当前本地记忆计数",
+                f"用户画像：{user_profile_count} 条",
+                f"对象档案：{target_count} 个",
+                f"证据：{evidence_count} 条",
+                f"建议记录：{advice_count} 条",
+                f"长期摘要：{summary_count} 条",
+                f"待补问题：{pending_count} 个",
+                active_target_line,
+                "",
+                "你可以做什么",
+                "- 用 /context 查看当前对象上下文边界和待补项。",
+                "- 用 /memory 查看当前对象长期记忆摘要。",
+                "- 用 /undo 撤销最近一次记忆写入。",
+                "- 备份：停止程序后复制本地 SQLite 数据库和本地附件目录。",
+                "- 删除：停止程序后删除本地 SQLite 数据库和本地附件目录；之后重新启动会从空记忆开始。",
+            ]
+        )
+
+    def _count_table_rows(self, table: str) -> int:
+        return int(self.conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
+
+    def _count_open_pending_actions(self) -> int:
+        return int(
+            self.conn.execute(
+                "SELECT COUNT(*) FROM pending_actions WHERE status = 'open'"
+            ).fetchone()[0]
+        )
 
     def _context_audit_lines(
         self,
@@ -5980,6 +6032,7 @@ class AgentRuntime:
                 "/brief - 只读快速看建议状态、投入信号和下一步，不写新记忆",
                 "/context - 只读查看上下文审计、证据层、投入信号、资源/帮忙边界、关系边界时间线、长期记忆、最近建议成效和近期反馈趋势，不写新记忆",
                 "/memory - 只读查看当前对象长期记忆、覆盖事件、刷新队列和反馈闭环，不写新记忆",
+                "/privacy - 只读查看本地 SQLite/附件存储、记忆计数、撤销、备份和删除边界，不写新记忆",
                 "派生上下文：长期记忆、建议成效和关系边界时间线只作校准，不替代原始证据。",
                 self._derived_context_forbidden_evidence_refs_line(),
                 "/context 里的待补充项会给出补用户/补对象/补约会/补复盘/补视频/补图片；直接回复对应前缀即可补资料，补用户/补对象也可以直接更新你的画像或当前对象档案",

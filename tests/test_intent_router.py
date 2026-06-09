@@ -305,6 +305,14 @@ def test_routes_context_command():
     assert intent.name == "context_panel"
 
 
+def test_routes_privacy_command():
+    router = IntentRouter()
+
+    intent = router.route("/privacy")
+
+    assert intent.name == "privacy_panel"
+
+
 @pytest.mark.parametrize(
     ("text", "intent_name"),
     [
@@ -312,6 +320,8 @@ def test_routes_context_command():
         ("看简报", "target_brief_status"),
         ("Show context.", "context_panel"),
         ("看上下文", "context_panel"),
+        ("Show privacy.", "privacy_panel"),
+        ("看隐私", "privacy_panel"),
         ("Show memory.", "memory_panel"),
         ("看记忆", "memory_panel"),
     ],
@@ -350,6 +360,7 @@ def test_routes_natural_read_only_panel_requests(text, intent_name):
         ("/status@DateAgentBot", "target_status_query"),
         ("/brief@DateAgentBot", "target_brief_status"),
         ("/context@DateAgentBot", "context_panel"),
+        ("/privacy@DateAgentBot", "privacy_panel"),
         ("/memory@DateAgentBot", "memory_panel"),
         ("/timeline@DateAgentBot", "target_timeline"),
         ("/help@DateAgentBot", "help"),

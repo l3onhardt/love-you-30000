@@ -52,6 +52,10 @@ class IntentRouter:
             return Intent("context_panel")
         if _looks_like_natural_context_request(text):
             return Intent("context_panel")
+        if _matches_command(text, "/privacy"):
+            return Intent("privacy_panel")
+        if _looks_like_natural_privacy_request(text):
+            return Intent("privacy_panel")
         if _matches_command(text, "/memory"):
             return Intent("memory_panel")
         if _looks_like_natural_memory_request(text):
@@ -478,6 +482,28 @@ def _looks_like_natural_memory_request(text: str) -> bool:
         "记忆",
         "记忆面板",
         "看记忆面板",
+    ]
+    return any(marker == normalized for marker in chinese_markers)
+
+
+def _looks_like_natural_privacy_request(text: str) -> bool:
+    normalized = text.strip().casefold().strip(".。!！?？")
+    english_markers = [
+        "show privacy",
+        "privacy",
+        "privacy panel",
+        "show privacy panel",
+        "memory privacy",
+    ]
+    if normalized in english_markers:
+        return True
+    chinese_markers = [
+        "看隐私",
+        "查看隐私",
+        "隐私",
+        "隐私说明",
+        "隐私面板",
+        "记忆隐私",
     ]
     return any(marker == normalized for marker in chinese_markers)
 

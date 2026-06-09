@@ -130,7 +130,7 @@ python -m date_agent --config config.yaml
   `/use`, `/brief`, and `/status` also show a compact pending-build reminder so
   later attachments do not surprise the user by going into the pending
   new-object draft first.
-- `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, `/undo`, and `/help` for
+- `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, `/memory`, `/privacy`, `/undo`, and `/help` for
   target archive management. `/help` shows the derived-context boundary and
   forbidden derived `evidence_ref` list beside the `/context` command summary.
   `/targets` includes compact user-profile grounding,

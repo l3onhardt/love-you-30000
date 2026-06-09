@@ -201,6 +201,8 @@ python -m date_agent --config config.yaml
 - `/profile`：看当前对象画像
 - `/timeline`：看当前对象时间线
 - `/context`：看当前有哪些待补资料和上下文边界
+- `/memory`：看当前对象长期记忆摘要
+- `/privacy`：看本地 SQLite/附件存储、记忆计数、撤销、备份和删除边界
 - `/feedback <发生了什么>`：记录建议发出后的结果
 - `/undo`：撤销最近一次记忆写入
 - `/help`：查看 bot 内帮助

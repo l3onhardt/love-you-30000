@@ -37487,6 +37487,7 @@ def test_runtime_timeline_shows_recent_active_target_history_only(conn):
         "/brief",
         "/context",
         "/memory",
+        "/privacy",
         "/timeline",
         "/me",
         "/help",
@@ -42448,6 +42449,7 @@ def test_runtime_help_lists_available_commands(conn):
     assert "/profile - 只读查看当前对象档案" in response
     assert "/status - 只读查看关系状态、投入建议和下一步" in response
     assert "/brief - 只读快速看建议状态、投入信号和下一步" in response
+    assert "/privacy - 只读查看本地 SQLite/附件存储、记忆计数、撤销、备份和删除边界" in response
     assert "/timeline - 只读查看当前对象时间线、投入信号、建议依据和反馈闭环" in response
     assert "不写新记忆" in response
     assert "反馈闭环" in response
@@ -42466,6 +42468,49 @@ def test_runtime_help_lists_available_commands(conn):
     assert llm.prompts == []
     assert llm.user_profile_prompts == []
     assert _table_count(conn, "user_profile") == 0
+
+
+def test_runtime_privacy_panel_is_read_only_and_shows_memory_controls(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am a quiet engineer.",
+        structured_profile=user_profile_payload(
+            summary="Quiet engineer.",
+            strengths=["steady"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她说最近喜欢咖啡。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/privacy")
+
+    after_snapshot = _database_snapshot(conn)
+    assert "隐私与记忆控制" in response
+    assert "本地 SQLite" in response
+    assert "本地附件目录" in response
+    assert "只处理授权用户的 Telegram 私聊" in response
+    assert "不会替你把消息发给对方" in response
+    assert "用户画像：1 条" in response
+    assert "对象档案：1 个" in response
+    assert "证据：1 条" in response
+    assert "/undo" in response
+    assert "撤销最近一次记忆写入" in response
+    assert "备份" in response
+    assert "删除" in response
+    assert "停止程序后" in response
+    assert "不会连接 Telegram" not in response
+    assert before_snapshot == after_snapshot
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
 
 
 def test_runtime_help_shows_pending_strength_discovery_gap(conn):
