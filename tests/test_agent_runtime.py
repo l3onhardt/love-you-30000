@@ -12633,6 +12633,76 @@ def test_runtime_read_only_views_show_pending_video_gap_without_leaking_context(
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_read_only_views_show_pending_attachment_context_without_leaking_payload(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.create_pending_action(
+        action_type="attachment_context_followup",
+        payload={
+            "target_id": target.id,
+            "attachment_path": "C:/private/target-a/chat-export.pdf",
+            "original_text": "target-a private attachment details should stay private.",
+        },
+    )
+    repo.create_pending_action(
+        action_type="attachment_context_followup",
+        payload={
+            "target_id": other_target.id,
+            "attachment_path": "C:/private/target-b/chat-export.pdf",
+            "original_text": "Other target attachment details must not leak.",
+        },
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "pending_actions",
+        ]
+    }
+
+    responses = {
+        "/brief": runtime.handle_text(telegram_user_id=123, text="/brief"),
+        "/status": runtime.handle_text(telegram_user_id=123, text="/status"),
+        "/timeline": runtime.handle_text(telegram_user_id=123, text="/timeline"),
+        "/use": runtime.handle_text(telegram_user_id=123, text="/use target-a"),
+    }
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    for command, response in responses.items():
+        prefix = "- " if command == "/timeline" else ""
+        assert (
+            f"{prefix}待补附件说明：补附件里的关键文字、摘要、来源位置和你想判断的问题。"
+            in response
+        )
+        assert (
+            f"{prefix}补附件：这是聊天导出的关键文字：...；来源位置：...；我想判断..."
+            in response
+        )
+        assert (
+            f"{prefix}附件边界：我不会自动解析文件内容；只根据你补的文字/摘要更新档案。"
+            in response
+        )
+        assert "C:/private/target-a/chat-export.pdf" not in response
+        assert "target-a private attachment details should stay private" not in response
+        assert "C:/private/target-b/chat-export.pdf" not in response
+        assert "Other target attachment details must not leak" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_read_only_views_show_pending_image_context_without_leaking_payload(
     conn,
 ):
@@ -17696,6 +17766,43 @@ def test_runtime_voice_attachment_with_caption_still_waits_for_transcript(
     assert llm.prompts == []
 
 
+def test_runtime_document_attachment_saves_and_opens_context_followup(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    local_path = tmp_path / "chat-export.pdf"
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_document",
+        attachment_path=str(local_path),
+        caption=None,
+    )
+
+    assert "补附件" in response
+    assert "不会自动" in response
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 1
+    assert evidence[0].source_type == "telegram_document"
+    assert evidence[0].attachment_path == str(local_path)
+    pending = repo.get_latest_open_pending_action(
+        action_type="attachment_context_followup",
+        target_id=target.id,
+    )
+    assert pending is not None
+    assert pending.payload["evidence_id"] == evidence[0].id
+    assert pending.payload["message_type"] == "telegram_document"
+    assert _table_count(conn, "advice_records") == 0
+    assert llm.attachment_vision_prompts == []
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_video_caption_updates_target_profile_without_image_vision(
     conn,
     tmp_path,
@@ -18028,6 +18135,77 @@ def test_runtime_voice_transcript_followup_updates_target_profile(conn, tmp_path
     assert len(llm.target_profile_prompts) == 1
     assert "voice_transcript_followup" in llm.target_profile_prompts[0]
     assert "她语音里说今天有点累" in llm.target_profile_prompts[0]
+    assert llm.attachment_vision_prompts == []
+    assert llm.prompts == []
+
+
+def test_runtime_attachment_context_followup_updates_target_profile(conn, tmp_path):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "chat-export.pdf"
+    runtime, llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "The document summary points to coffee and slow pacing.",
+            "relationship_context": {
+                "how_met": "Telegram document",
+                "what_happened_so_far": "user added key text from the document",
+            },
+            "preferences": {"topics": ["coffee", "slow pacing"]},
+            "interest_signals": ["she asked a concrete follow-up in the copied text"],
+            "current_strategy": "Use the copied text as evidence, not the file itself.",
+        },
+    )
+
+    first_response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_document",
+        attachment_path=str(local_path),
+        caption=None,
+    )
+
+    assert "补附件" in first_response
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="attachment_context_followup",
+            target_id=target.id,
+        )
+        is not None
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "补附件：这是聊天导出的关键文字。她说周末可以喝咖啡，"
+            "但希望节奏慢一点；我想判断怎么回。"
+        ),
+    )
+
+    assert "附件" in response
+    assert "已保存" in response
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 2
+    assert evidence[0].source_type == "telegram_document"
+    assert evidence[1].source_type == "attachment_context_followup"
+    assert "她说周末可以喝咖啡" in evidence[1].raw_content
+    profile = repo.get_target_profile(target.id)
+    assert profile.summary == "The document summary points to coffee and slow pacing."
+    assert profile.preferences["topics"] == ["coffee", "slow pacing"]
+    assert repo.get_target(target.id).current_strategy == (
+        "Use the copied text as evidence, not the file itself."
+    )
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="attachment_context_followup",
+            target_id=target.id,
+        )
+        is None
+    )
+    assert len(llm.target_profile_prompts) == 1
+    assert "attachment_context_followup" in llm.target_profile_prompts[0]
+    assert "她说周末可以喝咖啡" in llm.target_profile_prompts[0]
     assert llm.attachment_vision_prompts == []
     assert llm.prompts == []
 
@@ -24566,6 +24744,58 @@ def test_runtime_targets_marks_video_caption_pending_gap_without_leaking_context
     assert response.count("待补视频：说明") == 2
     assert "target-a private video details should stay private" not in response
     assert "target-b private video details should stay private" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_targets_marks_attachment_context_pending_gap_without_leaking_context(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.create_pending_action(
+        action_type="attachment_context_followup",
+        payload={
+            "target_id": target_a.id,
+            "attachment_path": "C:/private/target-a/chat-export.pdf",
+            "original_text": "target-a private attachment details should stay private.",
+        },
+    )
+    repo.create_pending_action(
+        action_type="attachment_context_followup",
+        payload={
+            "target_id": target_b.id,
+            "attachment_path": "C:/private/target-b/chat-export.pdf",
+            "original_text": "target-b private attachment details should stay private.",
+        },
+    )
+    repo.set_active_target(123, target_b.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/targets")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "target-a | 来源：telegram" in response
+    assert "target-b（当前） | 来源：telegram" in response
+    assert response.count("待补附件：说明") == 2
+    assert "C:/private/target-a/chat-export.pdf" not in response
+    assert "target-a private attachment details should stay private" not in response
+    assert "C:/private/target-b/chat-export.pdf" not in response
+    assert "target-b private attachment details should stay private" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.target_profile_prompts == []
@@ -35433,6 +35663,54 @@ def test_runtime_context_panel_shows_voice_pending_without_leaking_payload(conn)
     after_counts = {table: _table_count(conn, table) for table in before_counts}
     assert "补语音：" in response
     assert "voice_transcript_followup" not in response
+    assert "/private/" not in response
+    assert "Other target" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_context_panel_shows_attachment_pending_without_leaking_payload(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.create_pending_action(
+        action_type="attachment_context_followup",
+        payload={
+            "target_id": target.id,
+            "original_text": "attachment_context_followup thin",
+            "attachment_path": "/private/chat-export.pdf",
+        },
+    )
+    repo.create_pending_action(
+        action_type="attachment_context_followup",
+        payload={
+            "target_id": other_target.id,
+            "original_text": "Other target attachment pending must not leak.",
+            "attachment_path": "/private/other-chat-export.pdf",
+        },
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "补附件：" in response
+    assert "attachment_context_followup" not in response
     assert "/private/" not in response
     assert "Other target" not in response
     assert before_counts == after_counts
