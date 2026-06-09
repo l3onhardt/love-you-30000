@@ -127,6 +127,12 @@ python -m date_agent --print-first-run
 python -m date_agent --print-telegram-checklist
 ```
 
+如果你想备份或审计本地长期记忆，可以在关闭 Telegram 轮询窗口后导出 JSON：
+
+```powershell
+python -m date_agent --config config.yaml --export-memory memory-export.json
+```
+
 然后启动 agent：
 
 ```powershell

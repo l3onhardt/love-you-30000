@@ -1,6 +1,10 @@
 import pytest
+import json
 
 from date_agent import cli
+from date_agent.db.connection import connect
+from date_agent.db.migrations import migrate
+from date_agent.db.repositories import Repository
 
 
 def _write_config(path, *, api_key_env="DATE_AGENT_API_KEY"):
@@ -124,3 +128,79 @@ def test_cli_print_telegram_checklist_does_not_load_config_or_start_polling(
     assert "不会替你发送" in captured.out
     assert "config.yaml" not in captured.out
     assert captured.err == ""
+
+
+def test_cli_export_memory_writes_json_without_starting_polling(
+    tmp_path,
+    monkeypatch,
+    capsys,
+):
+    config_path = tmp_path / "config.yaml"
+    data_dir = tmp_path / "data"
+    export_path = tmp_path / "memory-export.json"
+    config_path.write_text(
+        f"""
+telegram:
+  bot_token: test-token
+  allowed_user_ids: [123]
+  mode: polling
+llm:
+  provider: openai-compatible
+  base_url: https://api.example.com/v1
+  api_key_env: DATE_AGENT_API_KEY
+  model: test-model
+storage:
+  data_dir: {data_dir.as_posix()}
+""",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("DATE_AGENT_API_KEY", "secret-api-key")
+    conn = connect(data_dir / "state.db")
+    migrate(conn)
+    repo = Repository(conn)
+    repo.save_user_profile_intro("I am a quiet engineer.")
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她说最近喜欢咖啡。",
+    )
+    conn.close()
+
+    def fail_if_build_application(_config):
+        raise AssertionError("export-memory must not build the Telegram app")
+
+    monkeypatch.setattr(cli, "build_application", fail_if_build_application)
+
+    cli.main(
+        [
+            "--config",
+            str(config_path),
+            "--export-memory",
+            str(export_path),
+        ]
+    )
+
+    captured = capsys.readouterr()
+    exported = json.loads(export_path.read_text(encoding="utf-8"))
+    assert "记忆导出完成" in captured.out
+    assert str(export_path) in captured.out
+    assert "secret-api-key" not in captured.out
+    assert captured.err == ""
+    assert exported["schema"] == "date-agent-memory-export-v1"
+    assert exported["source"]["data_dir"] == str(data_dir.resolve())
+    assert exported["counts"]["user_profile"] == 1
+    assert exported["counts"]["targets"] == 1
+    assert exported["counts"]["evidence_items"] == 1
+    assert exported["user_profile"]["summary"] == "I am a quiet engineer."
+    assert exported["targets"][0]["alias"] == "target-a"
+    assert exported["targets"][0]["evidence"][0]["raw_content"] == "她说最近喜欢咖啡。"
+
+
+def test_cli_help_includes_memory_export(capsys):
+    with pytest.raises(SystemExit) as excinfo:
+        cli.main(["--help"])
+
+    captured = capsys.readouterr()
+    assert excinfo.value.code == 0
+    assert "--export-memory" in captured.out

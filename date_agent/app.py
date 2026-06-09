@@ -43,6 +43,7 @@ def build_application(config: Config) -> Application:
                 "brief",
                 "context",
                 "memory",
+                "privacy",
                 "timeline",
                 "feedback",
                 "cancel",

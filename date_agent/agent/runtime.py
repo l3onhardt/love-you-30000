@@ -3345,7 +3345,8 @@ class AgentRuntime:
                 "- 用 /context 查看当前对象上下文边界和待补项。",
                 "- 用 /memory 查看当前对象长期记忆摘要。",
                 "- 用 /undo 撤销最近一次记忆写入。",
-                "- 备份：停止程序后复制本地 SQLite 数据库和本地附件目录。",
+                "- 导出：在本机运行 python -m date_agent --config config.yaml --export-memory memory-export.json。",
+                "- 备份：也可以停止程序后复制本地 SQLite 数据库和本地附件目录。",
                 "- 删除：停止程序后删除本地 SQLite 数据库和本地附件目录；之后重新启动会从空记忆开始。",
             ]
         )

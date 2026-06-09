@@ -42503,6 +42503,7 @@ def test_runtime_privacy_panel_is_read_only_and_shows_memory_controls(conn):
     assert "证据：1 条" in response
     assert "/undo" in response
     assert "撤销最近一次记忆写入" in response
+    assert "--export-memory" in response
     assert "备份" in response
     assert "删除" in response
     assert "停止程序后" in response

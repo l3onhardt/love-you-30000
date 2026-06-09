@@ -4,6 +4,7 @@ from collections.abc import Sequence
 
 from date_agent.app import build_application
 from date_agent.config import load_config
+from date_agent.db.export import export_memory_json
 from date_agent.paths import resolve_data_dir
 
 
@@ -91,6 +92,11 @@ def main(argv: Sequence[str] | None = None) -> None:
         action="store_true",
         help="print a Chinese manual Telegram smoke-test checklist and exit",
     )
+    parser.add_argument(
+        "--export-memory",
+        metavar="PATH",
+        help="export local SQLite memory to a JSON file without starting Telegram",
+    )
     args = parser.parse_args(argv)
     if args.print_first_run:
         print(FIRST_RUN_SCRIPT)
@@ -114,6 +120,13 @@ def main(argv: Sequence[str] | None = None) -> None:
         print(f"LLM: {config.llm.provider}, model={config.llm.model}")
         print(f"Vision model: {config.llm.vision_model or config.llm.model}")
         print(f"Data dir: {data_dir}")
+        return
+    if args.export_memory:
+        output_path = export_memory_json(
+            data_dir=config.storage.data_dir,
+            output_path=args.export_memory,
+        )
+        print(f"记忆导出完成：{output_path}")
         return
     app = build_application(config)
     app.run_polling()

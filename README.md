@@ -717,7 +717,13 @@ python -m date_agent --print-first-run
 python -m date_agent --print-telegram-checklist
 ```
 
-10. Run:
+10. Optionally export local memory to JSON for backup or audit:
+
+```powershell
+python -m date_agent --config config.yaml --export-memory memory-export.json
+```
+
+11. Run:
 
 ```powershell
 python -m date_agent --config config.yaml
