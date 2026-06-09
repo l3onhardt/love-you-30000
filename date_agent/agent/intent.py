@@ -48,6 +48,8 @@ class IntentRouter:
             return Intent("target_brief_status")
         if _looks_like_natural_brief_request(text):
             return Intent("target_brief_status")
+        if _matches_command(text, "/next"):
+            return Intent("next_panel")
         if _matches_command(text, "/context"):
             return Intent("context_panel")
         if _looks_like_natural_context_request(text):

@@ -34666,6 +34666,93 @@ def test_runtime_context_panel_shows_direct_profile_next_actions_without_writing
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_next_panel_shows_current_action_and_pending_queue_without_writing(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She replied warmly after a coffee opener.",
+            relationship_context={
+                "how_met": "Douyin",
+                "what_happened_so_far": "she answered a coffee opener",
+            },
+            interest_signals=["she asked a follow-up about coffee"],
+            relationship_stage=RelationshipStage.OPENED.value,
+            current_strategy="Continue with one concrete low-pressure topic.",
+        ),
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她回我“这家咖啡我也想试试”，还问我常去哪家。",
+    )
+    repo.create_pending_action(
+        action_type="voice_transcript_followup",
+        payload={
+            "target_id": target.id,
+            "attachment_path": "C:/private/target-a/voice.ogg",
+            "original_text": "target-a private voice details.",
+        },
+    )
+    repo.create_pending_action(
+        action_type="attachment_context_followup",
+        payload={
+            "target_id": other_target.id,
+            "attachment_path": "C:/private/target-b/chat.pdf",
+            "original_text": "target-b private attachment details.",
+        },
+    )
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/next")
+
+    assert "下一步：target-a" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "对象范围：仅当前对象 target-a" in response
+    assert "当前动作：回她" in response
+    assert "当前策略：Continue with one concrete low-pressure topic." in response
+    assert "下一步动作" in response
+    assert "要回她：直接问我“下一句怎么说”，我会基于刚保存的证据出草稿。" in response
+    assert "待补充" in response
+    assert "- 待补充队列：当前对象 1 项；可用前缀：补语音" in response
+    assert "- 待补语音转写：补语音原话、摘要、语气、前后文和你想判断的问题。" in response
+    assert "C:/private/" not in response
+    assert "target-a private" not in response
+    assert "target-b private" not in response
+    assert _database_snapshot(conn) == before_snapshot
+    assert (
+        repo.get_target(target.id).current_strategy
+        == "Continue with one concrete low-pressure topic."
+    )
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_next_panel_requires_active_target_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/next")
+
+    assert "还没有当前对象" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "对象范围：未选择当前对象；用 /new 建档或 /use 切换后再查看。" in response
+    assert _database_snapshot(conn) == before_snapshot
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_context_panel_keeps_public_profile_next_actions_conservative(
     conn,
 ):
@@ -43805,6 +43892,7 @@ def test_runtime_help_lists_available_commands(conn):
         "/profile",
         "/status",
         "/brief",
+        "/next",
         "/context",
         "/memory",
         "/timeline",
@@ -43830,6 +43918,7 @@ def test_runtime_help_lists_available_commands(conn):
     assert "/profile - 只读查看当前对象档案" in response
     assert "/status - 只读查看关系状态、投入建议和下一步" in response
     assert "/brief - 只读快速看建议状态、投入信号和下一步" in response
+    assert "/next - 只读快速看当前动作、下一步和当前对象待补项" in response
     assert "/privacy - 只读查看本地 SQLite/附件存储、记忆计数、撤销、备份和删除边界" in response
     assert "/timeline - 只读查看当前对象时间线、投入信号、建议依据和反馈闭环" in response
     assert "不写新记忆" in response

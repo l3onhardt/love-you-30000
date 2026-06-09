@@ -863,6 +863,8 @@ class AgentRuntime:
             )
         if intent.name == "target_brief_status":
             return self._handle_target_brief_status(telegram_user_id)
+        if intent.name == "next_panel":
+            return self._handle_next_panel(telegram_user_id)
         if intent.name == "context_panel":
             return self._handle_context_panel(telegram_user_id)
         if intent.name == "privacy_panel":
@@ -3412,6 +3414,37 @@ class AgentRuntime:
             self._append_list(lines, next_action_lines)
         lines.extend(self._status_self_control_watch_lines(interaction_events))
         lines.append("相关查看：/brief /status /timeline")
+        return "\n".join(lines)
+
+    def _handle_next_panel(self, telegram_user_id: int) -> str:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return self._read_only_missing_active_target_message()
+
+        profile = self.repo.get_target_profile(active_target.id)
+        current_action_marker = self._target_list_next_action_marker(
+            active_target.id,
+            profile,
+        )
+        lines = [
+            f"下一步：{active_target.alias}",
+            "只读：这页不会写入新记忆。",
+            f"对象范围：仅当前对象 {active_target.alias}",
+            "当前动作：" + (current_action_marker or "看状态"),
+        ]
+        if active_target.current_strategy:
+            lines.append("当前策略：" + active_target.current_strategy)
+        next_action_lines = self._target_profile_next_action_lines(active_target.id)
+        if next_action_lines:
+            lines.append("下一步动作")
+            self._append_list(lines, next_action_lines)
+        pending_queue_lines = self._active_target_pending_queue_display_lines(
+            active_target
+        )
+        if pending_queue_lines:
+            lines.append("待补充")
+            self._append_list(lines, pending_queue_lines)
+        lines.append("相关查看：/brief /status /context /timeline")
         return "\n".join(lines)
 
     def _handle_memory_panel(self, telegram_user_id: int) -> str:
@@ -6388,6 +6421,7 @@ class AgentRuntime:
                 "/status - 只读查看关系状态、投入建议和下一步，不写新记忆",
                 "直接问“她是不是只是礼貌/在试探我/还要不要继续” - 只读状态判断，不写新记忆",
                 "/brief - 只读快速看建议状态、投入信号和下一步，不写新记忆",
+                "/next - 只读快速看当前动作、下一步和当前对象待补项，不写新记忆",
                 "/context - 只读查看上下文审计、证据层、投入信号、资源/帮忙边界、关系边界时间线、长期记忆、最近建议成效和近期反馈趋势，不写新记忆",
                 "/memory - 只读查看当前对象长期记忆、覆盖事件、刷新队列和反馈闭环，不写新记忆",
                 "/privacy - 只读查看本地 SQLite/附件存储、记忆计数、撤销、备份和删除边界，不写新记忆",
