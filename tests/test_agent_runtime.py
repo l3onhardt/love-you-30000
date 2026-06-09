@@ -18210,6 +18210,78 @@ def test_runtime_attachment_context_followup_updates_target_profile(conn, tmp_pa
     assert llm.prompts == []
 
 
+def test_runtime_attachment_context_followup_profile_prompt_classifies_direct_chat_export(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "chat-export.pdf"
+    runtime, llm = _runtime(
+        conn,
+        target_profile_overrides={},
+    )
+
+    runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_document",
+        attachment_path=str(local_path),
+        caption=None,
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "补附件：这是聊天导出的关键文字。她回复我说周末可以喝咖啡，"
+            "还问我想去哪家店。"
+        ),
+    )
+
+    prompt = llm.target_profile_prompts[0]
+    assert "Evidence Type Layer" in prompt
+    assert "女方直接互动：1 条" in prompt
+    assert "聊天截图/直接对话：1 条" in prompt
+    assert "公开资料/评论区/视频" not in prompt
+
+
+def test_runtime_attachment_context_followup_profile_prompt_classifies_public_notes(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "profile-notes.pdf"
+    runtime, llm = _runtime(
+        conn,
+        target_profile_overrides={},
+    )
+
+    runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_document",
+        attachment_path=str(local_path),
+        caption=None,
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "补附件：这是公开主页和评论区摘录，不是聊天截图；"
+            "主页写了咖啡，评论区她回复别人说喜欢安静。"
+        ),
+    )
+
+    prompt = llm.target_profile_prompts[0]
+    assert "Evidence Type Layer" in prompt
+    assert "女方直接互动：0 条" in prompt
+    assert "公开资料线索：1 条" in prompt
+    assert "公开资料/评论区/视频：1 条" in prompt
+    assert "公开资料只适合找话题和避雷，不能替代她对你的实际投入" in prompt
+    assert "聊天截图/直接对话：1 条" not in prompt
+
+
 def test_runtime_video_caption_followup_moves_light_social_interest_to_hesitation(
     conn,
     tmp_path,
