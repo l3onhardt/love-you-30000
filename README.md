@@ -527,9 +527,10 @@ python -m date_agent --config config.yaml
   work-only/private-topic boundary, with the same forbidden-ref boundary, while
   reminding the user not to treat that as stable attraction or a long-term fit verdict. When the latest advice has
   no outcome yet, `/profile` asks the user to close the loop with `/feedback`.
-  Natural profile questions such as `她的画像`, `看她的资料`,
+  Natural profile questions such as `她的画像`, `看看她的画像`, `看她的资料`,
+  `看看她的资料`, `看一下她的资料`,
   `这个对象的资料`, `我现在对她了解多少`, `我们现在掌握了她哪些信息`,
-  `看看这个对象的画像`, `她喜欢什么`, `她的边界是什么`,
+  `看看这个对象的画像`, `她喜欢什么`, `她有什么偏好`, `她有什么边界`,
   `她档案里的雷区是什么`, `What do you know about her?`,
   or `What are her preferences?` route to this same current-target-only
   read-only view instead of being stored as new evidence. Open-ended deep
