@@ -25559,6 +25559,51 @@ def test_runtime_brief_requires_active_target_prompts_me_when_user_profile_missi
     assert _table_count(conn, "user_profile") == 0
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "对象概况",
+        "给我个概况",
+        "快速看一下",
+        "Quick overview.",
+    ],
+)
+def test_runtime_natural_brief_request_is_read_only(conn, text):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She replied warmly after a coffee opener.",
+            relationship_stage=RelationshipStage.OPENED.value,
+            interest_signals=["she asked a follow-up about coffee"],
+            current_strategy="Continue with one concrete low-pressure topic.",
+        ),
+    )
+    repo.update_target_profile(
+        other_target.id,
+        structured_profile=target_profile_payload(
+            summary="Other target brief must not leak.",
+            current_strategy="Other target strategy must not leak.",
+        ),
+    )
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "状态速览：target-a" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "当前策略：Continue with one concrete low-pressure topic." in response
+    assert "Other target brief must not leak." not in response
+    assert "Other target strategy must not leak." not in response
+    assert _database_snapshot(conn) == before_snapshot
+    _assert_no_llm_calls(llm)
+
+
 def test_runtime_profile_filters_legacy_fake_wealth_target_profile(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

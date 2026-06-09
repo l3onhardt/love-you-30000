@@ -479,6 +479,12 @@ def _looks_like_natural_brief_request(text: str) -> bool:
         "brief",
         "quick brief",
         "show quick brief",
+        "quick overview",
+        "show quick overview",
+        "give me a quick summary",
+        "quick summary",
+        "target overview",
+        "show target overview",
     ]
     if normalized in english_markers:
         return True
@@ -488,6 +494,12 @@ def _looks_like_natural_brief_request(text: str) -> bool:
         "简报",
         "快速简报",
         "看摘要",
+        "对象概况",
+        "看对象概况",
+        "给我个概况",
+        "给我一个概况",
+        "快速看一下",
+        "快速概览",
     ]
     return any(marker == normalized for marker in chinese_markers)
 

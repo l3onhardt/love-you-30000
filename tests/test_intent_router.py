@@ -437,7 +437,12 @@ def test_does_not_route_reply_advice_search_phrasing_as_memory_search(text):
     ("text", "intent_name"),
     [
         ("Show brief.", "target_brief_status"),
+        ("Quick overview.", "target_brief_status"),
+        ("Give me a quick summary.", "target_brief_status"),
         ("看简报", "target_brief_status"),
+        ("对象概况", "target_brief_status"),
+        ("给我个概况", "target_brief_status"),
+        ("快速看一下", "target_brief_status"),
         ("Show context.", "context_panel"),
         ("看上下文", "context_panel"),
         ("Show privacy.", "privacy_panel"),
@@ -458,6 +463,23 @@ def test_routes_natural_read_only_memory_panel_requests(text, intent_name):
     intent = router.route(text)
 
     assert intent.name == intent_name
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她说工作概况很忙",
+        "她让我快速看一下这个视频",
+        "She gave me a quick summary of work.",
+        "She asked for a quick overview of my trip.",
+    ],
+)
+def test_routes_neutral_brief_words_as_evidence_ingest(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "evidence_ingest"
 
 
 def test_does_not_route_target_behavior_visibility_question_as_privacy_panel():
