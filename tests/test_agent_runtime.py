@@ -42434,6 +42434,81 @@ def test_runtime_target_profile_prefix_without_pending_action_updates_active_tar
     )
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "补充她的资料：她是我同事，见过 3 次，目前只聊过工作。",
+        "更新她的资料：她是我同事，见过 3 次，目前只聊过工作。",
+        "更新对象画像: 她是我同事，见过 3 次，目前只聊过工作。",
+    ],
+)
+def test_runtime_natural_target_profile_update_prefixes_update_active_target(
+    conn,
+    text,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "She is a colleague the user has met three times.",
+            "relationship_context": {
+                "how_met": "colleague",
+                "what_happened_so_far": "met three times and only discussed work",
+            },
+            "relationship_stage": None,
+        },
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "对象背景已保存" in response
+    assert len(llm.target_profile_prompts) == 1
+    assert llm.user_profile_prompts == []
+    assert "补充她的资料" not in llm.target_profile_prompts[0]
+    assert "更新对象画像" not in llm.target_profile_prompts[0]
+    assert "她是我同事" in llm.target_profile_prompts[0]
+    assert _table_count(conn, "evidence_items") == 1
+    assert _table_count(conn, "advice_records") == 0
+
+
+@pytest.mark.parametrize("text", ["补充她的资料：", "更新对象画像:"])
+def test_runtime_natural_target_profile_update_prefix_requires_payload(conn, text):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn, target_profile_overrides={})
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "补对象：后面还需要加具体内容" in response
+    assert _database_snapshot(conn) == before_snapshot
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_target_asks_user_to_fill_profile_is_not_target_profile_prefix(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她让我补充她的资料给同事，说工作上要用。",
+    )
+
+    assert "对象背景已保存" not in response
+    assert len(llm.target_profile_prompts) == 1
+    assert "她让我补充她的资料给同事，说工作上要用。" in llm.target_profile_prompts[0]
+
+
 def test_runtime_context_prefix_without_pending_action_does_not_write(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

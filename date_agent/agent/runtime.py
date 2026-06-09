@@ -84,6 +84,11 @@ CONTEXT_PENDING_REPLY_PREFIX_ALIASES = {
         "更新我的资料",
         "更新我的画像",
     ),
+    TARGET_PROFILE_CLARIFICATION_ACTION: (
+        "补充她的资料",
+        "更新她的资料",
+        "更新对象画像",
+    ),
 }
 UNDO_TRANSACTION_TYPE_LABELS = {
     "attachment_ingest": "附件证据记忆",

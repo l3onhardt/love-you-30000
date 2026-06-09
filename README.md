@@ -103,9 +103,10 @@ python -m date_agent --config config.yaml
   so you can edit one Telegram reply instead of guessing which facts matter next;
   the queue itself is task guidance, not target evidence, and the panel lists
   the forbidden `target_question_queue:*` evidence refs beside it.
-  The `补对象：...` prefix can also update the active target directly even when no
-  explicit clarification is open; it still writes only to the currently selected
-  target file.
+  The `补对象：...` prefix, plus natural aliases such as `补充她的资料：...`,
+  `更新她的资料：...`, and `更新对象画像：...`, can also update the active target
+  directly even when no explicit clarification is open; it still writes only to
+  the currently selected target file.
   Offline/coworker/shared-circle profiles get an extra
   reality-context hint asking for how many times you have met, the setting,
   shared-circle boundaries, and her offline initiative level, plus a reminder
