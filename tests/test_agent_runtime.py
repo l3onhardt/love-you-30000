@@ -38996,6 +38996,75 @@ def test_runtime_timeline_shows_public_profile_date_prepare_pending_gap(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_timeline_shows_pending_action_queue_without_leaking_payload(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    for action_type in [
+        "date_prepare_clarification",
+        "date_review_clarification",
+        "video_caption_followup",
+        "voice_transcript_followup",
+        "attachment_context_followup",
+        "image_context_followup",
+    ]:
+        repo.create_pending_action(
+            action_type=action_type,
+            payload={
+                "target_id": target.id,
+                "original_text": f"target-a private {action_type} details.",
+                "attachment_path": f"/private/{action_type}.dat",
+            },
+        )
+        repo.create_pending_action(
+            action_type=action_type,
+            payload={
+                "target_id": other_target.id,
+                "original_text": f"Other target {action_type} must not leak.",
+                "attachment_path": f"/private/other-{action_type}.dat",
+            },
+        )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/timeline")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "当前待补" in response
+    assert (
+        "- 待补充队列：当前对象 6 项；可用前缀：补约会/补复盘/补视频/补语音/补附件/补图片"
+        in response
+    )
+    assert "- 待补约会准备：补时间地点、关系阶段、偏好雷区和你的目标。" in response
+    assert "- 待补约会复盘：补见面过程、她的反应、你的感受和下一步困惑。" in response
+    assert "- 待补视频说明：补可见文字、评论区重点、她的回应或关键场景。" in response
+    assert "- 待补语音转写：补语音原话、摘要、语气、前后文和你想判断的问题。" in response
+    assert "- 补语音：她语音原话/摘要是...；语气...；前后文...；我想判断..." in response
+    assert "- 待补附件说明：补附件里的关键文字、摘要、来源位置和你想判断的问题。" in response
+    assert "- 补附件：这是聊天导出的关键文字：...；来源位置：...；我想判断..." in response
+    assert "- 待补图片说明：补图片类型、关键文字和你想判断什么。" in response
+    assert "target-a private" not in response
+    assert "Other target" not in response
+    assert "/private/" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_timeline_shows_resource_boundary_for_active_target(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -3183,6 +3183,19 @@ class AgentRuntime:
             "视频边界：我不会自动猜视频内容；视频/评论线索只能找话题和避雷，不是她的投入证据。",
         ]
 
+    def _pending_voice_transcript_display_lines(self, target: Target) -> list[str]:
+        pending = self.repo.get_latest_open_pending_action(
+            action_type=VOICE_TRANSCRIPT_FOLLOWUP_ACTION,
+            target_id=target.id,
+        )
+        if pending is None:
+            return []
+        return [
+            "待补语音转写：补语音原话、摘要、语气、前后文和你想判断的问题。",
+            "补语音：她语音原话/摘要是...；语气...；前后文...；我想判断...",
+            "语音边界：我不会自动转写或猜语音内容；只根据你补的文字/摘要更新档案。",
+        ]
+
     def _pending_attachment_context_display_lines(self, target: Target) -> list[str]:
         pending = self.repo.get_latest_open_pending_action(
             action_type=ATTACHMENT_CONTEXT_FOLLOWUP_ACTION,
@@ -5862,7 +5875,13 @@ class AgentRuntime:
         pending_timeline_lines = self._timeline_pending_action_lines(active_target)
         if pending_timeline_lines:
             lines.extend(["", "当前待补"])
-            self._append_list(lines, pending_timeline_lines)
+            pending_queue_summary = self._context_pending_queue_summary_line(
+                active_target_id=active_target.id,
+                pending_actions=self._timeline_pending_actions_for_target(
+                    active_target.id
+                ),
+            )
+            self._append_list(lines, [pending_queue_summary, *pending_timeline_lines])
         if profile_update_lines:
             lines.extend(["", "画像更新"])
             self._append_list(lines, profile_update_lines)
@@ -5948,9 +5967,28 @@ class AgentRuntime:
             lines.append(pending_date_review_line)
             lines.append(self._pending_date_review_fill_template_line())
         lines.extend(self._pending_video_caption_display_lines(target))
+        lines.extend(self._pending_voice_transcript_display_lines(target))
         lines.extend(self._pending_attachment_context_display_lines(target))
         lines.extend(self._pending_image_context_display_lines(target))
         return lines
+
+    def _timeline_pending_actions_for_target(self, target_id: str) -> list[PendingAction]:
+        actions: list[PendingAction] = []
+        for action_type in [
+            DATE_PREPARE_CLARIFICATION_ACTION,
+            DATE_REVIEW_CLARIFICATION_ACTION,
+            VIDEO_CAPTION_FOLLOWUP_ACTION,
+            VOICE_TRANSCRIPT_FOLLOWUP_ACTION,
+            ATTACHMENT_CONTEXT_FOLLOWUP_ACTION,
+            IMAGE_CONTEXT_FOLLOWUP_ACTION,
+        ]:
+            pending = self.repo.get_latest_open_pending_action(
+                action_type=action_type,
+                target_id=target_id,
+            )
+            if pending is not None:
+                actions.append(pending)
+        return actions
 
     def _timeline_target_profile_update_lines(self, target_id: str) -> list[str]:
         updates = self.repo.list_recent_target_profile_updates_for_target(target_id)
