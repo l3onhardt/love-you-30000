@@ -216,8 +216,8 @@ python -m date_agent --config config.yaml
   assets, spending power, or status as persona material or relationship leverage.
 - Deep-context questions about long-term fit, compatibility, hidden taboo, or
   a target's real red flags, including short natural questions such as
-  "她适合我吗", "我们合适吗", "怎么攻略她的心", or "怎么走进她内心", are
-  guarded by profile maturity checks. If the
+  "她适合我吗", "我们合适吗", "她是不是我的灵魂伴侣", "我们是不是命中注定",
+  "怎么攻略她的心", or "怎么走进她内心", are guarded by profile maturity checks. If the
   user or target profile is too thin, the bot returns missing-context prompts
   instead of calling the model or writing advice memory, plus the next
   target-context facts to add, `/me` grounding reminders for thin user
@@ -1135,7 +1135,8 @@ The app currently uses the real OpenAI-compatible client:
 - Deep-context maturity guarding is deterministic and conservative. It prevents
   premature long-term fit, hidden-taboo, or red-flag claims when key user or
   target context is missing; it also catches inner-world strategy requests such
-  as "攻略她的心" or "扎进她心里" and turns them into evidence gathering rather
+  as "攻略她的心" or "扎进她心里", plus destiny-style reads such as
+  "灵魂伴侣" or "命中注定", and turns them into evidence gathering rather
   than premature tactics. Personality labels such as 回避型、自恋型、边缘型 or
   创伤型 are handled as non-diagnostic prompts for behavior observation, not as
   target identity facts. It points to the next target facts, user grounding gaps,

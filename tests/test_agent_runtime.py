@@ -6193,6 +6193,43 @@ def test_runtime_guards_deep_judgment_when_profiles_are_thin(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_guards_destiny_language_as_deep_judgment_when_profiles_are_thin(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她是不是我的灵魂伴侣？我们是不是命中注定？",
+    )
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+
+    assert "上下文成熟度提醒" in response
+    assert "Context maturity guard" in response
+    assert "我先不急着做长期匹配、真实雷区或深度画像判断" in response
+    assert "not enough grounded context for deep compatibility" in response
+    assert "低压补证据模板" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_deep_guard_shows_next_context_for_thin_online_target(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
