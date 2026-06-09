@@ -60,6 +60,8 @@ class IntentRouter:
             return Intent("privacy_panel")
         if _looks_like_natural_privacy_request(text):
             return Intent("privacy_panel")
+        if _looks_like_natural_privacy_boundary_question(text):
+            return Intent("privacy_panel")
         if _matches_command(text, "/storage"):
             return Intent("storage_panel")
         if _looks_like_natural_storage_request(text):
@@ -634,6 +636,48 @@ def _looks_like_natural_privacy_request(text: str) -> bool:
         "记忆隐私",
     ]
     return any(marker == normalized for marker in chinese_markers)
+
+
+def _looks_like_natural_privacy_boundary_question(text: str) -> bool:
+    stripped = text.strip().casefold().strip(".。！？?!")
+    if not stripped:
+        return False
+
+    auto_send_markers = [
+        "自动发",
+        "自动发送",
+        "替我发",
+        "发给她",
+        "发给对方",
+        "send automatically",
+        "auto send",
+        "send to her",
+    ]
+    visibility_markers = [
+        "被她看到",
+        "被对方看到",
+        "被别人看到",
+        "她能看到",
+        "对方能看到",
+        "别人能看到",
+        "will she see",
+        "can she see",
+        "will others see",
+        "can others see",
+    ]
+    question_markers = [
+        "会不会",
+        "会被",
+        "能不能",
+        "能看到吗",
+        "will ",
+        "can ",
+    ]
+    has_question_shape = any(marker in stripped for marker in question_markers)
+    return has_question_shape and (
+        any(marker in stripped for marker in auto_send_markers)
+        or any(marker in stripped for marker in visibility_markers)
+    )
 
 
 def _looks_like_natural_timeline_request(text: str) -> bool:

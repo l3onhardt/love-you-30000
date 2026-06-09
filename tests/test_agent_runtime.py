@@ -44640,6 +44640,36 @@ def test_runtime_privacy_panel_is_read_only_and_shows_memory_controls(conn):
     assert llm.target_profile_prompts == []
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "会不会自动发给她",
+        "会不会被她看到",
+        "这些会被别人看到吗",
+    ],
+)
+def test_runtime_natural_privacy_boundary_questions_are_read_only(conn, text):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She mentioned coffee after work.",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "隐私与记忆控制" in response
+    assert "只读：这页不会写入新记忆，也不会调用模型。" in response
+    assert "不会替你把消息发给对方" in response
+    assert _database_snapshot(conn) == before_snapshot
+    _assert_no_llm_calls(llm)
+
+
 def test_runtime_privacy_panel_shows_active_target_pending_count_without_payload(
     conn,
 ):

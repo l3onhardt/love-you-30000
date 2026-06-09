@@ -397,6 +397,9 @@ def test_does_not_route_reply_advice_search_phrasing_as_memory_search(text):
         ("看上下文", "context_panel"),
         ("Show privacy.", "privacy_panel"),
         ("看隐私", "privacy_panel"),
+        ("会不会自动发给她", "privacy_panel"),
+        ("会不会被她看到", "privacy_panel"),
+        ("这些会被别人看到吗", "privacy_panel"),
         ("Show memory.", "memory_panel"),
         ("看记忆", "memory_panel"),
     ],
@@ -407,6 +410,14 @@ def test_routes_natural_read_only_memory_panel_requests(text, intent_name):
     intent = router.route(text)
 
     assert intent.name == intent_name
+
+
+def test_does_not_route_target_behavior_visibility_question_as_privacy_panel():
+    router = IntentRouter()
+
+    intent = router.route("她会不会主动发消息给我")
+
+    assert intent.name != "privacy_panel"
 
 
 @pytest.mark.parametrize(
