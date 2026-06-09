@@ -155,7 +155,10 @@ python -m date_agent --config config.yaml
   facts and raw voice samples, and cannot invent identity, income, education,
   work, experiences, lifestyle, or personality. When real strengths are known,
   `/me` reads also include an `优势转行动` section that turns them into low-pressure,
-  concrete, verifiable actions instead of direct self-praise. The empty
+  concrete, verifiable actions instead of direct self-praise. Harsh
+  self-judgments such as "我很笨", "没魅力", or "不会聊天" are calibrated as
+  current feelings and coaching targets before storage, not fossilized as
+  permanent identity facts or unqualified weaknesses. The empty
   onboarding prompt includes a one-paragraph Chinese example so the user can
   answer naturally instead of filling a rigid form. If `/start` is used after a
   very thin profile already exists, it welcomes the user back but keeps the next

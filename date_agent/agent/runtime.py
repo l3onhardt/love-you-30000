@@ -227,6 +227,71 @@ USER_PROFILE_DECLINED_FIELD_IMPACT_LINES = {
     "地区先不说": "地区先不说：我不会假设你的城市、距离、通勤或可约会场景。",
     "工作信息先不说": "工作信息先不说：我不会用职业、公司、职位或工作状态来做人设，也不会建议你假装更忙或更成功。",
 }
+USER_PROFILE_SELF_NEGATION_SUMMARY = (
+    "用户表达了强烈自我否定；画像只记录当前感受、聊天训练点和关系目标。"
+)
+USER_PROFILE_CHAT_TRAINING_SUMMARY = (
+    "用户表达了聊天训练需求；画像只记录当前训练点和关系目标。"
+)
+USER_PROFILE_SELF_NEGATION_PATTERN = (
+    "自我评价偏负面时容易影响表达，需要用具体事实校准"
+)
+USER_PROFILE_CHAT_TRAINING_WEAKNESS = (
+    "聊天经验不足或容易卡壳，需要练低压、具体的表达"
+)
+USER_PROFILE_SELF_NEGATION_WEAKNESS = (
+    "自我否定或紧张感会影响表达，需要用事实和小步练习校准"
+)
+USER_PROFILE_SELF_NEGATION_BOUNDARY_LINE = (
+    "自我评价边界：我会把“我很笨/没魅力/不会聊天”当成当前感受和训练点，"
+    "不写成永久身份。"
+)
+USER_PROFILE_SELF_NEGATING_IDENTITY_MARKERS = (
+    "我很笨",
+    "我太笨",
+    "太笨",
+    "很笨",
+    "笨死",
+    "我很蠢",
+    "我太蠢",
+    "太蠢",
+    "很蠢",
+    "我很差",
+    "我太差",
+    "很差",
+    "太差",
+    "没魅力",
+    "没有魅力",
+    "没吸引力",
+    "没有吸引力",
+    "不配被喜欢",
+    "没人喜欢我",
+    "没人会喜欢我",
+    "stupid",
+    "dumb",
+    "idiot",
+    "worthless",
+    "no charm",
+    "not charming",
+    "unattractive",
+    "not attractive",
+    "nobody will like me",
+)
+USER_PROFILE_CHAT_SKILL_SELF_NEGATING_MARKERS = (
+    "不会聊天",
+    "不会和女生聊天",
+    "不会跟女生聊天",
+    "不懂聊天",
+    "不太会聊天",
+    "不擅长聊天",
+    "不会说话",
+    "can't chat",
+    "cannot chat",
+    "can't talk to girls",
+    "cannot talk to girls",
+    "bad at chatting",
+    "bad at texting",
+)
 
 
 @dataclass(frozen=True)
@@ -5891,6 +5956,10 @@ class AgentRuntime:
             )
             validate_user_profile_output(extracted)
             structured_profile = extracted.model_dump()
+            self_negation_calibrated = self._calibrate_user_profile_self_negation(
+                structured_profile,
+                intro,
+            )
             missing_fields = list(extracted.missing_fields)
             declined_field_notes = self._declined_user_profile_field_notes(
                 intro,
@@ -5908,6 +5977,7 @@ class AgentRuntime:
         except Exception as exc:
             extraction_error = exc
             declined_field_notes = []
+            self_negation_calibrated = False
 
         pending_clarification = self._open_user_profile_clarification()
         pending_snapshot = (
@@ -5969,6 +6039,8 @@ class AgentRuntime:
                     + " 落到低压、具体、可验证的小动作里；不要直接自夸稳定、真诚或靠谱。",
                 ]
             )
+        if self_negation_calibrated:
+            lines.extend(["", USER_PROFILE_SELF_NEGATION_BOUNDARY_LINE])
         if extraction_error is not None:
             lines.append("这一轮结构化提取没有成功，但原始内容已经保存。")
         lines.append(
@@ -19735,6 +19807,7 @@ Rules:
 - Separate explicit facts from cautious low-risk summaries.
 - If the user provides concrete strength evidence, such as compliments, stable achievements, or their usual role with friends or coworkers, extract cautious strengths from those facts.
 - Keep inferred strengths modest and evidence-shaped, e.g. "reliable from repeated compliments" or "consistent from sustained fitness habit"; do not turn one fact into a broad personality claim.
+- Treat harsh self-judgments such as "I am stupid", "I have no charm", or "I cannot chat with girls" as current feelings and coaching targets, not permanent identity facts.
 - Keep missing important fields in missing_fields.
 - evidence_refs must be exactly ["self_intro"].
 - Return only valid JSON with these fields:
@@ -19916,6 +19989,114 @@ Rules:
             if note not in boundaries:
                 boundaries.append(note)
         structured_profile["boundaries"] = boundaries
+
+    def _calibrate_user_profile_self_negation(
+        self,
+        structured_profile: dict[str, object],
+        intro: str,
+    ) -> bool:
+        identity_signal = self._has_user_self_negating_identity_signal(
+            intro,
+            structured_profile,
+        )
+        chat_skill_signal = self._has_user_chat_skill_self_negating_signal(
+            intro,
+            structured_profile,
+        )
+        if not identity_signal and not chat_skill_signal:
+            return False
+
+        changed = False
+        summary = structured_profile.get("summary")
+        if isinstance(summary, str) and (
+            self._has_user_self_negating_identity_signal(summary)
+            or self._has_user_chat_skill_self_negating_signal(summary)
+        ):
+            structured_profile["summary"] = (
+                USER_PROFILE_SELF_NEGATION_SUMMARY
+                if identity_signal
+                else USER_PROFILE_CHAT_TRAINING_SUMMARY
+            )
+            changed = True
+
+        personality_patterns = self._sanitized_user_profile_self_negation_list(
+            structured_profile.get("personality_patterns")
+        )
+        if identity_signal:
+            changed = self._append_calibration_unique(
+                personality_patterns,
+                USER_PROFILE_SELF_NEGATION_PATTERN,
+            ) or changed
+        if personality_patterns != self._coerce_str_list_for_profile_calibration(
+            structured_profile.get("personality_patterns")
+        ):
+            changed = True
+        structured_profile["personality_patterns"] = personality_patterns
+
+        weaknesses = self._sanitized_user_profile_self_negation_list(
+            structured_profile.get("weaknesses")
+        )
+        if chat_skill_signal:
+            changed = self._append_calibration_unique(
+                weaknesses,
+                USER_PROFILE_CHAT_TRAINING_WEAKNESS,
+            ) or changed
+        elif identity_signal:
+            changed = self._append_calibration_unique(
+                weaknesses,
+                USER_PROFILE_SELF_NEGATION_WEAKNESS,
+            ) or changed
+        if weaknesses != self._coerce_str_list_for_profile_calibration(
+            structured_profile.get("weaknesses")
+        ):
+            changed = True
+        structured_profile["weaknesses"] = weaknesses
+
+        return changed
+
+    def _sanitized_user_profile_self_negation_list(
+        self,
+        value: object,
+    ) -> list[str]:
+        return [
+            item
+            for item in self._coerce_str_list_for_profile_calibration(value)
+            if not self._has_user_self_negating_identity_signal(item)
+            and not self._has_user_chat_skill_self_negating_signal(item)
+        ]
+
+    def _coerce_str_list_for_profile_calibration(self, value: object) -> list[str]:
+        return [
+            str(item).strip()
+            for item in self._coerce_list(value)
+            if str(item).strip()
+        ]
+
+    def _append_calibration_unique(self, items: list[str], value: str) -> bool:
+        if value in items:
+            return False
+        items.append(value)
+        return True
+
+    def _has_user_self_negating_identity_signal(self, *values: object) -> bool:
+        return self._has_any_marker(
+            values,
+            USER_PROFILE_SELF_NEGATING_IDENTITY_MARKERS,
+        )
+
+    def _has_user_chat_skill_self_negating_signal(self, *values: object) -> bool:
+        return self._has_any_marker(
+            values,
+            USER_PROFILE_CHAT_SKILL_SELF_NEGATING_MARKERS,
+        )
+
+    def _has_any_marker(
+        self,
+        value: object,
+        markers: tuple[str, ...],
+    ) -> bool:
+        text = str(value).casefold()
+        return any(marker.casefold() in text for marker in markers)
 
     def _looks_like_strength_discovery_need(self, text: str) -> bool:
         normalized = text.lower()

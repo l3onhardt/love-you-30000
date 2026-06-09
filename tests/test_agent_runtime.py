@@ -39174,6 +39174,86 @@ def test_runtime_me_saves_profile_intro_and_records_transaction(conn):
     assert '<self_intro ref="self_intro">' in llm.user_profile_prompts[0]
 
 
+def test_runtime_me_calibrates_self_negating_profile_labels(conn):
+    repo = Repository(conn)
+    runtime, _llm = _runtime(
+        conn,
+        user_profile_overrides={
+            "summary": "用户很笨、没魅力、不会聊天。",
+            "personality_patterns": ["我很笨", "没魅力"],
+            "weaknesses": ["我很差", "不会聊天"],
+            "strengths": [],
+            "missing_fields": [],
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/me 我太笨了，没魅力，也不会和女生聊天，但我想认真找长期关系。",
+    )
+
+    assert "自我评价边界" in response
+    assert "当成当前感受和训练点" in response
+    profile = repo.get_user_profile()
+    assert profile is not None
+    stored_text = "\n".join(
+        [
+            profile.summary,
+            *profile.personality_patterns,
+            *profile.weaknesses,
+        ]
+    )
+    assert "用户很笨" not in stored_text
+    assert "我很笨" not in stored_text
+    assert "没魅力" not in stored_text
+    assert "我很差" not in stored_text
+    assert profile.summary == (
+        "用户表达了强烈自我否定；画像只记录当前感受、聊天训练点和关系目标。"
+    )
+    assert profile.personality_patterns == [
+        "自我评价偏负面时容易影响表达，需要用具体事实校准"
+    ]
+    assert profile.weaknesses == [
+        "聊天经验不足或容易卡壳，需要练低压、具体的表达"
+    ]
+
+
+def test_runtime_me_calibrates_chat_skill_self_negation_in_summary(conn):
+    repo = Repository(conn)
+    runtime, _llm = _runtime(
+        conn,
+        user_profile_overrides={
+            "summary": "用户不会聊天，但想认真找长期关系。",
+            "personality_patterns": [],
+            "weaknesses": ["不会聊天"],
+            "strengths": [],
+            "missing_fields": [],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="/me 我不会聊天，但我想认真找长期关系。",
+    )
+
+    profile = repo.get_user_profile()
+    assert profile is not None
+    stored_text = "\n".join(
+        [
+            profile.summary,
+            *profile.personality_patterns,
+            *profile.weaknesses,
+        ]
+    )
+    assert "不会聊天" not in stored_text
+    assert profile.summary == (
+        "用户表达了聊天训练需求；画像只记录当前训练点和关系目标。"
+    )
+    assert profile.weaknesses == [
+        "聊天经验不足或容易卡壳，需要练低压、具体的表达"
+    ]
+
+
 def test_runtime_user_profile_prompt_extracts_strengths_from_concrete_facts(conn):
     runtime, llm = _runtime(conn, user_profile_overrides={})
     intro = (
