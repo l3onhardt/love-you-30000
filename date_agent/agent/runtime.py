@@ -13009,6 +13009,16 @@ class AgentRuntime:
             lines.append("Public profile calibration layer:")
             lines.append(PUBLIC_PROFILE_BOUNDARY_NOTE)
             lines.append(PUBLIC_PROFILE_BOUNDARY_ACTION)
+        if self._has_attachment_context_followup_evidence(target_id):
+            lines.append("Attachment context boundary layer:")
+            lines.append(
+                "attachment_context_note: attachment_context_followup is "
+                "user-provided copied text or summary, not automatic file parsing"
+            )
+            lines.append(
+                "attachment_context_action: use the pasted key text as evidence "
+                "and avoid inferring anything from the file itself"
+            )
         voice_style_calibration_notes = (
             self._recent_voice_style_calibration_notes(target_id)
         )
@@ -13038,6 +13048,12 @@ class AgentRuntime:
         else:
             lines.append("Recent events: none recorded")
         return "\n".join(lines)
+
+    def _has_attachment_context_followup_evidence(self, target_id: str) -> bool:
+        return any(
+            evidence.source_type == ATTACHMENT_CONTEXT_FOLLOWUP_ACTION
+            for evidence in self._recent_evidence(target_id)
+        )
 
     def _target_rollup_reality_boundary_kind(
         self,

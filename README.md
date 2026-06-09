@@ -1080,7 +1080,8 @@ The app currently uses the real OpenAI-compatible client:
 - Non-image documents and generic files are kept in the target timeline without
   automatic parsing. The bot asks for `补附件：...` and only uses the user's
   provided copied text, summary, source location, and surrounding context for
-  profile updates.
+  profile updates. Target memory rollups keep an attachment-context boundary so
+  compressed memory still remembers that the file itself was not parsed.
 - Only image vision classified as `chat_screenshot` is allowed to close the
   prior-advice feedback loop automatically. Profile or comment screenshots can
   enrich the target file, but the user still needs a chat screenshot or

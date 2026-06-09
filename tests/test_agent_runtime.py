@@ -18282,6 +18282,54 @@ def test_runtime_attachment_context_followup_profile_prompt_classifies_public_no
     assert "聊天截图/直接对话：1 条" not in prompt
 
 
+def test_runtime_target_memory_summary_marks_attachment_context_followup_boundary(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "chat-export.pdf"
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_document",
+        attachment_path=str(local_path),
+        caption=None,
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "补附件：这是聊天导出的关键文字。她回复我说周末可以喝咖啡，"
+            "还问我想去哪家店。"
+        ),
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她问去哪家店，我想回得自然一点。",
+    )
+
+    summary = repo.get_latest_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+    )
+    assert summary is not None
+    assert "Attachment context boundary layer:" in summary.content
+    assert (
+        "attachment_context_note: attachment_context_followup is user-provided copied text or summary, not automatic file parsing"
+        in summary.content
+    )
+    assert (
+        "attachment_context_action: use the pasted key text as evidence and avoid inferring anything from the file itself"
+        in summary.content
+    )
+    assert "automatic file parsing happened" not in summary.content
+    assert len(llm.prompts) == 1
+
+
 def test_runtime_video_caption_followup_moves_light_social_interest_to_hesitation(
     conn,
     tmp_path,
