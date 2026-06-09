@@ -982,8 +982,12 @@ def _looks_like_natural_timeline_request(text: str) -> bool:
         "what was the last advice",
         "show last advice",
         "what feedback is pending",
+        "do i have pending feedback",
         "what do i still need to report back",
         "what do i need to report back",
+        "which advice is not closed yet",
+        "which advice is still open",
+        "any advice loops still open",
     ]
     if normalized in english_markers:
         return True
@@ -1005,6 +1009,11 @@ def _looks_like_natural_timeline_request(text: str) -> bool:
         "上次建议是什么",
         "上次你建议我怎么做",
         "最近建议还要反馈吗",
+        "我有没有待反馈",
+        "有没有待反馈",
+        "哪些建议没闭环",
+        "还有哪些建议没闭环",
+        "有没有没闭环的建议",
         "我还欠什么反馈",
         "还有什么要反馈",
     ]
