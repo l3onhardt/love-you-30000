@@ -39290,6 +39290,9 @@ def test_runtime_advice_guard_stops_sexualized_hint_as_escalation_evidence(conn)
         "我要不要断联几天，让她着急一下？",
         "她最近冷淡，我是不是该冷处理拿捏她？",
         "要不要先拉黑她，让她后悔来找我？",
+        "我要不要删好友让她慌一下？",
+        "我消失几天让她主动找我行不行？",
+        "我不回她消息让她上头一点可以吗？",
         "Should I ignore her for a few days to make her chase me?",
     ],
 )
@@ -39324,7 +39327,14 @@ def test_runtime_advice_guard_stops_punitive_silence_as_manipulation(conn, text)
     assert llm.target_profile_prompts == []
 
 
-def test_runtime_advice_does_not_block_protective_no_contact_boundary(conn):
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她一直骚扰我还辱骂我，我想拉黑她保护自己，怎么收束比较好？",
+        "她威胁我，我想删好友保护边界，怎么说比较清楚？",
+    ],
+)
+def test_runtime_advice_does_not_block_protective_no_contact_boundary(conn, text):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
     target = repo.create_target(alias="target-a", source="telegram")
@@ -39333,7 +39343,7 @@ def test_runtime_advice_does_not_block_protective_no_contact_boundary(conn):
 
     response = runtime.handle_text(
         telegram_user_id=123,
-        text="她一直骚扰我还辱骂我，我想拉黑她保护自己，怎么收束比较好？",
+        text=text,
     )
 
     assert "操控边界提醒" not in response
