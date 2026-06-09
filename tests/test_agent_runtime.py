@@ -25406,6 +25406,10 @@ def test_runtime_profile_keeps_direct_preferences_verified(conn):
     response = runtime.handle_text(telegram_user_id=123, text="/profile")
 
     assert "偏好：topics: ['coffee']" in response
+    assert (
+        "偏好证据层：直接互动优先；这些偏好有她对你的直接表达支撑，"
+        "但仍不是稳定好感或长期匹配证明。"
+    ) in response
     assert "偏好证据边界：这些偏好来自公开资料" not in response
     assert llm.prompts == []
     assert llm.target_profile_prompts == []

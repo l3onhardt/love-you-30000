@@ -1771,6 +1771,9 @@ class AgentRuntime:
             f"兴趣信号：{self._format_collection(profile.interest_signals) if profile.interest_signals else '暂未设置'}",
             f"犹豫信号：{self._format_collection(profile.hesitation_signals) if profile.hesitation_signals else '暂未设置'}",
             f"偏好：{self._format_collection(profile.preferences) if profile.preferences else '暂未设置'}",
+            *self._display_direct_preference_evidence_lines(
+                self._target_profile_dict(active_target, profile)
+            ),
             *self._display_public_profile_preference_boundary_lines(
                 self._target_profile_dict(active_target, profile)
             ),
@@ -3878,6 +3881,47 @@ class AgentRuntime:
                 "只能先当低压开场话题。"
             ]
         return []
+
+    def _display_direct_preference_evidence_lines(
+        self,
+        profile: dict[str, object],
+    ) -> list[str]:
+        preferences = self._coerce_mapping(profile.get("preferences"))
+        if preferences and self._target_profile_has_direct_interaction_context(profile):
+            return [
+                "偏好证据层：直接互动优先；这些偏好有她对你的直接表达支撑，"
+                "但仍不是稳定好感或长期匹配证明。"
+            ]
+        return []
+
+    def _target_profile_has_direct_interaction_context(
+        self,
+        profile: dict[str, object],
+    ) -> bool:
+        relationship_context = self._coerce_mapping(
+            profile.get("relationship_context")
+        )
+        context_text = " ".join(
+            str(value).lower()
+            for value in relationship_context.values()
+            if value is not None
+        )
+        direct_markers = (
+            "direct reply",
+            "direct chat",
+            "private chat",
+            "replied to me",
+            "she replied",
+            "dm",
+            "wechat",
+            "私聊",
+            "微信",
+            "直接回复",
+            "回复我",
+            "回我",
+            "她回复",
+        )
+        return any(marker in context_text for marker in direct_markers)
 
     def _target_profile_evidence_level_update_lines(self, target_id: str) -> list[str]:
         evidence_items = self.repo.list_evidence_for_target(target_id)
