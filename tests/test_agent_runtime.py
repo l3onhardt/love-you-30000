@@ -2886,6 +2886,74 @@ def test_runtime_advice_prompt_sanitizes_legacy_emotional_support_memory_summary
     assert "deepen intimacy" not in prompt
 
 
+def test_runtime_advice_prompt_sanitizes_legacy_reply_timing_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She replied instantly, so she clearly likes me.\n"
+            "Current strategy: Escalate because her fast reply proves interest.\n"
+            "Recent events: reply_timing: She replied instantly."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Memory Summary Layer" in prompt
+    assert "reply_timing: She replied instantly." in prompt
+    assert "Reply timing calibration layer:" in prompt
+    assert (
+        "reply_timing_action: treat reply speed as timing context and wait for "
+        "content/reciprocity"
+        in prompt
+    )
+    assert "so she clearly likes me" not in prompt
+    assert "fast reply proves interest" not in prompt
+
+
+def test_runtime_advice_prompt_keeps_neutral_reply_timing_memory_topics(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She replied instantly after I asked about her project.\n"
+            "Current strategy: Escalate because her fast reply proves interest."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "She replied instantly after I asked about her project." in prompt
+    assert "Reply timing calibration layer:" in prompt
+    assert "fast reply proves interest" not in prompt
+
+
 def test_runtime_advice_prompt_keeps_neutral_emotional_support_memory_topics(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -25307,6 +25375,62 @@ def test_runtime_status_sanitizes_legacy_emotional_support_memory_summary(conn):
     assert "deepen intimacy" not in response
     assert "Emotional support calibration layer:" not in response
     assert "emotional_support_action:" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
+def test_runtime_status_sanitizes_legacy_reply_timing_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She replied instantly, so she clearly likes me.\n"
+            "Current strategy: Escalate because her fast reply proves interest.\n"
+            "Recent events: reply_timing: She replied instantly."
+        ),
+        covered_event_ids=[1],
+    )
+    runtime, llm = _runtime(conn)
+
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    assert "长期记忆摘要" in response
+    assert "reply_timing: She replied instantly." in response
+    assert "回复时机边界" in response
+    assert "回复时机记忆：" in response
+    assert "回复时机动作：" in response
+    assert "Reply timing calibration layer:" not in response
+    assert "reply_timing_action:" not in response
+    assert "so she clearly likes me" not in response
+    assert "fast reply proves interest" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
 

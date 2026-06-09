@@ -2116,6 +2116,8 @@ class AgentRuntime:
             "emotional_support_action: ": "情绪支持动作：",
             "Light social calibration layer:": "轻社交记忆：",
             "light_social_action: ": "轻社交动作：",
+            "Reply timing calibration layer:": "回复时机记忆：",
+            "reply_timing_action: ": "回复时机动作：",
         }
         for prefix, label in prefix_labels.items():
             if line.startswith(prefix):
@@ -2152,6 +2154,8 @@ class AgentRuntime:
             "情绪支持动作：",
             "轻社交记忆：",
             "轻社交动作：",
+            "回复时机记忆：",
+            "回复时机动作：",
             "档案摘要：",
             "记忆策略：",
             "近期事件：",
@@ -9131,6 +9135,7 @@ class AgentRuntime:
     def _sanitize_target_memory_summary_content(self, content: str) -> str:
         filtered_public_profile_boundary = False
         filtered_light_social_boundary = False
+        filtered_reply_timing_boundary = False
         filtered_resource_request_boundary = False
         filtered_emotional_support_boundary = False
         content_changed = False
@@ -9183,6 +9188,17 @@ class AgentRuntime:
                     if replacement not in cleaned_lines:
                         cleaned_lines.append(replacement)
                 continue
+            if self._memory_summary_line_overreads_reply_timing_context(line):
+                filtered_reply_timing_boundary = True
+                content_changed = True
+                if line.startswith("Current strategy: "):
+                    replacement = (
+                        "Current strategy: Treat reply speed as timing context "
+                        "and wait for content/reciprocity."
+                    )
+                    if replacement not in cleaned_lines:
+                        cleaned_lines.append(replacement)
+                continue
             cleaned_lines.append(line)
 
         if filtered_public_profile_boundary:
@@ -9231,6 +9247,20 @@ class AgentRuntime:
             action = (
                 "light_social_action: treat likes/follows/saves/shares/reposts/"
                 "profile views as weak touch signals and wait for direct replies"
+            )
+            if action not in cleaned_lines:
+                cleaned_lines.append(action)
+        if filtered_reply_timing_boundary:
+            if "Reply timing calibration layer:" not in cleaned_lines:
+                cleaned_lines.append("Reply timing calibration layer:")
+            note = (
+                "回复时机边界：秒回/深夜回复不是兴趣升温证据；回复速度只能说明当下时机，不代表稳定好感。"
+            )
+            if note not in cleaned_lines:
+                cleaned_lines.append(note)
+            action = (
+                "reply_timing_action: treat reply speed as timing context "
+                "and wait for content/reciprocity"
             )
             if action not in cleaned_lines:
                 cleaned_lines.append(action)
@@ -9298,6 +9328,46 @@ class AgentRuntime:
         line: str,
     ) -> bool:
         return self._text_needs_light_social_interest_calibration(line)
+
+    def _memory_summary_line_overreads_reply_timing_context(
+        self,
+        line: str,
+    ) -> bool:
+        normalized = line.lower()
+        if "reply_timing_action:" in normalized:
+            return False
+        if normalized.startswith("回复时机边界："):
+            return False
+        if not self._has_reply_timing_only_signal(normalized):
+            return False
+        overread_markers = (
+            "好感",
+            "喜欢我",
+            "喜欢你",
+            "对我有意思",
+            "对你有意思",
+            "兴趣升温",
+            "证明兴趣",
+            "推进",
+            "升级",
+            "表白",
+            "约会",
+            "clearly likes me",
+            "clearly likes you",
+            "likes me",
+            "likes you",
+            "like me",
+            "like you",
+            "interest",
+            "interested",
+            "proves",
+            "proof",
+            "escalate",
+            "ask her on a date",
+            "ask him on a date",
+            "ask them on a date",
+        )
+        return any(marker in normalized for marker in overread_markers)
 
     def _memory_summary_line_overreads_resource_request_context(
         self,
@@ -12717,8 +12787,15 @@ class AgentRuntime:
             "response speed",
             "replied quickly",
             "replied very quickly",
+            "replied instantly",
+            "replied immediately",
+            "responded quickly",
+            "responded instantly",
+            "responded immediately",
             "quick reply",
             "fast reply",
+            "instant reply",
+            "immediate reply",
             "late at night",
             "late night",
         )
