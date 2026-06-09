@@ -13665,7 +13665,7 @@ def test_runtime_feedback_downgrades_light_social_action_interest_increase(conn)
     assert "兴趣变化：uncertain" in response
     assert "兴趣变化：increased" not in response
     assert "轻社交边界：" in response
-    assert "点赞/关注/分享/转发/看主页不是兴趣升温证据" in response
+    assert "点赞/关注/分享/转发/收藏/保存/看主页不是兴趣升温证据" in response
     assert "先看她是否对你本人投入回应" in response
     target_profile = repo.get_target_profile(target.id)
     assert target_profile.interest_signals == []
@@ -13711,7 +13711,52 @@ def test_runtime_feedback_downgrades_profile_visit_interest_increase(conn):
     assert "兴趣变化：uncertain" in response
     assert "兴趣变化：increased" not in response
     assert "轻社交边界：" in response
-    assert "点赞/关注/分享/转发/看主页不是兴趣升温证据" in response
+    assert "点赞/关注/分享/转发/收藏/保存/看主页不是兴趣升温证据" in response
+    target_profile = repo.get_target_profile(target.id)
+    assert target_profile.interest_signals == []
+    assert target_profile.hesitation_signals == []
+    events = repo.list_recent_interaction_events_for_target(target.id)
+    assert events[0].event_type == "user_feedback"
+    assert "interest_delta=uncertain" in events[0].summary
+
+
+def test_runtime_feedback_downgrades_saved_post_interest_increase(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="Profile note: she saved my post, but we have not chatted.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Use this only as a light touchpoint; wait for direct response.",
+        draft_natural="我先不急着解读，找个自然话题轻轻开场。",
+    )
+    runtime, _llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": "她保存了我的动态和 story，所以我感觉明显升温。",
+            "target_interest_delta": "increased",
+            "target_strategy_adjustment": "Treat saved posts as interest.",
+            "voice_notes": [],
+            "user_voice_sample": None,
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/feedback 我照发了，她保存了我的动态和 story。",
+    )
+
+    assert "兴趣变化：uncertain" in response
+    assert "兴趣变化：increased" not in response
+    assert "轻社交边界：" in response
+    assert "点赞/关注/分享/转发/收藏/保存/看主页不是兴趣升温证据" in response
     target_profile = repo.get_target_profile(target.id)
     assert target_profile.interest_signals == []
     assert target_profile.hesitation_signals == []
@@ -14328,7 +14373,7 @@ def test_runtime_feedback_prompt_includes_light_social_boundary(conn):
     assert "Investment Signal Layer" in prompt
     assert "投入信号层" in prompt
     assert "轻社交动作：1 条" in prompt
-    assert "点赞、关注、分享、转发、收藏或看主页只能作为触达线索" in prompt
+    assert "点赞、关注、分享、转发、收藏/保存或看主页只能作为触达线索" in prompt
     assert "还不能当成她对你本人的投入或升温" in prompt
     assert "主动延续：1 条" not in prompt
 
@@ -36881,7 +36926,7 @@ def test_runtime_brief_status_shows_light_social_boundary_without_writing(conn):
 
     assert "状态速览：target-a" in response
     assert "投入信号：轻社交动作：1 条" in response
-    assert "轻社交边界：点赞/关注/分享/转发/看主页只能作为触达线索，不是稳定好感；先看她是否愿意私聊、延续、反问。" in response
+    assert "轻社交边界：点赞/关注/分享/转发/收藏/保存/看主页只能作为触达线索，不是稳定好感；先看她是否愿意私聊、延续、反问。" in response
     assert "Other target" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
@@ -37865,7 +37910,7 @@ def test_runtime_advice_guard_stops_light_social_as_interest(conn):
     }
     assert "轻社交边界提醒" in response
     assert "轻社交动作：1 条" in response
-    assert "点赞/关注/分享/转发/看主页不是兴趣升温证据" in response
+    assert "点赞/关注/分享/转发/收藏/保存/看主页不是兴趣升温证据" in response
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.target_profile_prompts == []
@@ -37898,7 +37943,40 @@ def test_runtime_advice_guard_stops_share_or_repost_as_interest(conn):
     }
     assert "轻社交边界提醒" in response
     assert "轻社交动作：1 条" in response
-    assert "点赞/关注/分享/转发/看主页不是兴趣升温证据" in response
+    assert "点赞/关注/分享/转发/收藏/保存/看主页不是兴趣升温证据" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_advice_guard_stops_saved_post_as_interest(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她保存了我的动态和我的 story，是不是对我有好感？我怎么回",
+    )
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "轻社交边界提醒" in response
+    assert "轻社交动作：1 条" in response
+    assert "点赞/关注/分享/转发/收藏/保存/看主页不是兴趣升温证据" in response
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.target_profile_prompts == []
@@ -37931,7 +38009,7 @@ def test_runtime_advice_guard_stops_profile_visit_variant_as_interest(conn):
     }
     assert "轻社交边界提醒" in response
     assert "轻社交动作：1 条" in response
-    assert "点赞/关注/分享/转发/看主页不是兴趣升温证据" in response
+    assert "点赞/关注/分享/转发/收藏/保存/看主页不是兴趣升温证据" in response
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.target_profile_prompts == []
@@ -42595,7 +42673,7 @@ def test_runtime_target_profile_prompt_includes_light_social_boundary(conn):
     assert "Investment Signal Layer" in prompt
     assert "投入信号层" in prompt
     assert "轻社交动作：1 条" in prompt
-    assert "点赞、关注、分享、转发、收藏或看主页只能作为触达线索" in prompt
+    assert "点赞、关注、分享、转发、收藏/保存或看主页只能作为触达线索" in prompt
     assert "还不能当成她对你本人的投入或升温" in prompt
     assert "主动延续：1 条" not in prompt
 
