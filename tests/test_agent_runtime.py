@@ -29597,6 +29597,54 @@ def test_runtime_status_explains_judgment_basis_from_active_profile_only(conn):
     assert llm.prompts == []
 
 
+def test_runtime_status_shows_direct_preference_evidence_layer(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They started from a public profile and now have direct chat.",
+            relationship_context={
+                "how_met": "saw her public Douyin profile",
+                "conversation_status": "direct chat exists; she replied to me",
+            },
+            preferences={"topics": ["coffee"]},
+            interest_signals=["she asked where I usually get coffee"],
+            hesitation_signals=[],
+            risk_summary="Use direct wording, still keep pace low-pressure.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "判断依据" in response
+    assert "偏好：topics: ['coffee']" in response
+    assert (
+        "偏好证据层：直接互动优先；这些偏好有她对你的直接表达支撑，"
+        "但仍不是稳定好感或长期匹配证明。"
+    ) in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_status_shows_investment_signal_layer_from_direct_chat(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

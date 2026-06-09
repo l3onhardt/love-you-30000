@@ -14951,6 +14951,17 @@ class AgentRuntime:
             basis.append(
                 "犹豫信号：" + self._format_collection(hesitation_signals)
             )
+        if profile.preferences:
+            target_profile_dict = self._target_profile_dict(target, profile)
+            basis.append("偏好：" + self._format_collection(profile.preferences))
+            basis.extend(
+                self._display_direct_preference_evidence_lines(target_profile_dict)
+            )
+            basis.extend(
+                self._display_public_profile_preference_boundary_lines(
+                    target_profile_dict
+                )
+            )
         if profile.risk_summary:
             basis.append(f"风险：{self._compact_text(profile.risk_summary)}")
         if profile.open_questions:
