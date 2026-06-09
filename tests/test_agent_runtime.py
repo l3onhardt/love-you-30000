@@ -42284,6 +42284,9 @@ def test_runtime_user_profile_prefix_without_pending_action_updates_profile(conn
         "补充我的资料：我在深圳，做后端，平时偏慢热，周末喜欢安静一点。",
         "更新我的画像：我在深圳，做后端，平时偏慢热，周末喜欢安静一点。",
         "更新我的资料: 我在深圳，做后端，平时偏慢热，周末喜欢安静一点。",
+        "我的情况：我在深圳，做后端，平时偏慢热，周末喜欢安静一点。",
+        "自我介绍：我在深圳，做后端，平时偏慢热，周末喜欢安静一点。",
+        "个人背景：我在深圳，做后端，平时偏慢热，周末喜欢安静一点。",
     ],
 )
 def test_runtime_natural_user_profile_update_prefixes_update_profile(conn, text):
@@ -42313,7 +42316,10 @@ def test_runtime_natural_user_profile_update_prefixes_update_profile(conn, text)
     assert _table_count(conn, "evidence_items") == 0
 
 
-@pytest.mark.parametrize("text", ["补充我的资料：", "更新我的画像:"])
+@pytest.mark.parametrize(
+    "text",
+    ["补充我的资料：", "更新我的画像:", "我的情况："],
+)
 def test_runtime_natural_user_profile_update_prefix_requires_payload(conn, text):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -42341,6 +42347,23 @@ def test_runtime_target_request_to_fill_profile_is_not_user_profile_update(conn)
 
     assert "已保存你的画像" not in response
     assert llm.user_profile_prompts == []
+
+
+def test_runtime_target_request_for_self_intro_is_not_user_profile_prefix(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她让我写自我介绍发给她，说想了解我的工作。",
+    )
+
+    assert "已保存你的画像" not in response
+    assert llm.user_profile_prompts == []
+    assert "推荐发法" in response
 
 
 def test_runtime_context_profile_prefix_strips_nested_me_command(conn):

@@ -83,6 +83,9 @@ CONTEXT_PENDING_REPLY_PREFIX_ALIASES = {
         "补充我的资料",
         "更新我的资料",
         "更新我的画像",
+        "我的情况",
+        "自我介绍",
+        "个人背景",
     ),
     TARGET_PROFILE_CLARIFICATION_ACTION: (
         "补充她的资料",

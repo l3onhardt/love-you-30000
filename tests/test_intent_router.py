@@ -343,6 +343,9 @@ def test_routes_natural_user_profile_query_requests(text):
         "补充我的资料：我在深圳，做后端。",
         "更新我的画像：我在深圳，做后端。",
         "更新我的资料: 我在深圳，做后端。",
+        "我的情况：我在深圳，做后端。",
+        "自我介绍：我在深圳，做后端。",
+        "个人背景：我在深圳，做后端。",
     ],
 )
 def test_user_profile_update_alias_prefixes_are_not_read_only_queries(text):
