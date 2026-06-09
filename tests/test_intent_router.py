@@ -745,6 +745,10 @@ def test_does_not_route_target_or_reply_search_words_as_memory_search(text):
         ("你记得关于她什么", "memory_panel"),
         ("记忆里关于她有什么", "memory_panel"),
         ("现在最该做什么", "next_panel"),
+        ("现在该怎么推进", "next_panel"),
+        ("当前对象下一步做什么", "next_panel"),
+        ("接下来该补什么信息", "next_panel"),
+        ("我接下来该补什么资料", "next_panel"),
         ("下一步看什么", "next_panel"),
         ("下一步重点是什么", "next_panel"),
         ("下一步动作", "next_panel"),
@@ -756,6 +760,22 @@ def test_routes_natural_read_only_memory_panel_requests(text, intent_name):
     intent = router.route(text)
 
     assert intent.name == intent_name
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她问我下一步怎么走",
+        "她说接下来该补什么资料",
+        "对方问现在该怎么推进",
+    ],
+)
+def test_does_not_route_target_reply_next_words_as_read_only_next(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name != "next_panel"
 
 
 @pytest.mark.parametrize(

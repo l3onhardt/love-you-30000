@@ -587,8 +587,9 @@ python -m date_agent --config config.yaml
   pending-action queue, and quick links back to `/brief`, `/status`,
   `/context`, and `/timeline`. It does not call the model, write memory, or
   create advice records. Short natural meta-questions such as `现在该干嘛？`,
-  `下一步呢`, `现在最该做什么`, `下一步看什么`, `接下来怎么做`, `下一步怎么走`,
-  `what now?`, `What's the next move?`, or `What should I check next?` route
+  `下一步呢`, `现在最该做什么`, `现在该怎么推进`, `当前对象下一步做什么`,
+  `接下来该补什么信息`, `我接下来该补什么资料`, `下一步看什么`, `接下来怎么做`,
+  `下一步怎么走`, `what now?`, `What's the next move?`, or `What should I check next?` route
   here; concrete reply requests such as `怎么回` or `下一句怎么接` still route to
   advice generation.
 - `/context` gives a read-only audit panel for the active target's prompt
