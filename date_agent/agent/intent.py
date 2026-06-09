@@ -619,6 +619,14 @@ def _looks_like_natural_context_request(text: str) -> bool:
         "context",
         "show current context",
         "current context",
+        "what context is missing",
+        "what context do you need",
+        "what else do you need to know",
+        "what else do you need from me",
+        "is the context enough",
+        "do you have enough context",
+        "what information is missing",
+        "what info is missing",
     ]
     if normalized in english_markers:
         return True
@@ -628,6 +636,15 @@ def _looks_like_natural_context_request(text: str) -> bool:
         "上下文",
         "当前上下文",
         "看当前上下文",
+        "还缺什么资料",
+        "还缺什么信息",
+        "还缺什么上下文",
+        "上下文够不够",
+        "上下文够了吗",
+        "还需要补什么",
+        "还要补什么",
+        "还需要我补什么",
+        "还要我补什么",
     ]
     return any(marker == normalized for marker in chinese_markers)
 

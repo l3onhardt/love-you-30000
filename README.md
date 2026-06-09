@@ -568,7 +568,10 @@ python -m date_agent --config config.yaml
   question queue plus a `补对象：...` fill template. That generated queue is
   calibration/task guidance for what the user should supplement next; it is not
   target evidence, and `target_question_queue:*` markers are hard forbidden as
-  `evidence_ref` values.
+  `evidence_ref` values. Natural context-gap questions such as
+  `What context is missing?`, `What else do you need to know?`, `还缺什么资料`,
+  or `上下文够不够` route to this same read-only panel instead of being stored as
+  new target evidence.
 - `/memory` gives a narrower read-only memory panel for the active target:
   rolling-summary freshness, coverage count, covered-event preview, latest
   refresh source, refresh queue, derived-context evidence boundary, pending
