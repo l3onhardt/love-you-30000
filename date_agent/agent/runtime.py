@@ -13019,6 +13019,16 @@ class AgentRuntime:
                 "attachment_context_action: use the pasted key text as evidence "
                 "and avoid inferring anything from the file itself"
             )
+        if self._has_voice_transcript_followup_evidence(target_id):
+            lines.append("Voice transcript boundary layer:")
+            lines.append(
+                "voice_transcript_note: voice_transcript_followup is "
+                "user-provided transcript or summary, not automatic speech-to-text"
+            )
+            lines.append(
+                "voice_transcript_action: use the provided transcript or summary "
+                "as evidence and avoid inferring anything from the audio file itself"
+            )
         voice_style_calibration_notes = (
             self._recent_voice_style_calibration_notes(target_id)
         )
@@ -13052,6 +13062,12 @@ class AgentRuntime:
     def _has_attachment_context_followup_evidence(self, target_id: str) -> bool:
         return any(
             evidence.source_type == ATTACHMENT_CONTEXT_FOLLOWUP_ACTION
+            for evidence in self._recent_evidence(target_id)
+        )
+
+    def _has_voice_transcript_followup_evidence(self, target_id: str) -> bool:
+        return any(
+            evidence.source_type == VOICE_TRANSCRIPT_FOLLOWUP_ACTION
             for evidence in self._recent_evidence(target_id)
         )
 

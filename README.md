@@ -443,7 +443,9 @@ python -m date_agent --config config.yaml
   are also stored locally as target evidence, but v0.1 does not run automatic
   speech-to-text; the bot opens a `补语音：...` follow-up so the user can provide
   exact words, a summary, tone, surrounding context, and the question they want
-  judged. Non-image documents such as PDFs, TXT notes, and chat exports are
+  judged. Target memory rollups preserve this user-provided transcript boundary
+  so compressed memory does not imply automatic speech-to-text happened.
+  Non-image documents such as PDFs, TXT notes, and chat exports are
   also saved as target evidence without automatic parsing; when no sufficient
   caption is provided, the bot opens a `补附件：...` follow-up so the user can
   paste key text, a summary, source location, and the question they want judged.
@@ -930,7 +932,9 @@ The app currently uses the real OpenAI-compatible client:
   Videos, voice/audio, and non-image documents are stored as attachments but are
   not deeply parsed yet. Voice/audio content is never guessed from the file; the
   user can reply with `补语音：...` to save a user-provided transcript or summary
-  as target-scoped evidence. Non-image document/file content is not automatically
+  as target-scoped evidence. Target memory rollups keep a voice-transcript
+  boundary so compressed memory does not imply automatic speech-to-text happened.
+  Non-image document/file content is not automatically
   parsed either; the user can reply with `补附件：...` to save copied key text or
   a summary as target-scoped evidence.
 - Conversational onboarding works through `/me <self-introduction>` or a first
@@ -1077,6 +1081,8 @@ The app currently uses the real OpenAI-compatible client:
 - Voice and audio attachments are kept in the target timeline without automatic
   speech-to-text. The bot asks for `补语音：...` and only uses the user's provided
   transcript, summary, tone note, and surrounding context for profile updates.
+  Target memory rollups keep a voice-transcript boundary so compressed memory
+  does not imply automatic speech-to-text happened.
 - Non-image documents and generic files are kept in the target timeline without
   automatic parsing. The bot asks for `补附件：...` and only uses the user's
   provided copied text, summary, source location, and surrounding context for
