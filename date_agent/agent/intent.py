@@ -50,6 +50,8 @@ class IntentRouter:
             return Intent("target_brief_status")
         if _matches_command(text, "/next"):
             return Intent("next_panel")
+        if _looks_like_natural_next_request(text):
+            return Intent("next_panel")
         if _matches_command(text, "/context"):
             return Intent("context_panel")
         if _looks_like_natural_context_request(text):
@@ -444,6 +446,60 @@ def _looks_like_natural_brief_request(text: str) -> bool:
         "简报",
         "快速简报",
         "看摘要",
+    ]
+    return any(marker == normalized for marker in chinese_markers)
+
+
+def _looks_like_natural_next_request(text: str) -> bool:
+    stripped = text.strip()
+    normalized = stripped.casefold().strip(".。!！?？")
+    reply_request_markers = [
+        "what should i say",
+        "what should i reply",
+        "how should i reply",
+        "how should i respond",
+        "next line",
+        "reply",
+        "respond",
+        "she said",
+        "she replied",
+        "her message",
+        "怎么回",
+        "怎么接",
+        "下一句",
+        "她说",
+        "她回",
+        "她问",
+        "对方说",
+        "对方回",
+    ]
+    if any(marker in normalized for marker in reply_request_markers) or any(
+        marker in stripped for marker in reply_request_markers
+    ):
+        return False
+    english_markers = [
+        "next",
+        "what now",
+        "what next",
+        "what should i do now",
+        "what should i do next",
+        "next step",
+        "show next",
+    ]
+    if normalized in english_markers:
+        return True
+    chinese_markers = [
+        "下一步",
+        "下一步呢",
+        "看下一步",
+        "现在该干嘛",
+        "现在该干什么",
+        "现在怎么办",
+        "我现在该干嘛",
+        "我现在该干什么",
+        "接下来干嘛",
+        "接下来该干嘛",
+        "接下来怎么办",
     ]
     return any(marker == normalized for marker in chinese_markers)
 

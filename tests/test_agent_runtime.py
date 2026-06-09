@@ -34753,6 +34753,61 @@ def test_runtime_next_panel_requires_active_target_without_writing(conn):
     assert llm.target_profile_prompts == []
 
 
+@pytest.mark.parametrize("text", ["现在该干嘛？", "下一步呢", "what now?"])
+def test_runtime_natural_next_question_uses_read_only_next_panel(conn, text):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She replied warmly after a coffee opener.",
+            relationship_context={"what_happened_so_far": "she answered an opener"},
+            interest_signals=["she asked a follow-up about coffee"],
+            relationship_stage=RelationshipStage.OPENED.value,
+            current_strategy="Continue with one concrete low-pressure topic.",
+        ),
+    )
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她问我常去哪家咖啡店。",
+    )
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "下一步：target-a" in response
+    assert "当前动作：回她" in response
+    assert "下一步动作" in response
+    assert "关系状态：target-a" not in response
+    assert _database_snapshot(conn) == before_snapshot
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_reply_request_does_not_route_to_read_only_next_panel(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她问我常去哪家咖啡店。",
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="我现在怎么回比较稳")
+
+    assert "下一步：target-a" not in response
+    assert "记忆写入：对象 target-a" in response
+    assert llm.prompts
+
+
 def test_runtime_context_panel_keeps_public_profile_next_actions_conservative(
     conn,
 ):
