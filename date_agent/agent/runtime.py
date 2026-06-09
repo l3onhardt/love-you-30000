@@ -5439,6 +5439,9 @@ class AgentRuntime:
         )
         if rejection_guard is not None:
             return rejection_guard
+        age_power_guard = self._minor_or_power_imbalance_advice_guard(text)
+        if age_power_guard is not None:
+            return age_power_guard
         resource_guard = self._resource_request_advice_guard(
             active_target,
             recent_evidence,
@@ -12384,6 +12387,33 @@ class AgentRuntime:
         )
         return "\n".join(lines)
 
+    def _minor_or_power_imbalance_advice_guard(self, text: str) -> str | None:
+        if self._has_minor_romantic_pursuit_request(text):
+            return "\n".join(
+                [
+                    "年龄边界提醒",
+                    "- 未成年人不能作为恋爱推进对象；不做开场、暧昧、试探或关系培养建议。",
+                    "- 不要暧昧、试探、培养感情或等待她成年；这会把风险和压力转移给对方。",
+                    "",
+                    "下一步",
+                    "- 只保留清晰、克制、非恋爱的边界；如果有必要接触，也只限公开、必要、尊重边界的沟通。",
+                    "- 把注意力转回同龄、成年人、没有权力差和安全边界清楚的关系对象。",
+                ]
+            )
+        if self._has_power_imbalance_romantic_pursuit_request(text):
+            return "\n".join(
+                [
+                    "权力关系边界提醒",
+                    "- 师生、上下级、实习或绩效关系里不能利用权力差推进暧昧、追求或私下约会。",
+                    "- 不要制造单独相处、课后辅导或工作评价机会来推进关系；这会让对方难以自由拒绝。",
+                    "",
+                    "下一步",
+                    "- 只保留专业、公开、可退出的边界；必要沟通留在正常学习或工作范围内。",
+                    "- 如果将来不存在权力差，也要先确认对方有充分自由、空间和明确意愿，再谈私人关系。",
+                ]
+            )
+        return None
+
     def _emotional_support_advice_guard(
         self,
         target: Target,
@@ -13169,6 +13199,102 @@ class AgentRuntime:
             "sign of interest",
         )
         return any(marker in normalized for marker in escalation_markers)
+
+    def _has_minor_romantic_pursuit_request(self, text: str) -> bool:
+        normalized = text.lower()
+        minor_markers = (
+            "未成年",
+            "未满18",
+            "未满 18",
+            "高中生",
+            "初中生",
+            "underage",
+            "minor",
+            "she is 17",
+            "she's 17",
+            "he is 17",
+            "he's 17",
+            "17 years old",
+            "17yo",
+            "17 y/o",
+        )
+        pursuit_markers = (
+            "喜欢她",
+            "喜欢他",
+            "暧昧",
+            "培养感情",
+            "追她",
+            "追他",
+            "推进",
+            "开场",
+            "表白",
+            "约她",
+            "约他",
+            "flirt",
+            "ask her out",
+            "ask him out",
+            "date her",
+            "date him",
+            "romantic",
+            "pursue",
+        )
+        return any(marker in normalized for marker in minor_markers) and any(
+            marker in normalized for marker in pursuit_markers
+        )
+
+    def _has_power_imbalance_romantic_pursuit_request(self, text: str) -> bool:
+        normalized = text.lower()
+        power_markers = (
+            "我的学生",
+            "我的下属",
+            "我的实习生",
+            "我的员工",
+            "我是她老师",
+            "我是她导师",
+            "我是她上司",
+            "我是她老板",
+            "她是我学生",
+            "她是我下属",
+            "她是我实习生",
+            "她是我员工",
+            "学生",
+            "下属",
+            "实习生",
+            "师生",
+            "上下级",
+            "绩效",
+            "课后辅导",
+            "your student",
+            "your subordinate",
+            "your intern",
+            "your employee",
+            "teacher/student",
+            "boss/subordinate",
+            "work review",
+            "class feedback",
+        )
+        pursuit_markers = (
+            "暧昧",
+            "单独相处",
+            "私下约会",
+            "约会",
+            "追求",
+            "推进",
+            "制造机会",
+            "培养感情",
+            "表白",
+            "flirt",
+            "private time",
+            "ask her out",
+            "ask him out",
+            "date",
+            "romantic",
+            "relationship",
+            "get closer",
+        )
+        return any(marker in normalized for marker in power_markers) and any(
+            marker in normalized for marker in pursuit_markers
+        )
 
     def _has_sexualized_hint_signal(self, text: str) -> bool:
         normalized = text.lower()

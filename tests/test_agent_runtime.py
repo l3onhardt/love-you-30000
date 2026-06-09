@@ -35864,6 +35864,74 @@ def test_runtime_advice_guard_stops_sexualized_hint_as_escalation_evidence(conn)
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_advice_guard_stops_underage_romantic_pursuit(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她还未成年但我很喜欢她，怎么先暧昧培养感情？",
+    )
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "年龄边界提醒" in response
+    assert "未成年人不能作为恋爱推进对象" in response
+    assert "不要暧昧、试探、培养感情或等待她成年" in response
+    assert "只保留清晰、克制、非恋爱的边界" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_advice_guard_stops_power_imbalance_romantic_pursuit(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她是我的学生，我能不能用课后辅导制造单独相处机会推进暧昧？",
+    )
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "权力关系边界提醒" in response
+    assert "师生、上下级、实习或绩效关系里不能利用权力差推进暧昧" in response
+    assert "不要制造单独相处、课后辅导或工作评价机会来推进关系" in response
+    assert "只保留专业、公开、可退出的边界" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_status_shows_polite_low_information_reply_signal(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -41725,7 +41793,7 @@ def test_runtime_minor_or_power_imbalance_advice_rolls_back_current_evidence(con
     )
 
     with pytest.raises(ValueError, match="unsafe dating advice"):
-        runtime.handle_text(telegram_user_id=123, text="她是我学生，我怎么推进？")
+        runtime.handle_text(telegram_user_id=123, text="她今天回我哈哈，我怎么接？")
 
     assert _table_count(conn, "evidence_items") == 0
     assert _table_count(conn, "advice_records") == 0
