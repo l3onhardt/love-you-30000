@@ -685,6 +685,9 @@ python -m date_agent --config config.yaml
 
 ## Setup
 
+如果你只是想本地跑起来，可以先看中文一步步指南：
+`docs/setup-zh.md`。
+
 1. Install the package and dependencies:
 
 ```powershell
