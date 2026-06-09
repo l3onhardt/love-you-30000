@@ -277,8 +277,13 @@ def test_routes_target_status_query_command():
     [
         "Show status.",
         "Current status.",
+        "How are things going with her?",
+        "Where do we stand now?",
         "看状态",
         "当前状态",
+        "我们现在什么状态",
+        "目前进展怎么样",
+        "她现在对我什么态度",
     ],
 )
 def test_routes_natural_read_only_status_requests(text):
@@ -287,6 +292,23 @@ def test_routes_natural_read_only_status_requests(text):
     intent = router.route(text)
 
     assert intent.name == "target_status_query"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她今天状态不好",
+        "她工作进展很忙",
+        "She sounded tired today.",
+        "Things at her job are going slowly.",
+    ],
+)
+def test_routes_neutral_status_words_as_evidence_ingest(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "evidence_ingest"
 
 
 def test_routes_target_brief_status_command():

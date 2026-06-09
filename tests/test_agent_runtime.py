@@ -38555,6 +38555,44 @@ def test_runtime_natural_investment_question_uses_read_only_status(conn):
 @pytest.mark.parametrize(
     "question",
     [
+        "我们现在什么状态",
+        "目前进展怎么样",
+        "她现在对我什么态度",
+        "Where do we stand now?",
+    ],
+)
+def test_runtime_natural_relationship_state_request_is_read_only(conn, question):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have had warm but still early direct chat.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            interest_signals=["she asks follow-up questions"],
+            hesitation_signals=["no concrete plan yet"],
+            match_assessment={"fit": "possible but still early"},
+            risk_summary="Keep the pace grounded in direct replies.",
+        ),
+    )
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text=question)
+
+    assert "关系状态：target-a" in response
+    assert "阶段：warming" in response
+    assert "投入建议" in response
+    assert "Keep the pace grounded in direct replies." in response
+    assert _database_snapshot(conn) == before_snapshot
+    _assert_no_llm_calls(llm)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
         "Should I ask her out?",
         "Should I double text her?",
         "She has not replied, should I wait?",

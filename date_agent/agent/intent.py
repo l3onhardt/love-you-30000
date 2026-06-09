@@ -428,6 +428,12 @@ def _looks_like_natural_status_request(text: str) -> bool:
         "current status",
         "show current status",
         "status",
+        "how are things going with her",
+        "where do we stand now",
+        "where do we stand",
+        "how is it going with her",
+        "how are we doing",
+        "what is our current status",
     ]
     if normalized in english_markers:
         return True
@@ -438,6 +444,16 @@ def _looks_like_natural_status_request(text: str) -> bool:
         "看看状态",
         "关系状态",
         "看关系状态",
+        "我们现在什么状态",
+        "我们现在是什么状态",
+        "现在什么状态",
+        "目前什么状态",
+        "目前进展怎么样",
+        "现在进展怎么样",
+        "进展怎么样",
+        "她现在对我什么态度",
+        "她对我什么态度",
+        "她现在是什么态度",
     ]
     return any(marker == normalized for marker in chinese_markers)
 

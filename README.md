@@ -505,7 +505,9 @@ python -m date_agent --config config.yaml
   active-target pending-action queue with safe reply prefixes,
   `下一步动作` routing, and `/me` grounding reminders when the
   user profile is missing or very thin, including user priority gaps with a
-  `补用户：...` fill template. If the only apparent interest comes from public-profile, video, or
+  `补用户：...` fill template. Natural state questions such as `我们现在什么状态`,
+  `目前进展怎么样`, `她现在对我什么态度`, or `Where do we stand now?` route to this
+  same read-only view instead of being stored as evidence or advice. If the only apparent interest comes from public-profile, video, or
   comment clues without direct interaction from her, `/status` keeps investment
   guidance, interest trend, and compatibility radar provisional instead of
   treating stored profile fields as relationship progress. In that same public-
