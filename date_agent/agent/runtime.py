@@ -5907,6 +5907,10 @@ class AgentRuntime:
                 include_onboarding_hint=True,
             )
 
+        age_power_guard = self._minor_or_power_imbalance_advice_guard(text)
+        if age_power_guard is not None:
+            return age_power_guard
+
         if self._date_review_needs_clarification(text):
             return self._open_date_review_clarification(
                 target=active_target,
@@ -5984,9 +5988,13 @@ class AgentRuntime:
         if self._date_review_needs_clarification(text):
             return self._date_review_clarification_prompt(still_thin=True)
         original_text = str(pending_action.payload.get("original_text") or "").strip()
+        combined_text = self._combined_date_review_text(original_text, text)
+        age_power_guard = self._minor_or_power_imbalance_advice_guard(combined_text)
+        if age_power_guard is not None:
+            return age_power_guard
         return self._complete_date_review(
             target=active_target,
-            text=self._combined_date_review_text(original_text, text),
+            text=combined_text,
             response_prefix="约会复盘已保存，已合并你补充的细节。",
             pending_action=pending_action,
         )

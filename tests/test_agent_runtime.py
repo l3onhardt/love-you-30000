@@ -10715,6 +10715,42 @@ def test_runtime_date_review_creates_event_advice_and_target_profile_update(conn
     assert "date_review" in llm.target_profile_prompts[0]
 
 
+def test_runtime_date_review_stops_power_imbalance_romantic_pursuit(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="offline")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "insights",
+            "memory_transactions",
+            "memory_summaries",
+            "target_profile_updates",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "复盘一下我和学生课后单独吃饭，她一直笑，"
+            "我想继续利用辅导机会推进暧昧。"
+        ),
+    )
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "权力关系边界提醒" in response
+    assert "不能利用权力差推进暧昧" in response
+    assert "不要制造单独相处、课后辅导或工作评价机会来推进关系" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_english_date_review_request_uses_date_review_flow(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
