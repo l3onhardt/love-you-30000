@@ -38941,6 +38941,96 @@ def test_runtime_timeline_shows_recent_active_target_history_only(conn):
     assert llm.prompts == []
 
 
+def test_runtime_search_returns_active_target_matches_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    evidence_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She asked about coffee and weekend markets.",
+    )
+    repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="Other target coffee mention must not leak.",
+    )
+    repo.add_evidence(
+        target_id=target_a.id,
+        source_type="telegram_photo",
+        raw_content="Coffee shop screenshot.",
+        attachment_path="private/path/coffee.png",
+        caption="coffee menu screenshot",
+    )
+    repo.add_interaction_event(
+        target_id=target_a.id,
+        event_type="chat_reply",
+        summary="She continued the coffee topic.",
+        evidence_ids=[evidence_a.id],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_a.id,
+        content="Memory: coffee is a warm topic.",
+        covered_event_ids=[],
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/search coffee")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "搜索：target-a" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "关键词：coffee" in response
+    assert "证据：" in response
+    assert "She asked about coffee and weekend markets." in response
+    assert "附件路径已隐藏" in response
+    assert "private/path/coffee.png" not in response
+    assert "互动：" in response
+    assert "She continued the coffee topic." in response
+    assert "长期摘要：" in response
+    assert "Memory: coffee is a warm topic." in response
+    assert "Other target coffee mention must not leak." not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_search_requires_active_target_and_query_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    runtime, llm = _runtime(conn)
+
+    no_target_response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/search coffee",
+    )
+    missing_query_response = runtime.handle_text(
+        telegram_user_id=123,
+        text="/search",
+    )
+
+    assert "当前没有选中的对象" in no_target_response
+    assert "请先用 /new 建档或 /use 切换对象" in no_target_response
+    assert "请提供搜索关键词，例如：/search 咖啡" in missing_query_response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 @pytest.mark.parametrize(
     "command",
     [
@@ -38950,6 +39040,7 @@ def test_runtime_timeline_shows_recent_active_target_history_only(conn):
         "/brief",
         "/context",
         "/memory",
+        "/search coffee",
         "/privacy",
         "/timeline",
         "/me",
@@ -44113,6 +44204,7 @@ def test_runtime_help_lists_available_commands(conn):
         "/next",
         "/context",
         "/memory",
+        "/search",
         "/timeline",
         "/feedback",
         "/cancel",
@@ -44137,6 +44229,8 @@ def test_runtime_help_lists_available_commands(conn):
     assert "/status - 只读查看关系状态、投入建议和下一步" in response
     assert "/brief - 只读快速看建议状态、投入信号和下一步" in response
     assert "/next - 只读快速看当前动作、下一步和当前对象待补项" in response
+    assert "/search <关键词> - 只读搜索当前对象的证据、互动和长期摘要" in response
+    assert "不跨对象、不显示附件路径" in response
     assert "/privacy - 只读查看本地 SQLite/附件存储、记忆计数、撤销、备份和删除边界" in response
     assert "/timeline - 只读查看当前对象时间线、投入信号、建议依据和反馈闭环" in response
     assert "不写新记忆" in response

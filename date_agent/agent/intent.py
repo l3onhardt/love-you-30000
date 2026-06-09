@@ -64,6 +64,9 @@ class IntentRouter:
             return Intent("memory_panel")
         if _looks_like_natural_memory_request(text):
             return Intent("memory_panel")
+        if _matches_command(text, "/search"):
+            query = text.removeprefix("/search").strip()
+            return Intent("memory_search", {"query": query})
         if _matches_command(text, "/timeline"):
             return Intent("target_timeline")
         if _looks_like_natural_timeline_request(text):

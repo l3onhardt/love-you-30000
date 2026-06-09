@@ -881,6 +881,11 @@ class AgentRuntime:
             return self._handle_privacy_panel(telegram_user_id)
         if intent.name == "memory_panel":
             return self._handle_memory_panel(telegram_user_id)
+        if intent.name == "memory_search":
+            return self._handle_memory_search(
+                telegram_user_id,
+                query=intent.args.get("query", ""),
+            )
         if intent.name == "target_timeline":
             return self._handle_target_timeline(telegram_user_id)
         if intent.name == "user_profile_query":
@@ -3525,6 +3530,102 @@ class AgentRuntime:
             self._append_list(lines, pending_queue_lines)
         lines.append("相关查看：/context /timeline /status")
         return "\n".join(lines)
+
+    def _handle_memory_search(self, telegram_user_id: int, *, query: str) -> str:
+        normalized_query = query.strip()
+        if not normalized_query:
+            return "请提供搜索关键词，例如：/search 咖啡"
+
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return (
+                "当前没有选中的对象。请先用 /new 建档或 /use 切换对象，再搜索当前对象记忆。"
+            )
+
+        evidence_matches = [
+            item
+            for item in self.repo.list_evidence_for_target(active_target.id)
+            if self._search_matches_evidence(item, normalized_query)
+        ][:5]
+        event_matches = [
+            event
+            for event in self.repo.list_recent_interaction_events_for_target(
+                active_target.id,
+                limit=50,
+            )
+            if self._search_matches_text(event.summary, normalized_query)
+        ][:5]
+        summary = self.repo.get_latest_memory_summary(
+            summary_type="target_rollup",
+            subject_type="target",
+            subject_id=active_target.id,
+        )
+        summary_matches = (
+            [summary]
+            if summary is not None
+            and self._search_matches_text(summary.content, normalized_query)
+            else []
+        )
+
+        lines = [
+            f"搜索：{active_target.alias}",
+            "只读：这页不会写入新记忆。",
+            f"对象范围：仅当前对象 {active_target.alias}",
+            f"关键词：{normalized_query}",
+        ]
+        if not evidence_matches and not event_matches and not summary_matches:
+            lines.append("未找到当前对象里的匹配记录。")
+            lines.append("提示：这是本地关键词搜索，不是语义检索；可以换一个原文里的词。")
+            return "\n".join(lines)
+
+        if evidence_matches:
+            lines.append("证据：")
+            self._append_list(
+                lines,
+                [
+                    self._search_evidence_display_line(item)
+                    for item in evidence_matches
+                ],
+            )
+        if event_matches:
+            lines.append("互动：")
+            self._append_list(
+                lines,
+                [
+                    f"{event.event_type}：{self._compact_text(event.summary)}"
+                    for event in event_matches
+                ],
+            )
+        if summary_matches:
+            lines.append("长期摘要：")
+            self._append_list(
+                lines,
+                [
+                    f"{summary.summary_type}：{self._compact_text(summary.content)}"
+                    for summary in summary_matches
+                ],
+            )
+        return "\n".join(lines)
+
+    def _search_matches_evidence(self, item: EvidenceItem, query: str) -> bool:
+        texts = [
+            item.raw_content or "",
+            item.caption or "",
+            self._format_collection(item.extracted_facts),
+        ]
+        return any(self._search_matches_text(text, query) for text in texts)
+
+    def _search_matches_text(self, text: str, query: str) -> bool:
+        return query.casefold() in text.casefold()
+
+    def _search_evidence_display_line(self, item: EvidenceItem) -> str:
+        content = item.raw_content or item.caption or self._format_collection(
+            item.extracted_facts
+        )
+        line = f"{item.source_type}#{item.id}：{self._compact_text(content)}"
+        if item.attachment_path:
+            line += "（附件路径已隐藏）"
+        return line
 
     def _handle_privacy_panel(self, telegram_user_id: int) -> str:
         self.repo.upsert_telegram_user(telegram_user_id, allowed=True)
@@ -6445,6 +6546,7 @@ class AgentRuntime:
                 "/next - 只读快速看当前动作、下一步和当前对象待补项，不写新记忆",
                 "/context - 只读查看上下文审计、证据层、投入信号、资源/帮忙边界、关系边界时间线、长期记忆、最近建议成效和近期反馈趋势，不写新记忆",
                 "/memory - 只读查看当前对象长期记忆、覆盖事件、刷新队列和反馈闭环，不写新记忆",
+                "/search <关键词> - 只读搜索当前对象的证据、互动和长期摘要，不跨对象、不显示附件路径",
                 "/privacy - 只读查看本地 SQLite/附件存储、记忆计数、撤销、备份和删除边界，不写新记忆",
                 "派生上下文：长期记忆、建议成效和关系边界时间线只作校准，不替代原始证据。",
                 self._derived_context_forbidden_evidence_refs_line(),
