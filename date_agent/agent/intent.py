@@ -405,6 +405,11 @@ def _looks_like_natural_target_profile_request(text: str) -> bool:
         "show current dossier",
         "current target profile",
         "current dossier",
+        "what do you know about her",
+        "show what we know about her",
+        "what do we know about her",
+        "what is in her file",
+        "show her file",
     ]
     if normalized in english_markers:
         return True
@@ -417,6 +422,15 @@ def _looks_like_natural_target_profile_request(text: str) -> bool:
         "查看她的档案",
         "当前对象档案",
         "她的档案",
+        "她的画像",
+        "看她的画像",
+        "查看她的画像",
+        "她的资料",
+        "看她的资料",
+        "查看她的资料",
+        "你现在知道她什么",
+        "现在知道她什么",
+        "我们知道她什么",
     ]
     return any(marker == normalized for marker in chinese_markers)
 

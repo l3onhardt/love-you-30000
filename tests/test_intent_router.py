@@ -252,8 +252,14 @@ def test_routes_target_profile_query_command():
     [
         "Show current target profile.",
         "Show her dossier.",
+        "What do you know about her?",
+        "Show what we know about her.",
         "看当前对象档案",
         "看看她的档案",
+        "她的画像",
+        "看她的画像",
+        "她的资料",
+        "你现在知道她什么",
     ],
 )
 def test_routes_natural_target_profile_requests(text):
@@ -262,6 +268,23 @@ def test_routes_natural_target_profile_requests(text):
     intent = router.route(text)
 
     assert intent.name == "target_profile_query"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她说我的画像不好看",
+        "她资料里写了咖啡",
+        "She said my profile photo looks serious.",
+        "Her profile says she likes coffee.",
+    ],
+)
+def test_routes_neutral_profile_words_as_evidence_ingest(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "evidence_ingest"
 
 
 def test_routes_target_status_query_command():

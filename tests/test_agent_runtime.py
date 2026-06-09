@@ -25493,6 +25493,53 @@ def test_runtime_natural_status_request_is_read_only(conn):
     assert llm.target_profile_prompts == []
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她的画像",
+        "看她的资料",
+        "你现在知道她什么",
+        "What do you know about her?",
+    ],
+)
+def test_runtime_natural_target_profile_request_is_read_only(conn, text):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.update_target_profile(
+        target_a.id,
+        structured_profile=target_profile_payload(
+            summary="She likes quiet coffee chats.",
+            relationship_stage=RelationshipStage.OPENED.value,
+            preferences={"topics": ["coffee"]},
+            current_strategy="Keep the next move light.",
+        ),
+    )
+    repo.update_target_profile(
+        target_b.id,
+        structured_profile=target_profile_payload(
+            summary="Other target profile must not leak.",
+            preferences={"topics": ["private other target topic"]},
+        ),
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "对象档案：target-a" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "阶段：opened" in response
+    assert "She likes quiet coffee chats." in response
+    assert "Keep the next move light." in response
+    assert "Other target profile must not leak." not in response
+    assert "private other target topic" not in response
+    assert _database_snapshot(conn) == before_snapshot
+    _assert_no_llm_calls(llm)
+
+
 def test_runtime_brief_requires_active_target_prompts_me_when_user_profile_missing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
