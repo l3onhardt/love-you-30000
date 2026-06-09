@@ -1771,6 +1771,9 @@ class AgentRuntime:
             f"兴趣信号：{self._format_collection(profile.interest_signals) if profile.interest_signals else '暂未设置'}",
             f"犹豫信号：{self._format_collection(profile.hesitation_signals) if profile.hesitation_signals else '暂未设置'}",
             f"偏好：{self._format_collection(profile.preferences) if profile.preferences else '暂未设置'}",
+            *self._display_public_profile_preference_boundary_lines(
+                self._target_profile_dict(active_target, profile)
+            ),
             f"边界与雷区：{self._format_collection(profile.boundaries_and_taboo) if profile.boundaries_and_taboo else '暂未设置'}",
             f"匹配评估：{self._format_collection(profile.match_assessment) if profile.match_assessment else '暂未设置'}",
             f"风险摘要：{profile.risk_summary or '暂未设置'}",
@@ -3849,6 +3852,21 @@ class AgentRuntime:
             "下一条最该补：她对你本人的直接回应、回复速度、是否主动延续，或一次真实线下互动复盘。",
             "公开资料只适合找话题和避雷，不能替代她对你的实际投入。",
         ]
+
+    def _display_public_profile_preference_boundary_lines(
+        self,
+        profile: dict[str, object],
+    ) -> list[str]:
+        preferences = self._coerce_mapping(profile.get("preferences"))
+        if (
+            preferences
+            and self._needs_public_profile_direct_interaction_gap(profile)
+        ):
+            return [
+                "偏好证据边界：这些偏好来自公开资料，还没有被她对你的直接互动验证；"
+                "只能先当低压开场话题。"
+            ]
+        return []
 
     def _target_profile_evidence_level_update_lines(self, target_id: str) -> list[str]:
         evidence_items = self.repo.list_evidence_for_target(target_id)

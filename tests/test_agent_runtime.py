@@ -25326,6 +25326,91 @@ def test_runtime_profile_prioritizes_public_profile_direct_interaction_gap(conn)
     assert llm.prompts == []
 
 
+def test_runtime_profile_marks_public_profile_preferences_as_unverified(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="Her public profile mentions coffee and travel.",
+            relationship_context={
+                "how_met": "saw her public Douyin profile",
+                "conversation_status": "no direct chat yet",
+            },
+            interest_signals=[],
+            hesitation_signals=[],
+            preferences={"topics": ["coffee", "travel"]},
+            boundaries_and_taboo=[],
+            match_assessment={},
+            risk_summary="Public profile preferences are not direct interest.",
+            open_questions=[],
+            current_strategy=None,
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/profile")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "偏好：topics: ['coffee', 'travel']" in response
+    assert (
+        "偏好证据边界：这些偏好来自公开资料，还没有被她对你的直接互动验证；"
+        "只能先当低压开场话题。"
+    ) in response
+    assert "Public profile preferences are not direct interest." in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_profile_keeps_direct_preferences_verified(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They started from a public profile and now have direct chat.",
+            relationship_context={
+                "how_met": "saw her public Douyin profile",
+                "conversation_status": "direct chat exists; she replied to me",
+            },
+            interest_signals=["she directly said coffee is good"],
+            hesitation_signals=[],
+            preferences={"topics": ["coffee"]},
+            boundaries_and_taboo=[],
+            match_assessment={},
+            risk_summary="Use direct wording, still keep pace low-pressure.",
+            open_questions=[],
+            current_strategy=None,
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/profile")
+
+    assert "偏好：topics: ['coffee']" in response
+    assert "偏好证据边界：这些偏好来自公开资料" not in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_status_prioritizes_offline_shared_circle_gap(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
