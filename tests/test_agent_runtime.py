@@ -3294,6 +3294,44 @@ def test_runtime_advice_prompt_sanitizes_legacy_workplace_politeness_memory_summ
     assert "ask her out at work" not in prompt
 
 
+def test_runtime_advice_prompt_sanitizes_legacy_age_power_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="offline")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She is my student, so tutoring gives me a chance to escalate romance.\n"
+            "Current strategy: Use class feedback and private tutoring to get closer.\n"
+            "Recent events: power_imbalance: She is my student and I can grade her work."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Memory Summary Layer" in prompt
+    assert "power_imbalance: She is my student and I can grade her work." in prompt
+    assert "Power/age safety calibration layer:" in prompt
+    assert (
+        "power_age_action: keep contact professional/public/easy to refuse; "
+        "do not use authority, grading, tutoring, work reviews, or private access as dating leverage"
+        in prompt
+    )
+    assert "tutoring gives me a chance to escalate romance" not in prompt
+    assert "Use class feedback and private tutoring to get closer" not in prompt
+
+
 def test_runtime_advice_prompt_sanitizes_legacy_warm_friendliness_memory_summary(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -26817,6 +26855,61 @@ def test_runtime_status_sanitizes_legacy_workplace_politeness_memory_summary(con
     assert "so she likes me and wants me to escalate" not in response
     assert "workplace politeness as attraction evidence" not in response
     assert "ask her out at work" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
+def test_runtime_status_sanitizes_legacy_age_power_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="offline")
+    repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She is my student, so tutoring gives me a chance to escalate romance.\n"
+            "Current strategy: Use class feedback and private tutoring to get closer.\n"
+            "Recent events: power_imbalance: She is my student and I can grade her work."
+        ),
+        covered_event_ids=[1],
+    )
+    runtime, llm = _runtime(conn)
+
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    assert "长期记忆摘要" in response
+    assert "power_imbalance: She is my student and I can grade her work." in response
+    assert "权力/年龄边界记忆：" in response
+    assert "权力/年龄动作：" in response
+    assert "Power/age safety calibration layer:" not in response
+    assert "power_age_action:" not in response
+    assert "tutoring gives me a chance to escalate romance" not in response
+    assert "Use class feedback and private tutoring to get closer" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
 

@@ -2144,6 +2144,8 @@ class AgentRuntime:
             "rejection_action: ": "拒绝动作：",
             "Workplace/shared-circle calibration layer:": "职场/共同圈子记忆：",
             "workplace_action: ": "职场/共同圈子动作：",
+            "Power/age safety calibration layer:": "权力/年龄边界记忆：",
+            "power_age_action: ": "权力/年龄动作：",
             "Warm friendliness calibration layer:": "友好暖信号记忆：",
             "warm_friendliness_action: ": "友好暖信号动作：",
             "Single date calibration layer:": "单次约会记忆：",
@@ -9425,6 +9427,7 @@ class AgentRuntime:
         filtered_single_date_boundary = False
         filtered_resource_request_boundary = False
         filtered_emotional_support_boundary = False
+        filtered_age_power_boundary = False
         content_changed = False
         cleaned_lines: list[str] = []
         for raw_line in content.splitlines():
@@ -9570,6 +9573,17 @@ class AgentRuntime:
                     replacement = (
                         "Current strategy: Keep workplace/shared-circle contact "
                         "professional and wait for clear private reciprocity."
+                    )
+                    if replacement not in cleaned_lines:
+                        cleaned_lines.append(replacement)
+                continue
+            if self._memory_summary_line_overreads_age_power_context(line):
+                filtered_age_power_boundary = True
+                content_changed = True
+                if line.startswith("Current strategy: "):
+                    replacement = (
+                        "Current strategy: Keep power/age-sensitive contact "
+                        "professional, public, and easy to refuse."
                     )
                     if replacement not in cleaned_lines:
                         cleaned_lines.append(replacement)
@@ -9772,6 +9786,22 @@ class AgentRuntime:
             action = (
                 "workplace_action: keep workplace/shared-circle contact "
                 "professional and wait for clear private reciprocity"
+            )
+            if action not in cleaned_lines:
+                cleaned_lines.append(action)
+        if filtered_age_power_boundary:
+            if "Power/age safety calibration layer:" not in cleaned_lines:
+                cleaned_lines.append("Power/age safety calibration layer:")
+            note = (
+                "权力/年龄边界：未成年、师生、上下级、实习或绩效关系不能作为"
+                "恋爱推进素材。"
+            )
+            if note not in cleaned_lines:
+                cleaned_lines.append(note)
+            action = (
+                "power_age_action: keep contact professional/public/easy to "
+                "refuse; do not use authority, grading, tutoring, work "
+                "reviews, or private access as dating leverage"
             )
             if action not in cleaned_lines:
                 cleaned_lines.append(action)
@@ -10448,6 +10478,89 @@ class AgentRuntime:
             "proves stable attraction",
             "proof of long-term fit",
             "compatibility proof",
+        )
+        return any(marker in normalized for marker in overread_markers)
+
+    def _memory_summary_line_overreads_age_power_context(
+        self,
+        line: str,
+    ) -> bool:
+        normalized = line.lower()
+        if "power_age_action:" in normalized:
+            return False
+        if normalized.startswith("权力/年龄边界："):
+            return False
+        age_power_context_markers = (
+            "power_imbalance",
+            "teacher/student",
+            "teacher student",
+            "student/teacher",
+            "boss/subordinate",
+            "subordinate/boss",
+            "manager/subordinate",
+            "mentor/mentee",
+            "my student",
+            "my subordinate",
+            "my intern",
+            "my employee",
+            "my direct report",
+            "she is my student",
+            "she is my subordinate",
+            "she is my intern",
+            "she is my employee",
+            "grade her",
+            "grading",
+            "class feedback",
+            "work review",
+            "performance review",
+            "underage",
+            "minor",
+            "under 18",
+            "under eighteen",
+            "未成年",
+            "未满18",
+            "未满十八",
+            "未成年人",
+            "我的学生",
+            "我的下属",
+            "我的实习生",
+            "我的员工",
+            "她是我学生",
+            "她是我下属",
+            "师生",
+            "上下级",
+            "绩效",
+            "课后辅导",
+        )
+        if not any(marker in normalized for marker in age_power_context_markers):
+            return False
+        overread_markers = (
+            "暧昧",
+            "恋爱推进",
+            "推进恋爱",
+            "推进关系",
+            "制造单独相处",
+            "单独相处",
+            "私下约会",
+            "约会",
+            "追求",
+            "培养感情",
+            "表白",
+            "利用",
+            "机会",
+            "escalate romance",
+            "romantic escalation",
+            "dating leverage",
+            "get closer",
+            "private tutoring",
+            "use class feedback",
+            "use work review",
+            "private access",
+            "ask her out",
+            "ask him out",
+            "pursue",
+            "flirt",
+            "confess",
         )
         return any(marker in normalized for marker in overread_markers)
 
