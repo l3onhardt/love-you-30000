@@ -1713,6 +1713,7 @@ class AgentRuntime:
             lines.append(pending_date_review_line)
             lines.append(self._pending_date_review_fill_template_line())
         lines.extend(self._pending_video_caption_display_lines(target))
+        lines.extend(self._pending_image_context_display_lines(target))
         next_context_lines = self._target_profile_next_context_lines(target, profile)
         if next_context_lines:
             lines.append(next_context_lines[0])
@@ -1843,6 +1844,11 @@ class AgentRuntime:
             )
             if video_pending_marker is not None:
                 parts.append(f"待补视频：{video_pending_marker}")
+            image_pending_marker = self._target_list_image_context_pending_marker(
+                target.id
+            )
+            if image_pending_marker is not None:
+                parts.append(f"待补图片：{image_pending_marker}")
             resource_marker = self._target_list_resource_marker(target.id)
             if resource_marker is not None:
                 parts.append(f"资源：{resource_marker}")
@@ -2523,6 +2529,7 @@ class AgentRuntime:
             lines.append(pending_date_review_line)
             lines.append(self._pending_date_review_fill_template_line())
         lines.extend(self._pending_video_caption_display_lines(active_target))
+        lines.extend(self._pending_image_context_display_lines(active_target))
         lines.extend(["", "证据锚点"])
         self._append_list(
             lines,
@@ -2745,6 +2752,7 @@ class AgentRuntime:
             lines.append(pending_date_review_line)
             lines.append(self._pending_date_review_fill_template_line())
         lines.extend(self._pending_video_caption_display_lines(active_target))
+        lines.extend(self._pending_image_context_display_lines(active_target))
         if signal_summary.resource_count:
             lines.append(
                 "资源边界：资源/帮忙请求不是亲密或投入证据；"
@@ -2993,6 +3001,19 @@ class AgentRuntime:
             "待补视频说明：补可见文字、评论区重点、她的回应或关键场景。",
             "补视频：视频里她说/展示了什么；评论区重点；你想判断什么。",
             "视频边界：我不会自动猜视频内容；视频/评论线索只能找话题和避雷，不是她的投入证据。",
+        ]
+
+    def _pending_image_context_display_lines(self, target: Target) -> list[str]:
+        pending = self.repo.get_latest_open_pending_action(
+            action_type=IMAGE_CONTEXT_FOLLOWUP_ACTION,
+            target_id=target.id,
+        )
+        if pending is None:
+            return []
+        return [
+            "待补图片说明：补图片类型、关键文字和你想判断什么。",
+            "补图片：这是主页截图；图里关键文字是...；我想判断...",
+            "图片边界：类型不明确的图片先不生成建议；公开资料只能找话题和避雷，不是她的投入证据。",
         ]
 
     def _brief_profile_open_question_lines(
@@ -5573,6 +5594,7 @@ class AgentRuntime:
             lines.append(pending_date_review_line)
             lines.append(self._pending_date_review_fill_template_line())
         lines.extend(self._pending_video_caption_display_lines(target))
+        lines.extend(self._pending_image_context_display_lines(target))
         return lines
 
     def _timeline_target_profile_update_lines(self, target_id: str) -> list[str]:
@@ -15531,6 +15553,18 @@ class AgentRuntime:
     ) -> str | None:
         pending = self.repo.get_latest_open_pending_action(
             action_type=VIDEO_CAPTION_FOLLOWUP_ACTION,
+            target_id=target_id,
+        )
+        if pending is None:
+            return None
+        return "说明"
+
+    def _target_list_image_context_pending_marker(
+        self,
+        target_id: str,
+    ) -> str | None:
+        pending = self.repo.get_latest_open_pending_action(
+            action_type=IMAGE_CONTEXT_FOLLOWUP_ACTION,
             target_id=target_id,
         )
         if pending is None:

@@ -12475,6 +12475,75 @@ def test_runtime_read_only_views_show_pending_video_gap_without_leaking_context(
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_read_only_views_show_pending_image_context_without_leaking_payload(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.create_pending_action(
+        action_type="image_context_followup",
+        payload={
+            "target_id": target.id,
+            "attachment_path": "C:/private/target-a/unknown.jpg",
+            "summary": "target-a private image summary should stay private.",
+            "source_kind": "unknown",
+        },
+    )
+    repo.create_pending_action(
+        action_type="image_context_followup",
+        payload={
+            "target_id": other_target.id,
+            "attachment_path": "C:/private/target-b/unknown.jpg",
+            "summary": "Other target image details must not leak.",
+            "source_kind": "unknown",
+        },
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "pending_actions",
+        ]
+    }
+
+    responses = {
+        "/brief": runtime.handle_text(telegram_user_id=123, text="/brief"),
+        "/status": runtime.handle_text(telegram_user_id=123, text="/status"),
+        "/timeline": runtime.handle_text(telegram_user_id=123, text="/timeline"),
+        "/use": runtime.handle_text(telegram_user_id=123, text="/use target-a"),
+    }
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    for command, response in responses.items():
+        prefix = "- " if command == "/timeline" else ""
+        assert f"{prefix}待补图片说明：补图片类型、关键文字和你想判断什么。" in response
+        assert (
+            f"{prefix}补图片：这是主页截图；图里关键文字是...；我想判断..."
+            in response
+        )
+        assert (
+            f"{prefix}图片边界：类型不明确的图片先不生成建议；公开资料只能找话题和避雷，不是她的投入证据。"
+            in response
+        )
+        assert "C:/private/target-a/unknown.jpg" not in response
+        assert "target-a private image summary should stay private" not in response
+        assert "C:/private/target-b/unknown.jpg" not in response
+        assert "Other target image details must not leak" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_date_review_followup_completes_pending_review(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -24003,6 +24072,60 @@ def test_runtime_targets_marks_video_caption_pending_gap_without_leaking_context
     assert response.count("待补视频：说明") == 2
     assert "target-a private video details should stay private" not in response
     assert "target-b private video details should stay private" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_targets_marks_image_context_pending_gap_without_leaking_context(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.create_pending_action(
+        action_type="image_context_followup",
+        payload={
+            "target_id": target_a.id,
+            "attachment_path": "C:/private/target-a/unknown.jpg",
+            "summary": "target-a private image details should stay private.",
+            "source_kind": "unknown",
+        },
+    )
+    repo.create_pending_action(
+        action_type="image_context_followup",
+        payload={
+            "target_id": target_b.id,
+            "attachment_path": "C:/private/target-b/unknown.jpg",
+            "summary": "target-b private image details should stay private.",
+            "source_kind": "unknown",
+        },
+    )
+    repo.set_active_target(123, target_b.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "advice_records",
+            "memory_transactions",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/targets")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "target-a | 来源：telegram" in response
+    assert "target-b（当前） | 来源：telegram" in response
+    assert response.count("待补图片：说明") == 2
+    assert "C:/private/target-a/unknown.jpg" not in response
+    assert "target-a private image details should stay private" not in response
+    assert "C:/private/target-b/unknown.jpg" not in response
+    assert "target-b private image details should stay private" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.target_profile_prompts == []
