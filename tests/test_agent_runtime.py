@@ -39051,6 +39051,80 @@ def test_runtime_natural_search_returns_active_target_matches_without_writing(co
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_search_returns_active_target_advice_strategy_without_drafts(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    evidence_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She asked where he usually drinks coffee.",
+    )
+    evidence_b = repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="Other target asked about dinner.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target_a.id,
+        trigger_evidence_id=evidence_a.id,
+        strategy="Use one concrete coffee place and return a low-pressure question.",
+        draft_natural="I usually go to the quiet place near the park.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target_b.id,
+        trigger_evidence_id=evidence_b.id,
+        strategy="Other target coffee strategy must not leak.",
+        draft_natural="Other target draft must not leak.",
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/search low-pressure")
+
+    assert "搜索：target-a" in response
+    assert "建议策略：" in response
+    assert "Use one concrete coffee place and return a low-pressure question." in response
+    assert "I usually go to the quiet place near the park." not in response
+    assert "Other target coffee strategy must not leak." not in response
+    assert "Other target draft must not leak." not in response
+    assert _database_snapshot(conn) == before_snapshot
+    _assert_no_llm_calls(llm)
+
+
+def test_runtime_search_does_not_match_advice_draft_text(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She asked where he usually drinks coffee.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=evidence.id,
+        strategy="Use one concrete place and return a low-pressure question.",
+        draft_natural="Draft-only-secret phrase should never be searchable.",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/search Draft-only-secret")
+
+    assert "未找到当前对象里的匹配记录。" in response
+    assert "建议策略：" not in response
+    assert "Draft-only-secret phrase should never be searchable." not in response
+    assert _database_snapshot(conn) == before_snapshot
+    _assert_no_llm_calls(llm)
+
+
 def test_runtime_search_requires_active_target_and_query_without_writing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -44368,8 +44442,8 @@ def test_runtime_help_lists_available_commands(conn):
     assert "/status - 只读查看关系状态、投入建议和下一步" in response
     assert "/brief - 只读快速看建议状态、投入信号和下一步" in response
     assert "/next - 只读快速看当前动作、下一步和当前对象待补项" in response
-    assert "/search <关键词> - 只读搜索当前对象的证据、互动和长期摘要" in response
-    assert "不跨对象、不显示附件路径" in response
+    assert "/search <关键词> - 只读搜索当前对象的证据、互动、长期摘要和建议策略" in response
+    assert "不跨对象、不显示附件路径或草稿正文" in response
     assert "/storage - 只读查看当前对象本地存储计数" in response
     assert "不展示草稿正文、附件路径或其他对象内容" in response
     assert "/privacy - 只读查看本地 SQLite/附件存储、记忆计数、撤销、备份和删除边界" in response

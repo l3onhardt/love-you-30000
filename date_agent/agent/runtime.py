@@ -3568,6 +3568,14 @@ class AgentRuntime:
             and self._search_matches_text(summary.content, normalized_query)
             else []
         )
+        advice_matches = [
+            advice
+            for advice in self.repo.list_recent_advice_for_target(
+                active_target.id,
+                limit=50,
+            )
+            if self._search_matches_text(advice.strategy, normalized_query)
+        ][:5]
 
         lines = [
             f"搜索：{active_target.alias}",
@@ -3575,7 +3583,12 @@ class AgentRuntime:
             f"对象范围：仅当前对象 {active_target.alias}",
             f"关键词：{normalized_query}",
         ]
-        if not evidence_matches and not event_matches and not summary_matches:
+        if (
+            not evidence_matches
+            and not event_matches
+            and not summary_matches
+            and not advice_matches
+        ):
             lines.append("未找到当前对象里的匹配记录。")
             lines.append("提示：这是本地关键词搜索，不是语义检索；可以换一个原文里的词。")
             return "\n".join(lines)
@@ -3605,6 +3618,15 @@ class AgentRuntime:
                 [
                     f"{summary.summary_type}：{self._compact_text(summary.content)}"
                     for summary in summary_matches
+                ],
+            )
+        if advice_matches:
+            lines.append("建议策略：")
+            self._append_list(
+                lines,
+                [
+                    f"advice#{advice.id}：{self._compact_text(advice.strategy)}"
+                    for advice in advice_matches
                 ],
             )
         return "\n".join(lines)
@@ -6640,7 +6662,7 @@ class AgentRuntime:
                 "/next - 只读快速看当前动作、下一步和当前对象待补项，不写新记忆",
                 "/context - 只读查看上下文审计、证据层、投入信号、资源/帮忙边界、关系边界时间线、长期记忆、最近建议成效和近期反馈趋势，不写新记忆",
                 "/memory - 只读查看当前对象长期记忆、覆盖事件、刷新队列和反馈闭环，不写新记忆",
-                "/search <关键词> - 只读搜索当前对象的证据、互动和长期摘要，不跨对象、不显示附件路径",
+                "/search <关键词> - 只读搜索当前对象的证据、互动、长期摘要和建议策略；不跨对象、不显示附件路径或草稿正文",
                 "/storage - 只读查看当前对象本地存储计数，不展示草稿正文、附件路径或其他对象内容",
                 "/privacy - 只读查看本地 SQLite/附件存储、记忆计数、撤销、备份和删除边界，不写新记忆",
                 "派生上下文：长期记忆、建议成效和关系边界时间线只作校准，不替代原始证据。",
