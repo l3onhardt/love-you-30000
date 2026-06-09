@@ -2118,6 +2118,8 @@ class AgentRuntime:
             "light_social_action: ": "轻社交动作：",
             "Reply timing calibration layer:": "回复时机记忆：",
             "reply_timing_action: ": "回复时机动作：",
+            "Polite low-information calibration layer:": "礼貌记忆：",
+            "polite_low_info_action: ": "礼貌动作：",
         }
         for prefix, label in prefix_labels.items():
             if line.startswith(prefix):
@@ -2156,6 +2158,8 @@ class AgentRuntime:
             "轻社交动作：",
             "回复时机记忆：",
             "回复时机动作：",
+            "礼貌记忆：",
+            "礼貌动作：",
             "档案摘要：",
             "记忆策略：",
             "近期事件：",
@@ -9136,6 +9140,7 @@ class AgentRuntime:
         filtered_public_profile_boundary = False
         filtered_light_social_boundary = False
         filtered_reply_timing_boundary = False
+        filtered_polite_low_info_boundary = False
         filtered_resource_request_boundary = False
         filtered_emotional_support_boundary = False
         content_changed = False
@@ -9195,6 +9200,17 @@ class AgentRuntime:
                     replacement = (
                         "Current strategy: Treat reply speed as timing context "
                         "and wait for content/reciprocity."
+                    )
+                    if replacement not in cleaned_lines:
+                        cleaned_lines.append(replacement)
+                continue
+            if self._memory_summary_line_overreads_polite_low_info_context(line):
+                filtered_polite_low_info_boundary = True
+                content_changed = True
+                if line.startswith("Current strategy: "):
+                    replacement = (
+                        "Current strategy: Treat polite/short replies as low "
+                        "information and wait for active continuation."
                     )
                     if replacement not in cleaned_lines:
                         cleaned_lines.append(replacement)
@@ -9261,6 +9277,20 @@ class AgentRuntime:
             action = (
                 "reply_timing_action: treat reply speed as timing context "
                 "and wait for content/reciprocity"
+            )
+            if action not in cleaned_lines:
+                cleaned_lines.append(action)
+        if filtered_polite_low_info_boundary:
+            if "Polite low-information calibration layer:" not in cleaned_lines:
+                cleaned_lines.append("Polite low-information calibration layer:")
+            note = (
+                "礼貌边界：礼貌/低信息回应不是兴趣升温证据；先看她是否主动延续、反问或补具体内容。"
+            )
+            if note not in cleaned_lines:
+                cleaned_lines.append(note)
+            action = (
+                "polite_low_info_action: treat polite/short replies as low "
+                "information and wait for active continuation"
             )
             if action not in cleaned_lines:
                 cleaned_lines.append(action)
@@ -9354,6 +9384,62 @@ class AgentRuntime:
             "约会",
             "clearly likes me",
             "clearly likes you",
+            "likes me",
+            "likes you",
+            "like me",
+            "like you",
+            "interest",
+            "interested",
+            "proves",
+            "proof",
+            "escalate",
+            "ask her on a date",
+            "ask him on a date",
+            "ask them on a date",
+        )
+        return any(marker in normalized for marker in overread_markers)
+
+    def _memory_summary_line_overreads_polite_low_info_context(
+        self,
+        line: str,
+    ) -> bool:
+        normalized = line.lower()
+        if "polite_low_info_action:" in normalized:
+            return False
+        if normalized.startswith("礼貌边界："):
+            return False
+        polite_context_markers = (
+            "polite reply",
+            "polite short reply",
+            "short reply",
+            "low information reply",
+            "low-information reply",
+            "low info reply",
+            "low-info reply",
+            "low information response",
+            "low-information response",
+            "low info response",
+            "low-info response",
+        )
+        if not (
+            self._has_feedback_polite_low_information_signal(normalized)
+            or any(marker in normalized for marker in polite_context_markers)
+        ):
+            return False
+        overread_markers = (
+            "好感",
+            "喜欢我",
+            "喜欢你",
+            "对我有意思",
+            "对你有意思",
+            "兴趣升温",
+            "证明兴趣",
+            "推进",
+            "升级",
+            "表白",
+            "约会",
+            "warming up",
+            "warmer",
             "likes me",
             "likes you",
             "like me",

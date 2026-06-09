@@ -2924,6 +2924,44 @@ def test_runtime_advice_prompt_sanitizes_legacy_reply_timing_memory_summary(conn
     assert "fast reply proves interest" not in prompt
 
 
+def test_runtime_advice_prompt_sanitizes_legacy_polite_low_info_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She replied haha, so she is warming up.\n"
+            "Current strategy: Escalate because the polite short reply shows interest.\n"
+            "Recent events: polite_reply: She replied haha."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Memory Summary Layer" in prompt
+    assert "polite_reply: She replied haha." in prompt
+    assert "Polite low-information calibration layer:" in prompt
+    assert (
+        "polite_low_info_action: treat polite/short replies as low information "
+        "and wait for active continuation"
+        in prompt
+    )
+    assert "so she is warming up" not in prompt
+    assert "short reply shows interest" not in prompt
+
+
 def test_runtime_advice_prompt_keeps_neutral_reply_timing_memory_topics(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -2952,6 +2990,36 @@ def test_runtime_advice_prompt_keeps_neutral_reply_timing_memory_topics(conn):
     assert "She replied instantly after I asked about her project." in prompt
     assert "Reply timing calibration layer:" in prompt
     assert "fast reply proves interest" not in prompt
+
+
+def test_runtime_advice_prompt_keeps_neutral_polite_low_info_memory_topics(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She replied haha after I joked about coffee.\n"
+            "Current strategy: Escalate because the polite short reply shows interest."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "She replied haha after I joked about coffee." in prompt
+    assert "Polite low-information calibration layer:" in prompt
+    assert "short reply shows interest" not in prompt
 
 
 def test_runtime_advice_prompt_keeps_neutral_emotional_support_memory_topics(conn):
@@ -25431,6 +25499,62 @@ def test_runtime_status_sanitizes_legacy_reply_timing_memory_summary(conn):
     assert "reply_timing_action:" not in response
     assert "so she clearly likes me" not in response
     assert "fast reply proves interest" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
+def test_runtime_status_sanitizes_legacy_polite_low_info_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She replied haha, so she is warming up.\n"
+            "Current strategy: Escalate because the polite short reply shows interest.\n"
+            "Recent events: polite_reply: She replied haha."
+        ),
+        covered_event_ids=[1],
+    )
+    runtime, llm = _runtime(conn)
+
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    assert "长期记忆摘要" in response
+    assert "polite_reply: She replied haha." in response
+    assert "礼貌边界" in response
+    assert "礼貌记忆：" in response
+    assert "礼貌动作：" in response
+    assert "Polite low-information calibration layer:" not in response
+    assert "polite_low_info_action:" not in response
+    assert "so she is warming up" not in response
+    assert "short reply shows interest" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
 
