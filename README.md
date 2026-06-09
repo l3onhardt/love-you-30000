@@ -502,6 +502,7 @@ python -m date_agent --config config.yaml
   compressed memory is shown, the same forbidden derived `evidence_ref` list
   when relationship-boundary timelines are shown, the single next fact most worth adding plus
   broader next context facts when the target profile is still thin, the current
+  active-target pending-action queue with safe reply prefixes,
   `下一步动作` routing, and `/me` grounding reminders when the
   user profile is missing or very thin, including user priority gaps with a
   `补用户：...` fill template. If the only apparent interest comes from public-profile, video, or
@@ -1160,8 +1161,9 @@ The app currently uses the real OpenAI-compatible client:
   a full personality assessment.
 - `/new`, `/use`, `/targets`, `/profile`, `/brief`, `/status`, `/memory`, `/timeline`, `/undo`, `/help`, and
   `/start` have dedicated runtime behavior. `/me` has dedicated basic profile
-  behavior. `/timeline` can show active-target pending-action queue summaries
-  with safe reply prefixes without exposing payload text or attachment paths.
+  behavior. `/status`, `/timeline`, and `/memory` can show active-target
+  pending-action queue summaries with safe reply prefixes without exposing
+  payload text or attachment paths.
   `/help` includes Telegram privacy/sending boundaries, pending-reply
   prefixes, attachment limits, pending strength-discovery reminders, and a
   public-profile boundary reminder. Text
