@@ -504,6 +504,9 @@ def test_routes_storage_command():
         "Storage panel.",
         "Current storage.",
         "Show current storage.",
+        "How much have you stored?",
+        "How many records are stored?",
+        "How much is stored for this target?",
         "看存储",
         "查看存储",
         "当前存储",
@@ -511,6 +514,11 @@ def test_routes_storage_command():
         "存了什么",
         "当前存了什么",
         "看看当前存了什么",
+        "你保存了多少东西",
+        "当前对象存了多少",
+        "当前对象存了多少东西",
+        "有多少条记忆",
+        "当前对象有多少条记忆",
     ],
 )
 def test_routes_natural_storage_panel_requests(text):
@@ -669,10 +677,13 @@ def test_routes_neutral_memory_words_as_evidence_ingest(text):
         "她说最好备份一下照片",
         "她问我住在哪里",
         "她说数据存公司电脑里",
+        "她说文件存公司电脑里",
+        "她说保存了我的动态",
         "She asked me to delete our chat history.",
         "She said she backed up her phone.",
         "She asked where I live.",
         "She said the files are stored on her work computer.",
+        "She said she saved my story.",
     ],
 )
 def test_routes_target_memory_control_words_as_evidence_ingest(text):

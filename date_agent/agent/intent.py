@@ -746,6 +746,10 @@ def _looks_like_natural_storage_request(text: str) -> bool:
         "show current storage",
         "local storage",
         "show local storage",
+        "how much have you stored",
+        "how much storage is there",
+        "how many records are stored",
+        "how much is stored for this target",
     ]
     if normalized in english_markers:
         return True
@@ -757,6 +761,11 @@ def _looks_like_natural_storage_request(text: str) -> bool:
         "存了什么",
         "当前存了什么",
         "看看当前存了什么",
+        "你保存了多少东西",
+        "当前对象存了多少",
+        "当前对象存了多少东西",
+        "有多少条记忆",
+        "当前对象有多少条记忆",
     ]
     return normalized in chinese_markers
 
