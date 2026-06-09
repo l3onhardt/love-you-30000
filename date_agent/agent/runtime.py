@@ -3587,6 +3587,12 @@ class AgentRuntime:
             "只读：这页不会写入新记忆。",
             f"对象范围：仅当前对象 {active_target.alias}",
             f"关键词：{normalized_query}",
+            (
+                f"命中概览：证据 {len(evidence_matches)}，"
+                f"互动 {len(event_matches)}，"
+                f"长期摘要 {len(summary_matches)}，"
+                f"建议策略 {len(advice_matches)}"
+            ),
         ]
         if (
             not evidence_matches

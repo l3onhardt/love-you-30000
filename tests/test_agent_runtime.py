@@ -38996,6 +38996,7 @@ def test_runtime_search_returns_active_target_matches_without_writing(conn):
     assert "搜索：target-a" in response
     assert "只读：这页不会写入新记忆。" in response
     assert "关键词：coffee" in response
+    assert "命中概览：证据 2，互动 1，长期摘要 1，建议策略 0" in response
     assert "证据：" in response
     assert "She asked about coffee and weekend markets." in response
     assert "附件路径已隐藏" in response
@@ -39087,6 +39088,7 @@ def test_runtime_search_returns_active_target_advice_strategy_without_drafts(con
     response = runtime.handle_text(telegram_user_id=123, text="/search low-pressure")
 
     assert "搜索：target-a" in response
+    assert "命中概览：证据 0，互动 0，长期摘要 0，建议策略 1" in response
     assert "建议策略：" in response
     assert "Use one concrete coffee place and return a low-pressure question." in response
     assert "I usually go to the quiet place near the park." not in response
