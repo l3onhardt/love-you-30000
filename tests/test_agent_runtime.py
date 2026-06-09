@@ -19270,6 +19270,9 @@ def test_runtime_offline_target_background_without_active_target_opens_creation(
 
     assert "给她一个代号" in response
     assert "刚才这段" in response
+    assert "职场/共同圈子边界" in response
+    assert "礼貌互动不等于好感" in response
+    assert "不要在工作或共同圈子里施压" in response
     assert repo.list_targets() == []
     action = repo.get_latest_open_pending_action(
         action_type="target_creation_clarification"

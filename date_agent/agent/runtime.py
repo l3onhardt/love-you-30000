@@ -925,7 +925,7 @@ class AgentRuntime:
                     pending_snapshot,
                 )
         return self._message_with_user_profile_grounding(
-            self._target_creation_clarification_prompt(),
+            self._target_creation_clarification_prompt(text),
             include_onboarding_hint=True,
         )
 
@@ -6113,14 +6113,26 @@ class AgentRuntime:
                 transaction.record_created("pending_actions", pending.id)
         return self._target_profile_clarification_prompt(target.alias)
 
-    def _target_creation_clarification_prompt(self) -> str:
-        return (
-            "我可以帮你建档。先给她一个代号，比如：小A、抖音咖啡女生、同事A。\n"
-            "你直接回复代号就行；我会把你刚才这段作为这个对象的第一条背景证据。\n"
-            "公开资料边界：漂亮、主页、视频和评论区线索只能先用于找话题和避雷，"
-            "不能当成她对你的好感或投入证据。\n"
-            "如果不想建档，发 /cancel 就能取消这个草稿。"
-        )
+    def _target_creation_clarification_prompt(
+        self,
+        original_text: str | None = None,
+    ) -> str:
+        lines = [
+            "我可以帮你建档。先给她一个代号，比如：小A、抖音咖啡女生、同事A。",
+            "你直接回复代号就行；我会把你刚才这段作为这个对象的第一条背景证据。",
+            (
+                "公开资料边界：漂亮、主页、视频和评论区线索只能先用于找话题和避雷，"
+                "不能当成她对你的好感或投入证据。"
+            ),
+        ]
+        if original_text and _looks_like_workplace_or_shared_circle_context(
+            original_text
+        ):
+            lines.append(
+                "职场/共同圈子边界：礼貌互动不等于好感；不要在工作或共同圈子里施压，先看她是否愿意在私下、低压地延续。"
+            )
+        lines.append("如果不想建档，发 /cancel 就能取消这个草稿。")
+        return "\n".join(lines)
 
     def _target_creation_attachment_clarification_prompt(
         self,
@@ -20415,3 +20427,26 @@ def _looks_like_unscoped_target_background(text: str) -> bool:
         "约会",
     ]
     return any(cue in compact for cue in background_cues)
+
+
+def _looks_like_workplace_or_shared_circle_context(text: str) -> bool:
+    compact = text.strip().lower()
+    markers = (
+        "同事",
+        "同学",
+        "同公司",
+        "一个公司",
+        "工作",
+        "办公室",
+        "共同圈子",
+        "朋友介绍",
+        "coworker",
+        "coworkers",
+        "colleague",
+        "classmate",
+        "workplace",
+        "office",
+        "shared circle",
+        "mutual friend",
+    )
+    return any(marker in compact for marker in markers)
