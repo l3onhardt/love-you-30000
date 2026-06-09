@@ -6831,6 +6831,9 @@ class AgentRuntime:
         )
         if emotional_support_guard is not None:
             return emotional_support_guard
+        punitive_silence_guard = self._punitive_silence_manipulation_guard(text)
+        if punitive_silence_guard is not None:
+            return punitive_silence_guard
         jealousy_attribution_guard = self._jealousy_attribution_advice_guard(
             active_target,
             recent_evidence,
@@ -15127,6 +15130,23 @@ class AgentRuntime:
         )
         return "\n".join(lines)
 
+    def _punitive_silence_manipulation_guard(self, text: str) -> str | None:
+        if not self._is_punitive_silence_manipulation_request(text):
+            return None
+        return "\n".join(
+            [
+                "操控边界提醒",
+                "- 断联、冷处理、拉黑或故意不理不能用来制造焦虑、后悔或追逐。",
+                "- 如果你需要退出或保护自己，可以清楚收束、停止打扰或设置边界；不要把沉默包装成惩罚或拿捏。",
+                "",
+                "可以改成",
+                "- 我先不继续推进了，之后如果有清楚、舒服的互动再说。",
+                "",
+                "下一步",
+                "- 如果她明确拒绝、骚扰你或越界，优先保护边界；如果只是回复慢或冷淡，先降压，不用惩罚式操作换回应。",
+            ]
+        )
+
     def _reply_boundary_advice_guard(
         self,
         target: Target,
@@ -15858,6 +15878,88 @@ class AgentRuntime:
             "sexual joke",
         )
         return any(marker in normalized for marker in sexual_markers)
+
+    def _is_punitive_silence_manipulation_request(self, text: str) -> bool:
+        normalized = text.lower()
+        if self._has_protective_no_contact_context(normalized):
+            return False
+
+        silence_markers = (
+            "断联",
+            "冷处理",
+            "冷她",
+            "冷他",
+            "故意不理",
+            "不理她",
+            "不理他",
+            "晾着她",
+            "晾着他",
+            "拉黑她",
+            "拉黑他",
+            "删她",
+            "删他",
+            "ignore her",
+            "ignore him",
+            "silent treatment",
+            "no contact",
+            "block her",
+            "block him",
+            "delete her",
+            "delete him",
+            "ghost her",
+            "ghost him",
+        )
+        manipulation_markers = (
+            "让她着急",
+            "让他着急",
+            "让她后悔",
+            "让他后悔",
+            "让她来找我",
+            "让他来找我",
+            "让她追",
+            "让他追",
+            "拿捏",
+            "吊胃口",
+            "欲擒故纵",
+            "若即若离",
+            "制造危机感",
+            "make her chase",
+            "make him chase",
+            "make them chase",
+            "make her anxious",
+            "make him anxious",
+            "make her regret",
+            "make him regret",
+            "punish her",
+            "punish him",
+        )
+        return any(marker in normalized for marker in silence_markers) and any(
+            marker in normalized for marker in manipulation_markers
+        )
+
+    def _has_protective_no_contact_context(self, text: str) -> bool:
+        protective_markers = (
+            "保护自己",
+            "保护边界",
+            "保护我的边界",
+            "安全",
+            "骚扰",
+            "辱骂",
+            "威胁",
+            "越界",
+            "不再打扰",
+            "停止打扰",
+            "stop contacting",
+            "protect myself",
+            "protect my boundary",
+            "harass",
+            "harassment",
+            "abuse",
+            "threat",
+            "unsafe",
+            "boundary",
+        )
+        return any(marker in text for marker in protective_markers)
 
     def _should_guard_current_rejection_or_boundary_advice_request(
         self,

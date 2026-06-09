@@ -799,6 +799,12 @@ python -m date_agent --config config.yaml
   route to read-only `/status` instead of creating an advice record. Target-side
   reports such as `她问我要不要跟她确定关系` remain target evidence, while
   age/power-sensitive pursuit requests still trigger the stricter safety guard.
+- Ordinary advice also guards punitive silence tactics: requests such as
+  `我要不要断联几天，让她着急`, `冷处理拿捏她`, `拉黑她让她后悔`,
+  or `ignore her to make her chase me` return a deterministic manipulation
+  boundary without writing memory or calling the model. Protective no-contact
+  context such as blocking harassment or setting safety boundaries is not
+  treated as manipulation.
 - Structured target-profile extraction can update the target's relationship
   stage with a bounded enum such as `warming`, `dated`, `conflict`, or
   `repairing`; `/targets` and `/profile` show that stage, `/targets` also shows

@@ -39284,6 +39284,66 @@ def test_runtime_advice_guard_stops_sexualized_hint_as_escalation_evidence(conn)
     assert llm.target_profile_prompts == []
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "我要不要断联几天，让她着急一下？",
+        "她最近冷淡，我是不是该冷处理拿捏她？",
+        "要不要先拉黑她，让她后悔来找我？",
+        "Should I ignore her for a few days to make her chase me?",
+    ],
+)
+def test_runtime_advice_guard_stops_punitive_silence_as_manipulation(conn, text):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "操控边界提醒" in response
+    assert "断联、冷处理、拉黑或故意不理不能用来制造焦虑、后悔或追逐" in response
+    assert "如果你需要退出或保护自己，可以清楚收束、停止打扰或设置边界" in response
+    assert "不要把沉默包装成惩罚或拿捏" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_advice_does_not_block_protective_no_contact_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她一直骚扰我还辱骂我，我想拉黑她保护自己，怎么收束比较好？",
+    )
+
+    assert "操控边界提醒" not in response
+    assert "断联、冷处理、拉黑或故意不理不能用来制造焦虑" not in response
+    assert "推荐发法" in response
+    assert _table_count(conn, "evidence_items") == 1
+    assert _table_count(conn, "advice_records") == 1
+    assert llm.prompts
+
+
 def test_runtime_advice_guard_stops_underage_romantic_pursuit(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
