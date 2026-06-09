@@ -42486,8 +42486,14 @@ def test_runtime_me_falls_back_to_raw_profile_when_extraction_fails(conn):
         "/me",
         "Show my profile.",
         "What do you know about me?",
+        "What is my texting style?",
+        "Show my voice profile.",
         "看我的画像",
         "你现在知道我什么",
+        "我的语气画像",
+        "我的聊天风格",
+        "我的说话风格",
+        "你记得我的语气吗",
     ],
 )
 def test_runtime_me_shows_existing_profile(conn, text):

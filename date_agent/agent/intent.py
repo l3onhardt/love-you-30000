@@ -436,6 +436,10 @@ def _looks_like_natural_user_profile_request(text: str) -> bool:
         "what do you know about me",
         "what do we know about me",
         "what is in my profile",
+        "what is my texting style",
+        "what is my chat style",
+        "what is my communication style",
+        "show my voice profile",
     ]
     if normalized in english_markers:
         return True
@@ -451,6 +455,10 @@ def _looks_like_natural_user_profile_request(text: str) -> bool:
         "你现在知道我什么",
         "现在知道我什么",
         "你知道我什么",
+        "我的语气画像",
+        "我的聊天风格",
+        "我的说话风格",
+        "你记得我的语气吗",
     ]
     return any(marker == normalized for marker in chinese_markers)
 

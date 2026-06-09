@@ -268,10 +268,16 @@ def test_routes_user_profile_query_command():
         "Show my profile.",
         "Show my user profile.",
         "What do you know about me?",
+        "What is my texting style?",
+        "Show my voice profile.",
         "看我的画像",
         "我的画像",
         "查看用户画像",
         "你现在知道我什么",
+        "我的语气画像",
+        "我的聊天风格",
+        "我的说话风格",
+        "你记得我的语气吗",
     ],
 )
 def test_routes_natural_user_profile_query_requests(text):
@@ -287,8 +293,12 @@ def test_routes_natural_user_profile_query_requests(text):
     [
         "她说我的画像不好看",
         "她问我为什么 profile photo 这么严肃",
+        "她说我的语气太硬",
+        "她问我平时说话是不是都这么直接",
         "She said my profile photo looks serious.",
         "She asked what I know about her.",
+        "She said my tone felt too sharp.",
+        "She asked if I always text this directly.",
     ],
 )
 def test_routes_neutral_user_profile_words_as_evidence_ingest(text):
