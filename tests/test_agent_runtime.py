@@ -18282,6 +18282,71 @@ def test_runtime_attachment_context_followup_profile_prompt_classifies_public_no
     assert "聊天截图/直接对话：1 条" not in prompt
 
 
+def test_runtime_voice_transcript_followup_profile_prompt_classifies_direct_reply(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "voice.ogg"
+    runtime, llm = _runtime(conn, target_profile_overrides={})
+
+    runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_voice",
+        attachment_path=str(local_path),
+        caption=None,
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "voice transcript: she replied to me and said weekend coffee "
+            "could work; she also asked which shop I meant."
+        ),
+    )
+
+    prompt = llm.target_profile_prompts[0]
+    assert "Evidence Type Layer" in prompt
+    assert "女方直接互动：1 条" in prompt
+    assert "聊天截图/直接对话：1 条" in prompt
+    assert "用户主观求助/猜测" not in prompt
+
+
+def test_runtime_voice_transcript_followup_profile_prompt_classifies_subjective_note(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "voice.ogg"
+    runtime, llm = _runtime(conn, target_profile_overrides={})
+
+    runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_voice",
+        attachment_path=str(local_path),
+        caption=None,
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "voice transcript note: I am guessing she might like me, but I "
+            "did not copy her exact words yet."
+        ),
+    )
+
+    prompt = llm.target_profile_prompts[0]
+    assert "Evidence Type Layer" in prompt
+    assert "女方直接互动：0 条" in prompt
+    assert "用户求助/主观判断：1 条" in prompt
+    assert "用户主观求助/猜测：1 条" in prompt
+    assert "聊天截图/直接对话" not in prompt
+
+
 def test_runtime_target_memory_summary_marks_attachment_context_followup_boundary(
     conn,
     tmp_path,
