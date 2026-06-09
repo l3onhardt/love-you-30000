@@ -39254,6 +39254,68 @@ def test_runtime_me_calibrates_chat_skill_self_negation_in_summary(conn):
     ]
 
 
+def test_runtime_me_read_calibrates_legacy_self_negating_profile(conn):
+    repo = Repository(conn)
+    repo.save_user_profile_intro(
+        "legacy intro",
+        structured_profile=user_profile_payload(
+            summary="用户很笨、没魅力、不会聊天。",
+            personality_patterns=["我很笨", "没魅力"],
+            weaknesses=["我很差", "不会聊天"],
+            strengths=[],
+            missing_fields=[],
+        ),
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/me")
+
+    assert "自我评价边界" in response
+    assert "当前感受和训练点" in response
+    profile_section = response.split("真实性边界", 1)[0]
+    assert "用户很笨" not in profile_section
+    assert "性格模式：我很笨" not in profile_section
+    assert "性格模式：没魅力" not in profile_section
+    assert "需要留意：我很差" not in profile_section
+    assert "需要留意：不会聊天" not in profile_section
+    assert "聊天经验不足或容易卡壳" in response
+    assert llm.user_profile_prompts == []
+    assert llm.prompts == []
+
+
+def test_runtime_advice_prompt_calibrates_legacy_self_negating_profile(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="小A", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.save_user_profile_intro(
+        "legacy intro",
+        structured_profile=user_profile_payload(
+            summary="用户很笨、没魅力、不会聊天。",
+            personality_patterns=["我很笨", "没魅力"],
+            weaknesses=["我很差", "不会聊天"],
+            strengths=[],
+            missing_fields=[],
+        ),
+    )
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(telegram_user_id=123, text="她回复我哈哈，怎么回？")
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    user_profile_context = prompt.split("</user_profile>", 1)[0]
+    user_profile_context = user_profile_context.rsplit("<user_profile>", 1)[-1]
+    assert "self-negating" in user_profile_context
+    assert "coaching target" in user_profile_context
+    assert "用户很笨" not in user_profile_context
+    assert "我很笨" not in user_profile_context
+    assert "没魅力" not in user_profile_context
+    assert "我很差" not in user_profile_context
+    assert "不会聊天" not in user_profile_context
+    assert "聊天经验不足或容易卡壳" in user_profile_context
+
+
 def test_runtime_user_profile_prompt_extracts_strengths_from_concrete_facts(conn):
     runtime, llm = _runtime(conn, user_profile_overrides={})
     intro = (

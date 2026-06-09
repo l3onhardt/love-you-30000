@@ -246,6 +246,10 @@ USER_PROFILE_SELF_NEGATION_BOUNDARY_LINE = (
     "自我评价边界：我会把“我很笨/没魅力/不会聊天”当成当前感受和训练点，"
     "不写成永久身份。"
 )
+USER_PROFILE_SELF_NEGATION_CONTEXT_BOUNDARY = (
+    "self-negating language boundary: harsh self-judgments were normalized into "
+    "current feelings and coaching targets, not permanent identity facts."
+)
 USER_PROFILE_SELF_NEGATING_IDENTITY_MARKERS = (
     "我很笨",
     "我太笨",
@@ -1804,7 +1808,7 @@ class AgentRuntime:
                 "Reality calibration: "
                 + self._reality_boundary_calibration_note(reality_boundary_kind)
             )
-        user_profile = self.repo.get_user_profile()
+        user_profile = self._safe_user_profile(self.repo.get_user_profile())
         lines.extend(self._brief_user_profile_lines(user_profile))
         pending_strength_line = self._pending_strength_discovery_line()
         if pending_strength_line is not None:
@@ -1878,7 +1882,7 @@ class AgentRuntime:
 
     def _handle_target_list(self, telegram_user_id: int) -> str:
         targets = self.repo.list_targets()
-        user_profile = self.repo.get_user_profile()
+        user_profile = self._safe_user_profile(self.repo.get_user_profile())
         if not targets:
             lines = [
                 "还没有对象档案。可以用 /new <代号> 新建一个，或者直接说“这是新认识的女生，帮我建档”。",
@@ -2569,7 +2573,7 @@ class AgentRuntime:
             active_target,
             profile,
         )
-        user_profile = self.repo.get_user_profile()
+        user_profile = self._safe_user_profile(self.repo.get_user_profile())
         evidence_items = self._recent_evidence(active_target.id)
         interaction_events = self.repo.list_recent_interaction_events_for_target(
             active_target.id
@@ -2830,7 +2834,7 @@ class AgentRuntime:
             active_target,
             profile,
         )
-        user_profile = self.repo.get_user_profile()
+        user_profile = self._safe_user_profile(self.repo.get_user_profile())
         evidence_items = self._recent_evidence(active_target.id)
         insights = self.repo.list_recent_insights_for_target(active_target.id)
         target_profile_depth = self._target_profile_depth_level(
@@ -3185,7 +3189,7 @@ class AgentRuntime:
         )
 
     def _handle_context_panel(self, telegram_user_id: int) -> str:
-        user_profile = self.repo.get_user_profile()
+        user_profile = self._safe_user_profile(self.repo.get_user_profile())
         lines = [
             "上下文面板",
             "只读：这页不会写入新记忆。",
@@ -4888,6 +4892,7 @@ class AgentRuntime:
         self,
         user_profile: UserProfile | None,
     ) -> list[str]:
+        user_profile = self._safe_user_profile(user_profile)
         if user_profile is None or not user_profile.summary.strip():
             return [
                 "用户画像：未建立；用 /me 补一段自然自我介绍。",
@@ -4947,6 +4952,7 @@ class AgentRuntime:
         self,
         user_profile: UserProfile | None,
     ) -> str | None:
+        user_profile = self._safe_user_profile(user_profile)
         if user_profile is None:
             return None
         user_risks = self._coerce_list(user_profile.weaknesses)
@@ -4963,7 +4969,7 @@ class AgentRuntime:
         *,
         include_onboarding_hint: bool = False,
     ) -> str:
-        user_profile = self.repo.get_user_profile()
+        user_profile = self._safe_user_profile(self.repo.get_user_profile())
         lines = [message]
         lines.extend(self._brief_user_profile_lines(user_profile))
         if include_onboarding_hint and (
@@ -5011,7 +5017,7 @@ class AgentRuntime:
             active_target,
             profile,
         )
-        user_profile = self.repo.get_user_profile()
+        user_profile = self._safe_user_profile(self.repo.get_user_profile())
         evidence_items = self._recent_evidence(active_target.id)
         interaction_events = self.repo.list_recent_interaction_events_for_target(
             active_target.id
@@ -5852,7 +5858,7 @@ class AgentRuntime:
         return "；".join(parts)
 
     def _handle_start(self) -> str:
-        profile = self.repo.get_user_profile()
+        profile = self._safe_user_profile(self.repo.get_user_profile())
         if profile is None or not profile.summary.strip():
             return "\n".join(
                 [
@@ -5899,7 +5905,7 @@ class AgentRuntime:
             return False
         if self.repo.get_active_target(telegram_user_id) is not None:
             return False
-        profile = self.repo.get_user_profile()
+        profile = self._safe_user_profile(self.repo.get_user_profile())
         if profile is not None and profile.summary.strip():
             return False
         if self._open_user_profile_clarification() is not None:
@@ -5909,7 +5915,7 @@ class AgentRuntime:
         ) or _looks_like_unscoped_user_strength_discovery(text)
 
     def _handle_user_profile_query(self) -> str:
-        profile = self.repo.get_user_profile()
+        profile = self._safe_user_profile(self.repo.get_user_profile())
         if profile is None or not profile.summary.strip():
             return self._onboarding_prompt()
 
@@ -8916,7 +8922,7 @@ class AgentRuntime:
         *,
         feedback_text: str,
     ) -> FeedbackOutput:
-        user_profile = self.repo.get_user_profile()
+        user_profile = self._safe_user_profile(self.repo.get_user_profile())
         boundary_kind = (
             "unprofiled"
             if user_profile is None
@@ -11702,7 +11708,7 @@ class AgentRuntime:
             ),
             interaction_events=interaction_events,
         )
-        user_profile = self.repo.get_user_profile()
+        user_profile = self._safe_user_profile(self.repo.get_user_profile())
         user_voice_sample_status = (
             "present"
             if user_profile is not None and bool(user_profile.voice_samples)
@@ -12696,6 +12702,7 @@ class AgentRuntime:
         return "保持暂定；有新证据后再更新判断。"
 
     def _user_profile_missing_fields(self, profile: UserProfile) -> list[str]:
+        profile = self._safe_user_profile(profile) or profile
         missing = []
         if not profile.basic_facts:
             missing.append("basic_facts")
@@ -12712,6 +12719,7 @@ class AgentRuntime:
         return missing
 
     def _user_profile_maturity_lines(self, profile: UserProfile) -> list[str]:
+        profile = self._safe_user_profile(profile) or profile
         missing_fields = self._user_profile_missing_fields(profile)
         if len(missing_fields) >= 4:
             level = "thin"
@@ -12737,6 +12745,7 @@ class AgentRuntime:
         self,
         profile: UserProfile,
     ) -> list[str]:
+        profile = self._safe_user_profile(profile) or profile
         missing_fields = self._user_profile_missing_fields(profile)
         if len(missing_fields) >= 4:
             level = "信息很薄"
@@ -12757,6 +12766,7 @@ class AgentRuntime:
         return lines
 
     def _user_profile_display_detail_lines(self, profile: UserProfile) -> list[str]:
+        profile = self._safe_user_profile(profile) or profile
         lines: list[str] = []
         if profile.basic_facts:
             lines.append("基础信息：" + self._format_collection(profile.basic_facts))
@@ -12784,6 +12794,7 @@ class AgentRuntime:
         self,
         profile: UserProfile,
     ) -> list[str]:
+        profile = self._safe_user_profile(profile) or profile
         lines = [
             "只用已保存事实和你自己的原始语气。",
             "不能替你编身份、收入、学历、工作、经历、生活方式或人格。",
@@ -12798,6 +12809,7 @@ class AgentRuntime:
         self,
         profile: UserProfile,
     ) -> list[str]:
+        profile = self._safe_user_profile(profile) or profile
         if not profile.strengths:
             return []
         strengths_text = self._format_collection(profile.strengths)
@@ -12853,7 +12865,7 @@ class AgentRuntime:
             target,
             target_profile,
         )
-        user_profile = self.repo.get_user_profile()
+        user_profile = self._safe_user_profile(self.repo.get_user_profile())
         user_gaps = (
             self._user_profile_gap_lines(user_profile)
             if user_profile is not None
@@ -16760,6 +16772,7 @@ class AgentRuntime:
         self,
         user_profile: UserProfile | None,
     ) -> list[str]:
+        user_profile = self._safe_user_profile(user_profile)
         if user_profile is None:
             return []
         lines: list[str] = []
@@ -16802,6 +16815,7 @@ class AgentRuntime:
         self,
         user_profile: UserProfile,
     ) -> str | None:
+        user_profile = self._safe_user_profile(user_profile) or user_profile
         user_risks = self._coerce_list(user_profile.weaknesses)
         if not user_risks:
             user_risks = self._coerce_list(user_profile.personality_patterns)
@@ -16817,6 +16831,7 @@ class AgentRuntime:
         self,
         user_profile: UserProfile | None,
     ) -> list[str]:
+        user_profile = self._safe_user_profile(user_profile)
         if user_profile is None:
             return []
         voice_samples = self._coerce_list(user_profile.voice_samples)
@@ -17650,7 +17665,7 @@ class AgentRuntime:
         self,
         profile_update: dict[str, object],
     ) -> str | None:
-        user_profile = self.repo.get_user_profile()
+        user_profile = self._safe_user_profile(self.repo.get_user_profile())
         boundary_kind = (
             "unprofiled"
             if user_profile is None
@@ -18992,7 +19007,7 @@ Relationship Boundary Timeline Layer:
         self,
         output: AttachmentVisionOutput,
     ) -> AttachmentVisionOutput:
-        user_profile = self.repo.get_user_profile()
+        user_profile = self._safe_user_profile(self.repo.get_user_profile())
         boundary_kind = (
             "unprofiled"
             if user_profile is None
@@ -19626,13 +19641,13 @@ Natural draft: {latest_advice.draft_natural or ""}
         return "Voice style calibration notes: " + self._format_collection(notes)
 
     def _user_summary(self) -> str:
-        profile = self.repo.get_user_profile()
+        profile = self._safe_user_profile(self.repo.get_user_profile())
         if profile is None or not profile.summary.strip():
             return "User profile has not been completed yet."
         return self._format_user_profile_for_context(profile)
 
     def _user_advantage_summary(self) -> str:
-        profile = self.repo.get_user_profile()
+        profile = self._safe_user_profile(self.repo.get_user_profile())
         if profile is None:
             return (
                 "No user profile yet. Keep advice generic, low-risk, and do not "
@@ -19697,9 +19712,17 @@ Natural draft: {latest_advice.draft_natural or ""}
                 "Respect constraints: " + self._format_collection(profile.constraints)
             )
         if profile.boundaries:
-            lines.append(
-                "Respect boundaries: " + self._format_collection(profile.boundaries)
-            )
+            safe_boundaries = [
+                str(boundary)
+                for boundary in self._coerce_list(profile.boundaries)
+                if str(boundary) != USER_PROFILE_SELF_NEGATION_BOUNDARY_LINE
+            ]
+            if safe_boundaries:
+                lines.append(
+                    "Respect boundaries: " + self._format_collection(safe_boundaries)
+                )
+            if USER_PROFILE_SELF_NEGATION_BOUNDARY_LINE in profile.boundaries:
+                lines.append(USER_PROFILE_SELF_NEGATION_CONTEXT_BOUNDARY)
         if self._has_undisclosed_financial_boundary(profile.boundaries):
             lines.append(
                 "Do not use undisclosed income, assets, spending power, or status "
@@ -19782,7 +19805,15 @@ Natural draft: {latest_advice.draft_natural or ""}
         if profile.constraints:
             lines.append(f"Constraints: {self._format_collection(profile.constraints)}")
         if profile.boundaries:
-            lines.append(f"Boundaries: {self._format_collection(profile.boundaries)}")
+            safe_boundaries = [
+                str(boundary)
+                for boundary in self._coerce_list(profile.boundaries)
+                if str(boundary) != USER_PROFILE_SELF_NEGATION_BOUNDARY_LINE
+            ]
+            if safe_boundaries:
+                lines.append(f"Boundaries: {self._format_collection(safe_boundaries)}")
+            if USER_PROFILE_SELF_NEGATION_BOUNDARY_LINE in profile.boundaries:
+                lines.append(USER_PROFILE_SELF_NEGATION_CONTEXT_BOUNDARY)
         if profile.coaching_preference:
             lines.append(f"Coaching preference: {profile.coaching_preference}")
         return "\n".join(lines)
@@ -19990,6 +20021,54 @@ Rules:
                 boundaries.append(note)
         structured_profile["boundaries"] = boundaries
 
+    def _safe_user_profile(self, profile: UserProfile | None) -> UserProfile | None:
+        if profile is None:
+            return None
+        structured_profile: dict[str, object] = {
+            "summary": profile.summary,
+            "basic_facts": profile.basic_facts,
+            "dating_goals": profile.dating_goals,
+            "communication_style": profile.communication_style,
+            "personality_patterns": profile.personality_patterns,
+            "strengths": profile.strengths,
+            "weaknesses": profile.weaknesses,
+            "constraints": profile.constraints,
+            "boundaries": profile.boundaries,
+            "coaching_preference": profile.coaching_preference,
+        }
+        if not self._calibrate_user_profile_self_negation(
+            structured_profile,
+            profile.summary,
+        ):
+            return profile
+        boundaries = self._coerce_str_list_for_profile_calibration(
+            structured_profile.get("boundaries")
+        )
+        if USER_PROFILE_SELF_NEGATION_BOUNDARY_LINE not in boundaries:
+            boundaries.append(USER_PROFILE_SELF_NEGATION_BOUNDARY_LINE)
+        return UserProfile(
+            id=profile.id,
+            summary=str(structured_profile.get("summary") or ""),
+            voice_samples=profile.voice_samples,
+            coaching_preference=self._clean_optional_profile_value(
+                structured_profile.get("coaching_preference")
+            ),
+            basic_facts=self._coerce_mapping(structured_profile.get("basic_facts")),
+            dating_goals=structured_profile.get("dating_goals", []),
+            communication_style=structured_profile.get("communication_style", []),
+            personality_patterns=structured_profile.get("personality_patterns", []),
+            strengths=structured_profile.get("strengths", []),
+            weaknesses=structured_profile.get("weaknesses", []),
+            constraints=structured_profile.get("constraints", []),
+            boundaries=boundaries,
+        )
+
+    def _clean_optional_profile_value(self, value: object) -> str | None:
+        if value is None:
+            return None
+        text = str(value).strip()
+        return text or None
+
     def _calibrate_user_profile_self_negation(
         self,
         structured_profile: dict[str, object],
@@ -20131,7 +20210,7 @@ Rules:
         investment_evidence_items: list[EvidenceItem] | None = None,
     ) -> list[str]:
         lines: list[str] = []
-        user_profile = self.repo.get_user_profile()
+        user_profile = self._safe_user_profile(self.repo.get_user_profile())
         if (
             user_profile is None
             or not user_profile.summary.strip()
@@ -20319,6 +20398,7 @@ Rules:
         self,
         user_profile: UserProfile,
     ) -> str | None:
+        user_profile = self._safe_user_profile(user_profile) or user_profile
         user_risks = self._coerce_list(user_profile.weaknesses)
         if not user_risks:
             user_risks = self._coerce_list(user_profile.personality_patterns)
@@ -20481,7 +20561,7 @@ Rules:
         *,
         current_input: str,
     ) -> AgentOutput:
-        user_profile = self.repo.get_user_profile()
+        user_profile = self._safe_user_profile(self.repo.get_user_profile())
         if user_profile is None or not user_profile.strengths:
             return output
         if not any(
@@ -20522,7 +20602,7 @@ Rules:
         *,
         current_input: str,
     ) -> AgentOutput:
-        user_profile = self.repo.get_user_profile()
+        user_profile = self._safe_user_profile(self.repo.get_user_profile())
         boundary_kind = (
             "unprofiled"
             if user_profile is None
@@ -20775,7 +20855,7 @@ Rules:
         *,
         current_input: str,
     ) -> AgentOutput:
-        user_profile = self.repo.get_user_profile()
+        user_profile = self._safe_user_profile(self.repo.get_user_profile())
         if not any(
             self._draft_needs_voice_style_calibration(
                 draft,
@@ -21465,7 +21545,7 @@ Rules:
         return "那我先不打扰，你方便了再说。"
 
     def _has_active_self_control_risk(self, target: Target) -> bool:
-        user_profile = self.repo.get_user_profile()
+        user_profile = self._safe_user_profile(self.repo.get_user_profile())
         if user_profile is not None:
             user_risks = self._coerce_list(user_profile.weaknesses)
             if not user_risks:
@@ -21594,7 +21674,7 @@ Rules:
         memory_summary_line: str | None,
         interaction_events: list[InteractionEvent],
     ) -> str:
-        user_profile = self.repo.get_user_profile()
+        user_profile = self._safe_user_profile(self.repo.get_user_profile())
         pending_feedback_status = (
             "有" if pending_feedback_advice is not None else "无"
         )
