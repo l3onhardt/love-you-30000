@@ -40053,6 +40053,40 @@ def test_runtime_target_profile_update_moves_rejection_interest_to_hesitation(co
     ]
 
 
+def test_runtime_target_profile_update_filters_user_wishes_from_preferences(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "The user wants a quiet low-pressure coffee pace.",
+            "preferences": {
+                "topics": ["quiet coffee"],
+                "pace": "slow because the user wants to take it slowly",
+                "her_topic": "cats",
+            },
+            "interest_signals": [],
+            "hesitation_signals": [],
+            "risk_summary": "User preference should not become target preference.",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "补充档案：我希望她喜欢安静咖啡，也想慢慢来。"
+            "她主页明确写了喜欢猫。"
+        ),
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.preferences == {"her_topic": "cats"}
+    assert "用户愿望边界" in profile.risk_summary
+
+
 def test_runtime_date_review_profile_update_moves_single_meeting_conclusions_to_hesitation(
     conn,
 ):

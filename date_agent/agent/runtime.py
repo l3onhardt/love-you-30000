@@ -15610,6 +15610,14 @@ class AgentRuntime:
             profile_update.get("preferences"),
             boundary_kind=target_profile_boundary_kind,
         )
+        preferences_before_user_wish_filter = calibrated_preferences
+        calibrated_preferences = self._calibrated_target_preferences_user_wishes(
+            calibrated_preferences,
+            current_input=current_input,
+        )
+        filtered_user_wish_preference = (
+            calibrated_preferences != preferences_before_user_wish_filter
+        )
         calibrated_identity = self._calibrated_target_profile_nested_value(
             profile_update.get("identity"),
             boundary_kind=target_profile_boundary_kind,
@@ -15801,6 +15809,11 @@ class AgentRuntime:
                 self._target_profile_reality_boundary_note(
                     target_profile_boundary_kind
                 ),
+            )
+        if filtered_user_wish_preference:
+            calibrated_risk = self._risk_summary_with_boundary_note(
+                calibrated_risk,
+                "用户愿望边界：用户自己的希望、焦虑或推进目标不能写成女方偏好；只保留她明确表达或资料可见的偏好线索。",
             )
         if calibrated_identity != profile_update.get("identity"):
             calibrated_risk = self._risk_summary_with_boundary_note(
@@ -16034,6 +16047,130 @@ class AgentRuntime:
                 if self._has_meaningful_value(item)
             }
         return value
+
+    def _calibrated_target_preferences_user_wishes(
+        self,
+        value: object,
+        *,
+        current_input: str = "",
+        key: str | None = None,
+    ) -> object:
+        if isinstance(value, str):
+            if self._is_user_wish_preference_text(value):
+                return None
+            if (
+                self._current_input_has_user_wish_preference_context(current_input)
+                and self._is_generic_target_preference_key(key)
+                and not self._is_target_anchored_preference_key(key)
+                and not self._preference_value_has_target_anchor(value)
+            ):
+                return None
+            return value
+        if isinstance(value, list):
+            return [
+                item
+                for item in (
+                    self._calibrated_target_preferences_user_wishes(
+                        item,
+                        current_input=current_input,
+                        key=key,
+                    )
+                    for item in value
+                )
+                if self._has_meaningful_value(item)
+            ]
+        if isinstance(value, dict):
+            return {
+                key: item
+                for key, item in (
+                    (
+                        key,
+                        self._calibrated_target_preferences_user_wishes(
+                            item,
+                            current_input=current_input,
+                            key=str(key),
+                        ),
+                    )
+                    for key, item in value.items()
+                )
+                if self._has_meaningful_value(item)
+            }
+        return value
+
+    def _is_user_wish_preference_text(self, text: str) -> bool:
+        normalized = text.lower()
+        markers = (
+            "user wants",
+            "user hopes",
+            "the user wants",
+            "the user hopes",
+            "because the user",
+            "i want",
+            "i hope",
+            "我想",
+            "我希望",
+            "我想要",
+            "希望她",
+            "用户想",
+            "用户希望",
+        )
+        return any(marker in normalized for marker in markers)
+
+    def _current_input_has_user_wish_preference_context(self, text: str) -> bool:
+        normalized = text.lower()
+        markers = (
+            "我希望她喜欢",
+            "希望她喜欢",
+            "我想她喜欢",
+            "想让她喜欢",
+            "希望对方喜欢",
+            "i hope she likes",
+            "i want her to like",
+            "i wish she liked",
+            "user hopes she likes",
+        )
+        return any(marker in normalized for marker in markers)
+
+    def _is_generic_target_preference_key(self, key: str | None) -> bool:
+        if key is None:
+            return False
+        normalized = key.lower()
+        return normalized in {
+            "topic",
+            "topics",
+            "interest",
+            "interests",
+            "likes",
+            "preferences",
+            "pace",
+            "style",
+            "activities",
+        }
+
+    def _is_target_anchored_preference_key(self, key: str | None) -> bool:
+        if key is None:
+            return False
+        normalized = key.lower()
+        target_markers = ("her", "target", "she", "她", "女方", "对方")
+        return any(marker in normalized for marker in target_markers)
+
+    def _preference_value_has_target_anchor(self, text: str) -> bool:
+        normalized = text.lower()
+        target_markers = (
+            "she likes",
+            "she enjoys",
+            "her profile",
+            "her bio",
+            "profile says",
+            "bio says",
+            "她喜欢",
+            "她明确",
+            "她主页",
+            "主页写",
+            "简介写",
+            "资料写",
+        )
+        return any(marker in normalized for marker in target_markers)
 
     def _calibrated_target_profile_strategy(
         self,
