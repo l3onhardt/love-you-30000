@@ -1005,8 +1005,12 @@ def test_does_not_route_target_platform_question_as_privacy_panel():
         ("What can you do?", "help"),
         ("What commands are available?", "help"),
         ("怎么用", "help"),
+        ("这个怎么用", "help"),
+        ("我该怎么用你", "help"),
         ("怎么开始", "help"),
         ("怎么配置", "help"),
+        ("给我看看指令", "help"),
+        ("看看有哪些命令", "help"),
         ("你能做什么", "help"),
         ("有哪些可用命令", "help"),
     ],
@@ -1058,6 +1062,9 @@ def test_routes_neutral_history_words_as_evidence_ingest(text):
         "Help me prepare for tomorrow's date.",
         "她问我怎么开始做手冲咖啡",
         "她让我帮她配置电脑",
+        "她问这个怎么用咖啡豆比较好",
+        "她让我看看有哪些命令可以跑项目",
+        "对方问我该怎么用这个软件",
     ],
 )
 def test_does_not_route_target_help_or_setup_words_as_help(text):

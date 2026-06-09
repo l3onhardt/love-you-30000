@@ -145,7 +145,8 @@ python -m date_agent --config config.yaml
 - `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, `/memory`, `/storage`, `/privacy`, `/undo`, and `/help` for
   target archive management. `/help` shows the derived-context boundary and
   forbidden derived `evidence_ref` list beside the `/context` command summary.
-  Natural setup/help questions such as `怎么开始`, `怎么配置`, `你能做什么`,
+  Natural setup/help questions such as `怎么开始`, `这个怎么用`,
+  `我该怎么用你`, `怎么配置`, `给我看看指令`, `你能做什么`,
   `How do I get started?`, `How do I set this up?`, and
   `What commands are available?` route to the same read-only help panel instead
   of being stored as target evidence.
