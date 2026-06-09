@@ -25390,7 +25390,13 @@ def test_runtime_targets_empty_state(conn):
     [
         "Show my targets.",
         "Show my dossiers.",
+        "What is my current target?",
+        "Which target is active?",
+        "Who is selected right now?",
         "有哪些档案",
+        "当前对象是谁",
+        "现在选中哪个对象",
+        "我现在在看哪个对象",
         "当前有哪些对象档案",
     ],
 )

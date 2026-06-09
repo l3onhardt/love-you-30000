@@ -137,9 +137,10 @@ python -m date_agent --config config.yaml
   `How do I get started?`, `How do I set this up?`, and
   `What commands are available?` route to the same read-only help panel instead
   of being stored as target evidence.
-  Natural list questions such as `有哪些档案`, `当前有哪些对象档案`, or
-  `Show my dossiers.` route to the same read-only target list instead of being
-  stored as evidence.
+  Natural list/current-target questions such as `有哪些档案`,
+  `当前有哪些对象档案`, `当前对象是谁`, `现在选中哪个对象`,
+  `Show my dossiers.`, or `Which target is active?` route to the same read-only
+  target list instead of being stored as evidence.
   `/targets` includes compact user-profile grounding,
   shows each target's current stage, compact profile maturity, and next missing
   context so thin archives are visible before asking for advice, shows compact

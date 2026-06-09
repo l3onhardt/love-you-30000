@@ -210,9 +210,15 @@ def test_routes_targets_command():
     [
         "Show my targets.",
         "List my targets.",
+        "What is my current target?",
+        "Which target is active?",
+        "Who is selected right now?",
         "Show my dossiers.",
         "What target files do I have?",
         "有哪些对象",
+        "当前对象是谁",
+        "现在选中哪个对象",
+        "我现在在看哪个对象",
         "对象列表",
         "有哪些档案",
         "我有哪些对象档案",
@@ -232,8 +238,12 @@ def test_routes_natural_target_list_requests(text):
     [
         "她说她公司有很多档案资料",
         "她让我整理一下文件列表",
+        "她说她有对象了",
+        "她对象好像是同事",
         "She said her office has many dossiers.",
         "She asked me for a file list.",
+        "She said she is seeing someone.",
+        "Her current partner may be a coworker.",
     ],
 )
 def test_routes_neutral_target_list_words_as_evidence_ingest(text):
