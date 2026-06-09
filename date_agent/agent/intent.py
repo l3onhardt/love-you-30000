@@ -754,6 +754,10 @@ def _looks_like_natural_brief_request(text: str) -> bool:
         "给我一个概况",
         "快速看一下",
         "快速概览",
+        "简单捋一下她",
+        "简单捋一下这个对象",
+        "帮我总结一下她",
+        "总结一下这个对象",
     ]
     return any(marker == normalized for marker in chinese_markers)
 

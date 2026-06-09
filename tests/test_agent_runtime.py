@@ -26020,6 +26020,10 @@ def test_runtime_brief_requires_active_target_prompts_me_when_user_profile_missi
         "对象概况",
         "给我个概况",
         "快速看一下",
+        "简单捋一下她",
+        "简单捋一下这个对象",
+        "帮我总结一下她",
+        "总结一下这个对象",
         "Quick overview.",
     ],
 )

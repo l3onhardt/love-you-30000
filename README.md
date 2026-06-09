@@ -584,7 +584,8 @@ python -m date_agent --config config.yaml
   present, active-target pending-action queue summaries with safe reply
   prefixes, and a pointer back to `/status` for the full report.
   Natural overview questions such as `对象概况`, `给我个概况`, `快速看一下`,
-  or `Quick overview.` route to this same current-target-only read-only view
+  `简单捋一下她`, `帮我总结一下她`, or `Quick overview.`
+  route to this same current-target-only read-only view
   instead of being stored as evidence or advice.
 - `/next` is a read-only "what should I do now?" panel for the active target:
   current action marker, current strategy, next-action lines, active-target
