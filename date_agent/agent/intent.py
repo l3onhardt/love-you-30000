@@ -67,6 +67,9 @@ class IntentRouter:
         if _matches_command(text, "/search"):
             query = text.removeprefix("/search").strip()
             return Intent("memory_search", {"query": query})
+        natural_search_query = _natural_memory_search_query(text)
+        if natural_search_query is not None:
+            return Intent("memory_search", {"query": natural_search_query})
         if _matches_command(text, "/timeline"):
             return Intent("target_timeline")
         if _looks_like_natural_timeline_request(text):
@@ -548,6 +551,38 @@ def _looks_like_natural_memory_request(text: str) -> bool:
         "看记忆面板",
     ]
     return any(marker == normalized for marker in chinese_markers)
+
+
+def _natural_memory_search_query(text: str) -> str | None:
+    stripped = text.strip()
+    if not stripped:
+        return None
+    if _looks_like_reply_advice_request(stripped):
+        return None
+
+    normalized = stripped.casefold()
+    english_prefixes = [
+        "search for ",
+        "search ",
+        "find ",
+        "look up ",
+    ]
+    for prefix in english_prefixes:
+        if normalized.startswith(prefix):
+            return stripped[len(prefix) :].strip(" \t\r\n:：.。!！?？")
+
+    chinese_prefixes = [
+        "搜一下",
+        "查一下",
+        "找一下",
+        "搜索一下",
+        "搜索",
+    ]
+    for prefix in chinese_prefixes:
+        if stripped.startswith(prefix):
+            return stripped[len(prefix) :].strip(" \t\r\n:：.。!！?？")
+
+    return None
 
 
 def _looks_like_natural_privacy_request(text: str) -> bool:

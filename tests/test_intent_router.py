@@ -314,6 +314,49 @@ def test_routes_privacy_command():
 
 
 @pytest.mark.parametrize(
+    ("text", "query"),
+    [
+        ("搜一下咖啡", "咖啡"),
+        ("查一下 她提过的周末市集", "她提过的周末市集"),
+        ("找一下 coffee", "coffee"),
+        ("搜索 coffee topic", "coffee topic"),
+    ],
+)
+def test_routes_natural_current_target_memory_search_requests(text, query):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "memory_search"
+    assert intent.args["query"] == query
+
+
+@pytest.mark.parametrize("text", ["搜一下", "查一下", "找一下", "搜索"])
+def test_routes_empty_natural_memory_search_requests(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "memory_search"
+    assert intent.args["query"] == ""
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她说下次再约，帮我找一下怎么回",
+        "她回咖啡不错，搜一下怎么接比较自然",
+    ],
+)
+def test_does_not_route_reply_advice_search_phrasing_as_memory_search(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "chat_advice"
+
+
+@pytest.mark.parametrize(
     ("text", "intent_name"),
     [
         ("Show brief.", "target_brief_status"),

@@ -39010,6 +39010,47 @@ def test_runtime_search_returns_active_target_matches_without_writing(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_natural_search_returns_active_target_matches_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="She mentioned coffee after work.",
+    )
+    repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="Other target coffee mention must not leak.",
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="搜一下 coffee")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "搜索：target-a" in response
+    assert "关键词：coffee" in response
+    assert "She mentioned coffee after work." in response
+    assert "Other target coffee mention must not leak." not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_search_requires_active_target_and_query_without_writing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

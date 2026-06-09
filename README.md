@@ -966,9 +966,10 @@ The app currently uses the real OpenAI-compatible client:
 - Advice facts are persisted into `extracted_facts_json` on the evidence item
   they reference, and `/undo` can restore facts added to existing timeline
   evidence. Later prompts can reuse those facts through the target timeline.
-  `/search <关键词>` can retrieve current-target text by local keyword match.
-  This is still a compact structured-fact and keyword layer, not semantic search
-  or a full knowledge graph.
+  `/search <关键词>` and natural phrases like `搜一下咖啡` can retrieve
+  current-target text by local keyword match. This is still a compact
+  structured-fact and keyword layer, not semantic search or a full knowledge
+  graph.
 - Active-target messages run structured target-profile extraction. This is still
   text-first and depends on evidence visible in the current prompt; image
   attachments can now contribute model-extracted visible text and observations,
@@ -1175,8 +1176,10 @@ The app currently uses the real OpenAI-compatible client:
   active-target pending-action queue summaries with safe reply prefixes without
   exposing payload text or attachment paths.
   `/search <关键词>` is a read-only local keyword search across the current
-  target's evidence, interaction events, and target memory summary; it does not
-  search other targets, call the model, or expose attachment paths.
+  target's evidence, interaction events, and target memory summary; natural
+  phrases such as `搜一下咖啡`, `查一下咖啡`, or `找一下咖啡` route to the same
+  current-target-only search. It does not search other targets, call the model,
+  or expose attachment paths.
   `/privacy` shows global and active-target pending-action counts for local
   memory audit without exposing pending payload text or attachment paths.
   `/help` includes Telegram privacy/sending boundaries, pending-reply
