@@ -588,6 +588,11 @@ def _looks_like_natural_memory_request(text: str) -> bool:
         "memory",
         "show current memory",
         "current memory",
+        "what do you remember about her",
+        "what do you remember about the current target",
+        "what is in memory about her",
+        "what is in memory about the current target",
+        "what do we remember about her",
     ]
     if normalized in english_markers:
         return True
@@ -597,6 +602,13 @@ def _looks_like_natural_memory_request(text: str) -> bool:
         "记忆",
         "记忆面板",
         "看记忆面板",
+        "你还记得她什么",
+        "你记得她什么",
+        "你记得关于她什么",
+        "关于她你记得什么",
+        "记忆里关于她有什么",
+        "记忆里有什么关于她",
+        "当前记忆里有什么",
     ]
     return any(marker == normalized for marker in chinese_markers)
 

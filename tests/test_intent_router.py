@@ -454,7 +454,12 @@ def test_does_not_route_reply_advice_search_phrasing_as_memory_search(text):
         ("会不会上传云端", "privacy_panel"),
         ("会不会被平台看到", "privacy_panel"),
         ("Show memory.", "memory_panel"),
+        ("What do you remember about her?", "memory_panel"),
+        ("What is in memory about her?", "memory_panel"),
         ("看记忆", "memory_panel"),
+        ("你还记得她什么", "memory_panel"),
+        ("你记得关于她什么", "memory_panel"),
+        ("记忆里关于她有什么", "memory_panel"),
     ],
 )
 def test_routes_natural_read_only_memory_panel_requests(text, intent_name):
@@ -475,6 +480,23 @@ def test_routes_natural_read_only_memory_panel_requests(text, intent_name):
     ],
 )
 def test_routes_neutral_brief_words_as_evidence_ingest(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "evidence_ingest"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她说她记得我喜欢咖啡",
+        "她问我还记不记得上次的咖啡",
+        "She said she remembers coffee.",
+        "She asked if I remember Saturday.",
+    ],
+)
+def test_routes_neutral_memory_words_as_evidence_ingest(text):
     router = IntentRouter()
 
     intent = router.route(text)
