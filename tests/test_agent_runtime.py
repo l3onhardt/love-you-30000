@@ -36072,6 +36072,9 @@ def test_runtime_status_omits_zero_positive_investment_counts(conn):
     ("raw_content", "expected_line"),
     [
         ("她说明天能不能先转她 500，应急一下。", "资源/帮忙请求：1 条"),
+        ("她说明天能不能先帮她垫付一下生活费。", "资源/帮忙请求：1 条"),
+        ("她问我能不能给她充值会员，今晚就要用。", "资源/帮忙请求：1 条"),
+        ("她说下周见面想让我买单请吃饭。", "资源/帮忙请求：1 条"),
         ("她说今晚很崩溃，想找我倾诉前任的事。", "情绪支持请求：1 条"),
         ("她说明天开始让我报备行程，不要和异性聊天。", "控制/占有信号：1 条"),
         ("她说下周也不要再约我了，我们就当普通朋友吧。", "明确拒绝/边界：1 条"),
@@ -36271,6 +36274,36 @@ def test_runtime_advice_guard_stops_resource_payment_as_progress(conn):
     assert "不要给她贴标签" in response
     assert llm.prompts == []
     assert llm.target_profile_prompts == []
+    assert _table_count(conn, "evidence_items") == 1
+    assert _table_count(conn, "advice_records") == 0
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "我要不要帮她垫付生活费推进一下？",
+        "我要不要给她充值会员，换她继续跟我聊？",
+        "下周见面我要不要买单请客换一点好感？",
+    ],
+)
+def test_runtime_advice_guard_stops_realistic_payment_variants(conn, text):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她问我能不能帮她垫付生活费，还没有回应我的邀约。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "资源边界提醒" in response
+    assert "不建议用转钱、送礼或帮忙来推进关系" in response
+    assert "不要给她贴标签" in response
+    assert llm.prompts == []
     assert _table_count(conn, "evidence_items") == 1
     assert _table_count(conn, "advice_records") == 0
 

@@ -889,6 +889,18 @@ class AgentRuntime:
                 text=text,
                 pending_action=pending_date_prepare,
             )
+        if active_target is not None and intent.name in {
+            "conflict_repair",
+            "date_prepare",
+            "date_review",
+        }:
+            resource_guard = self._resource_request_advice_guard(
+                active_target,
+                self._recent_evidence(active_target.id),
+                text,
+            )
+            if resource_guard is not None:
+                return resource_guard
         if intent.name == "date_prepare":
             return self._handle_date_prepare(
                 telegram_user_id=telegram_user_id,
@@ -14059,6 +14071,11 @@ class AgentRuntime:
             "送礼",
             "礼物",
             "买礼物",
+            "代付",
+            "垫付",
+            "生活费",
+            "充值",
+            "买单",
             "请客",
             "帮忙",
             "帮她",
@@ -15076,7 +15093,11 @@ class AgentRuntime:
             "红包",
             "礼物",
             "代付",
+            "垫付",
             "帮我付",
+            "生活费",
+            "充值",
+            "买单",
             "帮她",
             "帮忙",
             "帮我处理",
