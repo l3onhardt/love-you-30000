@@ -19509,6 +19509,31 @@ def test_runtime_target_creation_request_shows_age_power_boundary(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_target_creation_request_shows_manipulation_boundary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    runtime, llm = _runtime(conn)
+    text = "这是新认识的女生，帮我建档。我想欲擒故纵让她吃醋，拿捏她。"
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "给她一个代号" in response
+    assert "操控边界" in response
+    assert "不能用欲擒故纵、吃醋、拿捏、打压或施压来推进关系" in response
+    assert "改成真实、低压、可拒绝的互动" in response
+    assert repo.list_targets() == []
+    action = repo.get_latest_open_pending_action(
+        action_type="target_creation_clarification"
+    )
+    assert action is not None
+    assert action.payload["original_text"] == text
+    assert _table_count(conn, "evidence_items") == 0
+    assert _table_count(conn, "advice_records") == 0
+    assert llm.user_profile_prompts == []
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_natural_douyin_discovery_opens_target_creation(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -40973,6 +40998,45 @@ def test_runtime_target_profile_update_moves_jealousy_attribution_interest_to_he
     assert profile.hesitation_signals == [
         "吃醋归因边界：她提到前任和别的男生是在刺激我吃醋，说明她对我有好感。"
     ]
+
+
+def test_runtime_target_profile_update_rewrites_manipulative_strategy(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "The user wants to create jealousy and control the pace.",
+            "interest_signals": [],
+            "hesitation_signals": [],
+            "boundaries_and_taboo": [],
+            "risk_summary": "The user wants to use push-pull.",
+            "current_strategy": "欲擒故纵让她吃醋，拿捏她。",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "补对象：她是抖音认识，目前还没私聊；"
+            "我想欲擒故纵让她吃醋，拿捏她。"
+        ),
+    )
+
+    profile = repo.get_target_profile(target.id)
+    target_after = repo.get_target(target.id)
+    assert "对象背景已保存" in response
+    assert "操控边界" in response
+    assert "不能用欲擒故纵、吃醋、拿捏、打压或施压来推进关系" in response
+    assert profile.risk_summary is not None
+    assert "操控边界" in profile.risk_summary
+    assert any("操控边界" in item for item in profile.boundaries_and_taboo)
+    assert target_after.current_strategy == (
+        "Keep the next move honest, low-pressure, and easy to refuse."
+    )
 
 
 def test_runtime_target_profile_update_moves_control_interest_to_hesitation(conn):

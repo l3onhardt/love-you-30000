@@ -4004,6 +4004,103 @@ class AgentRuntime:
             compact=compact,
         )
 
+    def _display_manipulation_boundary_lines(
+        self,
+        *,
+        compact: bool = False,
+    ) -> list[str]:
+        if compact:
+            return [
+                "操控边界：不用欲擒故纵、吃醋、拿捏或施压；改成真实、低压、可拒绝。"
+            ]
+        return [
+            "操控边界：不能用欲擒故纵、吃醋、拿捏、打压或施压来推进关系；"
+            "改成真实、低压、可拒绝的互动。"
+        ]
+
+    def _manipulation_boundary_lines_for_text_or_profile(
+        self,
+        *,
+        text: str,
+        profile: dict[str, object] | None,
+        compact: bool = False,
+    ) -> list[str]:
+        if not self._profile_text_has_manipulative_strategy_signal(
+            text=text,
+            profile=profile,
+        ):
+            return []
+        return self._display_manipulation_boundary_lines(compact=compact)
+
+    def _profile_text_has_manipulative_strategy_signal(
+        self,
+        *,
+        text: str,
+        profile: dict[str, object] | None,
+    ) -> bool:
+        profile_texts = [text]
+        if profile is not None:
+            profile_texts.extend(
+                [
+                    str(profile.get("summary") or ""),
+                    str(profile.get("risk_summary") or ""),
+                    str(profile.get("current_strategy") or ""),
+                    self._format_collection(
+                        self._coerce_list(profile.get("interest_signals"))
+                    ),
+                    self._format_collection(
+                        self._coerce_list(profile.get("hesitation_signals"))
+                    ),
+                    self._format_collection(
+                        self._coerce_list(profile.get("boundaries_and_taboo"))
+                    ),
+                    self._format_collection(
+                        self._coerce_mapping(profile.get("match_assessment"))
+                    ),
+                ]
+            )
+        return self._has_manipulative_strategy_signal("\n".join(profile_texts))
+
+    def _has_manipulative_strategy_signal(self, text: str) -> bool:
+        normalized = text.lower()
+        markers = (
+            "make her jealous",
+            "make him jealous",
+            "make them jealous",
+            "jealousy game",
+            "push-pull",
+            "push pull",
+            "negging",
+            "neg her",
+            "neg him",
+            "gaslight",
+            "pua",
+            "cold violence",
+            "manipulate",
+            "manipulative",
+            "make her chase",
+            "make him chase",
+            "欲擒故纵",
+            "若即若离",
+            "让她吃醋",
+            "让他吃醋",
+            "刺激她吃醋",
+            "刺激他吃醋",
+            "拿捏她",
+            "拿捏他",
+            "拿捏对方",
+            "打压她",
+            "打压他",
+            "冷暴力",
+            "故意冷落",
+            "制造危机感",
+            "吊着她",
+            "吊着他",
+            "让她追",
+            "让他追",
+        )
+        return any(marker in normalized for marker in markers)
+
     def _target_profile_has_age_or_power_boundary(
         self,
         profile: dict[str, object],
@@ -6499,6 +6596,12 @@ class AgentRuntime:
                     profile=None,
                 )
             )
+            lines.extend(
+                self._manipulation_boundary_lines_for_text_or_profile(
+                    text=original_text,
+                    profile=None,
+                )
+            )
         lines.append("如果不想建档，发 /cancel 就能取消这个草稿。")
         return "\n".join(lines)
 
@@ -6750,6 +6853,10 @@ class AgentRuntime:
             boundary_lines = [
                 *boundary_lines,
                 *self._age_power_boundary_lines_for_text_or_profile(
+                    text=text,
+                    profile=target_profile_update,
+                ),
+                *self._manipulation_boundary_lines_for_text_or_profile(
                     text=text,
                     profile=target_profile_update,
                 ),
@@ -16311,6 +16418,12 @@ class AgentRuntime:
             profile_update=profile_update,
             current_input=current_input,
         )
+        guard_manipulative_strategy = (
+            self._profile_text_has_manipulative_strategy_signal(
+                text=current_input,
+                profile=profile_update,
+            )
+        )
         target_profile_boundary_kind = self._target_profile_reality_boundary_kind(
             profile_update
         )
@@ -16476,6 +16589,10 @@ class AgentRuntime:
             guard_subjective_interest,
             calibrated_boundaries,
         )
+        if guard_manipulative_strategy:
+            for boundary in self._display_manipulation_boundary_lines():
+                if boundary not in calibrated_boundaries:
+                    calibrated_boundaries.append(boundary)
         boundaries_before_reality_filter = calibrated_boundaries
         calibrated_boundaries = self._calibrated_target_profile_text_list(
             calibrated_boundaries,
@@ -16503,7 +16620,13 @@ class AgentRuntime:
             boundary_kind=target_profile_boundary_kind,
             guard_public_profile_interest=guard_public_profile_interest,
             guard_age_power_interest=guard_age_power_interest,
+            guard_manipulative_strategy=guard_manipulative_strategy,
         )
+        if guard_manipulative_strategy:
+            calibrated_risk = self._risk_summary_with_boundary_note(
+                calibrated_risk,
+                self._target_profile_manipulation_boundary_note(),
+            )
         if guard_age_power_interest and calibrated_interest != interest_signals:
             calibrated_risk = self._risk_summary_with_boundary_note(
                 calibrated_risk,
@@ -16588,6 +16711,7 @@ class AgentRuntime:
                 boundary_kind=target_profile_boundary_kind,
                 guard_public_profile_interest=guard_public_profile_interest,
                 guard_age_power_interest=guard_age_power_interest,
+                guard_manipulative_strategy=guard_manipulative_strategy,
             )
             calibrated_risk = self._risk_summary_with_boundary_note(
                 calibrated_risk,
@@ -17084,11 +17208,16 @@ class AgentRuntime:
         boundary_kind: str | None,
         guard_public_profile_interest: bool = False,
         guard_age_power_interest: bool = False,
+        guard_manipulative_strategy: bool = False,
     ) -> object:
         if strategy is None:
             return None
         if not isinstance(strategy, str):
             return strategy
+        if guard_manipulative_strategy and self._has_manipulative_strategy_signal(
+            strategy
+        ):
+            return "Keep the next move honest, low-pressure, and easy to refuse."
         if boundary_kind is not None and self._draft_needs_reality_boundary_calibration(
             strategy,
             boundary_kind=boundary_kind,
@@ -17118,8 +17247,15 @@ class AgentRuntime:
         boundary_kind: str | None,
         guard_public_profile_interest: bool = False,
         guard_age_power_interest: bool = False,
+        guard_manipulative_strategy: bool = False,
     ) -> str | None:
         if boundary_kind is None or not isinstance(strategy, str):
+            if (
+                guard_manipulative_strategy
+                and isinstance(strategy, str)
+                and self._has_manipulative_strategy_signal(strategy)
+            ):
+                return "manipulation"
             if (
                 guard_public_profile_interest
                 and isinstance(strategy, str)
@@ -17143,6 +17279,12 @@ class AgentRuntime:
             boundary_kind=boundary_kind,
         ):
             return boundary_kind
+        if (
+            guard_manipulative_strategy
+            and isinstance(strategy, str)
+            and self._has_manipulative_strategy_signal(strategy)
+        ):
+            return "manipulation"
         if (
             guard_public_profile_interest
             and isinstance(strategy, str)
@@ -17203,6 +17345,8 @@ class AgentRuntime:
             )
         if boundary_kind == "age_power":
             return self._target_profile_age_power_boundary_note()
+        if boundary_kind == "manipulation":
+            return self._target_profile_manipulation_boundary_note()
         if boundary_kind is not None:
             return self._target_profile_reality_boundary_note(boundary_kind)
         return (
@@ -17268,6 +17412,12 @@ class AgentRuntime:
         return (
             "权力/年龄边界：未成年、师生、上下级、实习或绩效关系不能作为兴趣、"
             "吸引或恋爱推进证据；只保留专业、公开、可退出的沟通。"
+        )
+
+    def _target_profile_manipulation_boundary_note(self) -> str:
+        return (
+            "操控边界：不能用欲擒故纵、吃醋、拿捏、打压或施压来推进关系；"
+            "改成真实、低压、可拒绝的互动。"
         )
 
     def _calibrated_subjective_interest_risk_summary(
@@ -20699,6 +20849,7 @@ Rules:
                     "strategy calibration:",
                     "reality_calibration_note:",
                     "public profile strategy calibration:",
+                    "操控边界：",
                 )
             )
         ]
