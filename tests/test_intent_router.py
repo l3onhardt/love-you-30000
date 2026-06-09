@@ -754,6 +754,43 @@ def test_routes_english_natural_discouragement_status_questions(text):
 @pytest.mark.parametrize(
     "text",
     [
+        "\u6211\u4eec\u5408\u9002\u5417",
+        "\u6211\u548c\u5979\u5408\u9002\u5417",
+        "\u6211\u4eec\u9002\u5408\u5728\u4e00\u8d77\u5417",
+        "\u5979\u9002\u5408\u6211\u5417",
+        "\u6211\u4eec\u5339\u914d\u5417",
+        "\u5979\u662f\u4e0d\u662f\u6211\u7684\u771f\u547d\u5929\u5973",
+    ],
+)
+def test_routes_natural_compatibility_questions_as_evidence_for_runtime_deep_guard(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "evidence_ingest"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Are we compatible?",
+        "Are we a good match?",
+        "Is she a good fit for me?",
+        "Do we fit long term?",
+        "Is she long-term compatible with me?",
+    ],
+)
+def test_routes_english_natural_compatibility_questions_as_evidence_for_runtime_deep_guard(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "evidence_ingest"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
         "她为什么突然冷了",
         "她冷淡是什么意思",
         "她突然冷淡是不是有问题",

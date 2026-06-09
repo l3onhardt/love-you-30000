@@ -582,6 +582,10 @@ python -m date_agent --config config.yaml
   "她对我有兴趣吗", "她喜欢我吗", "我是不是没戏了", "她为什么突然冷了",
   "她是不是只是礼貌", "她是不是只把我当朋友", or "她是不是在试探我" route to
   the same read-only `/status` engine instead of creating a new advice record.
+  Compatibility questions such as "我们合适吗", "她适合我吗", "Are we compatible?",
+  or "Are we a good match?" also route through the read-only deep-context
+  maturity guard/report, so thin evidence stays provisional instead of being
+  written as a new fact.
   Testing/teasing attribution questions also show a visible reminder that
   "试探/考验" is only an explanatory hypothesis until grounded by clear needs,
   initiative, boundary respect, or concrete action.

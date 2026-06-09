@@ -39844,6 +39844,8 @@ def test_runtime_telegram_bot_mention_memory_command_is_read_only(conn):
     [
         "Should I continue pursuing her?",
         "Does she seem interested in me?",
+        "Are we compatible?",
+        "Are we a good match?",
         "Is she a good long-term compatibility fit for me?",
         "What are the real red flags or dealbreakers here?",
     ],
