@@ -39551,6 +39551,59 @@ def test_runtime_natural_relationship_state_request_is_read_only(conn, question)
 @pytest.mark.parametrize(
     "question",
     [
+        "我是不是太急了？",
+        "我刚才是不是给压力了？",
+        "我这样会不会吓到她？",
+        "Did I come on too strong?",
+    ],
+)
+def test_runtime_self_pressure_check_questions_are_read_only_status(
+    conn,
+    question,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text=question)
+
+    assert "关系状态：target-a" in response
+    assert "自我降压检查" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "如果你已经连续追问、长解释或催确认，先停一轮" in response
+    assert _database_snapshot(conn) == before_snapshot
+    _assert_no_llm_calls(llm)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "我刚才是不是太急了，怎么补救？",
+        "我这样会不会吓到她，怎么回？",
+    ],
+)
+def test_runtime_self_pressure_repair_requests_still_create_advice(conn, text):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "关系状态：target-a" not in response
+    assert "推荐发法" in response
+    assert _table_count(conn, "evidence_items") == 1
+    assert _table_count(conn, "advice_records") == 1
+    assert llm.prompts
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
         "现在能不能表白？",
         "我要不要跟她确定关系？",
         "现在是不是可以升级暧昧？",

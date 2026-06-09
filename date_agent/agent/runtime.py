@@ -2923,6 +2923,9 @@ class AgentRuntime:
             self._status_high_pressure_escalation_lines(current_question)
         )
         status_lines.extend(
+            self._status_self_pressure_check_lines(current_question)
+        )
+        status_lines.extend(
             self._status_self_control_watch_lines(interaction_events)
         )
         status_lines.extend(
@@ -18014,6 +18017,19 @@ class AgentRuntime:
             f"自控依据：{self._compact_text(source_event)}",
         ]
 
+    def _status_self_pressure_check_lines(
+        self,
+        current_question: str | None,
+    ) -> list[str]:
+        if not _looks_like_self_pressure_check_status_question(current_question):
+            return []
+        return [
+            "自我降压检查",
+            "当前问题只做节奏校准，不写入对象证据。",
+            "如果你已经连续追问、长解释或催确认，先停一轮，下一条只保留短句和可退出空间。",
+            "如果她明确表达不舒服、拒绝或需要空间，优先尊重边界；不要用补解释继续施压。",
+        ]
+
     def _status_current_action_judgment_lines(
         self,
         *,
@@ -24441,6 +24457,47 @@ def _looks_like_unscoped_target_background(text: str) -> bool:
         "约会",
     ]
     return any(cue in compact for cue in background_cues)
+
+
+def _looks_like_self_pressure_check_status_question(
+    text: str | None,
+) -> bool:
+    if not text:
+        return False
+    normalized = text.lower()
+    pressure_markers = (
+        "太急",
+        "推进太快",
+        "给压力",
+        "压力太大",
+        "吓到她",
+        "吓到他",
+        "吓跑她",
+        "吓跑他",
+        "come on too strong",
+        "too much pressure",
+        "too pushy",
+        "scare her",
+        "scare him",
+    )
+    question_markers = (
+        "是不是",
+        "会不会",
+        "有没有",
+        "算不算",
+        "吗",
+        "?",
+        "did i",
+        "am i",
+        "was i",
+    )
+    return any(
+        marker in text or marker in normalized
+        for marker in pressure_markers
+    ) and any(
+        marker in text or marker in normalized
+        for marker in question_markers
+    )
 
 
 def _looks_like_workplace_or_shared_circle_context(text: str) -> bool:

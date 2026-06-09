@@ -1581,6 +1581,7 @@ def _looks_like_conflict_repair(text: str) -> bool:
     repair_keywords = [
         "道歉",
         "修复",
+        "补救",
         "不理我",
         "冷战",
         "闹别扭",
@@ -1729,6 +1730,9 @@ def _looks_like_status_question(text: str) -> bool:
     if _looks_like_high_pressure_escalation_status_question(text, normalized):
         return True
 
+    if _looks_like_self_pressure_check_status_question(text, normalized):
+        return True
+
     chinese_markers = [
         "继续追",
         "继续投入",
@@ -1804,6 +1808,42 @@ def _looks_like_status_question(text: str) -> bool:
         "是不是测试",
     ]
     return any(marker in text for marker in chinese_markers)
+
+
+def _looks_like_self_pressure_check_status_question(
+    text: str,
+    normalized: str,
+) -> bool:
+    pressure_markers = [
+        "太急",
+        "推进太快",
+        "给压力",
+        "压力太大",
+        "吓到她",
+        "吓到他",
+        "吓跑她",
+        "吓跑他",
+        "come on too strong",
+        "too much pressure",
+        "too pushy",
+        "scare her",
+        "scare him",
+    ]
+    question_markers = [
+        "是不是",
+        "会不会",
+        "有没有",
+        "算不算",
+        "吗",
+        "?",
+        "did i",
+        "am i",
+        "was i",
+    ]
+    return (
+        any(marker in text or marker in normalized for marker in pressure_markers)
+        and any(marker in text or marker in normalized for marker in question_markers)
+    )
 
 
 def _looks_like_high_pressure_escalation_status_question(
@@ -2085,6 +2125,7 @@ def _looks_like_reply_advice_request(text: str) -> bool:
     reply_markers = [
         "怎么回",
         "怎么接",
+        "怎么补救",
         "how do i reply",
         "how should i reply",
         "how do i respond",

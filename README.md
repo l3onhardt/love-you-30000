@@ -564,7 +564,11 @@ python -m date_agent --config config.yaml
   `补用户：...` fill template. Natural state questions such as `我们现在什么状态`,
   `目前进展怎么样`, `她现在对我什么态度`, `我们现在算什么关系`,
   `现在进展到哪一步了`, or `Where do we stand now?` route to this
-  same read-only view instead of being stored as evidence or advice. If the only apparent interest comes from public-profile, video, or
+  same read-only view instead of being stored as evidence or advice. Natural
+  self-pressure checks such as `我是不是太急了`, `我刚才是不是给压力了`,
+  `我这样会不会吓到她`, or `Did I come on too strong?` also route here with a
+  read-only `自我降压检查`; concrete repair requests such as `怎么补救` or
+  `怎么回` still create normal advice records. If the only apparent interest comes from public-profile, video, or
   comment clues without direct interaction from her, `/status` keeps investment
   guidance, interest trend, and compatibility radar provisional instead of
   treating stored profile fields as relationship progress. In that same public-

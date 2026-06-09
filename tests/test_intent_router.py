@@ -644,6 +644,38 @@ def test_routes_natural_read_only_status_requests(text):
 @pytest.mark.parametrize(
     "text",
     [
+        "我是不是太急了？",
+        "我刚才是不是给压力了？",
+        "我这样会不会吓到她？",
+        "Did I come on too strong?",
+    ],
+)
+def test_routes_natural_self_pressure_check_questions_as_status(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "target_status_query"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "我刚才太急了，她有点退缩。",
+        "I was too pushy today and she pulled back.",
+    ],
+)
+def test_routes_self_pressure_statements_as_evidence_ingest(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "evidence_ingest"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
         "她今天状态不好",
         "她工作进展很忙",
         "她说我们现在算普通朋友",
@@ -1795,6 +1827,7 @@ def test_routes_english_reply_advice_requests(text):
         "她有点敷衍我，我怎么回",
         "她把我当朋友，我怎么回",
         "她像是在试探我，我怎么回",
+        "我这样会不会吓到她，怎么回？",
     ],
 )
 def test_routes_chat_advice_before_broader_natural_language_matches(text):
@@ -1803,6 +1836,14 @@ def test_routes_chat_advice_before_broader_natural_language_matches(text):
     intent = router.route(text)
 
     assert intent.name == "chat_advice"
+
+
+def test_routes_self_pressure_repair_request_as_conflict_repair():
+    router = IntentRouter()
+
+    intent = router.route("我刚才是不是太急了，怎么补救？")
+
+    assert intent.name == "conflict_repair"
 
 
 @pytest.mark.parametrize("text", ["/new", "/new   "])
