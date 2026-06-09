@@ -999,10 +999,28 @@ def _looks_like_natural_privacy_boundary_question(text: str) -> bool:
     if not stripped:
         return False
 
+    target_event_markers = [
+        "she told me",
+        "she asked me",
+        "her message",
+        "她让我",
+        "她叫我",
+        "她说",
+        "她问",
+        "对方让我",
+        "对方说",
+        "对方问",
+    ]
+    if any(marker in stripped for marker in target_event_markers):
+        return False
+
     auto_send_markers = [
         "自动发",
         "自动发送",
         "替我发",
+        "帮我发消息",
+        "直接发出去",
+        "误发",
         "发给她",
         "发给对方",
         "send automatically",
@@ -1018,6 +1036,9 @@ def _looks_like_natural_privacy_boundary_question(text: str) -> bool:
         "对方能看到",
         "别人能看到",
         "平台能看到",
+        "她会知道",
+        "知道我用这个",
+        "telegram 看到",
         "will she see",
         "can she see",
         "will others see",
@@ -1029,10 +1050,14 @@ def _looks_like_natural_privacy_boundary_question(text: str) -> bool:
         "记忆",
         "附件",
         "聊天记录",
+        "记录",
+        "资料",
         "泄露",
+        "安全",
         "存在本地",
         "存在哪里",
         "保存在哪里",
+        "保存在本机",
         "只存在本地",
         "只保存在本地",
         "本地",
@@ -1053,9 +1078,12 @@ def _looks_like_natural_privacy_boundary_question(text: str) -> bool:
     question_markers = [
         "会不会",
         "会被",
+        "会知道",
         "能不能",
         "能看到吗",
         "是不是",
+        "安全吗",
+        "在本机吗",
         "在哪里",
         "存在哪里",
         "保存在哪里",

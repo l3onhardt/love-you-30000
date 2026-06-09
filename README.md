@@ -1300,8 +1300,9 @@ The app currently uses the real OpenAI-compatible client:
   read-only audit instead of being stored as evidence.
   `/privacy` shows global and active-target pending-action counts for local
   memory audit without exposing pending payload text or attachment paths.
-  Natural boundary questions such as `会不会自动发给她`, `会不会被她看到`,
-  `聊天记录会不会泄露`, `会不会上传云端`, `数据存在哪里`,
+  Natural boundary questions such as `会不会自动发给她`, `你会不会帮我发消息`,
+  `她会知道我用这个吗`, `聊天记录会不会泄露`, `这些记录安全吗`,
+  `会不会上传云端`, `数据存在哪里`, `我的资料保存在本机吗`,
   `是不是只存在本地`, or `Where is my data stored?` route to the same read-only
   privacy panel instead of being stored as evidence. Natural memory-control
   questions such as `怎么导出记忆`, `怎么备份聊天记录`, `怎么删除全部记忆`, or
