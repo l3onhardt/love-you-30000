@@ -349,12 +349,23 @@ def test_routes_target_profile_query_command():
         "Show her dossier.",
         "What do you know about her?",
         "Show what we know about her.",
+        "What does she like?",
+        "What are her preferences?",
+        "What are her boundaries?",
+        "What known taboos are in her profile?",
+        "Show her preferences.",
+        "Show her known boundaries.",
         "看当前对象档案",
         "看看她的档案",
         "她的画像",
         "看她的画像",
         "她的资料",
         "你现在知道她什么",
+        "她喜欢什么",
+        "她的偏好是什么",
+        "她的边界是什么",
+        "她已知雷区是什么",
+        "她档案里的雷区是什么",
     ],
 )
 def test_routes_natural_target_profile_requests(text):
@@ -368,10 +379,35 @@ def test_routes_natural_target_profile_requests(text):
 @pytest.mark.parametrize(
     "text",
     [
+        "她的雷区是什么",
+        "她真正的雷区是什么",
+        "她真实雷区是什么",
+        "她隐藏雷区是什么",
+        "What are her hidden red flags?",
+        "What are her real dealbreakers?",
+    ],
+)
+def test_routes_deep_target_taboo_questions_as_evidence_for_runtime_guard(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "evidence_ingest"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
         "她说我的画像不好看",
         "她资料里写了咖啡",
+        "她说她喜欢咖啡",
+        "她说不要聊前任",
+        "她说她的边界是先别聊太私密",
         "She said my profile photo looks serious.",
         "Her profile says she likes coffee.",
+        "She said she likes coffee.",
+        "She said not to talk about her ex.",
+        "She said her boundary is not talking too personally yet.",
     ],
 )
 def test_routes_neutral_profile_words_as_evidence_ingest(text):

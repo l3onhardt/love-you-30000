@@ -494,6 +494,12 @@ def _looks_like_natural_target_profile_request(text: str) -> bool:
         "what do we know about her",
         "what is in her file",
         "show her file",
+        "what does she like",
+        "what are her preferences",
+        "show her preferences",
+        "what are her boundaries",
+        "show her known boundaries",
+        "what known taboos are in her profile",
     ]
     if normalized in english_markers:
         return True
@@ -515,6 +521,11 @@ def _looks_like_natural_target_profile_request(text: str) -> bool:
         "你现在知道她什么",
         "现在知道她什么",
         "我们知道她什么",
+        "她喜欢什么",
+        "她的偏好是什么",
+        "她的边界是什么",
+        "她已知雷区是什么",
+        "她档案里的雷区是什么",
     ]
     return any(marker == normalized for marker in chinese_markers)
 

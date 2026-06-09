@@ -499,8 +499,13 @@ python -m date_agent --config config.yaml
   reminding the user not to treat that as stable attraction or a long-term fit verdict. When the latest advice has
   no outcome yet, `/profile` asks the user to close the loop with `/feedback`.
   Natural profile questions such as `她的画像`, `看她的资料`,
-  `你现在知道她什么`, or `What do you know about her?` route to this same
-  current-target-only read-only view instead of being stored as new evidence.
+  `你现在知道她什么`, `她喜欢什么`, `她的边界是什么`,
+  `她档案里的雷区是什么`, `What do you know about her?`,
+  or `What are her preferences?` route to this same current-target-only
+  read-only view instead of being stored as new evidence. Open-ended deep
+  questions such as `她真正的雷区是什么` or hidden/real red-flag questions still
+  go through the context-maturity guard instead of being downgraded to a simple
+  profile read.
   If the object file is mostly public-profile/video/comment context and still
   lacks direct interaction, `/profile` shows a `证据成熟度缺口` block, a compact
   `策略层级：公开资料层` line, and makes `下一条最该补` ask for her direct reply,

@@ -1002,7 +1002,10 @@ class AgentRuntime:
                 pending_action=pending_image_context,
             )
         active_target_for_deep_guard = self.repo.get_active_target(telegram_user_id)
-        if active_target_for_deep_guard is not None:
+        if (
+            active_target_for_deep_guard is not None
+            and intent.name != "target_profile_query"
+        ):
             maturity_guard = self._deep_context_maturity_guard(
                 active_target_for_deep_guard,
                 text,

@@ -25560,7 +25560,16 @@ def test_runtime_natural_status_request_is_read_only(conn):
         "她的画像",
         "看她的资料",
         "你现在知道她什么",
+        "她喜欢什么",
+        "她的偏好是什么",
+        "她的边界是什么",
+        "她已知雷区是什么",
+        "她档案里的雷区是什么",
         "What do you know about her?",
+        "What does she like?",
+        "What are her preferences?",
+        "What are her boundaries?",
+        "What known taboos are in her profile?",
     ],
 )
 def test_runtime_natural_target_profile_request_is_read_only(conn, text):
@@ -25597,6 +25606,23 @@ def test_runtime_natural_target_profile_request_is_read_only(conn, text):
     assert "Keep the next move light." in response
     assert "Other target profile must not leak." not in response
     assert "private other target topic" not in response
+    assert _database_snapshot(conn) == before_snapshot
+    _assert_no_llm_calls(llm)
+
+
+def test_runtime_open_ended_target_taboo_question_still_uses_deep_guard(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="她的雷区是什么")
+
+    assert "上下文成熟度提醒" in response
+    assert "我先不急着做长期匹配、真实雷区或深度画像判断" in response
+    assert "对象档案：target-a" not in response
     assert _database_snapshot(conn) == before_snapshot
     _assert_no_llm_calls(llm)
 
