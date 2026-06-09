@@ -944,6 +944,11 @@ def _looks_like_natural_timeline_request(text: str) -> bool:
         "what has happened between us so far",
         "what happened so far",
         "where did we leave off",
+        "what was the last advice",
+        "show last advice",
+        "what feedback is pending",
+        "what do i still need to report back",
+        "what do i need to report back",
     ]
     if normalized in english_markers:
         return True
@@ -962,6 +967,11 @@ def _looks_like_natural_timeline_request(text: str) -> bool:
         "之前发生过什么",
         "之前聊到哪了",
         "上次聊到哪了",
+        "上次建议是什么",
+        "上次你建议我怎么做",
+        "最近建议还要反馈吗",
+        "我还欠什么反馈",
+        "还有什么要反馈",
     ]
     return any(marker == normalized for marker in chinese_markers)
 

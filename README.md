@@ -1069,8 +1069,10 @@ The app currently uses the real OpenAI-compatible client:
   interactions exist before a rolling summary has been created, it shows the
   same no-summary-yet marker without treating that marker as derived evidence.
   Natural history questions such as `看互动记录`, `我们之前发生过什么`,
-  `之前聊到哪了`, or `What happened between us so far?` route to this same
-  current-target-only read-only view instead of being stored as new evidence.
+  `之前聊到哪了`, `上次建议是什么`, `我还欠什么反馈`,
+  `What happened between us so far?`, or `What feedback is pending?` route to
+  this same current-target-only read-only view instead of being stored as new
+  evidence.
 - If a `user_profile_clarification` is still waiting specifically for real
   strengths, `/start`, `/me`, `/use`, `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, `/context`, and `/help` show `优势发现待补` with concrete
   prompts such as what others have praised, what the user has reliably done

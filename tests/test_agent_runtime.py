@@ -39269,7 +39269,15 @@ def test_runtime_timeline_shows_recent_active_target_history_only(conn):
         "看互动记录",
         "我们之前发生过什么",
         "之前聊到哪了",
+        "上次建议是什么",
+        "上次你建议我怎么做",
+        "最近建议还要反馈吗",
+        "我还欠什么反馈",
         "What happened between us so far?",
+        "What was the last advice?",
+        "Show last advice.",
+        "What feedback is pending?",
+        "What do I still need to report back?",
     ],
 )
 def test_runtime_natural_timeline_request_is_read_only(conn, text):
@@ -39293,6 +39301,13 @@ def test_runtime_natural_timeline_request_is_read_only(conn, text):
         summary="She continued the coffee thread.",
         evidence_ids=[evidence_a.id],
     )
+    _insert_advice(
+        conn,
+        target_id=target_a.id,
+        trigger_evidence_id=evidence_a.id,
+        strategy="Offer one specific coffee window.",
+        draft_natural="Coffee after work Friday?",
+    )
     repo.set_active_target(123, target_a.id)
     runtime, llm = _runtime(conn)
     before_snapshot = _database_snapshot(conn)
@@ -39304,6 +39319,9 @@ def test_runtime_natural_timeline_request_is_read_only(conn, text):
     assert "对象范围：仅当前对象 target-a" in response
     assert "A target message." in response
     assert "She continued the coffee thread." in response
+    assert "Offer one specific coffee window." in response
+    assert "结果：暂无回传结果" in response
+    assert "/feedback" in response
     assert "B target message must not leak." not in response
     assert _database_snapshot(conn) == before_snapshot
     _assert_no_llm_calls(llm)
