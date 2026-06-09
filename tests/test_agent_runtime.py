@@ -40544,6 +40544,76 @@ def test_runtime_target_profile_update_keeps_interest_when_current_input_has_dir
     assert profile.hesitation_signals == []
 
 
+def test_runtime_target_profile_update_drops_public_preference_denied_by_direct_reply(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "Direct reply overrides an older public profile clue.",
+            "relationship_context": {
+                "how_met": "saw her public profile on Douyin",
+                "conversation_status": "she replied directly",
+            },
+            "interest_signals": [],
+            "hesitation_signals": ["她直接说不喜欢咖啡。"],
+            "preferences": {"topics": ["coffee", "books"]},
+            "risk_summary": "Use the direct reply over the public profile clue.",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "补充档案：她主页以前看起来有咖啡照片，但她刚刚直接回复我："
+            "其实我不喜欢咖啡，更喜欢安静看书。"
+        ),
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.preferences == {"topics": ["books"]}
+    assert "直接互动偏好边界" in profile.risk_summary
+    assert "coffee" not in profile.preferences["topics"]
+
+
+def test_runtime_target_profile_update_keeps_preference_when_user_dislikes_topic(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "Her profile says she likes coffee.",
+            "relationship_context": {
+                "how_met": "saw her public Douyin profile",
+                "conversation_status": "no direct chat yet",
+            },
+            "interest_signals": [],
+            "hesitation_signals": [],
+            "preferences": {"topics": ["coffee"]},
+            "risk_summary": "Public profile preferences are topic clues only.",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="补充档案：她主页写了喜欢咖啡，但我自己不喜欢咖啡。",
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.preferences == {"topics": ["coffee"]}
+    assert "直接互动偏好边界" not in profile.risk_summary
+
+
 def test_runtime_advice_prompt_includes_public_profile_evidence_type_layer(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -15658,6 +15658,16 @@ class AgentRuntime:
         filtered_user_wish_preference = (
             calibrated_preferences != preferences_before_user_wish_filter
         )
+        preferences_before_direct_denial_filter = calibrated_preferences
+        calibrated_preferences = (
+            self._calibrated_target_preferences_direct_denials(
+                calibrated_preferences,
+                current_input=current_input,
+            )
+        )
+        filtered_direct_denied_preference = (
+            calibrated_preferences != preferences_before_direct_denial_filter
+        )
         calibrated_identity = self._calibrated_target_profile_nested_value(
             profile_update.get("identity"),
             boundary_kind=target_profile_boundary_kind,
@@ -15854,6 +15864,11 @@ class AgentRuntime:
             calibrated_risk = self._risk_summary_with_boundary_note(
                 calibrated_risk,
                 "用户愿望边界：用户自己的希望、焦虑或推进目标不能写成女方偏好；只保留她明确表达或资料可见的偏好线索。",
+            )
+        if filtered_direct_denied_preference:
+            calibrated_risk = self._risk_summary_with_boundary_note(
+                calibrated_risk,
+                "直接互动偏好边界：女方直接否定的公开资料旧偏好不能继续当作可用话题；以她对你的原话为准。",
             )
         if calibrated_identity != profile_update.get("identity"):
             calibrated_risk = self._risk_summary_with_boundary_note(
@@ -16155,6 +16170,144 @@ class AgentRuntime:
             "用户希望",
         )
         return any(marker in normalized for marker in markers)
+
+    def _calibrated_target_preferences_direct_denials(
+        self,
+        value: object,
+        *,
+        current_input: str = "",
+    ) -> object:
+        denied_topics = self._directly_denied_preference_topics(current_input)
+        if not denied_topics:
+            return value
+        return self._filter_denied_preference_topics(value, denied_topics)
+
+    def _directly_denied_preference_topics(self, text: str) -> set[str]:
+        if not self._looks_like_current_direct_reply_context(text):
+            return set()
+        normalized = text.lower()
+        if not any(
+            marker in normalized
+            for marker in (
+                "不喜欢",
+                "不爱",
+                "讨厌",
+                "没那么喜欢",
+                "doesn't like",
+                "does not like",
+                "don't like",
+                "do not like",
+                "dislikes",
+                "hates",
+                "not into",
+            )
+        ):
+            return set()
+
+        denied_topics: set[str] = set()
+        topic_aliases = {
+            "coffee": ("coffee", "cafe", "咖啡", "拿铁", "美式"),
+            "books": ("book", "books", "reading", "novel", "书", "看书", "读书", "小说"),
+            "travel": ("travel", "trip", "旅行", "旅游", "出游"),
+            "hiking": ("hiking", "hike", "徒步", "爬山"),
+            "music": ("music", "音乐", "livehouse", "演出"),
+            "cats": ("cat", "cats", "猫"),
+            "movies": ("movie", "movies", "film", "电影"),
+        }
+        for topic, aliases in topic_aliases.items():
+            if any(
+                self._topic_alias_appears_near_denial(normalized, alias)
+                for alias in aliases
+            ):
+                denied_topics.add(topic)
+        return denied_topics
+
+    def _topic_alias_appears_near_denial(self, normalized: str, alias: str) -> bool:
+        alias_indices: list[int] = []
+        start = 0
+        while True:
+            alias_index = normalized.find(alias, start)
+            if alias_index < 0:
+                break
+            alias_indices.append(alias_index)
+            start = alias_index + len(alias)
+        if not alias_indices:
+            return False
+
+        denial_markers = (
+            "不喜欢",
+            "不爱",
+            "讨厌",
+            "没那么喜欢",
+            "doesn't like",
+            "does not like",
+            "don't like",
+            "do not like",
+            "dislikes",
+            "hates",
+            "not into",
+        )
+        lookback = 18 if alias.isascii() else 6
+        lookahead = 10 if alias.isascii() else 6
+        for alias_index in alias_indices:
+            window_start = max(0, alias_index - lookback)
+            window_end = min(len(normalized), alias_index + len(alias) + lookahead)
+            window = normalized[window_start:window_end]
+            if any(marker in window for marker in denial_markers):
+                return True
+        return False
+
+    def _filter_denied_preference_topics(
+        self,
+        value: object,
+        denied_topics: set[str],
+    ) -> object:
+        if isinstance(value, str):
+            if self._preference_text_matches_topic(value, denied_topics):
+                return None
+            return value
+        if isinstance(value, list):
+            return [
+                item
+                for item in (
+                    self._filter_denied_preference_topics(item, denied_topics)
+                    for item in value
+                )
+                if self._has_meaningful_value(item)
+            ]
+        if isinstance(value, dict):
+            return {
+                key: item
+                for key, item in (
+                    (
+                        key,
+                        self._filter_denied_preference_topics(item, denied_topics),
+                    )
+                    for key, item in value.items()
+                )
+                if self._has_meaningful_value(item)
+            }
+        return value
+
+    def _preference_text_matches_topic(
+        self,
+        text: str,
+        denied_topics: set[str],
+    ) -> bool:
+        normalized = text.lower()
+        topic_aliases = {
+            "coffee": ("coffee", "cafe", "咖啡", "拿铁", "美式"),
+            "books": ("book", "books", "reading", "novel", "书", "看书", "读书", "小说"),
+            "travel": ("travel", "trip", "旅行", "旅游", "出游"),
+            "hiking": ("hiking", "hike", "徒步", "爬山"),
+            "music": ("music", "音乐", "livehouse", "演出"),
+            "cats": ("cat", "cats", "猫"),
+            "movies": ("movie", "movies", "film", "电影"),
+        }
+        return any(
+            any(alias in normalized for alias in topic_aliases.get(topic, (topic,)))
+            for topic in denied_topics
+        )
 
     def _current_input_has_user_wish_preference_context(self, text: str) -> bool:
         normalized = text.lower()
