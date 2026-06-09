@@ -710,6 +710,10 @@ def test_does_not_route_target_or_reply_search_words_as_memory_search(text):
         ("Is the context enough?", "context_panel"),
         ("看上下文", "context_panel"),
         ("还缺什么资料", "context_panel"),
+        ("你现在还缺我补什么", "context_panel"),
+        ("这个对象还缺哪些关键信息", "context_panel"),
+        ("我该补她哪些背景", "context_panel"),
+        ("我还要补她什么信息", "context_panel"),
         ("上下文够不够", "context_panel"),
         ("还需要补什么", "context_panel"),
         ("Show privacy.", "privacy_panel"),
@@ -776,6 +780,22 @@ def test_does_not_route_target_reply_next_words_as_read_only_next(text):
     intent = router.route(text)
 
     assert intent.name != "next_panel"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她问我还缺什么资料",
+        "她说这个对象还缺哪些关键信息",
+        "对方问我该补她哪些背景",
+    ],
+)
+def test_does_not_route_target_reply_context_gap_words_as_context_panel(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name != "context_panel"
 
 
 @pytest.mark.parametrize(

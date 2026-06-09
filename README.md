@@ -609,6 +609,7 @@ python -m date_agent --config config.yaml
   target evidence, and `target_question_queue:*` markers are hard forbidden as
   `evidence_ref` values. Natural context-gap questions such as
   `What context is missing?`, `What else do you need to know?`, `还缺什么资料`,
+  `你现在还缺我补什么`, `这个对象还缺哪些关键信息`, `我该补她哪些背景`,
   or `上下文够不够` route to this same read-only panel instead of being stored as
   new target evidence.
 - `/memory` gives a narrower read-only memory panel for the active target:

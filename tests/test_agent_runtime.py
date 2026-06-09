@@ -36387,7 +36387,17 @@ def test_runtime_context_panel_shows_user_voice_layer_without_writing(conn):
     assert llm.target_profile_prompts == []
 
 
-def test_runtime_context_panel_shows_pending_context_without_writing(conn):
+@pytest.mark.parametrize(
+    "text",
+    [
+        "/context",
+        "你现在还缺我补什么",
+        "这个对象还缺哪些关键信息",
+        "我该补她哪些背景",
+        "我还要补她什么信息",
+    ],
+)
+def test_runtime_context_panel_shows_pending_context_without_writing(conn, text):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
     target = repo.create_target(alias="target-a", source="telegram")
@@ -36450,6 +36460,36 @@ def test_runtime_context_panel_shows_pending_context_without_writing(conn):
     assert "下一步：直接回复这些事实，我会合并进当前对象档案" in response
     assert "Other target pending context must not leak." not in response
     assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "你现在还缺我补什么",
+        "这个对象还缺哪些关键信息",
+        "我该补她哪些背景",
+        "我还要补她什么信息",
+    ],
+)
+def test_runtime_natural_context_gap_question_is_read_only_without_pending(
+    conn,
+    text,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "上下文审计" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert _database_snapshot(conn) == before_snapshot
     assert llm.prompts == []
     assert llm.user_profile_prompts == []
     assert llm.target_profile_prompts == []
