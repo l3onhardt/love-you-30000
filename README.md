@@ -684,8 +684,9 @@ python -m date_agent --config config.yaml
   resource/help requests, emotional-support asks such as venting or seeking
   comfort, polite low-information replies, vague deferrals, and light social
   actions such as likes/follows/shares/reposts/profile views are not durable
-  interest escalation evidence, and that reply timing alone such as instant or
-  late-night replies needs content/reciprocity before it can support escalation.
+  interest escalation evidence, and that platform/reply-timing signals alone
+  such as read receipts, online status, typing indicators, instant replies, or
+  late-night replies need content/reciprocity before they can support escalation.
   Feedback analysis prompts also treat the current feedback text as prompt-only
   post-date continuity when it says she replied, initiated, or confirmed a
   concrete next step after a meeting.
@@ -717,9 +718,10 @@ python -m date_agent --config config.yaml
   time as interest, the runtime records it as a `无替代时间边界` hesitation signal
   instead; if it treats light social actions such as likes, follows, saved
   posts, shares, reposts, or profile views as interest, the runtime records them as a
-  `轻社交边界` hesitation signal instead; if it treats reply timing alone, such
-  as instant replies or late-night replies without initiative, as interest, the
-  runtime records it as a `回复时机边界` hesitation signal instead; if it treats
+  `轻社交边界` hesitation signal instead; if it treats platform/reply timing
+  alone, such as read receipts, online status, typing indicators, instant
+  replies, or late-night replies without initiative, as interest, the runtime
+  records it as a `回复时机边界` hesitation signal instead; if it treats
   mentions of an ex, other men, or suitors as jealousy/competition evidence,
   the runtime records it as a `吃醋归因边界` hesitation signal instead; if it
   treats checking in, reporting, social restriction, or phone monitoring as
@@ -752,6 +754,12 @@ python -m date_agent --config config.yaml
   Natural light-social questions such as `她点赞我主页是不是喜欢我` or
   `她关注我是不是对我有好感` route to the same read-only `/status` view instead
   of writing new evidence or advice.
+- Ordinary advice also guards platform/reply-timing overreads: if the user asks
+  whether read receipts, online-but-not-replying, typing indicators, instant
+  replies, or late-night replies prove attraction, disinterest, or that she is
+  waiting for him to push, the bot returns a read-only boundary reminder instead
+  of writing advice memory. The judgment stays on her message content, active
+  continuation, concrete plans, reciprocity, and respected boundaries.
   If public-profile evidence is still the main context and no direct
   interaction exists, over-escalating draft variants are downgraded into
   low-pressure openers instead of letting public clues imply mutual attraction
@@ -1343,10 +1351,12 @@ The app currently uses the real OpenAI-compatible client:
   `increased` interest delta is downgraded to `uncertain` before any durable
   target-profile signal is written. The saved-feedback reply also shows the
   resource boundary so the user can see why the outcome was kept uncertain.
-- Feedback writes apply the same guard to no-reply outcomes: if the current
-  feedback or model outcome summary says she has not replied, an `increased`
-  interest delta is downgraded to `uncertain`, and the saved-feedback reply
-  reminds the user not to treat silence as escalation.
+- Feedback writes apply the same guard to no-reply and platform-timing outcomes:
+  if the current feedback or model outcome summary says she has not replied, was
+  online, left a read receipt, showed a typing indicator, or only replied at a
+  notable time, an `increased` interest delta is downgraded to `uncertain`, and
+  the saved-feedback reply reminds the user not to treat silence or platform
+  timing as escalation.
 - Feedback writes also downgrade jealousy/competition attribution: if the
   feedback treats mentions of an ex, other men, or suitors as a sign that she
   wants him jealous, an `increased` interest delta is downgraded to `uncertain`,

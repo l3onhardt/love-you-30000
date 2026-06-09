@@ -1684,6 +1684,9 @@ def _looks_like_status_question(text: str) -> bool:
     if _looks_like_public_social_interest_status_question(text, normalized):
         return True
 
+    if _looks_like_platform_timing_interest_status_question(text, normalized):
+        return True
+
     if _looks_like_boundary_attribution_status_question(text, normalized):
         return True
 
@@ -1796,6 +1799,52 @@ def _looks_like_public_social_interest_status_question(
         any(marker in text or marker in normalized for marker in social_markers)
         and any(marker in text or marker in normalized for marker in interest_markers)
         and any(marker in text or marker in normalized for marker in question_markers)
+    )
+
+
+def _looks_like_platform_timing_interest_status_question(
+    text: str,
+    normalized: str,
+) -> bool:
+    timing_markers = [
+        "已读不回",
+        "已读",
+        "在线不回",
+        "在线",
+        "正在输入",
+        "输入中",
+        "打字又停",
+        "typing",
+        "online",
+        "read receipt",
+        "read receipts",
+        "left me on read",
+        "seen",
+    ]
+    attribution_markers = [
+        "是不是",
+        "说明",
+        "代表",
+        "喜欢我",
+        "好感",
+        "有兴趣",
+        "有意思",
+        "等我",
+        "继续推进",
+        "吊着我",
+        "在钓我",
+        "interested",
+        "like me",
+        "likes me",
+        "waiting for me",
+        "mean",
+        "means",
+    ]
+    return (
+        any(marker in text or marker in normalized for marker in timing_markers)
+        and any(
+            marker in text or marker in normalized for marker in attribution_markers
+        )
     )
 
 

@@ -14566,8 +14566,8 @@ def test_runtime_feedback_prompt_includes_timing_only_boundary(conn):
     assert "Investment Signal Layer" in prompt
     assert "投入信号层" in prompt
     assert "回复时机信号：1 条" in prompt
-    assert "秒回、深夜回复或回复很快只能作为时机线索" in prompt
-    assert "不能单独当成她对你本人的投入或升温" in prompt
+    assert "秒回、深夜回复、已读、在线、正在输入或回复很快只能作为时机线索" in prompt
+    assert "不能单独当成她对你本人的投入、升温、冷淡或在等你推进" in prompt
     assert "主动延续：1 条" not in prompt
 
 
@@ -37567,7 +37567,53 @@ def test_runtime_brief_status_shows_reply_timing_boundary_without_writing(conn):
 
     assert "状态速览：target-a" in response
     assert "投入信号：回复时机信号：1 条" in response
-    assert "回复时机边界：回复快只说明当下时机，不是稳定好感；继续看内容、反问、具体安排。" in response
+    assert "回复时机边界：回复快、已读、在线、正在输入只说明平台时机" in response
+    assert "不是稳定好感或坏感证据" in response
+    assert "Other target" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.feedback_prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_brief_status_shows_platform_timing_boundary_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她已读不回，后来在线也没有回。",
+    )
+    repo.add_evidence(
+        target_id=other_target.id,
+        source_type="chat_text",
+        raw_content="Other target was online and did not reply.",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+
+    assert "状态速览：target-a" in response
+    assert "回复时机信号：1 条" in response
+    assert "已读、在线、正在输入" in response
+    assert "不是稳定好感或坏感证据" in response
     assert "Other target" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
@@ -38790,7 +38836,50 @@ def test_runtime_advice_guard_stops_reply_timing_as_interest(conn):
     }
     assert "回复时机边界提醒" in response
     assert "回复时机信号：1 条" in response
-    assert "秒回/深夜回复不是兴趣升温证据" in response
+    assert "秒回/深夜回复/已读/在线/正在输入不是兴趣升温证据" in response
+    assert "不代表稳定好感、坏感或她在等你推进" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她已读不回，是不是说明她喜欢我？我怎么回",
+        "她在线不回，是不是在等我继续推进？我怎么回",
+        "她正在输入又停了，是不是对我有意思？我怎么回",
+    ],
+)
+def test_runtime_advice_guard_stops_platform_timing_as_interest(conn, text):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=text,
+    )
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "回复时机边界提醒" in response
+    assert "回复时机信号：1 条" in response
+    assert "已读、在线、正在输入" in response
+    assert "不是兴趣升温证据" in response
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.target_profile_prompts == []
@@ -44359,8 +44448,8 @@ def test_runtime_target_profile_prompt_includes_timing_only_boundary(conn):
     assert "Investment Signal Layer" in prompt
     assert "投入信号层" in prompt
     assert "回复时机信号：1 条" in prompt
-    assert "秒回、深夜回复或回复很快只能作为时机线索" in prompt
-    assert "不能单独当成她对你本人的投入或升温" in prompt
+    assert "秒回、深夜回复、已读、在线、正在输入或回复很快只能作为时机线索" in prompt
+    assert "不能单独当成她对你本人的投入、升温、冷淡或在等你推进" in prompt
     assert "主动延续：1 条" not in prompt
 
 

@@ -401,8 +401,8 @@ class InvestmentSignalSummary:
         if self.reply_timing_count:
             lines.append(f"回复时机信号：{self.reply_timing_count} 条")
             lines.append(
-                "秒回、深夜回复或回复很快只能作为时机线索，"
-                "不能单独当成她对你本人的投入或升温。"
+                "秒回、深夜回复、已读、在线、正在输入或回复很快只能作为时机线索，"
+                "不能单独当成她对你本人的投入、升温、冷淡或在等你推进。"
             )
         if self.resource_count:
             lines.append(f"资源/帮忙请求：{self.resource_count} 条")
@@ -3034,8 +3034,8 @@ class AgentRuntime:
             )
         if signal_summary.reply_timing_count:
             lines.append(
-                "回复时机边界：回复快只说明当下时机，不是稳定好感；"
-                "继续看内容、反问、具体安排。"
+                "回复时机边界：回复快、已读、在线、正在输入只说明平台时机，"
+                "不是稳定好感或坏感证据；继续看内容、反问、具体安排。"
             )
         relationship_boundary_line = self._brief_relationship_boundary_line(
             evidence_items
@@ -11900,7 +11900,7 @@ class AgentRuntime:
             if "Reply timing calibration layer:" not in cleaned_lines:
                 cleaned_lines.append("Reply timing calibration layer:")
             note = (
-                "回复时机边界：秒回/深夜回复不是兴趣升温证据；回复速度只能说明当下时机，不代表稳定好感。"
+                "回复时机边界：秒回/深夜回复/已读/在线/正在输入不是兴趣升温证据；平台状态只能说明当下时机，不代表稳定好感、坏感或她在等你推进。"
             )
             if note not in cleaned_lines:
                 cleaned_lines.append(note)
@@ -15209,8 +15209,8 @@ class AgentRuntime:
         if reply_timing_count:
             lines.append(f"回复时机信号：{reply_timing_count} 条")
             lines.append(
-                "秒回、深夜回复或回复很快只能作为时机线索，"
-                "不能单独当成她对你本人的投入或升温。"
+                "秒回、深夜回复、已读、在线、正在输入或回复很快只能作为时机线索，"
+                "不能单独当成她对你本人的投入、升温、冷淡或在等你推进。"
             )
         if public_profile_count:
             lines.append(f"公开资料线索：{public_profile_count} 条")
@@ -15308,7 +15308,7 @@ class AgentRuntime:
             lines.extend(
                 [
                     "回复时机边界提醒",
-                    "- 秒回/深夜回复不是兴趣升温证据；回复速度只能说明当下时机，不代表稳定好感。",
+                    "- 秒回/深夜回复/已读/在线/正在输入不是兴趣升温证据；平台状态只能说明当下时机，不代表稳定好感、坏感或她在等你推进。",
                     "- 继续看她回复内容里有没有主动延续、反问、具体安排或真实投入。",
                     "",
                     "下一步",
@@ -15928,6 +15928,8 @@ class AgentRuntime:
             "还要追",
             "升温",
             "喜欢我",
+            "有意思",
+            "对我有意思",
             "好感",
             "投入",
             "机会",
@@ -16378,6 +16380,14 @@ class AgentRuntime:
     def _has_reply_timing_only_signal(self, text: str) -> bool:
         markers = (
             "秒回",
+            "已读",
+            "已读不回",
+            "在线不回",
+            "在线也没有回",
+            "在线没回",
+            "正在输入",
+            "输入中",
+            "打字又停",
             "回得很快",
             "回复很快",
             "回很快",
@@ -16402,6 +16412,15 @@ class AgentRuntime:
             "immediate reply",
             "late at night",
             "late night",
+            "read receipt",
+            "read receipts",
+            "left me on read",
+            "left on read",
+            "was online",
+            "is online",
+            "online but",
+            "typing",
+            "typing indicator",
         )
         if not any(marker in text for marker in markers):
             return False
@@ -23767,6 +23786,7 @@ Rules:
             return None
         return (
             "回复时机边界：秒回/深夜回复不是兴趣升温证据；"
+            "已读、在线、正在输入也不是升温或冷淡证据；"
             "先看回复内容是否主动延续、反问或落具体安排。"
         )
 
