@@ -18144,6 +18144,137 @@ def test_runtime_unknown_attachment_asks_for_context_before_advice(conn, tmp_pat
     assert len(llm.target_profile_prompts) == 0
 
 
+def test_runtime_unknown_image_context_followup_updates_target_profile(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "unknown.jpg"
+    local_path.write_bytes(b"fake unknown image bytes")
+    runtime, llm = _runtime(
+        conn,
+        attachment_vision_overrides={
+            "source_kind": "unknown",
+            "summary": "An image that may contain a profile or chat, but type is unclear.",
+            "visible_text": ["coffee"],
+            "extracted_facts": ["The word coffee is visible."],
+            "observations": ["The image type is not clear enough for dating advice."],
+            "uncertainties": ["It is unclear whether this is chat, profile, or document."],
+        },
+        target_profile_overrides={
+            "summary": "The image is a public profile clue about coffee.",
+            "preferences": {"topics": ["coffee"]},
+            "current_strategy": "Use coffee as a low-pressure opener only.",
+        },
+    )
+    first_response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption=None,
+    )
+
+    assert "补图片：" in first_response
+    pending = repo.get_latest_open_pending_action(
+        action_type="image_context_followup",
+        target_id=target.id,
+    )
+    assert pending is not None
+    assert pending.payload["attachment_path"] == str(local_path)
+    assert pending.payload["source_kind"] == "unknown"
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="补图片：这是她抖音主页截图，不是聊天截图；我想用咖啡做低压开场。",
+    )
+
+    assert "图片补充说明已保存" in response
+    assert "本次图片补充说明提炼到的对象线索" in response
+    assert "兴趣线索：topics: coffee" in response
+    assert "下一步方向：Use coffee as a low-pressure opener only." in response
+    assert "证据边界" in response
+    assert "公开资料只适合找话题和避雷" in response
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 2
+    assert evidence[0].source_type == "telegram_photo"
+    assert evidence[1].source_type == "image_context_followup"
+    assert "这是她抖音主页截图" in evidence[1].raw_content
+    followup_facts = evidence[1].extracted_facts
+    assert followup_facts["source_kind"] == "image_context_followup"
+    assert followup_facts["related_evidence_id"] == evidence[0].id
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="image_context_followup",
+            target_id=target.id,
+        )
+        is None
+    )
+    assert len(llm.target_profile_prompts) == 1
+    assert "image_context_followup" in llm.target_profile_prompts[0]
+    assert "这是她抖音主页截图" in llm.target_profile_prompts[0]
+    assert llm.prompts == []
+
+
+def test_runtime_image_context_followup_does_not_cross_active_targets(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.set_active_target(123, target_a.id)
+    local_path = tmp_path / "unknown.jpg"
+    local_path.write_bytes(b"fake unknown image bytes")
+    runtime, llm = _runtime(
+        conn,
+        attachment_vision_overrides={
+            "source_kind": "unknown",
+            "summary": "Image type is unclear.",
+            "visible_text": ["coffee"],
+            "extracted_facts": ["The word coffee is visible."],
+            "observations": ["The image type is unclear."],
+            "uncertainties": ["It is unclear whether this is chat or profile."],
+        },
+        target_profile_overrides={},
+    )
+    runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption=None,
+    )
+    repo.set_active_target(123, target_b.id)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="补图片：这是她主页截图，不是聊天截图。",
+    )
+
+    assert "当前没有待补充的图片说明" in response
+    assert len(repo.list_evidence_for_target(target_a.id)) == 1
+    assert repo.list_evidence_for_target(target_b.id) == []
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="image_context_followup",
+            target_id=target_a.id,
+        )
+        is not None
+    )
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="image_context_followup",
+            target_id=target_b.id,
+        )
+        is None
+    )
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_attachment_advice_prompt_includes_active_calibration_memory_layer_only(
     conn,
     tmp_path,
@@ -34581,6 +34712,7 @@ def test_runtime_context_panel_shows_event_pending_actions_without_writing(conn)
         "date_prepare_clarification",
         "date_review_clarification",
         "video_caption_followup",
+        "image_context_followup",
     ]:
         repo.create_pending_action(
             action_type=action_type,
@@ -34626,6 +34758,11 @@ def test_runtime_context_panel_shows_event_pending_actions_without_writing(conn)
     assert "示例：只描述视频可见内容、字幕、评论和她的回应" in response
     assert "回复前缀：补视频：" in response
     assert "下一步：直接回复视频里的可见文字、评论或关键场景" in response
+    assert "图片说明：状态：待补充" in response
+    assert "缺口：补充这张图是什么、关键文字、你想判断的问题" in response
+    assert "示例：这是主页截图；图里写了咖啡；我想低压开场" in response
+    assert "回复前缀：补图片：" in response
+    assert "下一步：直接回复图片类型和关键文字；我会合并到当前对象档案" in response
     assert "边界：只读查看，不会写入新记忆" in response
     assert "Other target" not in response
     assert before_counts == after_counts

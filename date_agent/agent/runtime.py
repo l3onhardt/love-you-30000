@@ -56,6 +56,7 @@ USER_PROFILE_CLARIFICATION_ACTION = "user_profile_clarification"
 TARGET_PROFILE_CLARIFICATION_ACTION = "target_profile_clarification"
 TARGET_CREATION_CLARIFICATION_ACTION = "target_creation_clarification"
 VIDEO_CAPTION_FOLLOWUP_ACTION = "video_caption_followup"
+IMAGE_CONTEXT_FOLLOWUP_ACTION = "image_context_followup"
 LONG_TEXT_CONFIRMATION_ACTION = "long_text_confirmation"
 LONG_TEXT_CONFIRMATION_CHAR_LIMIT = 1800
 LONG_TEXT_SAVE_PREFIXES = (
@@ -70,11 +71,13 @@ CONTEXT_PENDING_REPLY_PREFIXES = {
     DATE_PREPARE_CLARIFICATION_ACTION: "补约会",
     DATE_REVIEW_CLARIFICATION_ACTION: "补复盘",
     VIDEO_CAPTION_FOLLOWUP_ACTION: "补视频",
+    IMAGE_CONTEXT_FOLLOWUP_ACTION: "补图片",
 }
 UNDO_TRANSACTION_TYPE_LABELS = {
     "attachment_ingest": "附件证据记忆",
     "evidence_ingest": "文字证据与建议记忆",
     "feedback": "建议反馈学习",
+    IMAGE_CONTEXT_FOLLOWUP_ACTION: "图片补充说明记忆",
     LONG_TEXT_CONFIRMATION_ACTION: "长文本摘要记忆",
     "user_profile": "用户画像记忆",
 }
@@ -805,6 +808,19 @@ class AgentRuntime:
                 telegram_user_id=telegram_user_id,
                 text=text,
                 pending_action=pending_video_caption,
+            )
+        pending_image_context = self._active_target_pending_image_context_followup(
+            telegram_user_id
+        )
+        if (
+            pending_image_context is not None
+            and intent.name == "evidence_ingest"
+            and self._looks_like_image_context_followup(text)
+        ):
+            return self._handle_image_context_followup(
+                telegram_user_id=telegram_user_id,
+                text=text,
+                pending_action=pending_image_context,
             )
         active_target_for_deep_guard = self.repo.get_active_target(telegram_user_id)
         if active_target_for_deep_guard is not None:
@@ -3463,6 +3479,13 @@ class AgentRuntime:
                     "补充可见文字、评论、她的回应或关键场景；我不会自动猜视频内容",
                     "直接回复视频里的可见文字、评论或关键场景",
                 ),
+                (
+                    IMAGE_CONTEXT_FOLLOWUP_ACTION,
+                    "图片说明",
+                    {},
+                    "补充这张图是什么、关键文字、你想判断的问题",
+                    "直接回复图片类型和关键文字；我会合并到当前对象档案",
+                ),
             ]:
                 pending = self.repo.get_latest_open_pending_action(
                     action_type=action_type,
@@ -3603,6 +3626,9 @@ class AgentRuntime:
             VIDEO_CAPTION_FOLLOWUP_ACTION: (
                 "只描述视频可见内容、字幕、评论和她的回应"
             ),
+            IMAGE_CONTEXT_FOLLOWUP_ACTION: (
+                "这是主页截图；图里写了咖啡；我想低压开场"
+            ),
         }
         return examples.get(action_type)
 
@@ -3700,6 +3726,20 @@ class AgentRuntime:
                     prefix_action_type
                 )
             return self._handle_video_caption_followup(
+                telegram_user_id=telegram_user_id,
+                text=text,
+                pending_action=pending,
+            )
+
+        if prefix_action_type == IMAGE_CONTEXT_FOLLOWUP_ACTION:
+            pending = self._active_target_pending_image_context_followup(
+                telegram_user_id
+            )
+            if pending is None:
+                return self._missing_context_pending_reply_prefix_message(
+                    prefix_action_type
+                )
+            return self._handle_image_context_followup(
                 telegram_user_id=telegram_user_id,
                 text=text,
                 pending_action=pending,
@@ -3884,6 +3924,11 @@ class AgentRuntime:
             return (
                 "当前没有待补充的视频说明。\n"
                 "可以先发视频或截图，再补充可见文字、评论和关键场景。"
+            )
+        if action_type == IMAGE_CONTEXT_FOLLOWUP_ACTION:
+            return (
+                "当前没有待补充的图片说明。\n"
+                "可以先发图片或截图；当类型不明确时，我会让你用“补图片：...”补关键说明。"
             )
         return "当前没有对应的待补充项。可以用 /context 查看正在等待什么。"
 
@@ -5902,7 +5947,7 @@ class AgentRuntime:
                 "/memory - 只读查看当前对象长期记忆、覆盖事件、刷新队列和反馈闭环，不写新记忆",
                 "派生上下文：长期记忆、建议成效和关系边界时间线只作校准，不替代原始证据。",
                 self._derived_context_forbidden_evidence_refs_line(),
-                "/context 里的待补充项会给出补用户/补对象/补约会/补复盘/补视频；直接回复对应前缀即可补资料，补用户/补对象也可以直接更新你的画像或当前对象档案",
+                "/context 里的待补充项会给出补用户/补对象/补约会/补复盘/补视频/补图片；直接回复对应前缀即可补资料，补用户/补对象也可以直接更新你的画像或当前对象档案",
                 "/timeline - 只读查看当前对象时间线、投入信号、建议依据和反馈闭环，不写新记忆",
                 "/feedback <发生了什么> - 反馈上一条建议的结果，让策略继续学习",
                 "反馈边界：反馈先用于校准你的动作和语气；她的实际回应才是对象结果证据，且不能直接升级成长期结论。",
@@ -6756,6 +6801,18 @@ class AgentRuntime:
             target_id=active_target.id,
         )
 
+    def _active_target_pending_image_context_followup(
+        self,
+        telegram_user_id: int,
+    ) -> PendingAction | None:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return None
+        return self.repo.get_latest_open_pending_action(
+            action_type=IMAGE_CONTEXT_FOLLOWUP_ACTION,
+            target_id=active_target.id,
+        )
+
     def _active_target_pending_long_text_confirmation(
         self,
         telegram_user_id: int,
@@ -7237,6 +7294,119 @@ class AgentRuntime:
             )
         return "\n".join(lines)
 
+    def _handle_image_context_followup(
+        self,
+        *,
+        telegram_user_id: int,
+        text: str,
+        pending_action: PendingAction,
+    ) -> str:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return (
+                "这是哪个对象的图片补充？可以先用 /new <代号> 建档，"
+                "或用 /use <代号> 切换。"
+            )
+
+        pending_snapshot = self.repo.get_pending_action_snapshot(pending_action.id)
+        recent_evidence = self._recent_evidence(active_target.id)
+        evidence_ref_map = self._evidence_ref_map(recent_evidence)
+        followup_context = self._image_context_followup_context(
+            text=text,
+            pending_action=pending_action,
+        )
+        target_profile_update = self._extract_target_profile_update(
+            target=active_target,
+            recent_evidence=recent_evidence,
+            current_input=followup_context,
+            task=IMAGE_CONTEXT_FOLLOWUP_ACTION,
+            evidence_type_summary=self._evidence_type_summary_with_current_image_context_followup(
+                target_id=active_target.id,
+                pending_action=pending_action,
+                text=text,
+                raw_content=followup_context,
+            ),
+            allowed_evidence_refs={
+                *evidence_ref_map,
+                "current_input",
+            },
+        )
+
+        with MemoryTransaction(
+            self.conn,
+            target_id=active_target.id,
+            transaction_type=IMAGE_CONTEXT_FOLLOWUP_ACTION,
+        ) as transaction:
+            evidence = self.repo.add_evidence(
+                target_id=active_target.id,
+                source_type=IMAGE_CONTEXT_FOLLOWUP_ACTION,
+                raw_content=followup_context,
+                commit=False,
+            )
+            transaction.record_created("evidence_items", evidence.id)
+            self.repo.update_evidence_analysis(
+                evidence_id=evidence.id,
+                target_id=active_target.id,
+                raw_content=followup_context,
+                extracted_facts=self._image_context_followup_facts(
+                    text=text,
+                    pending_action=pending_action,
+                ),
+                agent_observations=[],
+                commit=False,
+            )
+            self.repo.close_pending_action(pending_action.id, commit=False)
+            transaction.record_updated(
+                "pending_actions",
+                pending_action.id,
+                pending_snapshot,
+            )
+            if target_profile_update is not None:
+                target_profile_snapshot = self.repo.get_target_profile_snapshot(
+                    active_target.id
+                )
+                target_snapshot = self.repo.get_target_snapshot(active_target.id)
+                self.repo.update_target_profile(
+                    active_target.id,
+                    structured_profile=target_profile_update,
+                    commit=False,
+                )
+                transaction.record_updated(
+                    "target_profile",
+                    active_target.id,
+                    target_profile_snapshot,
+                )
+                transaction.record_updated(
+                    "targets",
+                    active_target.id,
+                    target_snapshot,
+                )
+                self._record_target_profile_update_audit(
+                    transaction=transaction,
+                    target_id=active_target.id,
+                    task=IMAGE_CONTEXT_FOLLOWUP_ACTION,
+                    target_profile_update=target_profile_update,
+                    evidence_ref_map=evidence_ref_map,
+                    current_evidence_id=evidence.id,
+                )
+            self._refresh_target_memory_summary(active_target.id, transaction)
+
+        lines = [
+            "图片补充说明已保存。",
+            "我会把它和刚才的图片一起作为当前对象的时间线证据；先按你补充的类型来处理。",
+        ]
+        profile_feedback = self._target_event_profile_feedback_block(
+            IMAGE_CONTEXT_FOLLOWUP_ACTION,
+            target_profile_update,
+        )
+        if profile_feedback is not None:
+            lines.extend(["", profile_feedback])
+        elif target_profile_update is None:
+            lines.append(
+                "这一轮结构化画像没有成功提取，但图片补充说明已经进入她的时间线。"
+            )
+        return "\n".join(lines)
+
     def _target_profile_missing_baseline_fields(
         self,
         profile: dict[str, object] | None,
@@ -7479,6 +7649,7 @@ class AgentRuntime:
             "conflict_repair": "本次修复提炼到的关系变化",
             "video_caption_ingest": "本次视频附注提炼到的对象线索",
             VIDEO_CAPTION_FOLLOWUP_ACTION: "本次视频补充说明提炼到的对象线索",
+            IMAGE_CONTEXT_FOLLOWUP_ACTION: "本次图片补充说明提炼到的对象线索",
             "attachment_caption_ingest": "本次附件附注提炼到的对象线索",
         }
         title = title_by_task.get(task)
@@ -7591,6 +7762,7 @@ class AgentRuntime:
         if task not in {
             "video_caption_ingest",
             VIDEO_CAPTION_FOLLOWUP_ACTION,
+            IMAGE_CONTEXT_FOLLOWUP_ACTION,
             "attachment_caption_ingest",
         }:
             return []
@@ -9241,6 +9413,16 @@ class AgentRuntime:
                     agent_observations=vision_output.observations,
                     commit=False,
                 )
+                if self._should_open_image_context_followup(vision_output):
+                    self._open_image_context_followup(
+                        target=active_target,
+                        message_type=message_type,
+                        attachment_path=attachment_path,
+                        caption=caption,
+                        evidence_id=evidence.id,
+                        vision_output=vision_output,
+                        transaction=transaction,
+                    )
             elif caption_context is not None:
                 self.repo.update_evidence_analysis(
                     evidence_id=evidence.id,
@@ -9413,6 +9595,61 @@ class AgentRuntime:
     def _should_open_video_caption_followup(self, *, message_type: str) -> bool:
         return message_type == "telegram_video"
 
+    def _should_open_image_context_followup(
+        self,
+        vision_output: AttachmentVisionOutput | None,
+    ) -> bool:
+        return vision_output is not None and vision_output.source_kind == "unknown"
+
+    def _open_image_context_followup(
+        self,
+        *,
+        target: Target,
+        message_type: str,
+        attachment_path: str,
+        caption: str | None,
+        evidence_id: int,
+        vision_output: AttachmentVisionOutput,
+        transaction: MemoryTransaction,
+    ) -> None:
+        payload = {
+            "target_id": target.id,
+            "message_type": message_type,
+            "attachment_path": attachment_path,
+            "caption": caption,
+            "evidence_id": evidence_id,
+            "source_kind": vision_output.source_kind,
+            "vision_summary": vision_output.summary,
+        }
+        if vision_output.visible_text:
+            payload["visible_text"] = vision_output.visible_text
+        if vision_output.extracted_facts:
+            payload["extracted_facts"] = vision_output.extracted_facts
+        existing = self.repo.get_latest_open_pending_action(
+            action_type=IMAGE_CONTEXT_FOLLOWUP_ACTION,
+            target_id=target.id,
+        )
+        if existing is None:
+            pending = self.repo.create_pending_action(
+                action_type=IMAGE_CONTEXT_FOLLOWUP_ACTION,
+                payload=payload,
+                commit=False,
+            )
+            transaction.record_created("pending_actions", pending.id)
+            return
+
+        pending_snapshot = self.repo.get_pending_action_snapshot(existing.id)
+        self.repo.update_pending_action_payload(
+            existing.id,
+            payload,
+            commit=False,
+        )
+        transaction.record_updated(
+            "pending_actions",
+            existing.id,
+            pending_snapshot,
+        )
+
     def _open_video_caption_followup(
         self,
         *,
@@ -9474,6 +9711,29 @@ class AgentRuntime:
             "douyin",
             "comment",
             "caption",
+        ]
+        return any(marker in normalized for marker in markers)
+
+    def _looks_like_image_context_followup(self, text: str) -> bool:
+        stripped = text.strip()
+        if len(stripped) < 12:
+            return False
+        normalized = stripped.lower()
+        markers = [
+            "图片",
+            "那张图",
+            "刚才那张",
+            "截图",
+            "主页",
+            "资料",
+            "评论区",
+            "图里",
+            "image",
+            "picture",
+            "photo",
+            "screenshot",
+            "profile",
+            "comment",
         ]
         return any(marker in normalized for marker in markers)
 
@@ -9558,6 +9818,49 @@ class AgentRuntime:
         return {
             "source_kind": VIDEO_CAPTION_FOLLOWUP_ACTION,
             "related_evidence_id": pending_action.payload.get("evidence_id"),
+            "followup": text.strip(),
+        }
+
+    def _image_context_followup_context(
+        self,
+        *,
+        text: str,
+        pending_action: PendingAction,
+    ) -> str:
+        payload = pending_action.payload
+        caption = payload.get("caption")
+        caption_text = str(caption).strip() if caption is not None else ""
+        visible_text = self._coerce_list(payload.get("visible_text"))
+        extracted_facts = self._coerce_list(payload.get("extracted_facts"))
+        lines = [
+            "Image attachment follow-up context",
+            f"Message type: {payload.get('message_type') or 'telegram_photo'}",
+            f"Attachment path: {payload.get('attachment_path') or 'unknown'}",
+            f"Attachment evidence id: {payload.get('evidence_id') or 'unknown'}",
+            f"Initial source kind: {payload.get('source_kind') or 'unknown'}",
+            f"Initial vision summary: {payload.get('vision_summary') or 'unknown'}",
+        ]
+        if visible_text:
+            lines.append("Initial visible text: " + self._format_collection(visible_text))
+        if extracted_facts:
+            lines.append(
+                "Initial extracted facts: " + self._format_collection(extracted_facts)
+            )
+        if caption_text:
+            lines.append(f"Original short caption: {caption_text}")
+        lines.append(f"User follow-up: {text.strip()}")
+        return "\n".join(lines)
+
+    def _image_context_followup_facts(
+        self,
+        *,
+        text: str,
+        pending_action: PendingAction,
+    ) -> dict[str, object]:
+        return {
+            "source_kind": IMAGE_CONTEXT_FOLLOWUP_ACTION,
+            "related_evidence_id": pending_action.payload.get("evidence_id"),
+            "initial_source_kind": pending_action.payload.get("source_kind"),
             "followup": text.strip(),
         }
 
@@ -9815,6 +10118,7 @@ class AgentRuntime:
             [
                 "这张图的类型还不够明确，先不基于它生成聊天建议。",
                 "请补一句它是什么：聊天截图、主页资料、评论区、约会地点/计划，还是别的材料。",
+                "可直接回复：补图片：这是...；图里关键文字是...；我想判断...",
                 "如果是聊天截图，也请顺手贴出关键原文；我再按对应证据类型处理。",
             ]
         )
@@ -15574,6 +15878,39 @@ class AgentRuntime:
             attachment_path=str(attachment_path) if attachment_path else None,
             caption=str(caption) if caption else None,
             extracted_facts=self._video_caption_followup_facts(
+                text=text,
+                pending_action=pending_action,
+            ),
+        )
+        return self._join_evidence_context_lines(
+            evidence_items=[
+                *self.repo.list_evidence_for_target(target_id),
+                current_input,
+            ],
+            interaction_events=self.repo.list_recent_interaction_events_for_target(
+                target_id
+            ),
+        )
+
+    def _evidence_type_summary_with_current_image_context_followup(
+        self,
+        *,
+        target_id: str,
+        pending_action: PendingAction,
+        text: str,
+        raw_content: str,
+    ) -> str | None:
+        payload = pending_action.payload
+        attachment_path = payload.get("attachment_path")
+        caption = payload.get("caption")
+        current_input = EvidenceItem(
+            id=0,
+            target_id=target_id,
+            source_type=IMAGE_CONTEXT_FOLLOWUP_ACTION,
+            raw_content=raw_content,
+            attachment_path=str(attachment_path) if attachment_path else None,
+            caption=str(caption) if caption else None,
+            extracted_facts=self._image_context_followup_facts(
                 text=text,
                 pending_action=pending_action,
             ),
