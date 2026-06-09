@@ -879,6 +879,8 @@ class AgentRuntime:
             return self._handle_context_panel(telegram_user_id)
         if intent.name == "privacy_panel":
             return self._handle_privacy_panel(telegram_user_id)
+        if intent.name == "storage_panel":
+            return self._handle_storage_panel(telegram_user_id)
         if intent.name == "memory_panel":
             return self._handle_memory_panel(telegram_user_id)
         if intent.name == "memory_search":
@@ -3694,8 +3696,100 @@ class AgentRuntime:
             ]
         )
 
+    def _handle_storage_panel(self, telegram_user_id: int) -> str:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return (
+                "当前没有选中的对象。请先用 /new 建档或 /use 切换对象，"
+                "再查看当前对象的本地存储审计。"
+            )
+
+        target_id = active_target.id
+        evidence_count = self._count_target_rows("evidence_items", target_id)
+        event_count = self._count_target_rows("interaction_events", target_id)
+        advice_count = self._count_target_rows("advice_records", target_id)
+        insight_count = self._count_target_insights(target_id)
+        summary_count = self._count_target_memory_summaries(target_id)
+        profile_update_count = self._count_target_rows(
+            "target_profile_updates",
+            target_id,
+        )
+        attachment_count = self._count_target_attachments(target_id)
+        pending_count = self._count_open_pending_actions_for_target(target_id)
+        return "\n".join(
+            [
+                f"存储审计：{active_target.alias}",
+                "只读：这页不会写入新记忆，也不会调用模型。",
+                f"对象范围：仅当前对象 {active_target.alias}",
+                "",
+                "当前对象本地计数",
+                f"证据：{evidence_count} 条",
+                f"互动事件：{event_count} 条",
+                f"建议记录：{advice_count} 条",
+                f"洞察判断：{insight_count} 条",
+                f"长期摘要：{summary_count} 条",
+                f"对象画像更新：{profile_update_count} 条",
+                f"附件证据：{attachment_count} 条（路径已隐藏）",
+                f"当前对象待补：{pending_count} 个",
+                "",
+                "审计边界",
+                "不会展示草稿正文、附件路径或其他对象内容。",
+                "长期摘要和建议成效只作校准层，不替代原始证据。",
+                "相关查看：/context /memory /timeline /privacy /search <关键词>",
+            ]
+        )
+
     def _count_table_rows(self, table: str) -> int:
         return int(self.conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
+
+    def _count_target_rows(self, table: str, target_id: str) -> int:
+        return int(
+            self.conn.execute(
+                f"SELECT COUNT(*) FROM {table} WHERE target_id = ?",
+                (target_id,),
+            ).fetchone()[0]
+        )
+
+    def _count_target_insights(self, target_id: str) -> int:
+        return int(
+            self.conn.execute(
+                """
+                SELECT COUNT(*)
+                FROM insights
+                WHERE subject_type = 'target'
+                  AND subject_id = ?
+                  AND status = 'active'
+                """,
+                (target_id,),
+            ).fetchone()[0]
+        )
+
+    def _count_target_memory_summaries(self, target_id: str) -> int:
+        return int(
+            self.conn.execute(
+                """
+                SELECT COUNT(*)
+                FROM memory_summaries
+                WHERE subject_type = 'target'
+                  AND subject_id = ?
+                """,
+                (target_id,),
+            ).fetchone()[0]
+        )
+
+    def _count_target_attachments(self, target_id: str) -> int:
+        return int(
+            self.conn.execute(
+                """
+                SELECT COUNT(*)
+                FROM evidence_items
+                WHERE target_id = ?
+                  AND attachment_path IS NOT NULL
+                  AND attachment_path != ''
+                """,
+                (target_id,),
+            ).fetchone()[0]
+        )
 
     def _count_open_pending_actions(self) -> int:
         return int(
@@ -6547,6 +6641,7 @@ class AgentRuntime:
                 "/context - 只读查看上下文审计、证据层、投入信号、资源/帮忙边界、关系边界时间线、长期记忆、最近建议成效和近期反馈趋势，不写新记忆",
                 "/memory - 只读查看当前对象长期记忆、覆盖事件、刷新队列和反馈闭环，不写新记忆",
                 "/search <关键词> - 只读搜索当前对象的证据、互动和长期摘要，不跨对象、不显示附件路径",
+                "/storage - 只读查看当前对象本地存储计数，不展示草稿正文、附件路径或其他对象内容",
                 "/privacy - 只读查看本地 SQLite/附件存储、记忆计数、撤销、备份和删除边界，不写新记忆",
                 "派生上下文：长期记忆、建议成效和关系边界时间线只作校准，不替代原始证据。",
                 self._derived_context_forbidden_evidence_refs_line(),

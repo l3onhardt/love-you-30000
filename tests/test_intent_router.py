@@ -313,6 +313,14 @@ def test_routes_privacy_command():
     assert intent.name == "privacy_panel"
 
 
+def test_routes_storage_command():
+    router = IntentRouter()
+
+    intent = router.route("/storage")
+
+    assert intent.name == "storage_panel"
+
+
 @pytest.mark.parametrize(
     ("text", "query"),
     [
@@ -404,6 +412,7 @@ def test_routes_natural_read_only_panel_requests(text, intent_name):
         ("/brief@DateAgentBot", "target_brief_status"),
         ("/context@DateAgentBot", "context_panel"),
         ("/privacy@DateAgentBot", "privacy_panel"),
+        ("/storage@DateAgentBot", "storage_panel"),
         ("/memory@DateAgentBot", "memory_panel"),
         ("/timeline@DateAgentBot", "target_timeline"),
         ("/help@DateAgentBot", "help"),

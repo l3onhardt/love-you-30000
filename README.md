@@ -130,7 +130,7 @@ python -m date_agent --config config.yaml
   `/use`, `/brief`, and `/status` also show a compact pending-build reminder so
   later attachments do not surprise the user by going into the pending
   new-object draft first.
-- `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, `/memory`, `/privacy`, `/undo`, and `/help` for
+- `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, `/memory`, `/storage`, `/privacy`, `/undo`, and `/help` for
   target archive management. `/help` shows the derived-context boundary and
   forbidden derived `evidence_ref` list beside the `/context` command summary.
   `/targets` includes compact user-profile grounding,
@@ -830,6 +830,10 @@ She replied: "haha, you are kind of funny." How should I answer?
    counts, global and active-target pending-action counts, `/undo`, export,
    backup, and confirmed-delete guidance without calling the model or writing
    new memory.
+   `/storage` is a current-target-only storage audit: it shows object-scoped
+   counts for evidence, interaction events, advice records, active insights,
+   target memory summaries, profile updates, attachments, and pending actions,
+   without showing draft text, attachment paths, or other targets' content.
    It also shows reopened relationship-boundary timelines beside raw evidence
    with the same forbidden-ref boundary, so a work-only/private-topic boundary
    followed by later target-initiated personal windows remains visible without
@@ -1170,7 +1174,7 @@ The app currently uses the real OpenAI-compatible client:
 - The user-advantage layer is a prompt-level steering layer over the structured
   user profile. It does not yet score strengths, rank attraction capital, or run
   a full personality assessment.
-- `/new`, `/use`, `/targets`, `/profile`, `/brief`, `/next`, `/status`, `/memory`, `/search`, `/timeline`, `/undo`, `/help`, and
+- `/new`, `/use`, `/targets`, `/profile`, `/brief`, `/next`, `/status`, `/memory`, `/search`, `/storage`, `/timeline`, `/undo`, `/help`, and
   `/start` have dedicated runtime behavior. `/me` has dedicated basic profile
   behavior. `/next`, `/brief`, `/status`, `/timeline`, and `/memory` can show
   active-target pending-action queue summaries with safe reply prefixes without
@@ -1180,6 +1184,9 @@ The app currently uses the real OpenAI-compatible client:
   phrases such as `搜一下咖啡`, `查一下咖啡`, or `找一下咖啡` route to the same
   current-target-only search. It does not search other targets, call the model,
   or expose attachment paths.
+  `/storage` is a read-only current-target storage audit that shows object-level
+  local counts without exposing draft text, attachment paths, or other targets'
+  content.
   `/privacy` shows global and active-target pending-action counts for local
   memory audit without exposing pending payload text or attachment paths.
   `/help` includes Telegram privacy/sending boundaries, pending-reply

@@ -60,6 +60,8 @@ class IntentRouter:
             return Intent("privacy_panel")
         if _looks_like_natural_privacy_request(text):
             return Intent("privacy_panel")
+        if _matches_command(text, "/storage"):
+            return Intent("storage_panel")
         if _matches_command(text, "/memory"):
             return Intent("memory_panel")
         if _looks_like_natural_memory_request(text):

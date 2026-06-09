@@ -39082,6 +39082,7 @@ def test_runtime_search_requires_active_target_and_query_without_writing(conn):
         "/context",
         "/memory",
         "/search coffee",
+        "/storage",
         "/privacy",
         "/timeline",
         "/me",
@@ -39171,6 +39172,102 @@ def test_runtime_explicit_read_only_commands_preserve_database_and_skip_llm(
     active_target = repo.get_active_target(123)
     assert active_target is not None
     assert active_target.id == target.id
+    _assert_no_llm_calls(llm)
+
+
+def test_runtime_storage_panel_audits_active_target_without_writing_or_leaking(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    evidence = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="telegram_photo",
+        raw_content="She mentioned coffee after work.",
+        attachment_path="private/path/coffee.png",
+    )
+    repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="Other target must not leak.",
+    )
+    event = repo.add_interaction_event(
+        target_id=target_a.id,
+        event_type="chat_reply",
+        summary="She continued the coffee thread.",
+        evidence_ids=[evidence.id],
+    )
+    _insert_insight(
+        conn,
+        target_id=target_a.id,
+        claim="She responds to concrete coffee topics.",
+        confidence=0.7,
+        evidence_id=evidence.id,
+    )
+    _insert_advice(
+        conn,
+        target_id=target_a.id,
+        trigger_evidence_id=evidence.id,
+        strategy="Answer with one real coffee place.",
+        draft_natural="This draft should not appear in storage audit.",
+    )
+    repo.add_target_profile_update(
+        target_id=target_a.id,
+        task="chat_advice",
+        evidence_refs=["current_input"],
+        evidence_ids=[evidence.id],
+    )
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target_a.id,
+        content="Coffee is a warm concrete topic.",
+        covered_event_ids=[event.id],
+    )
+    repo.create_pending_action(
+        action_type="target_profile_clarification",
+        payload={"target_id": target_a.id, "missing": ["pace"]},
+    )
+    repo.create_pending_action(
+        action_type="target_profile_clarification",
+        payload={"target_id": target_b.id, "missing": ["context"]},
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/storage")
+
+    assert "存储审计：target-a" in response
+    assert "只读：这页不会写入新记忆，也不会调用模型。" in response
+    assert "对象范围：仅当前对象 target-a" in response
+    assert "证据：1 条" in response
+    assert "互动事件：1 条" in response
+    assert "建议记录：1 条" in response
+    assert "洞察判断：1 条" in response
+    assert "长期摘要：1 条" in response
+    assert "对象画像更新：1 条" in response
+    assert "附件证据：1 条（路径已隐藏）" in response
+    assert "当前对象待补：1 个" in response
+    assert "不会展示草稿正文、附件路径或其他对象内容" in response
+    assert "private/path/coffee.png" not in response
+    assert "Other target must not leak." not in response
+    assert "This draft should not appear" not in response
+    assert _database_snapshot(conn) == before_snapshot
+    _assert_no_llm_calls(llm)
+
+
+def test_runtime_storage_panel_requires_active_target_without_writing(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/storage")
+
+    assert "当前没有选中的对象" in response
+    assert "请先用 /new 建档或 /use 切换对象" in response
+    assert _database_snapshot(conn) == before_snapshot
     _assert_no_llm_calls(llm)
 
 
@@ -44246,6 +44343,7 @@ def test_runtime_help_lists_available_commands(conn):
         "/context",
         "/memory",
         "/search",
+        "/storage",
         "/timeline",
         "/feedback",
         "/cancel",
@@ -44272,6 +44370,8 @@ def test_runtime_help_lists_available_commands(conn):
     assert "/next - 只读快速看当前动作、下一步和当前对象待补项" in response
     assert "/search <关键词> - 只读搜索当前对象的证据、互动和长期摘要" in response
     assert "不跨对象、不显示附件路径" in response
+    assert "/storage - 只读查看当前对象本地存储计数" in response
+    assert "不展示草稿正文、附件路径或其他对象内容" in response
     assert "/privacy - 只读查看本地 SQLite/附件存储、记忆计数、撤销、备份和删除边界" in response
     assert "/timeline - 只读查看当前对象时间线、投入信号、建议依据和反馈闭环" in response
     assert "不写新记忆" in response
