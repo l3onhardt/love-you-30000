@@ -39238,6 +39238,42 @@ def test_runtime_advice_prompt_marks_public_profile_preferences_as_unverified(co
     )
 
 
+def test_runtime_advice_prompt_labels_direct_preference_evidence_layer(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She directly replied about coffee.",
+            relationship_context={
+                "how_met": "saw her public Douyin profile",
+                "conversation_status": "direct chat exists; she replied to me",
+            },
+            preferences={"topics": ["coffee"]},
+            interest_signals=["she asked where I usually get coffee"],
+            hesitation_signals=[],
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(telegram_user_id=123, text="她问我平时去哪喝咖啡，我怎么回？")
+
+    prompt = llm.prompts[0]
+    assert "Preferences: topics: ['coffee']" in prompt
+    assert (
+        "Preference evidence layer: direct interaction has priority; these "
+        "preferences are supported by her direct wording to the user."
+        in prompt
+    )
+    assert (
+        "Do not treat direct preferences as proof of stable attraction or long-term fit."
+        in prompt
+    )
+    assert "Preference evidence boundary: these preferences come from public profile" not in prompt
+
+
 def test_runtime_advice_prompt_includes_coworker_politeness_boundary(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

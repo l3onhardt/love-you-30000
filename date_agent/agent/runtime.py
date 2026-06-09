@@ -15426,9 +15426,18 @@ class AgentRuntime:
             )
         if profile.preferences:
             lines.append("Preferences: " + self._format_collection(profile.preferences))
-            if self._needs_public_profile_direct_interaction_gap(
-                self._target_profile_dict(target, profile)
+            target_profile_dict = self._target_profile_dict(target, profile)
+            if self._target_profile_has_direct_interaction_context(
+                target_profile_dict
             ):
+                lines.append(
+                    "Preference evidence layer: direct interaction has priority; these "
+                    "preferences are supported by her direct wording to the user."
+                )
+                lines.append(
+                    "Do not treat direct preferences as proof of stable attraction or long-term fit."
+                )
+            elif self._needs_public_profile_direct_interaction_gap(target_profile_dict):
                 lines.append(
                     "Preference evidence boundary: these preferences come from public profile "
                     "clues and are unverified by direct interaction."
