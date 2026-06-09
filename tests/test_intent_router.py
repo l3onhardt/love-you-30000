@@ -707,6 +707,11 @@ def test_routes_natural_storage_panel_requests(text):
         ("搜搜咖啡", "咖啡"),
         ("查查 周末市集", "周末市集"),
         ("找找 coffee", "coffee"),
+        ("帮我找一下咖啡", "咖啡"),
+        ("帮我查一下周末市集", "周末市集"),
+        ("帮我搜一下她提过的咖啡", "她提过的咖啡"),
+        ("翻一下之前有没有提过咖啡", "咖啡"),
+        ("翻一下之前有没有说过周末", "周末"),
     ],
 )
 def test_routes_natural_current_target_memory_search_requests(text, query):
@@ -735,6 +740,10 @@ def test_routes_empty_natural_memory_search_requests(text):
         "她回咖啡不错，搜一下怎么接比较自然",
         "她让我搜搜附近的咖啡店",
         "她说可以查查周末市集",
+        "她让我帮她找一下咖啡店",
+        "她说翻一下之前有没有提过周末",
+        "对方让我帮她查一下资料",
+        "她回咖啡不错，帮我找一下怎么接",
     ],
 )
 def test_does_not_route_target_or_reply_search_words_as_memory_search(text):

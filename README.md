@@ -1068,7 +1068,8 @@ The app currently uses the real OpenAI-compatible client:
 - Advice facts are persisted into `extracted_facts_json` on the evidence item
   they reference, and `/undo` can restore facts added to existing timeline
   evidence. Later prompts can reuse those facts through the target timeline.
-  `/search <关键词>` and natural phrases like `搜一下咖啡` or `搜搜咖啡` can retrieve
+  `/search <关键词>` and natural phrases like `搜一下咖啡`, `搜搜咖啡`,
+  `帮我找一下咖啡`, or `翻一下之前有没有提过周末` can retrieve
   current-target text and advice strategy summaries by local keyword match while
   keeping draft text out of search. Very short Latin/number-only queries are
   rejected to avoid noisy matches, while single Chinese-character queries remain
@@ -1294,7 +1295,8 @@ The app currently uses the real OpenAI-compatible client:
   `/search <关键词>` is a read-only local keyword search across the current
   target's evidence, interaction events, target memory summary, and advice
   strategy summaries; natural phrases such as `搜一下咖啡`, `搜搜咖啡`,
-  `查查咖啡`, or `找找咖啡` route to the same current-target-only search. It does not search
+  `查查咖啡`, `找找咖啡`, `帮我找一下咖啡`, or
+  `翻一下之前有没有提过周末` route to the same current-target-only search. It does not search
   other targets, call the model, search draft text, or expose attachment paths
   or draft bodies. Very short Latin/number-only queries are rejected, while
   single Chinese-character queries remain allowed. Search results show a compact

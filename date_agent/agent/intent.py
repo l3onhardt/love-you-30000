@@ -976,6 +976,11 @@ def _natural_memory_search_query(text: str) -> str | None:
             return stripped[len(prefix) :].strip(" \t\r\n:：.。!！?？")
 
     chinese_prefixes = [
+        "帮我搜一下",
+        "帮我查一下",
+        "帮我找一下",
+        "翻一下之前有没有提过",
+        "翻一下之前有没有说过",
         "搜一下",
         "查一下",
         "找一下",

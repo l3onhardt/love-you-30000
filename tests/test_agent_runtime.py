@@ -39874,6 +39874,11 @@ def test_runtime_search_returns_active_target_matches_without_writing(conn):
         "搜搜 coffee",
         "查查 coffee",
         "找找 coffee",
+        "帮我找一下 coffee",
+        "帮我查一下 coffee",
+        "帮我搜一下 coffee",
+        "翻一下之前有没有提过 coffee",
+        "翻一下之前有没有说过 coffee",
     ],
 )
 def test_runtime_natural_search_returns_active_target_matches_without_writing(
