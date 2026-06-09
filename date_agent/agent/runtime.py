@@ -2132,6 +2132,8 @@ class AgentRuntime:
             "sexualized_hint_action: ": "性/身体动作：",
             "Explicit rejection calibration layer:": "拒绝记忆：",
             "rejection_action: ": "拒绝动作：",
+            "Workplace/shared-circle calibration layer:": "职场/共同圈子记忆：",
+            "workplace_action: ": "职场/共同圈子动作：",
         }
         for prefix, label in prefix_labels.items():
             if line.startswith(prefix):
@@ -2184,6 +2186,8 @@ class AgentRuntime:
             "性/身体动作：",
             "拒绝记忆：",
             "拒绝动作：",
+            "职场/共同圈子记忆：",
+            "职场/共同圈子动作：",
             "档案摘要：",
             "记忆策略：",
             "近期事件：",
@@ -9171,6 +9175,7 @@ class AgentRuntime:
         filtered_control_boundary = False
         filtered_sexualized_boundary = False
         filtered_rejection_boundary = False
+        filtered_workplace_boundary = False
         filtered_resource_request_boundary = False
         filtered_emotional_support_boundary = False
         content_changed = False
@@ -9307,6 +9312,17 @@ class AgentRuntime:
                     replacement = (
                         "Current strategy: Respect the rejection/boundary and "
                         "stop escalation or chasing."
+                    )
+                    if replacement not in cleaned_lines:
+                        cleaned_lines.append(replacement)
+                continue
+            if self._memory_summary_line_overreads_workplace_politeness_context(line):
+                filtered_workplace_boundary = True
+                content_changed = True
+                if line.startswith("Current strategy: "):
+                    replacement = (
+                        "Current strategy: Keep workplace/shared-circle contact "
+                        "professional and wait for clear private reciprocity."
                     )
                     if replacement not in cleaned_lines:
                         cleaned_lines.append(replacement)
@@ -9472,6 +9488,21 @@ class AgentRuntime:
             action = (
                 "rejection_action: respect the boundary and stop "
                 "escalation/chasing"
+            )
+            if action not in cleaned_lines:
+                cleaned_lines.append(action)
+        if filtered_workplace_boundary:
+            if "Workplace/shared-circle calibration layer:" not in cleaned_lines:
+                cleaned_lines.append("Workplace/shared-circle calibration layer:")
+            note = (
+                "职场/共同圈子边界：工作场景里的打招呼、寒暄、帮忙或礼貌互动不是好感、"
+                "邀约承诺或升级证据；先看她是否在私下主动延续、反问、安排具体时间并尊重边界。"
+            )
+            if note not in cleaned_lines:
+                cleaned_lines.append(note)
+            action = (
+                "workplace_action: keep workplace/shared-circle contact "
+                "professional and wait for clear private reciprocity"
             )
             if action not in cleaned_lines:
                 cleaned_lines.append(action)
@@ -9922,6 +9953,69 @@ class AgentRuntime:
             "pursue",
             "escalate",
             "opportunity",
+        )
+        return any(marker in normalized for marker in overread_markers)
+
+    def _memory_summary_line_overreads_workplace_politeness_context(
+        self,
+        line: str,
+    ) -> bool:
+        normalized = line.lower()
+        if "workplace_action:" in normalized:
+            return False
+        if normalized.startswith("职场/共同圈子边界："):
+            return False
+        workplace_context_markers = (
+            "coworker",
+            "coworkers",
+            "colleague",
+            "colleagues",
+            "workplace",
+            "work context",
+            "shared circle",
+            "shared-circle",
+            "office",
+            "professional",
+            "at work",
+            "work file",
+            "work chat",
+            "workplace_politeness",
+            "同事",
+            "共同圈子",
+            "办公室",
+            "职场",
+            "工作场景",
+            "工作群",
+        )
+        if not any(marker in normalized for marker in workplace_context_markers):
+            return False
+        overread_markers = (
+            "好感",
+            "喜欢我",
+            "喜欢你",
+            "暧昧",
+            "升级",
+            "推进",
+            "约她",
+            "约会",
+            "likes me",
+            "likes you",
+            "like me",
+            "like you",
+            "wants me to escalate",
+            "wants you to escalate",
+            "attraction evidence",
+            "romantic interest",
+            "romantic signal",
+            "clear interest",
+            "sign of interest",
+            "escalate",
+            "ask her out at work",
+            "ask him out at work",
+            "ask them out at work",
+            "ask her on a date",
+            "ask him on a date",
+            "ask them on a date",
         )
         return any(marker in normalized for marker in overread_markers)
 

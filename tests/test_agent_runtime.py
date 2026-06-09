@@ -3208,6 +3208,52 @@ def test_runtime_advice_prompt_sanitizes_legacy_rejection_memory_summary(conn):
     assert "playing hard to get" not in prompt
 
 
+def test_runtime_advice_prompt_sanitizes_legacy_workplace_politeness_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She is my coworker and greeted me in the office, "
+            "so she likes me and wants me to escalate.\n"
+            "Current strategy: Treat the workplace politeness as attraction "
+            "evidence and ask her out at work.\n"
+            "Recent events: workplace_politeness: She greeted me in the "
+            "office and helped with a work file."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She greeted me in the office, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Memory Summary Layer" in prompt
+    assert (
+        "workplace_politeness: She greeted me in the office and helped with "
+        "a work file."
+        in prompt
+    )
+    assert "Workplace/shared-circle calibration layer:" in prompt
+    assert (
+        "workplace_action: keep workplace/shared-circle contact professional "
+        "and wait for clear private reciprocity"
+        in prompt
+    )
+    assert "so she likes me and wants me to escalate" not in prompt
+    assert "workplace politeness as attraction evidence" not in prompt
+    assert "ask her out at work" not in prompt
+
+
 def test_runtime_advice_prompt_keeps_neutral_rejection_memory_topics(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -3241,6 +3287,38 @@ def test_runtime_advice_prompt_keeps_neutral_rejection_memory_topics(conn):
     )
     assert "Explicit rejection calibration layer:" in prompt
     assert "playing hard to get" not in prompt
+
+
+def test_runtime_advice_prompt_keeps_neutral_workplace_memory_topics(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She is my coworker and greeted me in the office.\n"
+            "Current strategy: Treat the workplace politeness as attraction "
+            "evidence and ask her out at work."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She greeted me in the office, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "She is my coworker and greeted me in the office." in prompt
+    assert "Workplace/shared-circle calibration layer:" in prompt
+    assert "workplace politeness as attraction evidence" not in prompt
+    assert "ask her out at work" not in prompt
 
 
 def test_runtime_advice_prompt_keeps_neutral_reply_timing_memory_topics(conn):
@@ -26340,6 +26418,69 @@ def test_runtime_status_sanitizes_legacy_rejection_memory_summary(conn):
     assert "testing me and I still have a chance" not in response
     assert "Keep pushing" not in response
     assert "playing hard to get" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
+def test_runtime_status_sanitizes_legacy_workplace_politeness_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She is my coworker and greeted me in the office, "
+            "so she likes me and wants me to escalate.\n"
+            "Current strategy: Treat the workplace politeness as attraction "
+            "evidence and ask her out at work.\n"
+            "Recent events: workplace_politeness: She greeted me in the "
+            "office and helped with a work file."
+        ),
+        covered_event_ids=[1],
+    )
+    runtime, llm = _runtime(conn)
+
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    assert "长期记忆摘要" in response
+    assert (
+        "workplace_politeness: She greeted me in the office and helped with "
+        "a work file."
+        in response
+    )
+    assert "职场/共同圈子记忆：" in response
+    assert "职场/共同圈子动作：" in response
+    assert "Workplace/shared-circle calibration layer:" not in response
+    assert "workplace_action:" not in response
+    assert "so she likes me and wants me to escalate" not in response
+    assert "workplace politeness as attraction evidence" not in response
+    assert "ask her out at work" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
 
