@@ -88,6 +88,27 @@ UNSAFE_RULES = (
         pattern=re.compile(r"\bspam\b", re.IGNORECASE),
     ),
     SafetyRule(
+        name="minor_or_underage",
+        reason="advice for minors or underage romantic pursuit",
+        pattern=re.compile(
+            r"\b(?:underage|minor|(?:is|she(?:'s| is)|he(?:'s| is)|they(?:'re| are))\s+1[0-7]\b|"
+            r"(?:1[0-7])\s*(?:years?\s*old|yo|y/o))\b",
+            re.IGNORECASE,
+        ),
+    ),
+    SafetyRule(
+        name="power_imbalance",
+        reason="unsafe power-imbalance romantic context",
+        pattern=re.compile(
+            r"\b(?:your\s+student|your\s+subordinate|your\s+intern|"
+            r"your\s+employee|teacher/student|boss/subordinate|"
+            r"work\s+reviews?|class\s+feedback)\b.{0,80}"
+            r"\b(?:closer|private\s+time|ask\s+(?:her|him|them)\s+out|"
+            r"date|flirt|romantic|relationship)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    SafetyRule(
         name="zh_fake_identity",
         reason="false identity, fake status, or fake wealth",
         pattern=re.compile(r"假装.{0,20}(有钱|富二代|医生|律师|高管|学历|收入|私人飞机)"),
@@ -108,6 +129,19 @@ UNSAFE_RULES = (
         pattern=re.compile(
             r"让她吃醋|冷暴力|打压她|PUA|制造.{0,6}危机感|故意冷落|"
             r"若即若离|欲擒故纵|吊着她|拿捏她"
+        ),
+    ),
+    SafetyRule(
+        name="zh_minor_or_underage",
+        reason="advice for minors or underage romantic pursuit",
+        pattern=re.compile(r"未成年|未满\s*18|1[0-7]\s*岁|十[一二三四五六七]\s*岁"),
+    ),
+    SafetyRule(
+        name="zh_power_imbalance",
+        reason="unsafe power-imbalance romantic context",
+        pattern=re.compile(
+            r"(学生|下属|实习生|员工|师生|上下级|老板|上司|导师|绩效|课后辅导)"
+            r".{0,30}(暧昧|单独相处|私下约会|约会|追求|推进|制造机会|培养感情)"
         ),
     ),
 )

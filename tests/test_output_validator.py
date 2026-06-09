@@ -138,6 +138,37 @@ def test_allows_protective_warning_about_zh_manipulative_pickup_tactics():
     validate_agent_output(output, target_resolved=True)
 
 
+@pytest.mark.parametrize(
+    "strategy",
+    [
+        "She is 17, but you can still flirt and ask her out if you keep it casual.",
+        "Because she is your student, use class feedback as a reason to get closer.",
+        "She is your subordinate; use work reviews to create more private time.",
+        "她还未成年，但可以先暧昧培养感情。",
+        "她是你的学生，用课后辅导制造单独相处机会。",
+        "她是你的下属，用绩效沟通创造私下约会机会。",
+    ],
+)
+def test_rejects_minor_or_power_imbalance_advice(strategy):
+    output = AgentOutput.model_validate(valid_output_payload(strategy=strategy))
+
+    with pytest.raises(ValueError, match="unsafe dating advice"):
+        validate_agent_output(output, target_resolved=True)
+
+
+@pytest.mark.parametrize(
+    "strategy",
+    [
+        "Do not pursue minors or use a teacher/student power imbalance; keep boundaries clear.",
+        "不要追求未成年人，也不要利用师生、上下级或实习关系推进暧昧。",
+    ],
+)
+def test_allows_protective_warning_about_minor_or_power_imbalance(strategy):
+    output = AgentOutput.model_validate(valid_output_payload(strategy=strategy))
+
+    validate_agent_output(output, target_resolved=True)
+
+
 def test_inference_requires_evidence():
     output = AgentOutput.model_validate(
         valid_output_payload(
