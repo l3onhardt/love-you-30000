@@ -619,7 +619,15 @@ def test_does_not_route_target_platform_question_as_privacy_panel():
         ("我们之前发生过什么", "target_timeline"),
         ("之前聊到哪了", "target_timeline"),
         ("Help", "help"),
+        ("How do I get started?", "help"),
+        ("How do I set this up?", "help"),
+        ("What can you do?", "help"),
+        ("What commands are available?", "help"),
         ("怎么用", "help"),
+        ("怎么开始", "help"),
+        ("怎么配置", "help"),
+        ("你能做什么", "help"),
+        ("有哪些可用命令", "help"),
     ],
 )
 def test_routes_natural_read_only_panel_requests(text, intent_name):
@@ -645,6 +653,23 @@ def test_routes_neutral_history_words_as_evidence_ingest(text):
     intent = router.route(text)
 
     assert intent.name == "evidence_ingest"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Can you help me reply to her?",
+        "Help me prepare for tomorrow's date.",
+        "她问我怎么开始做手冲咖啡",
+        "她让我帮她配置电脑",
+    ],
+)
+def test_does_not_route_target_help_or_setup_words_as_help(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name != "help"
 
 
 @pytest.mark.parametrize(

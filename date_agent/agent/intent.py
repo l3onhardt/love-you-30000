@@ -926,20 +926,38 @@ def _looks_like_natural_help_request(text: str) -> bool:
     english_markers = [
         "help",
         "show help",
+        "how do i get started",
+        "how do i start",
+        "how to get started",
+        "how to start",
+        "how do i set this up",
+        "how do i set up this bot",
+        "how do i configure this",
         "how do i use this",
         "how to use this",
+        "what can you do",
         "commands",
         "show commands",
+        "what commands are available",
+        "available commands",
     ]
     if normalized in english_markers:
         return True
     chinese_markers = [
         "帮助",
+        "怎么开始",
+        "如何开始",
+        "怎么配置",
+        "如何配置",
         "怎么用",
         "如何使用",
         "使用说明",
+        "你能做什么",
+        "你可以做什么",
         "命令",
         "有哪些命令",
+        "有哪些可用命令",
+        "可用命令",
     ]
     return any(marker == normalized for marker in chinese_markers)
 
