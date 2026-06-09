@@ -865,6 +865,111 @@ def test_runtime_long_active_target_text_opens_compression_confirmation(conn):
     assert _table_count(conn, "memory_transactions") == 1
 
 
+def test_runtime_save_long_text_summary_persists_compressed_evidence(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    long_text = "她说今天有点累，我回她要不要早点休息。\n" * 120
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=long_text,
+    )
+
+    summary = (
+        "1. 她说今天有点累；2. 我建议她早点休息；"
+        "3. 她暂时没有继续延展；4. 我想判断要不要继续聊。"
+    )
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=f"保存长文本：{summary}",
+    )
+
+    assert "长文本摘要已保存" in response
+    assert "对象：target-a" in response
+    assert "这次只保存你的压缩事实摘要" in response
+    assert "原始长文本保留为追溯来源，不会直接进入后续 prompt。" in response
+    pending = repo.get_latest_open_pending_action(
+        action_type="long_text_confirmation",
+        target_id=target.id,
+    )
+    assert pending is None
+    evidence_rows = conn.execute(
+        """
+        SELECT source_type, raw_content, extracted_facts_json, agent_observations_json
+        FROM evidence_items
+        WHERE target_id = ?
+        """,
+        (target.id,),
+    ).fetchall()
+    assert len(evidence_rows) == 1
+    assert evidence_rows[0]["source_type"] == "long_text_summary"
+    assert evidence_rows[0]["raw_content"] == summary
+    facts = json.loads(evidence_rows[0]["extracted_facts_json"])
+    assert facts["source_kind"] == "long_text_summary"
+    assert facts["summary"] == summary
+    assert facts["original_char_count"] == len(long_text.strip())
+    compact_original = " ".join(long_text.strip().split())
+    assert facts["original_preview"] == compact_original[:197] + "..."
+    assert facts["original_text"] == long_text.strip()
+    observations = json.loads(evidence_rows[0]["agent_observations_json"])
+    assert "原始长文本仅作追溯来源，不作为后续 prompt 直接证据。" in observations
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "memory_transactions") == 2
+
+
+def test_runtime_save_long_text_summary_without_pending_action_is_read_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="保存长文本：1. 她说今天有点累；2. 我建议她早点休息。",
+    )
+
+    assert "长文本摘要已保存" not in response
+    assert _table_count(conn, "evidence_items") == 0
+    assert _table_count(conn, "advice_records") == 0
+    assert _table_count(conn, "memory_transactions") == 0
+    assert llm.prompts == []
+
+
+def test_runtime_saved_long_text_summary_prompt_uses_summary_not_raw_trace(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    raw_marker = "RAW-LONG-TEXT-SHOULD-STAY-OUT-OF-PROMPT"
+    long_text = f"她说今天有点累，我回她要不要早点休息。{raw_marker}\n" * 80
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=long_text,
+    )
+    summary = "她说今天有点累；我建议她早点休息；我想判断要不要继续聊。"
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=f"保存长文本：{summary}",
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她后来回了一个嗯，我该怎么接？",
+    )
+
+    assert len(llm.prompts) == 1
+    assert summary in llm.prompts[0]
+    assert raw_marker not in llm.prompts[0]
+
+
 def test_runtime_english_reply_request_uses_chat_advice_task(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -58,6 +58,12 @@ TARGET_CREATION_CLARIFICATION_ACTION = "target_creation_clarification"
 VIDEO_CAPTION_FOLLOWUP_ACTION = "video_caption_followup"
 LONG_TEXT_CONFIRMATION_ACTION = "long_text_confirmation"
 LONG_TEXT_CONFIRMATION_CHAR_LIMIT = 1800
+LONG_TEXT_SAVE_PREFIXES = (
+    "保存长文本：",
+    "保存长文本:",
+    "save long text:",
+    "save long text：",
+)
 CONTEXT_PENDING_REPLY_PREFIXES = {
     USER_PROFILE_CLARIFICATION_ACTION: "补用户",
     TARGET_PROFILE_CLARIFICATION_ACTION: "补对象",
@@ -694,6 +700,23 @@ class AgentRuntime:
                 telegram_user_id=telegram_user_id,
                 alias=intent.args["alias"],
             )
+        long_text_summary = self._long_text_summary_from_save_prefix(text)
+        if long_text_summary is not None:
+            if active_target is None:
+                return "当前没有选中的对象。请先用 /new 建档或 /use 切换对象，再保存长文本摘要。"
+            pending_long_text = self._active_target_pending_long_text_confirmation(
+                telegram_user_id
+            )
+            if pending_long_text is not None:
+                return self._handle_long_text_summary_save(
+                    target=active_target,
+                    summary=long_text_summary,
+                    pending_action=pending_long_text,
+                )
+            return (
+                "当前没有正在等待保存的长文本摘要。请先把长聊天记录发给当前对象，"
+                "收到“长文本处理”提示后，再用“保存长文本：...”写入压缩事实摘要。"
+            )
         if intent.name == "command_error":
             return "请提供对象代号，例如：/new 小A 或 /use 小A。"
         if intent.name == "target_list":
@@ -1016,6 +1039,81 @@ class AgentRuntime:
 
     def _is_long_target_text(self, text: str) -> bool:
         return len(text.strip()) > LONG_TEXT_CONFIRMATION_CHAR_LIMIT
+
+    def _long_text_summary_from_save_prefix(self, text: str) -> str | None:
+        stripped = text.strip()
+        for prefix in LONG_TEXT_SAVE_PREFIXES:
+            if stripped.lower().startswith(prefix.lower()):
+                return stripped[len(prefix) :].strip()
+        return None
+
+    def _handle_long_text_summary_save(
+        self,
+        *,
+        target: Target,
+        summary: str,
+        pending_action: PendingAction,
+    ) -> str:
+        if not summary:
+            return "\n".join(
+                [
+                    "请在“保存长文本：”后面写 5-8 条事实摘要。",
+                    "尽量保留：她的关键原话、你的上一句、回复时间/节奏、你想判断的问题。",
+                ]
+            )
+
+        payload = pending_action.payload
+        original_text = str(payload.get("original_text") or "")
+        original_char_count = int(
+            payload.get("original_char_count") or len(original_text)
+        )
+        original_preview = str(
+            payload.get("preview") or self._compact_text(original_text)
+        )
+        pending_snapshot = self.repo.get_pending_action_snapshot(pending_action.id)
+        with MemoryTransaction(
+            self.conn,
+            target_id=target.id,
+            transaction_type=LONG_TEXT_CONFIRMATION_ACTION,
+        ) as transaction:
+            self.repo.close_pending_action(pending_action.id, commit=False)
+            transaction.record_updated(
+                "pending_actions",
+                pending_action.id,
+                pending_snapshot,
+            )
+            evidence = self.repo.add_evidence(
+                target_id=target.id,
+                source_type="long_text_summary",
+                raw_content=summary,
+                commit=False,
+            )
+            transaction.record_created("evidence_items", evidence.id)
+            self.repo.update_evidence_analysis(
+                evidence_id=evidence.id,
+                target_id=target.id,
+                raw_content=summary,
+                extracted_facts={
+                    "source_kind": "long_text_summary",
+                    "summary": summary,
+                    "original_text": original_text,
+                    "original_char_count": original_char_count,
+                    "original_preview": original_preview,
+                },
+                agent_observations=[
+                    "原始长文本仅作追溯来源，不作为后续 prompt 直接证据。"
+                ],
+                commit=False,
+            )
+
+        return "\n".join(
+            [
+                "长文本摘要已保存。",
+                f"对象：{target.alias}",
+                "这次只保存你的压缩事实摘要；原始长文本保留为追溯来源，不会直接进入后续 prompt。",
+                f"记忆写入：对象 {target.alias}｜证据 1",
+            ]
+        )
 
     def _open_long_text_confirmation(
         self,
@@ -6653,6 +6751,18 @@ class AgentRuntime:
             return None
         return self.repo.get_latest_open_pending_action(
             action_type=VIDEO_CAPTION_FOLLOWUP_ACTION,
+            target_id=active_target.id,
+        )
+
+    def _active_target_pending_long_text_confirmation(
+        self,
+        telegram_user_id: int,
+    ) -> PendingAction | None:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return None
+        return self.repo.get_latest_open_pending_action(
+            action_type=LONG_TEXT_CONFIRMATION_ACTION,
             target_id=active_target.id,
         )
 
