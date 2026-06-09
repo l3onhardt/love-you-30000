@@ -322,6 +322,23 @@ def test_routes_storage_command():
 
 
 @pytest.mark.parametrize(
+    "text",
+    [
+        "Show storage.",
+        "Storage panel.",
+        "Current storage.",
+        "Show current storage.",
+    ],
+)
+def test_routes_natural_storage_panel_requests(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "storage_panel"
+
+
+@pytest.mark.parametrize(
     ("text", "query"),
     [
         ("搜一下咖啡", "咖啡"),

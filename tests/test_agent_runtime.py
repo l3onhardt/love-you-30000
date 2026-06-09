@@ -39426,6 +39426,45 @@ def test_runtime_storage_panel_requires_active_target_without_writing(conn):
     _assert_no_llm_calls(llm)
 
 
+def test_runtime_natural_storage_panel_request_is_read_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    evidence = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="telegram_photo",
+        raw_content="She mentioned coffee after work.",
+        attachment_path="private/path/coffee.png",
+    )
+    repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="Other target storage content must not leak.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target_a.id,
+        trigger_evidence_id=evidence.id,
+        strategy="Answer with one real coffee place.",
+        draft_natural="This natural draft must not appear in storage audit.",
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="Show storage.")
+
+    assert "存储审计：target-a" in response
+    assert "只读：这页不会写入新记忆，也不会调用模型。" in response
+    assert "对象范围：仅当前对象 target-a" in response
+    assert "private/path/coffee.png" not in response
+    assert "Other target storage content" not in response
+    assert "This natural draft must not appear" not in response
+    assert _database_snapshot(conn) == before_snapshot
+    _assert_no_llm_calls(llm)
+
+
 def test_runtime_telegram_bot_mention_memory_command_is_read_only(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

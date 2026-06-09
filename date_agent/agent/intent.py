@@ -62,6 +62,8 @@ class IntentRouter:
             return Intent("privacy_panel")
         if _matches_command(text, "/storage"):
             return Intent("storage_panel")
+        if _looks_like_natural_storage_request(text):
+            return Intent("storage_panel")
         if _matches_command(text, "/memory"):
             return Intent("memory_panel")
         if _looks_like_natural_memory_request(text):
@@ -553,6 +555,20 @@ def _looks_like_natural_memory_request(text: str) -> bool:
         "看记忆面板",
     ]
     return any(marker == normalized for marker in chinese_markers)
+
+
+def _looks_like_natural_storage_request(text: str) -> bool:
+    normalized = text.strip().casefold().strip(".。！？?!")
+    english_markers = [
+        "show storage",
+        "storage panel",
+        "show storage panel",
+        "current storage",
+        "show current storage",
+        "local storage",
+        "show local storage",
+    ]
+    return normalized in english_markers
 
 
 def _natural_memory_search_query(text: str) -> str | None:
