@@ -820,8 +820,9 @@ She replied: "haha, you are kind of funny." How should I answer?
    If public-profile clues still lack direct interaction, `/timeline` also shows
    the compact public-profile strategy level beside the evidence trail.
    `/privacy` is read-only and shows local SQLite/attachment storage, memory
-   counts, `/undo`, export, backup, and confirmed-delete guidance without
-   calling the model or writing new memory.
+   counts, global and active-target pending-action counts, `/undo`, export,
+   backup, and confirmed-delete guidance without calling the model or writing
+   new memory.
    It also shows reopened relationship-boundary timelines beside raw evidence
    with the same forbidden-ref boundary, so a work-only/private-topic boundary
    followed by later target-initiated personal windows remains visible without
@@ -1164,6 +1165,8 @@ The app currently uses the real OpenAI-compatible client:
   behavior. `/brief`, `/status`, `/timeline`, and `/memory` can show
   active-target pending-action queue summaries with safe reply prefixes without
   exposing payload text or attachment paths.
+  `/privacy` shows global and active-target pending-action counts for local
+  memory audit without exposing pending payload text or attachment paths.
   `/help` includes Telegram privacy/sending boundaries, pending-reply
   prefixes, attachment limits, pending strength-discovery reminders, and a
   public-profile boundary reminder. Text

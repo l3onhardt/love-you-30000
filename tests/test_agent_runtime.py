@@ -43903,6 +43903,55 @@ def test_runtime_privacy_panel_is_read_only_and_shows_memory_controls(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_privacy_panel_shows_active_target_pending_count_without_payload(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.create_pending_action(
+        action_type="date_prepare_clarification",
+        payload={
+            "target_id": target_a.id,
+            "original_text": "target-a private date prepare details.",
+        },
+    )
+    repo.create_pending_action(
+        action_type="voice_transcript_followup",
+        payload={
+            "target_id": target_a.id,
+            "attachment_path": "C:/private/target-a/voice.ogg",
+            "original_text": "target-a private voice details.",
+        },
+    )
+    repo.create_pending_action(
+        action_type="attachment_context_followup",
+        payload={
+            "target_id": target_b.id,
+            "attachment_path": "C:/private/target-b/chat.pdf",
+            "original_text": "target-b private attachment details.",
+        },
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/privacy")
+
+    assert "待补问题：3 个" in response
+    assert "当前对象：target-a" in response
+    assert "当前对象待补：2 个" in response
+    assert "待补范围：全局计数包含所有对象；当前对象待补只统计 target-a。" in response
+    assert "target-a private" not in response
+    assert "target-b private" not in response
+    assert "C:/private/" not in response
+    assert _database_snapshot(conn) == before_snapshot
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_help_shows_pending_strength_discovery_gap(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
@@ -3491,10 +3492,27 @@ class AgentRuntime:
         advice_count = self._count_table_rows("advice_records")
         summary_count = self._count_table_rows("memory_summaries")
         pending_count = self._count_open_pending_actions()
+        active_pending_count = (
+            self._count_open_pending_actions_for_target(active_target.id)
+            if active_target is not None
+            else None
+        )
         active_target_line = (
             f"当前对象：{active_target.alias}"
             if active_target is not None
             else "当前对象：未选择"
+        )
+        active_pending_line = (
+            f"当前对象待补：{active_pending_count} 个"
+            if active_pending_count is not None
+            else "当前对象待补：未选择对象"
+        )
+        pending_scope_line = (
+            "待补范围：全局计数包含所有对象；当前对象待补只统计 "
+            + active_target.alias
+            + "。"
+            if active_target is not None
+            else "待补范围：全局计数包含所有对象；选择当前对象后可看对象级待补数。"
         )
         return "\n".join(
             [
@@ -3512,6 +3530,8 @@ class AgentRuntime:
                 f"长期摘要：{summary_count} 条",
                 f"待补问题：{pending_count} 个",
                 active_target_line,
+                active_pending_line,
+                pending_scope_line,
                 "",
                 "你可以做什么",
                 "- 用 /context 查看当前对象上下文边界和待补项。",
@@ -3539,6 +3559,20 @@ class AgentRuntime:
                 "SELECT COUNT(*) FROM pending_actions WHERE status = 'open'"
             ).fetchone()[0]
         )
+
+    def _count_open_pending_actions_for_target(self, target_id: str) -> int:
+        rows = self.conn.execute(
+            "SELECT payload_json FROM pending_actions WHERE status = 'open'"
+        ).fetchall()
+        count = 0
+        for row in rows:
+            try:
+                payload = json.loads(row["payload_json"] or "{}")
+            except json.JSONDecodeError:
+                continue
+            if payload.get("target_id") == target_id:
+                count += 1
+        return count
 
     def _context_audit_lines(
         self,
