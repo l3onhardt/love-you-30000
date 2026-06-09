@@ -42653,6 +42653,74 @@ def test_runtime_undo_reopens_pending_long_text_after_summary_save(conn):
     assert reopened.payload["original_text"] == long_text.strip()
 
 
+def test_runtime_undo_reopens_pending_image_context_after_followup(conn, tmp_path):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "unknown.jpg"
+    local_path.write_bytes(b"fake unknown image bytes")
+    runtime, _llm = _runtime(
+        conn,
+        attachment_vision_overrides={
+            "source_kind": "unknown",
+            "summary": "Image type is unclear.",
+            "visible_text": ["coffee"],
+            "extracted_facts": ["The word coffee is visible."],
+            "observations": ["The image type is unclear."],
+            "uncertainties": ["It is unclear whether this is chat or profile."],
+        },
+        target_profile_overrides={
+            "summary": "The clarified image is a public profile clue.",
+            "current_strategy": "Use the visible coffee clue lightly.",
+        },
+    )
+    runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption=None,
+    )
+    original_pending = repo.get_latest_open_pending_action(
+        action_type="image_context_followup",
+        target_id=target.id,
+    )
+    assert original_pending is not None
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="补图片：这是她主页截图，不是聊天截图；图里有 coffee。",
+    )
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="image_context_followup",
+            target_id=target.id,
+        )
+        is None
+    )
+    evidence = repo.list_evidence_for_target(target.id)
+    assert [item.source_type for item in evidence] == [
+        "telegram_photo",
+        "image_context_followup",
+    ]
+
+    response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    assert "已撤销最近一次记忆写入（图片补充说明记忆）。" in response
+    assert "对象：target-a" in response
+    assert _table_count(conn, "evidence_items") == 1
+    remaining_evidence = repo.list_evidence_for_target(target.id)
+    assert [item.source_type for item in remaining_evidence] == ["telegram_photo"]
+    reopened = repo.get_latest_open_pending_action(
+        action_type="image_context_followup",
+        target_id=target.id,
+    )
+    assert reopened is not None
+    assert reopened.payload["attachment_path"] == str(local_path)
+    assert reopened.payload["source_kind"] == "unknown"
+    assert reopened.payload["evidence_id"] == remaining_evidence[0].id
+
+
 def test_runtime_undo_empty_state(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

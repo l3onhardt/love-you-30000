@@ -431,6 +431,13 @@ python -m date_agent --config config.yaml
   `本次视频附注提炼到的对象线索` block. The initial video-save response also
   reminds the user that video/comment clues are topic and boundary material, not
   evidence of the target's investment in the user.
+- If image vision succeeds but the image type is unclear, the bot saves the
+  image as evidence but does not generate advice yet. It opens an
+  image-context follow-up and asks you to reply with `补图片：...`, such as
+  `补图片：这是主页截图；图里写了咖啡；我想低压开场`. That clarification is saved as
+  target-scoped evidence, can update the active target profile, is visible in
+  `/context`, and can be undone with `/undo`; the original image evidence stays
+  in the target timeline.
 - When image vision succeeds, the extracted screenshot evidence can directly
   trigger advice generation with facts, risks, strategy, and safe/natural/
   progressive draft variants. Screenshot advice prompts also receive same-target
