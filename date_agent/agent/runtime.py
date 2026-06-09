@@ -3808,6 +3808,10 @@ class AgentRuntime:
     ) -> list[str]:
         lines = [
             "对象档案：" + self._target_profile_maturity_label(target, profile),
+            *self._display_public_profile_preference_boundary_lines(
+                self._target_profile_dict(target, profile),
+                compact=True,
+            ),
         ]
         next_context_lines = self._target_profile_next_context_lines(target, profile)
         if next_context_lines:
@@ -3856,12 +3860,19 @@ class AgentRuntime:
     def _display_public_profile_preference_boundary_lines(
         self,
         profile: dict[str, object],
+        *,
+        compact: bool = False,
     ) -> list[str]:
         preferences = self._coerce_mapping(profile.get("preferences"))
         if (
             preferences
             and self._needs_public_profile_direct_interaction_gap(profile)
         ):
+            if compact:
+                return [
+                    "偏好边界：公开资料里的偏好还没被她对你的直接互动验证；"
+                    "只当低压话题。"
+                ]
             return [
                 "偏好证据边界：这些偏好来自公开资料，还没有被她对你的直接互动验证；"
                 "只能先当低压开场话题。"
