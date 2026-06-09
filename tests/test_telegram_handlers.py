@@ -49,6 +49,34 @@ class FakeVideo:
         self.mime_type = mime_type
 
 
+class FakeVoice:
+    def __init__(
+        self,
+        *,
+        file_id: str,
+        file_unique_id: str,
+        mime_type: str | None = None,
+    ):
+        self.file_id = file_id
+        self.file_unique_id = file_unique_id
+        self.mime_type = mime_type
+
+
+class FakeAudio:
+    def __init__(
+        self,
+        *,
+        file_id: str,
+        file_unique_id: str,
+        file_name: str | None = None,
+        mime_type: str | None = None,
+    ):
+        self.file_id = file_id
+        self.file_unique_id = file_unique_id
+        self.file_name = file_name
+        self.mime_type = mime_type
+
+
 class FakeTelegramFile:
     def __init__(self):
         self.downloaded_to: Path | None = None
@@ -78,6 +106,8 @@ class FakeMessage:
         photo: list[FakePhoto] | None = None,
         document: FakeDocument | None = None,
         video: FakeVideo | None = None,
+        voice: FakeVoice | None = None,
+        audio: FakeAudio | None = None,
     ):
         self.text = text
         self.message_id = message_id
@@ -85,6 +115,8 @@ class FakeMessage:
         self.photo = photo or []
         self.document = document
         self.video = video
+        self.voice = voice
+        self.audio = audio
         self.replies: list[str] = []
 
     async def reply_text(self, text: str) -> None:
@@ -103,6 +135,8 @@ class FakeUpdate:
         photo: list[FakePhoto] | None = None,
         document: FakeDocument | None = None,
         video: FakeVideo | None = None,
+        voice: FakeVoice | None = None,
+        audio: FakeAudio | None = None,
     ):
         self.update_id = update_id
         self.effective_user = FakeUser(telegram_user_id)
@@ -113,6 +147,8 @@ class FakeUpdate:
             photo=photo,
             document=document,
             video=video,
+            voice=voice,
+            audio=audio,
         )
 
 
@@ -469,6 +505,80 @@ async def test_handle_attachment_downloads_video_and_calls_runtime(tmp_path):
             "message_type": "telegram_video",
             "attachment_path": str(expected_path),
             "caption": "Her Douyin video.",
+        }
+    ]
+    assert update.message.replies == ["saved"]
+
+
+@pytest.mark.asyncio
+async def test_handle_attachment_downloads_voice_and_calls_runtime(tmp_path):
+    runtime = RecordingAttachmentRuntime("saved")
+    gateway = TelegramGateway(allowed_user_ids=[123])
+    telegram_file = FakeTelegramFile()
+    bot = FakeBot(telegram_file)
+    voice = FakeVoice(
+        file_id="voice-file",
+        file_unique_id="voiceUnique",
+        mime_type="audio/ogg",
+    )
+    update = FakeUpdate(telegram_user_id=123, text=None, voice=voice)
+    context = FakeContext(runtime, gateway, data_dir=tmp_path, bot=bot)
+
+    await handle_attachment(update, context)
+
+    expected_path = attachment_path(
+        tmp_path,
+        file_unique_id=voice.file_unique_id,
+        extension=".ogg",
+    )
+    assert bot.file_ids == ["voice-file"]
+    assert telegram_file.downloaded_to == expected_path
+    assert runtime.calls == [
+        {
+            "telegram_user_id": 123,
+            "message_type": "telegram_voice",
+            "attachment_path": str(expected_path),
+            "caption": None,
+        }
+    ]
+    assert update.message.replies == ["saved"]
+
+
+@pytest.mark.asyncio
+async def test_handle_attachment_downloads_audio_with_safe_extension(tmp_path):
+    runtime = RecordingAttachmentRuntime("saved")
+    gateway = TelegramGateway(allowed_user_ids=[123])
+    telegram_file = FakeTelegramFile()
+    bot = FakeBot(telegram_file)
+    audio = FakeAudio(
+        file_id="audio-file",
+        file_unique_id="audioUnique",
+        file_name="target-note.m4a",
+        mime_type="audio/mp4",
+    )
+    update = FakeUpdate(
+        telegram_user_id=123,
+        text=None,
+        audio=audio,
+        caption="Her voice note.",
+    )
+    context = FakeContext(runtime, gateway, data_dir=tmp_path, bot=bot)
+
+    await handle_attachment(update, context)
+
+    expected_path = attachment_path(
+        tmp_path,
+        file_unique_id=audio.file_unique_id,
+        extension=".m4a",
+    )
+    assert bot.file_ids == ["audio-file"]
+    assert telegram_file.downloaded_to == expected_path
+    assert runtime.calls == [
+        {
+            "telegram_user_id": 123,
+            "message_type": "telegram_audio",
+            "attachment_path": str(expected_path),
+            "caption": "Her voice note.",
         }
     ]
     assert update.message.replies == ["saved"]

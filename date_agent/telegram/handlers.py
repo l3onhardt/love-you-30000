@@ -193,6 +193,32 @@ def _attachment_from_message(message) -> dict[str, str] | None:
             ),
         }
 
+    voice = getattr(message, "voice", None)
+    if voice is not None:
+        return {
+            "message_type": "telegram_voice",
+            "file_id": voice.file_id,
+            "file_unique_id": voice.file_unique_id,
+            "extension": _audio_extension(
+                file_name=None,
+                mime_type=getattr(voice, "mime_type", None),
+                default=".ogg",
+            ),
+        }
+
+    audio = getattr(message, "audio", None)
+    if audio is not None:
+        return {
+            "message_type": "telegram_audio",
+            "file_id": audio.file_id,
+            "file_unique_id": audio.file_unique_id,
+            "extension": _audio_extension(
+                file_name=getattr(audio, "file_name", None),
+                mime_type=getattr(audio, "mime_type", None),
+                default=".mp3",
+            ),
+        }
+
     document = getattr(message, "document", None)
     if document is not None:
         return {
@@ -220,3 +246,26 @@ def _video_extension(*, file_name: str | None, mime_type: str | None) -> str:
     if mime_type == "video/mp4":
         return ".mp4"
     return ".mp4"
+
+
+def _audio_extension(
+    *,
+    file_name: str | None,
+    mime_type: str | None,
+    default: str,
+) -> str:
+    if file_name:
+        suffix = Path(file_name).suffix
+        if suffix:
+            return suffix
+    if mime_type == "audio/ogg":
+        return ".ogg"
+    if mime_type == "audio/mpeg":
+        return ".mp3"
+    if mime_type == "audio/mp4":
+        return ".m4a"
+    if mime_type == "audio/x-m4a":
+        return ".m4a"
+    if mime_type == "audio/wav":
+        return ".wav"
+    return default

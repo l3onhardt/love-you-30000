@@ -17573,6 +17573,82 @@ def test_runtime_video_attachment_saves_without_image_vision(conn, tmp_path):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_voice_attachment_saves_and_opens_transcript_followup(conn, tmp_path):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    local_path = tmp_path / "voice.ogg"
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_voice",
+        attachment_path=str(local_path),
+        caption=None,
+    )
+
+    assert "补语音" in response
+    assert "不会自动" in response
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 1
+    assert evidence[0].source_type == "telegram_voice"
+    assert evidence[0].attachment_path == str(local_path)
+    pending = repo.get_latest_open_pending_action(
+        action_type="voice_transcript_followup",
+        target_id=target.id,
+    )
+    assert pending is not None
+    assert pending.payload["evidence_id"] == evidence[0].id
+    assert pending.payload["message_type"] == "telegram_voice"
+    assert _table_count(conn, "advice_records") == 0
+    assert llm.attachment_vision_prompts == []
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_voice_attachment_with_caption_still_waits_for_transcript(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "This should not be extracted from a voice caption alone.",
+        },
+    )
+    local_path = tmp_path / "voice.ogg"
+
+    response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_voice",
+        attachment_path=str(local_path),
+        caption="Her voice note sounds important, but I have not transcribed it yet.",
+    )
+
+    assert "补语音" in response
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 1
+    assert evidence[0].source_type == "telegram_voice"
+    assert evidence[0].caption == (
+        "Her voice note sounds important, but I have not transcribed it yet."
+    )
+    pending = repo.get_latest_open_pending_action(
+        action_type="voice_transcript_followup",
+        target_id=target.id,
+    )
+    assert pending is not None
+    assert pending.payload["caption"] == evidence[0].caption
+    assert repo.get_target_profile(target.id).summary == ""
+    assert llm.target_profile_prompts == []
+    assert llm.attachment_vision_prompts == []
+    assert llm.prompts == []
+
+
 def test_runtime_video_caption_updates_target_profile_without_image_vision(
     conn,
     tmp_path,
@@ -17834,6 +17910,77 @@ def test_runtime_video_caption_followup_updates_target_profile(conn, tmp_path):
     assert len(llm.target_profile_prompts) == 1
     assert "video_caption_followup" in llm.target_profile_prompts[0]
     assert "刚才那个视频里她说喜欢咖啡" in llm.target_profile_prompts[0]
+    assert llm.attachment_vision_prompts == []
+    assert llm.prompts == []
+
+
+def test_runtime_voice_transcript_followup_updates_target_profile(conn, tmp_path):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "voice.ogg"
+    runtime, llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "Her voice note points to coffee and a relaxed pace.",
+            "relationship_context": {
+                "how_met": "Telegram voice note",
+                "what_happened_so_far": "user added a transcript of her voice note",
+            },
+            "preferences": {"topics": ["coffee", "relaxed pace"]},
+            "interest_signals": ["she continued the thread in the voice note"],
+            "current_strategy": "Reply warmly without over-reading the audio.",
+        },
+    )
+
+    first_response = runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_voice",
+        attachment_path=str(local_path),
+        caption=None,
+    )
+
+    assert "补语音" in first_response
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="voice_transcript_followup",
+            target_id=target.id,
+        )
+        is not None
+    )
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "补语音：她语音里说今天有点累，但还是问我周末咖啡店是哪家；"
+            "语气听起来放松，我想判断怎么回。"
+        ),
+    )
+
+    assert "语音" in response
+    assert "已保存" in response
+    evidence = repo.list_evidence_for_target(target.id)
+    assert len(evidence) == 2
+    assert evidence[0].source_type == "telegram_voice"
+    assert evidence[1].source_type == "voice_transcript_followup"
+    assert "她语音里说今天有点累" in evidence[1].raw_content
+    profile = repo.get_target_profile(target.id)
+    assert profile.summary == "Her voice note points to coffee and a relaxed pace."
+    assert profile.preferences["topics"] == ["coffee", "relaxed pace"]
+    assert repo.get_target(target.id).current_strategy == (
+        "Reply warmly without over-reading the audio."
+    )
+    assert (
+        repo.get_latest_open_pending_action(
+            action_type="voice_transcript_followup",
+            target_id=target.id,
+        )
+        is None
+    )
+    assert len(llm.target_profile_prompts) == 1
+    assert "voice_transcript_followup" in llm.target_profile_prompts[0]
+    assert "她语音里说今天有点累" in llm.target_profile_prompts[0]
     assert llm.attachment_vision_prompts == []
     assert llm.prompts == []
 
@@ -35136,10 +35283,15 @@ def test_runtime_context_panel_shows_event_pending_actions_without_writing(conn)
         "date_review_clarification",
         "video_caption_followup",
         "image_context_followup",
+        "voice_transcript_followup",
     ]:
         repo.create_pending_action(
             action_type=action_type,
-            payload={"target_id": target.id, "original_text": f"{action_type} thin"},
+            payload={
+                "target_id": target.id,
+                "original_text": f"{action_type} thin",
+                "attachment_path": f"/private/{action_type}.ogg",
+            },
         )
         repo.create_pending_action(
             action_type=action_type,
@@ -35187,6 +35339,54 @@ def test_runtime_context_panel_shows_event_pending_actions_without_writing(conn)
     assert "回复前缀：补图片：" in response
     assert "下一步：直接回复图片类型和关键文字；我会合并到当前对象档案" in response
     assert "边界：只读查看，不会写入新记忆" in response
+    assert "Other target" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_context_panel_shows_voice_pending_without_leaking_payload(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.create_pending_action(
+        action_type="voice_transcript_followup",
+        payload={
+            "target_id": target.id,
+            "original_text": "voice_transcript_followup thin",
+            "attachment_path": "/private/voice.ogg",
+        },
+    )
+    repo.create_pending_action(
+        action_type="voice_transcript_followup",
+        payload={
+            "target_id": other_target.id,
+            "original_text": "Other target voice pending must not leak.",
+            "attachment_path": "/private/other-voice.ogg",
+        },
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+            "pending_actions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/context")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "补语音：" in response
+    assert "voice_transcript_followup" not in response
+    assert "/private/" not in response
     assert "Other target" not in response
     assert before_counts == after_counts
     assert llm.prompts == []

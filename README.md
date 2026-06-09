@@ -439,7 +439,11 @@ python -m date_agent --config config.yaml
   grounded text context and can update the active target profile with a
   `本次视频附注提炼到的对象线索` block. The initial video-save response also
   reminds the user that video/comment clues are topic and boundary material, not
-  evidence of the target's investment in the user.
+  evidence of the target's investment in the user. Voice and audio attachments
+  are also stored locally as target evidence, but v0.1 does not run automatic
+  speech-to-text; the bot opens a `补语音：...` follow-up so the user can provide
+  exact words, a summary, tone, surrounding context, and the question they want
+  judged.
 - If image vision succeeds but the image type is unclear, the bot saves the
   image as evidence but does not generate advice yet. It opens an
   image-context follow-up and asks you to reply with `补图片：...`, such as
@@ -913,14 +917,17 @@ The app currently uses the real OpenAI-compatible client:
 - Rolling target memory summaries are deterministic text rollups of the current
   target profile and recent events. They are a first compression layer, not a
   full semantic retrieval system.
-- Telegram attachment downloads are wired for photos, videos, and documents. If no
+- Telegram attachment downloads are wired for photos, videos, documents, voice
+  notes, and audio files. If no
   target is active, the downloaded attachment is held in a target-creation
   clarification until the user replies with an alias. Image attachments run
   vision extraction, show a compact image-clue feedback block, can refresh the
   active target profile, and can produce immediate advice when extraction and
   advice generation both succeed.
-  Videos and non-image documents are stored as attachments but are not deeply
-  parsed yet.
+  Videos, voice/audio, and non-image documents are stored as attachments but are
+  not deeply parsed yet. Voice/audio content is never guessed from the file; the
+  user can reply with `补语音：...` to save a user-provided transcript or summary
+  as target-scoped evidence.
 - Conversational onboarding works through `/me <self-introduction>` or a first
   plain self-introduction when no user profile and no active target exist, then
   runs structured user-profile extraction. It now has a basic missing-field
@@ -1062,6 +1069,9 @@ The app currently uses the real OpenAI-compatible client:
   update the target profile; otherwise add the visible text, comments, or
   important scene details in a follow-up message. The first video response tells
   the user not to treat video or comment clues as personal investment evidence.
+- Voice and audio attachments are kept in the target timeline without automatic
+  speech-to-text. The bot asks for `补语音：...` and only uses the user's provided
+  transcript, summary, tone note, and surrounding context for profile updates.
 - Only image vision classified as `chat_screenshot` is allowed to close the
   prior-advice feedback loop automatically. Profile or comment screenshots can
   enrich the target file, but the user still needs a chat screenshot or

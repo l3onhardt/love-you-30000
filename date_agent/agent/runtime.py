@@ -57,6 +57,7 @@ TARGET_PROFILE_CLARIFICATION_ACTION = "target_profile_clarification"
 TARGET_CREATION_CLARIFICATION_ACTION = "target_creation_clarification"
 VIDEO_CAPTION_FOLLOWUP_ACTION = "video_caption_followup"
 IMAGE_CONTEXT_FOLLOWUP_ACTION = "image_context_followup"
+VOICE_TRANSCRIPT_FOLLOWUP_ACTION = "voice_transcript_followup"
 LONG_TEXT_CONFIRMATION_ACTION = "long_text_confirmation"
 LONG_TEXT_CONFIRMATION_CHAR_LIMIT = 1800
 LONG_TEXT_SAVE_PREFIXES = (
@@ -72,12 +73,14 @@ CONTEXT_PENDING_REPLY_PREFIXES = {
     DATE_REVIEW_CLARIFICATION_ACTION: "补复盘",
     VIDEO_CAPTION_FOLLOWUP_ACTION: "补视频",
     IMAGE_CONTEXT_FOLLOWUP_ACTION: "补图片",
+    VOICE_TRANSCRIPT_FOLLOWUP_ACTION: "补语音",
 }
 UNDO_TRANSACTION_TYPE_LABELS = {
     "attachment_ingest": "附件证据记忆",
     "evidence_ingest": "文字证据与建议记忆",
     "feedback": "建议反馈学习",
     IMAGE_CONTEXT_FOLLOWUP_ACTION: "图片补充说明记忆",
+    VOICE_TRANSCRIPT_FOLLOWUP_ACTION: "语音补充转写记忆",
     LONG_TEXT_CONFIRMATION_ACTION: "长文本摘要记忆",
     "user_profile": "用户画像记忆",
 }
@@ -931,6 +934,19 @@ class AgentRuntime:
                 telegram_user_id=telegram_user_id,
                 text=text,
                 pending_action=pending_video_caption,
+            )
+        pending_voice_transcript = self._active_target_pending_voice_transcript_followup(
+            telegram_user_id
+        )
+        if (
+            pending_voice_transcript is not None
+            and intent.name == "evidence_ingest"
+            and self._looks_like_voice_transcript_followup(text)
+        ):
+            return self._handle_voice_transcript_followup(
+                telegram_user_id=telegram_user_id,
+                text=text,
+                pending_action=pending_voice_transcript,
             )
         pending_image_context = self._active_target_pending_image_context_followup(
             telegram_user_id
@@ -1979,6 +1995,11 @@ class AgentRuntime:
             )
             if video_pending_marker is not None:
                 parts.append(f"待补视频：{video_pending_marker}")
+            voice_pending_marker = self._target_list_voice_transcript_pending_marker(
+                target.id
+            )
+            if voice_pending_marker is not None:
+                parts.append(f"待补语音：{voice_pending_marker}")
             image_pending_marker = self._target_list_image_context_pending_marker(
                 target.id
             )
@@ -3694,6 +3715,13 @@ class AgentRuntime:
                     "直接回复视频里的可见文字、评论或关键场景",
                 ),
                 (
+                    VOICE_TRANSCRIPT_FOLLOWUP_ACTION,
+                    "语音转写",
+                    {},
+                    "补充语音原话、摘要、语气、前后文和你想判断的问题；我不会自动猜语音内容",
+                    "直接回复语音原话/摘要、语气、前后文和你想判断什么",
+                ),
+                (
                     IMAGE_CONTEXT_FOLLOWUP_ACTION,
                     "图片说明",
                     {},
@@ -3840,6 +3868,9 @@ class AgentRuntime:
             VIDEO_CAPTION_FOLLOWUP_ACTION: (
                 "只描述视频可见内容、字幕、评论和她的回应"
             ),
+            VOICE_TRANSCRIPT_FOLLOWUP_ACTION: (
+                "她语音原话/摘要是...；语气...；前后文...；我想判断..."
+            ),
             IMAGE_CONTEXT_FOLLOWUP_ACTION: (
                 "这是主页截图；图里写了咖啡；我想低压开场"
             ),
@@ -3940,6 +3971,20 @@ class AgentRuntime:
                     prefix_action_type
                 )
             return self._handle_video_caption_followup(
+                telegram_user_id=telegram_user_id,
+                text=text,
+                pending_action=pending,
+            )
+
+        if prefix_action_type == VOICE_TRANSCRIPT_FOLLOWUP_ACTION:
+            pending = self._active_target_pending_voice_transcript_followup(
+                telegram_user_id
+            )
+            if pending is None:
+                return self._missing_context_pending_reply_prefix_message(
+                    prefix_action_type
+                )
+            return self._handle_voice_transcript_followup(
                 telegram_user_id=telegram_user_id,
                 text=text,
                 pending_action=pending,
@@ -4138,6 +4183,11 @@ class AgentRuntime:
             return (
                 "当前没有待补充的视频说明。\n"
                 "可以先发视频或截图，再补充可见文字、评论和关键场景。"
+            )
+        if action_type == VOICE_TRANSCRIPT_FOLLOWUP_ACTION:
+            return (
+                "当前没有待补充的语音转写。\n"
+                "可以先发语音/音频，再用“补语音：...”补原话、摘要、语气和前后文。"
             )
         if action_type == IMAGE_CONTEXT_FOLLOWUP_ACTION:
             return (
@@ -7030,6 +7080,18 @@ class AgentRuntime:
             target_id=active_target.id,
         )
 
+    def _active_target_pending_voice_transcript_followup(
+        self,
+        telegram_user_id: int,
+    ) -> PendingAction | None:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return None
+        return self.repo.get_latest_open_pending_action(
+            action_type=VOICE_TRANSCRIPT_FOLLOWUP_ACTION,
+            target_id=active_target.id,
+        )
+
     def _active_target_pending_image_context_followup(
         self,
         telegram_user_id: int,
@@ -7125,6 +7187,8 @@ class AgentRuntime:
     def _target_creation_attachment_prompt_label(self, message_type: str) -> str:
         if message_type == "telegram_video":
             return "这个视频"
+        if message_type in {"telegram_voice", "telegram_audio"}:
+            return "这条语音"
         if message_type == "telegram_photo":
             return "这张图片"
         return "这个附件"
@@ -7132,6 +7196,8 @@ class AgentRuntime:
     def _target_creation_attachment_followup_label(self, message_type: str) -> str:
         if message_type == "telegram_video":
             return "刚才那个视频"
+        if message_type in {"telegram_voice", "telegram_audio"}:
+            return "刚才那条语音"
         if message_type == "telegram_photo":
             return "刚才那张图片"
         return "刚才那个附件"
@@ -7525,6 +7591,120 @@ class AgentRuntime:
             )
         return "\n".join(lines)
 
+    def _handle_voice_transcript_followup(
+        self,
+        *,
+        telegram_user_id: int,
+        text: str,
+        pending_action: PendingAction,
+    ) -> str:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return (
+                "这是哪个对象的语音补充？可以先用 /new <代号> 建档，"
+                "或用 /use <代号> 切换。"
+            )
+
+        pending_snapshot = self.repo.get_pending_action_snapshot(pending_action.id)
+        recent_evidence = self._recent_evidence(active_target.id)
+        evidence_ref_map = self._evidence_ref_map(recent_evidence)
+        followup_context = self._voice_transcript_followup_context(
+            text=text,
+            pending_action=pending_action,
+        )
+        target_profile_update = self._extract_target_profile_update(
+            target=active_target,
+            recent_evidence=recent_evidence,
+            current_input=followup_context,
+            task=VOICE_TRANSCRIPT_FOLLOWUP_ACTION,
+            evidence_type_summary=self._evidence_type_summary_with_current_voice_transcript_followup(
+                target_id=active_target.id,
+                pending_action=pending_action,
+                text=text,
+                raw_content=followup_context,
+            ),
+            allowed_evidence_refs={
+                *evidence_ref_map,
+                "current_input",
+            },
+        )
+
+        with MemoryTransaction(
+            self.conn,
+            target_id=active_target.id,
+            transaction_type=VOICE_TRANSCRIPT_FOLLOWUP_ACTION,
+        ) as transaction:
+            evidence = self.repo.add_evidence(
+                target_id=active_target.id,
+                source_type=VOICE_TRANSCRIPT_FOLLOWUP_ACTION,
+                raw_content=followup_context,
+                commit=False,
+            )
+            transaction.record_created("evidence_items", evidence.id)
+            self.repo.update_evidence_analysis(
+                evidence_id=evidence.id,
+                target_id=active_target.id,
+                raw_content=followup_context,
+                extracted_facts=self._voice_transcript_followup_facts(
+                    text=text,
+                    pending_action=pending_action,
+                ),
+                agent_observations=[],
+                commit=False,
+            )
+            self.repo.close_pending_action(pending_action.id, commit=False)
+            transaction.record_updated(
+                "pending_actions",
+                pending_action.id,
+                pending_snapshot,
+            )
+            if target_profile_update is not None:
+                target_profile_snapshot = self.repo.get_target_profile_snapshot(
+                    active_target.id
+                )
+                target_snapshot = self.repo.get_target_snapshot(active_target.id)
+                self.repo.update_target_profile(
+                    active_target.id,
+                    structured_profile=target_profile_update,
+                    commit=False,
+                )
+                transaction.record_updated(
+                    "target_profile",
+                    active_target.id,
+                    target_profile_snapshot,
+                )
+                transaction.record_updated(
+                    "targets",
+                    active_target.id,
+                    target_snapshot,
+                )
+                self._record_target_profile_update_audit(
+                    transaction=transaction,
+                    target_id=active_target.id,
+                    task=VOICE_TRANSCRIPT_FOLLOWUP_ACTION,
+                    target_profile_update=target_profile_update,
+                    evidence_ref_map=evidence_ref_map,
+                    current_evidence_id=evidence.id,
+                )
+            self._refresh_target_memory_summary(active_target.id, transaction)
+
+        lines = [
+            "语音补充转写已保存。",
+            "我会把它和刚才的语音/音频一起作为当前对象的时间线证据；语音本身没有自动转写。",
+            "语音边界：我只根据你补的原话/摘要/语气和前后文更新档案，不会猜音频里没说出的内容。",
+        ]
+        profile_feedback = self._target_event_profile_feedback_block(
+            VOICE_TRANSCRIPT_FOLLOWUP_ACTION,
+            target_profile_update,
+        )
+        if profile_feedback is not None:
+            lines.extend(["", profile_feedback])
+        elif target_profile_update is None:
+            lines.append(
+                "这一轮结构化画像没有成功提取，但语音补充已经进入她的时间线。"
+            )
+        return "\n".join(lines)
+
     def _handle_image_context_followup(
         self,
         *,
@@ -7888,6 +8068,7 @@ class AgentRuntime:
             "conflict_repair": "本次修复提炼到的关系变化",
             "video_caption_ingest": "本次视频附注提炼到的对象线索",
             VIDEO_CAPTION_FOLLOWUP_ACTION: "本次视频补充说明提炼到的对象线索",
+            VOICE_TRANSCRIPT_FOLLOWUP_ACTION: "本次语音补充转写提炼到的对象线索",
             IMAGE_CONTEXT_FOLLOWUP_ACTION: "本次图片补充说明提炼到的对象线索",
             "attachment_caption_ingest": "本次附件附注提炼到的对象线索",
         }
@@ -8001,10 +8182,16 @@ class AgentRuntime:
         if task not in {
             "video_caption_ingest",
             VIDEO_CAPTION_FOLLOWUP_ACTION,
+            VOICE_TRANSCRIPT_FOLLOWUP_ACTION,
             IMAGE_CONTEXT_FOLLOWUP_ACTION,
             "attachment_caption_ingest",
         }:
             return []
+        if task == VOICE_TRANSCRIPT_FOLLOWUP_ACTION:
+            return [
+                "语音转写边界：这是用户提供的原话/摘要/语气说明，不是自动语音识别结果。",
+                "不要从声音、语气或回复速度里过度推断好感；投入判断仍要看她对你本人的持续、具体、可拒绝互动。",
+            ]
         return [
             "公开资料只适合找话题和避雷，不能替代她对你的实际投入。",
             "先把主页、视频、评论区当低压开场素材；投入判断要等她对你本人的回复和互动。",
@@ -9605,6 +9792,9 @@ class AgentRuntime:
                 )
         elif (
             not supports_image_vision
+            and not self._should_open_voice_transcript_followup(
+                message_type=message_type
+            )
             and self._has_attachment_caption_context(caption)
         ):
             caption_context = self._attachment_caption_context(
@@ -9678,6 +9868,17 @@ class AgentRuntime:
                 message_type=message_type,
             ) and not suppress_video_caption_followup:
                 self._open_video_caption_followup(
+                    target=active_target,
+                    message_type=message_type,
+                    attachment_path=attachment_path,
+                    caption=caption,
+                    evidence_id=evidence.id,
+                    transaction=transaction,
+                )
+            elif self._should_open_voice_transcript_followup(
+                message_type=message_type,
+            ):
+                self._open_voice_transcript_followup(
                     target=active_target,
                     message_type=message_type,
                     attachment_path=attachment_path,
@@ -9834,6 +10035,9 @@ class AgentRuntime:
     def _should_open_video_caption_followup(self, *, message_type: str) -> bool:
         return message_type == "telegram_video"
 
+    def _should_open_voice_transcript_followup(self, *, message_type: str) -> bool:
+        return message_type in {"telegram_voice", "telegram_audio"}
+
     def _should_open_image_context_followup(
         self,
         vision_output: AttachmentVisionOutput | None,
@@ -9931,6 +10135,48 @@ class AgentRuntime:
             pending_snapshot,
         )
 
+    def _open_voice_transcript_followup(
+        self,
+        *,
+        target: Target,
+        message_type: str,
+        attachment_path: str,
+        caption: str | None,
+        evidence_id: int,
+        transaction: MemoryTransaction,
+    ) -> None:
+        payload = {
+            "target_id": target.id,
+            "message_type": message_type,
+            "attachment_path": attachment_path,
+            "caption": caption,
+            "evidence_id": evidence_id,
+        }
+        existing = self.repo.get_latest_open_pending_action(
+            action_type=VOICE_TRANSCRIPT_FOLLOWUP_ACTION,
+            target_id=target.id,
+        )
+        if existing is None:
+            pending = self.repo.create_pending_action(
+                action_type=VOICE_TRANSCRIPT_FOLLOWUP_ACTION,
+                payload=payload,
+                commit=False,
+            )
+            transaction.record_created("pending_actions", pending.id)
+            return
+
+        pending_snapshot = self.repo.get_pending_action_snapshot(existing.id)
+        self.repo.update_pending_action_payload(
+            existing.id,
+            payload,
+            commit=False,
+        )
+        transaction.record_updated(
+            "pending_actions",
+            existing.id,
+            pending_snapshot,
+        )
+
     def _looks_like_video_caption_followup(self, text: str) -> bool:
         stripped = text.strip()
         if len(stripped) < 12:
@@ -9950,6 +10196,25 @@ class AgentRuntime:
             "douyin",
             "comment",
             "caption",
+        ]
+        return any(marker in normalized for marker in markers)
+
+    def _looks_like_voice_transcript_followup(self, text: str) -> bool:
+        stripped = text.strip()
+        if len(stripped) < 8:
+            return False
+        normalized = stripped.lower()
+        markers = [
+            "补语音",
+            "语音",
+            "原话",
+            "转写",
+            "语气",
+            "voice",
+            "audio",
+            "transcript",
+            "she said",
+            "her words",
         ]
         return any(marker in normalized for marker in markers)
 
@@ -10058,6 +10323,40 @@ class AgentRuntime:
             "source_kind": VIDEO_CAPTION_FOLLOWUP_ACTION,
             "related_evidence_id": pending_action.payload.get("evidence_id"),
             "followup": text.strip(),
+        }
+
+    def _voice_transcript_followup_context(
+        self,
+        *,
+        text: str,
+        pending_action: PendingAction,
+    ) -> str:
+        payload = pending_action.payload
+        caption = payload.get("caption")
+        caption_text = str(caption).strip() if caption is not None else ""
+        lines = [
+            "Voice/audio attachment user-provided transcript context",
+            f"Message type: {payload.get('message_type') or 'telegram_voice'}",
+            f"Attachment path: {payload.get('attachment_path') or 'unknown'}",
+            f"Attachment evidence id: {payload.get('evidence_id') or 'unknown'}",
+            "Boundary: audio content is not automatically transcribed or inferred.",
+        ]
+        if caption_text:
+            lines.append(f"Original short caption: {caption_text}")
+        lines.append(f"User-provided transcript or summary: {text.strip()}")
+        return "\n".join(lines)
+
+    def _voice_transcript_followup_facts(
+        self,
+        *,
+        text: str,
+        pending_action: PendingAction,
+    ) -> dict[str, object]:
+        return {
+            "source_kind": VOICE_TRANSCRIPT_FOLLOWUP_ACTION,
+            "related_evidence_id": pending_action.payload.get("evidence_id"),
+            "transcript_or_summary": text.strip(),
+            "boundary": "user_provided_transcript_not_automatic_stt",
         }
 
     def _image_context_followup_context(
@@ -10204,6 +10503,14 @@ class AgentRuntime:
                 "评论区重点：...；我想判断的是：...\n"
                 "视频边界：我不会自动猜视频内容。"
                 "视频/评论线索只能用来找话题和避雷，不能当成她对你的投入。"
+            )
+        if message_type in {"telegram_voice", "telegram_audio"}:
+            return (
+                "语音已保存到当前对象时间线；我不会自动听写或猜语音内容。"
+                "你可以用“补语音：...”补她的原话/摘要、语气、前后文和你想判断什么。\n"
+                "低压力补充模板：补语音：她语音里说：...；语气：...；"
+                "前后文：...；我想判断的是：...\n"
+                "语音边界：只根据你补的转写/摘要更新档案，不从音频本身推断好感。"
             )
         if self._attachment_supports_image_vision(
             message_type=message_type,
@@ -15818,6 +16125,18 @@ class AgentRuntime:
             return None
         return "说明"
 
+    def _target_list_voice_transcript_pending_marker(
+        self,
+        target_id: str,
+    ) -> str | None:
+        pending = self.repo.get_latest_open_pending_action(
+            action_type=VOICE_TRANSCRIPT_FOLLOWUP_ACTION,
+            target_id=target_id,
+        )
+        if pending is None:
+            return None
+        return "转写"
+
     def _target_list_image_context_pending_marker(
         self,
         target_id: str,
@@ -16171,6 +16490,39 @@ class AgentRuntime:
             attachment_path=str(attachment_path) if attachment_path else None,
             caption=str(caption) if caption else None,
             extracted_facts=self._video_caption_followup_facts(
+                text=text,
+                pending_action=pending_action,
+            ),
+        )
+        return self._join_evidence_context_lines(
+            evidence_items=[
+                *self.repo.list_evidence_for_target(target_id),
+                current_input,
+            ],
+            interaction_events=self.repo.list_recent_interaction_events_for_target(
+                target_id
+            ),
+        )
+
+    def _evidence_type_summary_with_current_voice_transcript_followup(
+        self,
+        *,
+        target_id: str,
+        pending_action: PendingAction,
+        text: str,
+        raw_content: str,
+    ) -> str | None:
+        payload = pending_action.payload
+        attachment_path = payload.get("attachment_path")
+        caption = payload.get("caption")
+        current_input = EvidenceItem(
+            id=0,
+            target_id=target_id,
+            source_type=VOICE_TRANSCRIPT_FOLLOWUP_ACTION,
+            raw_content=raw_content,
+            attachment_path=str(attachment_path) if attachment_path else None,
+            caption=str(caption) if caption else None,
+            extracted_facts=self._voice_transcript_followup_facts(
                 text=text,
                 pending_action=pending_action,
             ),
