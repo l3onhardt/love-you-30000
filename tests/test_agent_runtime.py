@@ -38844,6 +38844,49 @@ def test_runtime_advice_prompt_includes_structured_user_profile(conn):
     assert "Boundaries: no fake wealth or status" in llm.prompts[0]
 
 
+def test_runtime_advice_prompt_includes_thin_user_profile_gap_guard(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am shy and still figuring out dating.",
+        structured_profile=user_profile_payload(
+            summary="A shy user with a thin dating baseline.",
+            basic_facts={},
+            dating_goals=[],
+            communication_style=[],
+            strengths=[],
+            constraints=[],
+            boundaries=[],
+            missing_fields=[
+                "basic_facts",
+                "communication_style",
+                "strengths",
+                "constraints",
+                "boundaries",
+            ],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(telegram_user_id=123, text="She replied haha.")
+
+    prompt = llm.prompts[0]
+    assert "User profile gaps" in prompt
+    assert "basic_facts: age/city/work or lifestyle baseline" in prompt
+    assert "communication_style: how you naturally speak and text" in prompt
+    assert "strengths: real advantages to amplify" in prompt
+    assert "constraints: time, money, lifestyle, distance, or energy limits" in prompt
+    assert "boundaries: lines we should not cross or fake" in prompt
+    assert (
+        "Thin user profile action: keep drafts conservative, close to the "
+        "user's raw wording, and do not invent user strengths, lifestyle, "
+        "constraints, boundaries, or dating goals."
+        in prompt
+    )
+
+
 def test_runtime_advice_prompt_includes_user_self_control_action_point(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

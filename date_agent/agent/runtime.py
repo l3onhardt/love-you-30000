@@ -17399,11 +17399,20 @@ Natural draft: {latest_advice.draft_natural or ""}
             )
 
         lines: list[str] = []
+        profile_gap_lines = self._user_profile_gap_lines(profile)
         if not profile.summary.strip():
             lines.append(
                 "No completed user self-profile yet; use only known voice "
                 "feedback and do not invent identity, strengths, status, "
                 "lifestyle, or constraints."
+            )
+        if profile_gap_lines:
+            lines.append("User profile gaps:")
+            lines.extend(profile_gap_lines)
+            lines.append(
+                "Thin user profile action: keep drafts conservative, close to the "
+                "user's raw wording, and do not invent user strengths, lifestyle, "
+                "constraints, boundaries, or dating goals."
             )
         if profile.strengths:
             lines.append("Use strengths: " + self._format_collection(profile.strengths))
