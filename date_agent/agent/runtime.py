@@ -3499,6 +3499,12 @@ class AgentRuntime:
                 "执行判断边界：这是同对象建议与反馈形成的行动校准，不是她的兴趣证据。"
             )
             self._append_list(lines, current_action_judgment_lines)
+        pending_queue_lines = self._active_target_pending_queue_display_lines(
+            active_target
+        )
+        if pending_queue_lines:
+            lines.append("待补充")
+            self._append_list(lines, pending_queue_lines)
         lines.append("相关查看：/context /timeline /status")
         return "\n".join(lines)
 
@@ -5875,13 +5881,10 @@ class AgentRuntime:
         pending_timeline_lines = self._timeline_pending_action_lines(active_target)
         if pending_timeline_lines:
             lines.extend(["", "当前待补"])
-            pending_queue_summary = self._context_pending_queue_summary_line(
-                active_target_id=active_target.id,
-                pending_actions=self._timeline_pending_actions_for_target(
-                    active_target.id
-                ),
+            self._append_list(
+                lines,
+                self._active_target_pending_queue_display_lines(active_target),
             )
-            self._append_list(lines, [pending_queue_summary, *pending_timeline_lines])
         if profile_update_lines:
             lines.extend(["", "画像更新"])
             self._append_list(lines, profile_update_lines)
@@ -5971,6 +5974,18 @@ class AgentRuntime:
         lines.extend(self._pending_attachment_context_display_lines(target))
         lines.extend(self._pending_image_context_display_lines(target))
         return lines
+
+    def _active_target_pending_queue_display_lines(self, target: Target) -> list[str]:
+        pending_actions = self._timeline_pending_actions_for_target(target.id)
+        if not pending_actions:
+            return []
+        return [
+            self._context_pending_queue_summary_line(
+                active_target_id=target.id,
+                pending_actions=pending_actions,
+            ),
+            *self._timeline_pending_action_lines(target),
+        ]
 
     def _timeline_pending_actions_for_target(self, target_id: str) -> list[PendingAction]:
         actions: list[PendingAction] = []

@@ -549,8 +549,9 @@ python -m date_agent --config config.yaml
 - `/memory` gives a narrower read-only memory panel for the active target:
   rolling-summary freshness, coverage count, covered-event preview, latest
   refresh source, refresh queue, derived-context evidence boundary, pending
-  feedback loop, and latest advice outcome. It does not call the model, write
-  memory, or mix in inactive targets.
+  feedback loop, latest advice outcome, and active-target pending-action queue
+  summaries with safe reply prefixes. It does not call the model, write memory,
+  or mix in inactive targets.
 - Natural questions such as "Should I keep investing?", "她这么冷，我还要继续追吗",
   "她对我有兴趣吗", "她喜欢我吗", "我是不是没戏了", "她为什么突然冷了",
   "她是不是只是礼貌", "她是不是只把我当朋友", or "她是不是在试探我" route to
