@@ -25415,6 +25415,60 @@ def test_runtime_profile_keeps_direct_preferences_verified(conn):
     assert llm.target_profile_prompts == []
 
 
+def test_runtime_profile_shows_superseded_preference_layer(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="Direct reply corrected older public profile clues.",
+            relationship_context={
+                "how_met": "saw her public Douyin profile",
+                "conversation_status": "direct chat exists; she replied to me",
+            },
+            preferences={
+                "topics": ["books"],
+                "denied_or_superseded": ["coffee"],
+            },
+            interest_signals=[],
+            hesitation_signals=["她直接说不喜欢咖啡。"],
+            boundaries_and_taboo=[],
+            match_assessment={},
+            risk_summary="Use direct wording over old public profile clues.",
+            open_questions=[],
+            current_strategy=None,
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/profile")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "偏好：topics: ['books']; denied_or_superseded: ['coffee']" in response
+    assert (
+        "偏好覆盖层：coffee 已被她对你的直接互动否定或覆盖；"
+        "不要再把它当作可用开场话题。"
+    ) in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_status_prioritizes_offline_shared_circle_gap(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -30947,6 +31001,57 @@ def test_runtime_brief_status_marks_public_profile_preferences_unverified(conn):
         "偏好边界：公开资料里的偏好还没被她对你的直接互动验证；"
         "只当低压话题。"
     ) in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_brief_status_shows_superseded_preference_layer(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="Direct reply corrected older public profile clues.",
+            relationship_context={
+                "how_met": "saw her public Douyin profile",
+                "conversation_status": "direct chat exists; she replied to me",
+            },
+            preferences={
+                "topics": ["books"],
+                "denied_or_superseded": ["coffee"],
+            },
+            interest_signals=[],
+            hesitation_signals=["她直接说不喜欢咖啡。"],
+            boundaries_and_taboo=[],
+            match_assessment={},
+            risk_summary="Use direct wording over old public profile clues.",
+            open_questions=[],
+            current_strategy=None,
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "targets",
+            "target_profile",
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "target_profile_updates",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/brief")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "对象档案：" in response
+    assert "偏好覆盖：coffee 已停用；别再当开场话题。" in response
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.target_profile_prompts == []

@@ -1777,6 +1777,7 @@ class AgentRuntime:
             *self._display_public_profile_preference_boundary_lines(
                 self._target_profile_dict(active_target, profile)
             ),
+            *self._display_superseded_preference_lines(profile.preferences),
             f"边界与雷区：{self._format_collection(profile.boundaries_and_taboo) if profile.boundaries_and_taboo else '暂未设置'}",
             f"匹配评估：{self._format_collection(profile.match_assessment) if profile.match_assessment else '暂未设置'}",
             f"风险摘要：{profile.risk_summary or '暂未设置'}",
@@ -3815,6 +3816,10 @@ class AgentRuntime:
                 self._target_profile_dict(target, profile),
                 compact=True,
             ),
+            *self._display_superseded_preference_lines(
+                profile.preferences,
+                compact=True,
+            ),
         ]
         next_context_lines = self._target_profile_next_context_lines(target, profile)
         if next_context_lines:
@@ -3926,14 +3931,25 @@ class AgentRuntime:
     def _display_superseded_preference_lines(
         self,
         preferences: dict[str, object],
+        *,
+        compact: bool = False,
     ) -> list[str]:
         superseded = self._superseded_preferences(preferences)
         if not superseded:
             return []
+        formatted = self._format_collection(superseded)
+        if compact:
+            return [
+                (
+                    "偏好覆盖："
+                    + formatted
+                    + " 已停用；别再当开场话题。"
+                )
+            ]
         return [
             (
                 "偏好覆盖层："
-                + self._format_collection(superseded)
+                + formatted
                 + " 已被她对你的直接互动否定或覆盖；不要再把它当作可用开场话题。"
             )
         ]
