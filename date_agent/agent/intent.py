@@ -497,9 +497,12 @@ def _looks_like_natural_next_request(text: str) -> bool:
         "现在怎么办",
         "我现在该干嘛",
         "我现在该干什么",
+        "我现在该做什么",
         "接下来干嘛",
         "接下来该干嘛",
+        "接下来怎么做",
         "接下来怎么办",
+        "下一步怎么走",
     ]
     return any(marker == normalized for marker in chinese_markers)
 
