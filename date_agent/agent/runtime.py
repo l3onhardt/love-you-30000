@@ -2136,6 +2136,8 @@ class AgentRuntime:
             "workplace_action: ": "职场/共同圈子动作：",
             "Warm friendliness calibration layer:": "友好暖信号记忆：",
             "warm_friendliness_action: ": "友好暖信号动作：",
+            "Single date calibration layer:": "单次约会记忆：",
+            "single_date_action: ": "单次约会动作：",
         }
         for prefix, label in prefix_labels.items():
             if line.startswith(prefix):
@@ -2192,6 +2194,8 @@ class AgentRuntime:
             "职场/共同圈子动作：",
             "友好暖信号记忆：",
             "友好暖信号动作：",
+            "单次约会记忆：",
+            "单次约会动作：",
             "档案摘要：",
             "记忆策略：",
             "近期事件：",
@@ -9181,6 +9185,7 @@ class AgentRuntime:
         filtered_rejection_boundary = False
         filtered_workplace_boundary = False
         filtered_warm_friendliness_boundary = False
+        filtered_single_date_boundary = False
         filtered_resource_request_boundary = False
         filtered_emotional_support_boundary = False
         content_changed = False
@@ -9339,6 +9344,17 @@ class AgentRuntime:
                     replacement = (
                         "Current strategy: Treat friendly warmth as light "
                         "positive context and wait for reciprocal initiative."
+                    )
+                    if replacement not in cleaned_lines:
+                        cleaned_lines.append(replacement)
+                continue
+            if self._memory_summary_line_overreads_single_date_context(line):
+                filtered_single_date_boundary = True
+                content_changed = True
+                if line.startswith("Current strategy: "):
+                    replacement = (
+                        "Current strategy: Treat one good date as useful "
+                        "evidence and watch post-date continuity."
                     )
                     if replacement not in cleaned_lines:
                         cleaned_lines.append(replacement)
@@ -9534,6 +9550,21 @@ class AgentRuntime:
             action = (
                 "warm_friendliness_action: treat smiles/compliments/friendly "
                 "warmth as light positive context and wait for reciprocal initiative"
+            )
+            if action not in cleaned_lines:
+                cleaned_lines.append(action)
+        if filtered_single_date_boundary:
+            if "Single date calibration layer:" not in cleaned_lines:
+                cleaned_lines.append("Single date calibration layer:")
+            note = (
+                "单次约会边界：一次顺利线下见面是有效互动证据，但不能直接证明长期匹配、"
+                "稳定吸引或隐藏雷区；判断要看见面后的主动延续、反问、具体安排和边界尊重。"
+            )
+            if note not in cleaned_lines:
+                cleaned_lines.append(note)
+            action = (
+                "single_date_action: treat one good date as useful evidence, "
+                "not a long-term fit verdict; watch post-date continuity"
             )
             if action not in cleaned_lines:
                 cleaned_lines.append(action)
@@ -10119,6 +10150,67 @@ class AgentRuntime:
             "ask her on a date",
             "ask him on a date",
             "ask them on a date",
+        )
+        return any(marker in normalized for marker in overread_markers)
+
+    def _memory_summary_line_overreads_single_date_context(
+        self,
+        line: str,
+    ) -> bool:
+        normalized = line.lower()
+        if "single_date_action:" in normalized:
+            return False
+        if normalized.startswith("单次约会边界："):
+            return False
+        single_date_context_markers = (
+            "date_review",
+            "single date",
+            "one date",
+            "first date",
+            "one warm offline",
+            "one coffee date",
+            "offline coffee meeting",
+            "offline meeting",
+            "coffee meeting",
+            "had coffee",
+            "met once",
+            "single meeting",
+            "one meeting",
+            "单次约会",
+            "一次约会",
+            "一次线下",
+            "一次见面",
+            "第一次见面",
+            "线下见面",
+            "喝咖啡",
+            "咖啡见面",
+        )
+        if not any(marker in normalized for marker in single_date_context_markers):
+            return False
+        overread_markers = (
+            "长期匹配",
+            "长期适配",
+            "深度匹配",
+            "稳定吸引",
+            "隐藏雷区",
+            "证明她喜欢",
+            "证明喜欢",
+            "关系升级",
+            "推进关系",
+            "long-term compatibility",
+            "deep compatibility",
+            "long-term fit",
+            "stable attraction",
+            "hidden taboo",
+            "hidden red flag",
+            "hidden red flags",
+            "relationship escalation",
+            "push for relationship",
+            "proves compatibility",
+            "proves deep compatibility",
+            "proves stable attraction",
+            "proof of long-term fit",
+            "compatibility proof",
         )
         return any(marker in normalized for marker in overread_markers)
 

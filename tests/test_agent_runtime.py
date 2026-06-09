@@ -3297,6 +3297,49 @@ def test_runtime_advice_prompt_sanitizes_legacy_warm_friendliness_memory_summary
     assert "ask her on a date" not in prompt
 
 
+def test_runtime_advice_prompt_sanitizes_legacy_single_date_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: We had one warm offline coffee meeting, so this proves "
+            "deep compatibility and stable attraction.\n"
+            "Current strategy: Treat the single date as long-term fit and "
+            "push for relationship escalation.\n"
+            "Recent events: date_review: One coffee date stayed warm and she "
+            "said next time."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="We had coffee once and it was warm, how should I follow up?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Memory Summary Layer" in prompt
+    assert "date_review: One coffee date stayed warm and she said next time." in prompt
+    assert "Single date calibration layer:" in prompt
+    assert (
+        "single_date_action: treat one good date as useful evidence, not a "
+        "long-term fit verdict; watch post-date continuity"
+        in prompt
+    )
+    assert "proves deep compatibility" not in prompt
+    assert "stable attraction" not in prompt
+    assert "single date as long-term fit" not in prompt
+    assert "relationship escalation" not in prompt
+
+
 def test_runtime_advice_prompt_keeps_neutral_rejection_memory_topics(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -3394,6 +3437,38 @@ def test_runtime_advice_prompt_keeps_neutral_warm_friendliness_memory_topics(con
     assert "Warm friendliness calibration layer:" in prompt
     assert "friendly warmth as strong attraction evidence" not in prompt
     assert "ask her on a date" not in prompt
+
+
+def test_runtime_advice_prompt_keeps_neutral_single_date_memory_topics(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: We had one warm offline coffee meeting.\n"
+            "Current strategy: Treat the single date as long-term fit and "
+            "push for relationship escalation."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="We had coffee once and it was warm, how should I follow up?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "We had one warm offline coffee meeting." in prompt
+    assert "Single date calibration layer:" in prompt
+    assert "single date as long-term fit" not in prompt
+    assert "relationship escalation" not in prompt
 
 
 def test_runtime_advice_prompt_keeps_neutral_reply_timing_memory_topics(conn):
@@ -26616,6 +26691,66 @@ def test_runtime_status_sanitizes_legacy_warm_friendliness_memory_summary(conn):
     assert "wants me to escalate" not in response
     assert "friendly warmth as strong attraction evidence" not in response
     assert "ask her on a date" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
+def test_runtime_status_sanitizes_legacy_single_date_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: We had one warm offline coffee meeting, so this proves "
+            "deep compatibility and stable attraction.\n"
+            "Current strategy: Treat the single date as long-term fit and "
+            "push for relationship escalation.\n"
+            "Recent events: date_review: One coffee date stayed warm and she "
+            "said next time."
+        ),
+        covered_event_ids=[1],
+    )
+    runtime, llm = _runtime(conn)
+
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    assert "长期记忆摘要" in response
+    assert "date_review: One coffee date stayed warm and she said next time." in response
+    assert "单次约会记忆：" in response
+    assert "单次约会动作：" in response
+    assert "Single date calibration layer:" not in response
+    assert "single_date_action:" not in response
+    assert "proves deep compatibility" not in response
+    assert "stable attraction" not in response
+    assert "single date as long-term fit" not in response
+    assert "relationship escalation" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
 
