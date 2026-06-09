@@ -88,7 +88,11 @@ class IntentRouter:
             return Intent("help")
         if _looks_like_natural_help_request(text):
             return Intent("help")
-        if _matches_command(text, "/feedback") or "我发了" in text:
+        if (
+            _matches_command(text, "/feedback")
+            or "我发了" in text
+            or _looks_like_natural_feedback_request(text)
+        ):
             return Intent("feedback")
         if _matches_command(text, "/cancel"):
             return Intent("cancel")
@@ -1070,6 +1074,38 @@ def _looks_like_natural_help_request(text: str) -> bool:
         "可用命令",
     ]
     return any(marker == normalized for marker in chinese_markers)
+
+
+def _looks_like_natural_feedback_request(text: str) -> bool:
+    normalized = text.strip().casefold().strip(".。!！?？")
+    if not normalized:
+        return False
+
+    english_markers = [
+        "i sent your suggested draft",
+        "i followed your advice",
+        "i used the natural draft",
+        "i used your draft",
+        "i sent the natural draft",
+    ]
+    if any(marker in normalized for marker in english_markers):
+        return True
+
+    chinese_user_markers = ["我按", "我照", "我用了", "我用你", "我发了"]
+    chinese_advice_markers = [
+        "你建议",
+        "你的建议",
+        "你给的建议",
+        "你给的草稿",
+        "自然稿",
+        "自然版",
+    ]
+    chinese_action_markers = ["发了", "用了", "照做了", "按了"]
+    return (
+        any(marker in normalized for marker in chinese_user_markers)
+        and any(marker in normalized for marker in chinese_advice_markers)
+        and any(marker in normalized for marker in chinese_action_markers)
+    )
 
 
 def _looks_like_natural_cancel_request(text: str) -> bool:

@@ -328,11 +328,13 @@ python -m date_agent --config config.yaml
   turn, plus a `下一轮闭环计划` block that turns the outcome into the next
   low-pressure strategy, voice calibration, and single-result boundary. Advice replies that are waiting for outcome learning show a `回传结果`
   reminder with the
-  `/feedback <发生了什么>` shape. If the same feedback message also asks how to
-  reply next, the bot saves the outcome first and then generates the next
-  advice from the updated context. When the latest advice has not received
-  outcome feedback yet, a natural target-reply message such as
-  `她回复我哈哈哈` closes the feedback loop first; if it also asks `我怎么回`, the
+  `/feedback <发生了什么>` shape. Natural feedback such as `我按你建议发了，她回哈哈哈`
+  or `I followed your advice and she replied later.` routes to the same feedback
+  learning path. If the same feedback message also asks how to reply next, the
+  bot saves the outcome first and then generates the next advice from the
+  updated context. When the latest advice has not received outcome feedback yet,
+  a natural target-reply message such as `她回复我哈哈哈` closes the feedback loop
+  first; if it also asks `我怎么回`, the
   bot then generates the next advice from the updated context. A chat screenshot sent after
   pending advice can also be used as the feedback evidence for that prior
   advice while still producing fresh screenshot-based advice. The fresh
@@ -950,6 +952,9 @@ She replied: "haha, you are kind of funny." How should I answer?
 ```text
 /feedback I sent the natural version. She laughed and kept chatting.
 ```
+
+   Natural feedback such as `我按你建议发了，她回哈哈哈` or
+   `I followed your advice and she replied later.` should behave the same way.
 
 24. Verify `/timeline` shows a recent `user_feedback` event for target A only.
 25. Send `/undo` to revert the latest attachment, advice, feedback,

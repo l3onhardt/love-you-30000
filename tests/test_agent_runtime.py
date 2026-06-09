@@ -2246,6 +2246,86 @@ def test_runtime_feedback_response_shows_voice_style_calibration_context(conn):
     )
 
 
+@pytest.mark.parametrize(
+    "feedback_text",
+    [
+        "我按你建议发了，她回哈哈哈。",
+        "我用了你给的草稿，她回了个表情。",
+        "I followed your advice and she replied later.",
+    ],
+)
+def test_runtime_natural_feedback_followup_updates_latest_advice(
+    conn,
+    feedback_text,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She asked about coffee.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=evidence.id,
+        strategy="Send one light coffee reply.",
+        draft_natural="那就先从咖啡开始。",
+    )
+    runtime, llm = _runtime(conn, feedback_overrides={})
+
+    response = runtime.handle_text(telegram_user_id=123, text=feedback_text)
+
+    feedback_evidence = conn.execute(
+        """
+        SELECT target_id, source_type, raw_content
+        FROM evidence_items
+        WHERE source_type = 'user_feedback'
+        """
+    ).fetchone()
+    advice = conn.execute(
+        """
+        SELECT user_selected_variant, user_sent, outcome_summary
+        FROM advice_records
+        WHERE target_id = ?
+        """,
+        (target.id,),
+    ).fetchone()
+    assert feedback_evidence["target_id"] == target.id
+    assert feedback_evidence["raw_content"] == feedback_text
+    assert advice["user_sent"] == 1
+    assert advice["outcome_summary"] == (
+        "She replied with a laugh and kept the thread open."
+    )
+    assert "反馈已保存" in response
+    assert "记忆写入：对象 target-a｜反馈 1" in response
+    assert len(llm.feedback_prompts) == 1
+
+
+@pytest.mark.parametrize(
+    "feedback_text",
+    [
+        "我按你建议发了，她回哈哈哈。",
+        "I followed your advice and she replied later.",
+    ],
+)
+def test_runtime_natural_feedback_without_advice_does_not_write(conn, feedback_text):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn, feedback_overrides={})
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text=feedback_text)
+
+    assert "当前对象还没有上一条建议可以反馈" in response
+    assert _database_snapshot(conn) == before_snapshot
+    assert llm.feedback_prompts == []
+
+
 def test_runtime_feedback_voice_complaint_is_not_interest_evidence(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

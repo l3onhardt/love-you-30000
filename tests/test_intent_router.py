@@ -189,12 +189,41 @@ def test_does_not_route_topic_or_opener_changes_as_target_switch(text):
     assert intent.name != "target_switch"
 
 
-def test_routes_feedback_natural_language():
+@pytest.mark.parametrize(
+    "text",
+    [
+        "我发了自然版，她回哈哈哈",
+        "我按你建议发了，她回哈哈哈",
+        "我照你的建议发了，她说晚点聊",
+        "我用了你给的草稿，她回了个表情",
+        "I sent your suggested draft and she laughed.",
+        "I followed your advice and she replied later.",
+        "I used the natural draft and she kept chatting.",
+    ],
+)
+def test_routes_feedback_natural_language(text):
     router = IntentRouter()
 
-    intent = router.route("我发了自然版，她回哈哈哈")
+    intent = router.route(text)
 
     assert intent.name == "feedback"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她说她按建议发给客户了",
+        "她照老板建议发了邮件",
+        "She said she followed her manager's advice.",
+        "She said she used the suggested draft at work.",
+    ],
+)
+def test_does_not_route_target_advice_followup_words_as_feedback(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name != "feedback"
 
 
 def test_routes_targets_command():
