@@ -1337,6 +1337,38 @@ def test_routes_date_review_natural_language():
 @pytest.mark.parametrize(
     "text",
     [
+        "刚和她见完，喝了一个小时咖啡，她最后说下次再约。",
+        "我刚和她约完会，聊了工作和周末，气氛还可以。",
+        "刚跟她吃完饭，她主动问我到家没。",
+    ],
+)
+def test_routes_post_meeting_updates_as_date_review(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "date_review"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她刚见完朋友，说有点累。",
+        "她刚和客户吃完饭，说明天再回我。",
+        "她刚约完同事，说工作很多。",
+    ],
+)
+def test_does_not_route_third_party_meeting_updates_as_date_review(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name != "date_review"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
         "Review our date.",
         "Can you debrief what happened today?",
         "Help me review our coffee date yesterday.",

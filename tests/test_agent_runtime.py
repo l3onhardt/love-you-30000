@@ -11260,6 +11260,44 @@ def test_runtime_english_date_review_request_uses_date_review_flow(conn):
     assert "date_review" in llm.prompts[0]
 
 
+def test_runtime_post_meeting_update_uses_date_review_flow(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    text = "刚和她见完，喝了一个小时咖啡，她最后说下次再约。"
+    runtime, llm = _runtime(
+        conn,
+        facts=[
+            {
+                "text": "They just met for coffee and she mentioned next time.",
+                "evidence_ref": "current_input",
+            }
+        ],
+        strategy="Follow up lightly and look for post-meeting continuity.",
+    )
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    evidence = conn.execute(
+        "SELECT source_type, raw_content FROM evidence_items WHERE target_id = ?",
+        (target.id,),
+    ).fetchone()
+    event = conn.execute(
+        "SELECT event_type FROM interaction_events WHERE target_id = ?",
+        (target.id,),
+    ).fetchone()
+    assert "约会复盘已保存" in response
+    assert evidence is not None
+    assert evidence["source_type"] == "date_review"
+    assert evidence["raw_content"] == text
+    assert event is not None
+    assert event["event_type"] == "date_review"
+    assert _table_count(conn, "advice_records") == 1
+    assert len(llm.prompts) == 1
+    assert "date_review" in llm.prompts[0]
+
+
 def test_runtime_date_review_response_uses_current_post_date_continuity(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

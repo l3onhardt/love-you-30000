@@ -408,7 +408,10 @@ python -m date_agent --config config.yaml
 - Natural-language date reviews for offline meetings: messages that ask to
   review a meeting/date are stored as target-scoped `date_review` evidence,
   recorded as interaction events, shown in `/timeline`, and can update the
-  active target profile. When profile extraction succeeds, the reply includes a
+  active target profile. Natural post-meeting updates such as `刚和她见完...`,
+  `我刚和她约完会...`, or `刚跟她吃完饭...` route into the same review flow,
+  while third-party facts like `她刚见完朋友...` stay as ordinary target context.
+  When profile extraction succeeds, the reply includes a
   `本次复盘提炼到的对象变化` block showing what the review added about the meeting,
   interest/hesitation signals, boundaries, and next-step direction.
   Date-review prompts also remind the model not to treat one warm offline

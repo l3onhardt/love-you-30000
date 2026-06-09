@@ -1623,9 +1623,40 @@ def _looks_like_date_review_request(text: str) -> bool:
         "debrief our date",
         "date debrief",
     ]
-    return any(marker in normalized for marker in review_markers) or (
+    if any(marker in normalized for marker in review_markers) or (
         "review" in normalized and "date" in normalized
-    )
+    ):
+        return True
+    return _looks_like_post_meeting_update(text)
+
+
+def _looks_like_post_meeting_update(text: str) -> bool:
+    if not any(marker in text for marker in ("刚", "刚刚")):
+        return False
+
+    user_participation_markers = [
+        "我刚和她",
+        "我刚跟她",
+        "我刚和对方",
+        "我刚跟对方",
+        "刚和她",
+        "刚跟她",
+        "刚和对方",
+        "刚跟对方",
+    ]
+    if not any(marker in text for marker in user_participation_markers):
+        return False
+
+    completed_meeting_markers = [
+        "见完",
+        "见完面",
+        "约完",
+        "约完会",
+        "吃完饭",
+        "喝完咖啡",
+        "喝完",
+    ]
+    return any(marker in text for marker in completed_meeting_markers)
 
 
 def _looks_like_date_prepare_request(text: str) -> bool:
