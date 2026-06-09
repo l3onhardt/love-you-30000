@@ -9880,11 +9880,38 @@ class AgentRuntime:
         pending_action: PendingAction,
     ) -> dict[str, object]:
         return {
-            "source_kind": IMAGE_CONTEXT_FOLLOWUP_ACTION,
+            "source_kind": self._image_context_followup_source_kind(text),
             "related_evidence_id": pending_action.payload.get("evidence_id"),
             "initial_source_kind": pending_action.payload.get("source_kind"),
             "followup": text.strip(),
         }
+
+    def _image_context_followup_source_kind(self, text: str) -> str:
+        normalized = text.lower()
+        negated_chat_markers = (
+            "不是聊天截图",
+            "不属于聊天截图",
+            "not a chat screenshot",
+            "not chat screenshot",
+        )
+        chat_markers = (
+            "聊天截图",
+            "对话截图",
+            "她回复我",
+            "她回我",
+            "chat screenshot",
+            "conversation screenshot",
+            "she replied to me",
+        )
+        if not any(marker in normalized for marker in negated_chat_markers) and any(
+            marker in normalized for marker in chat_markers
+        ):
+            return "chat_screenshot"
+        if self._looks_like_public_comment_or_video_context(text):
+            return "comment_thread"
+        if self._looks_like_public_profile_context_text(text):
+            return "social_profile"
+        return IMAGE_CONTEXT_FOLLOWUP_ACTION
 
     def _attachment_caption_context(
         self,
@@ -15684,7 +15711,7 @@ class AgentRuntime:
             for evidence in evidence_items
             if self._is_public_profile_evidence(evidence)
         )
-        if user_side_count == 0 and public_count == 0:
+        if user_side_count == 0 and public_count == 0 and direct_count == 0:
             return []
 
         lines = [

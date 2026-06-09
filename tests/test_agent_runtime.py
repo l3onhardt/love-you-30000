@@ -18272,7 +18272,7 @@ def test_runtime_unknown_image_context_followup_updates_target_profile(
     assert evidence[1].source_type == "image_context_followup"
     assert "这是她抖音主页截图" in evidence[1].raw_content
     followup_facts = evidence[1].extracted_facts
-    assert followup_facts["source_kind"] == "image_context_followup"
+    assert followup_facts["source_kind"] == "social_profile"
     assert followup_facts["related_evidence_id"] == evidence[0].id
     assert (
         repo.get_latest_open_pending_action(
@@ -18285,6 +18285,87 @@ def test_runtime_unknown_image_context_followup_updates_target_profile(
     assert "image_context_followup" in llm.target_profile_prompts[0]
     assert "这是她抖音主页截图" in llm.target_profile_prompts[0]
     assert llm.prompts == []
+
+
+def test_runtime_image_context_followup_profile_prompt_marks_public_profile_boundary(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "unknown.jpg"
+    local_path.write_bytes(b"fake unknown image bytes")
+    runtime, llm = _runtime(
+        conn,
+        attachment_vision_overrides={
+            "source_kind": "unknown",
+            "summary": "Image type is unclear.",
+            "visible_text": ["coffee"],
+            "extracted_facts": ["The word coffee is visible."],
+            "observations": ["The image type is unclear."],
+            "uncertainties": ["It is unclear whether this is chat or profile."],
+        },
+        target_profile_overrides={},
+    )
+    runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption=None,
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="补图片：这是她公开主页截图，不是聊天截图；图里写了 coffee，我想低压开场。",
+    )
+
+    prompt = llm.target_profile_prompts[0]
+    assert "Task: image_context_followup" in prompt
+    assert "公开资料线索：1 条" in prompt
+    assert "公开资料只适合找话题和避雷，不能替代她对你的实际投入。" in prompt
+    assert "公开资料/评论区/视频：1 条" in prompt
+
+
+def test_runtime_image_context_followup_profile_prompt_marks_chat_screenshot_direct(
+    conn,
+    tmp_path,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    local_path = tmp_path / "unknown-chat.jpg"
+    local_path.write_bytes(b"fake unknown chat image bytes")
+    runtime, llm = _runtime(
+        conn,
+        attachment_vision_overrides={
+            "source_kind": "unknown",
+            "summary": "Image type is unclear.",
+            "visible_text": ["哈哈"],
+            "extracted_facts": ["A short reply is visible."],
+            "observations": ["The image type is unclear."],
+            "uncertainties": ["It is unclear whether this is chat or profile."],
+        },
+        target_profile_overrides={},
+    )
+    runtime.handle_attachment(
+        telegram_user_id=123,
+        message_type="telegram_photo",
+        attachment_path=str(local_path),
+        caption=None,
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="补图片：这是聊天截图；她回复我“哈哈那你也太会说了”。",
+    )
+
+    prompt = llm.target_profile_prompts[0]
+    assert "女方直接互动：1 条" in prompt
+    assert "聊天截图/直接对话：1 条" in prompt
+    assert "公开资料线索：1 条" not in prompt
 
 
 def test_runtime_image_context_followup_does_not_cross_active_targets(
