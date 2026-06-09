@@ -7399,6 +7399,69 @@ def test_runtime_deep_judgment_with_mature_profiles_is_read_only_report(conn):
     assert llm.target_profile_prompts == []
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她是不是回避型依恋？",
+        "她是不是自恋型人格？",
+        "她是不是有边缘型人格障碍？",
+    ],
+)
+def test_runtime_deep_report_treats_personality_labels_as_non_diagnostic(conn, text):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, live in Shenzhen, and want a serious relationship.",
+        structured_profile=user_profile_payload(),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="They have direct but still early interaction.",
+            relationship_stage=RelationshipStage.WARMING.value,
+            relationship_context={
+                "how_met": "offline colleague",
+                "current_status": "warm chats after two coffee breaks",
+                "sensitive_context": "shared workplace, keep pressure low",
+            },
+            interest_signals=["she asks follow-up questions"],
+            hesitation_signals=["she replies slowly after work"],
+            preferences={"topics": ["coffee"], "pace": "slow"},
+            boundaries_and_taboo=["avoid pressure"],
+            match_assessment={"fit": "possible but early"},
+            risk_summary="Evidence is direct but still early.",
+            open_questions=["Does she initiate outside work?"],
+            current_strategy="Keep the next move light and respectful.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She replied warmly but slowly after work.",
+    )
+    repo.add_interaction_event(
+        target_id=target.id,
+        event_type="message_received",
+        summary="She replied warmly but slowly after work.",
+        evidence_ids=[evidence.id],
+    )
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "深度关系判断：target-a" in response
+    assert "心理标签边界" in response
+    assert "不能把她诊断成回避型、自恋型、边缘型或创伤型人格" in response
+    assert "只能转成可观察行为" in response
+    assert _database_snapshot(conn) == before_snapshot
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_deep_report_marks_single_offline_review_boundary_without_post_date_continuity(
     conn,
 ):
@@ -10799,6 +10862,52 @@ def test_runtime_target_profile_calibrates_subjective_deep_profile_claims(conn):
         profile.risk_summary
         == "用户主观求助/猜测不是女方投入证据；先补她的直接回应或线下互动。"
     )
+
+
+def test_runtime_target_profile_calibrates_personality_diagnosis_labels(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29, live in Shenzhen, and want a serious relationship.",
+        structured_profile=user_profile_payload(),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "她是回避型依恋人格，所以忽冷忽热。",
+            "interest_signals": ["她忽冷忽热，说明她用回避型人格试探我。"],
+            "hesitation_signals": [],
+            "boundaries_and_taboo": ["她的雷区是自恋型人格不能被质疑。"],
+            "match_assessment": {"fit": "她是创伤型人格，需要我治愈她。"},
+            "risk_summary": "她有边缘型人格障碍，所以关系高风险。",
+            "open_questions": ["她是不是 NPD？"],
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她刚回我哈哈，但最近回复节奏有点忽冷忽热，我怎么回",
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.summary == "对象画像暂不写心理诊断标签；只记录可观察行为和互动边界。"
+    assert profile.interest_signals == []
+    assert profile.hesitation_signals == [
+        "心理标签边界：她忽冷忽热，说明她用回避型人格试探我。"
+    ]
+    assert profile.boundaries_and_taboo == []
+    assert profile.match_assessment == {
+        "fit": "暂定：不能把她诊断成回避型、自恋型、边缘型或创伤型人格；先记录可观察行为和互动边界。"
+    }
+    assert (
+        "心理标签边界：这不是诊断；把回避型、自恋型、边缘型、创伤型等标签转成可观察行为、"
+        "回复节奏、边界尊重和沟通风险。"
+        in profile.risk_summary
+    )
+    assert profile.open_questions == ["她具体有哪些可观察行为让你担心？"]
 
 
 def test_runtime_target_profile_extraction_failure_keeps_advice_memory(conn):

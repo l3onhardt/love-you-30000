@@ -230,6 +230,11 @@ python -m date_agent --config config.yaml
   judgment-confidence status, and a boundary that direct interaction improves
   evidence maturity but is still not a long-term-fit or stable-attraction
   verdict.
+- Personality-label questions such as "她是不是回避型依恋", "她是不是自恋型人格",
+  or "她是不是边缘型人格障碍" route through the same deep-context path, but the
+  report treats them as non-diagnostic: labels are translated into observable
+  behavior, reply rhythm, boundary respect, and communication risk instead of
+  being written as a psychological diagnosis or fixed target identity.
 - Once both user and target profiles have enough baseline context, those same
   deep-context questions return a read-only relationship report with stage,
   fit, deterministic judgment-confidence labels, evidence anchors,
@@ -1090,9 +1095,11 @@ The app currently uses the real OpenAI-compatible client:
   premature long-term fit, hidden-taboo, or red-flag claims when key user or
   target context is missing; it also catches inner-world strategy requests such
   as "攻略她的心" or "扎进她心里" and turns them into evidence gathering rather
-  than premature tactics. It points to the next target facts, user grounding
-  gaps, and evidence that would raise confidence, but does not replace deeper
-  evidence gathering.
+  than premature tactics. Personality labels such as 回避型、自恋型、边缘型 or
+  创伤型 are handled as non-diagnostic prompts for behavior observation, not as
+  target identity facts. It points to the next target facts, user grounding gaps,
+  and evidence that would raise confidence, but does not replace deeper evidence
+  gathering.
 - Deep-context read-only reports reuse stored profile, timeline, insight, and
   advice evidence. They are working reads for reflection and next observations,
   not diagnoses, final verdicts, or psychological assessments. Compressed target

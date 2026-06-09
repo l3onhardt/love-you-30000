@@ -517,6 +517,31 @@ HIGH_RISK_ATTRIBUTION_MARKERS = [
     "played me",
     "scamming me",
 ]
+PERSONALITY_LABEL_MARKERS = [
+    "回避型",
+    "焦虑型",
+    "安全型",
+    "恐惧型",
+    "依恋",
+    "依恋类型",
+    "自恋型",
+    "自恋人格",
+    "边缘型",
+    "人格障碍",
+    "创伤型",
+    "创伤人格",
+    "npd",
+    "bpd",
+    "avoidant",
+    "anxious attachment",
+    "attachment style",
+    "narcissist",
+    "narcissistic",
+    "borderline",
+    "personality disorder",
+    "trauma type",
+    "trauma response",
+]
 DEEP_CONTEXT_REQUEST_MARKERS = [
     "长期发展",
     "长期关系",
@@ -566,6 +591,7 @@ DEEP_CONTEXT_REQUEST_MARKERS = [
     "deep read",
     "red flags",
     "dealbreaker",
+    *PERSONALITY_LABEL_MARKERS,
 ]
 
 
@@ -4987,6 +5013,9 @@ class AgentRuntime:
             "当前策略：" + strategy_text,
             "Current strategy: " + strategy_text,
         ]
+        if self._looks_like_personality_label_request(request_text):
+            lines.extend(["", "心理标签边界", "Personality-label boundary"])
+            self._append_list(lines, self._personality_label_boundary_lines())
         if reality_boundary_kind is not None:
             lines.append(
                 "Reality calibration: "
@@ -17165,6 +17194,10 @@ class AgentRuntime:
                 profile=profile_update,
             )
         )
+        guard_personality_diagnosis = self._profile_text_has_personality_label_signal(
+            text=current_input,
+            profile=profile_update,
+        )
         target_profile_boundary_kind = self._target_profile_reality_boundary_kind(
             profile_update
         )
@@ -17292,12 +17325,24 @@ class AgentRuntime:
                 single_date_boundary = f"单次见面边界：{signal}"
                 if single_date_boundary not in calibrated_hesitation:
                     calibrated_hesitation.append(single_date_boundary)
+            elif guard_personality_diagnosis and self._has_personality_label_signal(
+                signal
+            ):
+                personality_boundary = f"心理标签边界：{signal}"
+                if personality_boundary not in calibrated_hesitation:
+                    calibrated_hesitation.append(personality_boundary)
             elif guard_subjective_interest:
                 subjective_boundary = f"主观判断边界：{signal}"
                 if subjective_boundary not in calibrated_hesitation:
                     calibrated_hesitation.append(subjective_boundary)
             else:
                 calibrated_interest.append(signal)
+
+        if guard_personality_diagnosis:
+            calibrated_summary = self._calibrated_personality_label_summary(
+                calibrated_summary,
+                original_summary=profile_update.get("summary"),
+            )
 
         calibrated_match = self._calibrated_single_date_match_assessment(
             profile_update,
@@ -17310,6 +17355,10 @@ class AgentRuntime:
         )
         calibrated_match = self._calibrated_subjective_interest_match_assessment(
             guard_subjective_interest,
+            calibrated_match,
+        )
+        calibrated_match = self._calibrated_personality_label_match_assessment(
+            guard_personality_diagnosis,
             calibrated_match,
         )
         match_before_reality_filter = calibrated_match
@@ -17328,6 +17377,10 @@ class AgentRuntime:
         )
         calibrated_boundaries = self._calibrated_subjective_interest_boundaries(
             guard_subjective_interest,
+            calibrated_boundaries,
+        )
+        calibrated_boundaries = self._calibrated_personality_label_boundaries(
+            guard_personality_diagnosis,
             calibrated_boundaries,
         )
         if guard_manipulative_strategy:
@@ -17352,6 +17405,10 @@ class AgentRuntime:
             guard_subjective_interest,
             calibrated_risk,
         )
+        calibrated_risk = self._calibrated_personality_label_risk_summary(
+            guard_personality_diagnosis,
+            calibrated_risk,
+        )
         calibrated_risk = self._calibrated_target_profile_risk_summary(
             calibrated_risk,
             boundary_kind=target_profile_boundary_kind,
@@ -17362,6 +17419,10 @@ class AgentRuntime:
             guard_public_profile_interest=guard_public_profile_interest,
             guard_age_power_interest=guard_age_power_interest,
             guard_manipulative_strategy=guard_manipulative_strategy,
+        )
+        calibrated_open_questions = self._calibrated_personality_label_open_questions(
+            guard_personality_diagnosis,
+            calibrated_open_questions,
         )
         if guard_manipulative_strategy:
             calibrated_risk = self._risk_summary_with_boundary_note(
@@ -18160,6 +18221,106 @@ class AgentRuntime:
             "操控边界：不能用欲擒故纵、吃醋、拿捏、打压或施压来推进关系；"
             "改成真实、低压、可拒绝的互动。"
         )
+
+    def _personality_label_boundary_lines(self) -> list[str]:
+        return [
+            "不能把她诊断成回避型、自恋型、边缘型或创伤型人格。",
+            "只能转成可观察行为：她说了什么、多久回复、是否回避具体安排、是否尊重边界。",
+            "这些观察可以影响节奏和风险提醒，但不能当成心理诊断、人格定论或改造对方的任务。",
+            "Do not diagnose her; translate labels into observable behavior, boundaries, and communication risk.",
+        ]
+
+    def _personality_label_boundary_note(self) -> str:
+        return (
+            "心理标签边界：这不是诊断；把回避型、自恋型、边缘型、创伤型等标签转成可观察行为、"
+            "回复节奏、边界尊重和沟通风险。"
+        )
+
+    def _looks_like_personality_label_request(self, text: str) -> bool:
+        return self._has_personality_label_signal(text)
+
+    def _has_personality_label_signal(self, value: object) -> bool:
+        text = self._format_collection(value).lower()
+        if not text.strip():
+            return False
+        return any(marker in text for marker in PERSONALITY_LABEL_MARKERS)
+
+    def _profile_text_has_personality_label_signal(
+        self,
+        *,
+        text: str,
+        profile: dict[str, object],
+    ) -> bool:
+        profile_texts = [
+            text,
+            str(profile.get("summary") or ""),
+            str(profile.get("risk_summary") or ""),
+            str(profile.get("current_strategy") or ""),
+            self._format_collection(profile.get("match_assessment")),
+            self._format_collection(profile.get("boundaries_and_taboo")),
+            self._format_collection(profile.get("interest_signals")),
+            self._format_collection(profile.get("hesitation_signals")),
+            self._format_collection(profile.get("open_questions")),
+        ]
+        return self._has_personality_label_signal("\n".join(profile_texts))
+
+    def _calibrated_personality_label_summary(
+        self,
+        summary: object,
+        *,
+        original_summary: object,
+    ) -> object:
+        if self._has_personality_label_signal(summary) or self._has_personality_label_signal(
+            original_summary
+        ):
+            return "对象画像暂不写心理诊断标签；只记录可观察行为和互动边界。"
+        return summary
+
+    def _calibrated_personality_label_match_assessment(
+        self,
+        guard_personality_diagnosis: bool,
+        current_match_assessment: dict[str, object],
+    ) -> dict[str, object]:
+        if not guard_personality_diagnosis:
+            return current_match_assessment
+        if not self._has_personality_label_signal(current_match_assessment):
+            return current_match_assessment
+        return {
+            "fit": "暂定：不能把她诊断成回避型、自恋型、边缘型或创伤型人格；先记录可观察行为和互动边界。"
+        }
+
+    def _calibrated_personality_label_boundaries(
+        self,
+        guard_personality_diagnosis: bool,
+        current_boundaries: list[str],
+    ) -> list[str]:
+        if not guard_personality_diagnosis:
+            return current_boundaries
+        return [
+            boundary
+            for boundary in current_boundaries
+            if not self._has_personality_label_signal(boundary)
+        ]
+
+    def _calibrated_personality_label_risk_summary(
+        self,
+        guard_personality_diagnosis: bool,
+        current_risk_summary: str,
+    ) -> str:
+        if not guard_personality_diagnosis:
+            return current_risk_summary
+        return self._personality_label_boundary_note()
+
+    def _calibrated_personality_label_open_questions(
+        self,
+        guard_personality_diagnosis: bool,
+        current_open_questions: object,
+    ) -> object:
+        if not guard_personality_diagnosis:
+            return current_open_questions
+        if not self._has_personality_label_signal(current_open_questions):
+            return current_open_questions
+        return ["她具体有哪些可观察行为让你担心？"]
 
     def _calibrated_subjective_interest_risk_summary(
         self,
