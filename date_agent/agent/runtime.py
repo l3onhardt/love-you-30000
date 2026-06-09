@@ -3927,12 +3927,7 @@ class AgentRuntime:
         self,
         preferences: dict[str, object],
     ) -> list[str]:
-        superseded = [
-            str(item)
-            for item in self._coerce_list(
-                preferences.get("denied_or_superseded")
-            )
-        ]
+        superseded = self._superseded_preferences(preferences)
         if not superseded:
             return []
         return [
@@ -3940,6 +3935,17 @@ class AgentRuntime:
                 "偏好覆盖层："
                 + self._format_collection(superseded)
                 + " 已被她对你的直接互动否定或覆盖；不要再把它当作可用开场话题。"
+            )
+        ]
+
+    def _superseded_preferences(
+        self,
+        preferences: dict[str, object],
+    ) -> list[str]:
+        return [
+            str(item)
+            for item in self._coerce_list(
+                preferences.get("denied_or_superseded")
             )
         ]
 
@@ -15460,6 +15466,14 @@ class AgentRuntime:
             )
         if profile.preferences:
             lines.append("Preferences: " + self._format_collection(profile.preferences))
+            superseded = self._superseded_preferences(profile.preferences)
+            if superseded:
+                lines.append(
+                    "Preference superseded layer: "
+                    + self._format_collection(superseded)
+                    + " has been denied or superseded by her direct interaction with the user."
+                )
+                lines.append("Do not use superseded preferences as opener topics.")
             target_profile_dict = self._target_profile_dict(target, profile)
             if self._target_profile_has_direct_interaction_context(
                 target_profile_dict

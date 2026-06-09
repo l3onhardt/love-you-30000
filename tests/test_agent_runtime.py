@@ -39357,6 +39357,40 @@ def test_runtime_advice_prompt_labels_direct_preference_evidence_layer(conn):
     assert "Preference evidence boundary: these preferences come from public profile" not in prompt
 
 
+def test_runtime_advice_prompt_marks_superseded_preferences_unusable(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="Direct reply corrected older public profile clues.",
+            relationship_context={
+                "how_met": "saw her public Douyin profile",
+                "conversation_status": "direct chat exists; she replied to me",
+            },
+            preferences={
+                "topics": ["books"],
+                "denied_or_superseded": ["coffee"],
+            },
+            interest_signals=[],
+            hesitation_signals=["she directly said she does not like coffee"],
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(telegram_user_id=123, text="我还可以用咖啡开场吗？")
+
+    prompt = llm.prompts[0]
+    assert "Preferences: topics: ['books']; denied_or_superseded: ['coffee']" in prompt
+    assert (
+        "Preference superseded layer: coffee has been denied or superseded by "
+        "her direct interaction with the user."
+    ) in prompt
+    assert "Do not use superseded preferences as opener topics." in prompt
+
+
 def test_runtime_advice_prompt_includes_coworker_politeness_boundary(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
