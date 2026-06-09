@@ -134,6 +134,10 @@ python -m date_agent --config config.yaml
   reminders, target memory summary with a derived-context boundary reminder
   and forbidden derived `evidence_ref` list when present, pending feedback reminder, and recent self-control reminders
   learned from feedback, plus quick links back to `/brief` and `/status`.
+  Natural switch phrases such as `当前对象设为咖啡女生`, `当前对象切到咖啡女生`,
+  or `现在看咖啡女生的档案` route to the same read-only switch path; advice
+  requests such as `现在看她回复怎么接` still stay as advice/context instead of
+  being treated as a target alias.
   If a new-object alias clarification is still open,
   `/use`, `/brief`, and `/status` also show a compact pending-build reminder so
   later attachments do not surprise the user by going into the pending
@@ -880,7 +884,8 @@ She replied: "haha, you are kind of funny." How should I answer?
 
 10. Verify the bot replies with facts, inferences, risk reminders, a current goal,
    a strategy, a recommended draft, alternatives, and observation points.
-11. Send `/new target-b`, add different context, then switch with `/use target-a`.
+11. Send `/new target-b`, add different context, then switch with `/use target-a`
+    or `当前对象设为 target-a`.
     Verify the switch response echoes target A's stage, profile maturity,
     current strategy, and the next context gap instead of only saying it switched.
 12. Send another advice request for target A. The prompt and advice for target A

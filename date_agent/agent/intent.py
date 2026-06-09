@@ -189,6 +189,14 @@ def _natural_target_switch_alias(text: str) -> str | None:
                 return None
             return _clean_natural_target_alias(remainder)
 
+    current_target_alias = _chinese_current_target_switch_alias(stripped)
+    if current_target_alias is not None:
+        return current_target_alias
+
+    view_target_alias = _chinese_view_target_dossier_alias(stripped)
+    if view_target_alias is not None:
+        return view_target_alias
+
     use_prefixes = ["use ", "用"]
     dossier_markers = [
         " dossier",
@@ -219,6 +227,69 @@ def _natural_target_switch_alias(text: str) -> str | None:
             return _clean_natural_target_alias(remainder)
 
     return None
+
+
+def _chinese_current_target_switch_alias(text: str) -> str | None:
+    prefixes = [
+        "当前对象设为",
+        "当前对象设置为",
+        "当前对象切到",
+        "当前对象换成",
+        "当前对象改成",
+    ]
+    for prefix in prefixes:
+        if not text.startswith(prefix):
+            continue
+        remainder = text[len(prefix) :]
+        if _chinese_switch_remainder_looks_like_action(remainder):
+            return None
+        return _clean_natural_target_alias(remainder)
+    return None
+
+
+def _chinese_view_target_dossier_alias(text: str) -> str | None:
+    prefixes = [
+        "现在看",
+        "看一下",
+        "看看",
+    ]
+    suffixes = [
+        "的档案",
+        "档案",
+        "的对象档案",
+        "对象档案",
+    ]
+    for prefix in prefixes:
+        if not text.startswith(prefix):
+            continue
+        remainder = text[len(prefix) :].strip()
+        for suffix in suffixes:
+            if not remainder.endswith(suffix):
+                continue
+            alias = remainder[: -len(suffix)]
+            if _chinese_dossier_view_alias_is_pronoun(alias):
+                return None
+            if _chinese_switch_remainder_looks_like_action(alias):
+                return None
+            return _clean_natural_target_alias(alias)
+    return None
+
+
+def _chinese_dossier_view_alias_is_pronoun(alias: str) -> bool:
+    normalized = alias.strip(
+        " \t\r\n.。!！?？,，:：;；'\"“”‘’()（）[]【】"
+    ).casefold()
+    pronouns = {
+        "她",
+        "他",
+        "ta",
+        "对方",
+        "这个女生",
+        "这个女孩",
+        "当前对象",
+        "现在对象",
+    }
+    return normalized in pronouns
 
 
 def _english_use_remainder_looks_like_target_switch(remainder: str) -> bool:

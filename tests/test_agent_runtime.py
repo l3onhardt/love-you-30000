@@ -20924,6 +20924,35 @@ def test_runtime_switches_target_by_alias(conn):
     assert active.alias == "target-a"
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "当前对象设为咖啡女生",
+        "当前对象切到咖啡女生",
+        "现在看咖啡女生的档案",
+    ],
+)
+def test_runtime_switches_target_by_natural_context_alias(conn, text):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.create_target(alias="target-a", source="telegram")
+    target = repo.create_target(alias="咖啡女生", source="telegram")
+    repo.set_active_target(123, repo.find_target_by_alias("target-a").id)
+    runtime, llm = _runtime(conn)
+    before_evidence_count = _table_count(conn, "evidence_items")
+    before_advice_count = _table_count(conn, "advice_records")
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "已切换到对象：咖啡女生" in response
+    assert repo.get_active_target(123) == target
+    assert _table_count(conn, "evidence_items") == before_evidence_count
+    assert _table_count(conn, "advice_records") == before_advice_count
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_new_creates_target_and_sets_active(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

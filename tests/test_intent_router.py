@@ -150,6 +150,10 @@ def test_routes_telegram_bot_mention_use_target_command():
         ("用 target-b 档案", "target-b"),
         ("用 target-b", "target-b"),
         ("用咖啡女生", "咖啡女生"),
+        ("当前对象设为咖啡女生", "咖啡女生"),
+        ("当前对象切到咖啡女生", "咖啡女生"),
+        ("现在看咖啡女生的档案", "咖啡女生"),
+        ("现在看 Coffee Girl 的档案", "Coffee Girl"),
     ],
 )
 def test_routes_natural_target_switch_requests(text, alias):
@@ -204,6 +208,12 @@ def test_does_not_route_chinese_action_use_phrase_as_target_switch():
         "Switch to coffee as an opener.",
         "Switch to a softer reply.",
         "Switch to another topic.",
+        "现在看她回复怎么接",
+        "现在看她主页怎么开场",
+        "现在看她这句话怎么回",
+        "当前对象适不适合继续投入",
+        "看看她的档案",
+        "现在看她的档案",
     ],
 )
 def test_does_not_route_topic_or_opener_changes_as_target_switch(text):
