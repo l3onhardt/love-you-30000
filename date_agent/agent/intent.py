@@ -575,6 +575,9 @@ def _looks_like_natural_storage_request(text: str) -> bool:
         "查看存储",
         "当前存储",
         "存储审计",
+        "存了什么",
+        "当前存了什么",
+        "看看当前存了什么",
     ]
     return normalized in chinese_markers
 

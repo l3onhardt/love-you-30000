@@ -332,6 +332,9 @@ def test_routes_storage_command():
         "查看存储",
         "当前存储",
         "存储审计",
+        "存了什么",
+        "当前存了什么",
+        "看看当前存了什么",
     ],
 )
 def test_routes_natural_storage_panel_requests(text):

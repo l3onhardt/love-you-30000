@@ -39426,7 +39426,7 @@ def test_runtime_storage_panel_requires_active_target_without_writing(conn):
     _assert_no_llm_calls(llm)
 
 
-@pytest.mark.parametrize("text", ["Show storage.", "看存储"])
+@pytest.mark.parametrize("text", ["Show storage.", "看存储", "当前存了什么"])
 def test_runtime_natural_storage_panel_request_is_read_only(conn, text):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
