@@ -92,3 +92,35 @@ def test_cli_print_first_run_does_not_load_config_or_start_polling(
     assert "补图片：这是主页截图" in captured.out
     assert "config.yaml" not in captured.out
     assert captured.err == ""
+
+
+def test_cli_print_telegram_checklist_does_not_load_config_or_start_polling(
+    monkeypatch,
+    capsys,
+):
+    def fail_if_load_config(_path):
+        raise AssertionError("print-telegram-checklist must not load config")
+
+    def fail_if_build_application(_config):
+        raise AssertionError(
+            "print-telegram-checklist must not build the Telegram app"
+        )
+
+    monkeypatch.setattr(cli, "load_config", fail_if_load_config)
+    monkeypatch.setattr(cli, "build_application", fail_if_build_application)
+
+    cli.main(["--print-telegram-checklist"])
+
+    captured = capsys.readouterr()
+    assert "Telegram 手动验收清单" in captured.out
+    assert "/start" in captured.out
+    assert "/me" in captured.out
+    assert "/new" in captured.out
+    assert "公开资料" in captured.out
+    assert "补图片：" in captured.out
+    assert "/status" in captured.out
+    assert "/feedback" in captured.out
+    assert "/undo" in captured.out
+    assert "不会替你发送" in captured.out
+    assert "config.yaml" not in captured.out
+    assert captured.err == ""

@@ -711,7 +711,13 @@ python -m date_agent --config config.yaml --check-config
 python -m date_agent --print-first-run
 ```
 
-9. Run:
+9. Optionally print a manual Telegram smoke-test checklist:
+
+```powershell
+python -m date_agent --print-telegram-checklist
+```
+
+10. Run:
 
 ```powershell
 python -m date_agent --config config.yaml

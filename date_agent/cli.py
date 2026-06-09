@@ -34,6 +34,45 @@ FIRST_RUN_SCRIPT = """首次 Telegram 试聊脚本
 """
 
 
+TELEGRAM_CHECKLIST = """Telegram 手动验收清单
+
+启动 bot 后，按下面顺序在 Telegram 私聊里检查：
+
+1. 入口和边界
+发送：/start
+应该看到：先补你自己、再建对象、不会替你发送消息给对方。
+
+2. 用户画像
+发送：/me 我 28 岁，在深圳做后端开发，平时慢热，想找长期关系，不想装有钱。
+应该看到：画像已更新，并提醒真实优势、现实约束和边界可以继续补。
+
+3. 对象档案
+发送：/new 抖音咖啡女生
+应该看到：已建立独立对象档案，后续资料进入这个对象，不污染其他对象。
+
+4. 公开资料边界
+发送：她主页写了咖啡和徒步，还没有私聊过，我想自然开场。
+应该看到：公开资料只能用于低压开场和避雷，不会被当成她喜欢你。
+
+5. 图片补充
+发一张主页或聊天截图；如果 bot 说图片类型不明确，发送：
+补图片：这是主页截图；图里写了咖啡；我想低压开场。
+应该看到：补充会进入当前对象档案，不会泄露本地文件路径。
+
+6. 状态检查
+发送：/status
+应该看到：当前关系状态、证据缺口、投入建议、下一步，不写新记忆。
+
+7. 反馈闭环
+发送：/feedback 我发了自然版，她隔了半小时回了...
+应该看到：反馈被记录，用来校准后续建议和你的说话风格。
+
+8. 撤销
+发送：/undo
+应该看到：最近一次记忆写入被撤销；只读命令不会制造可撤销写入。
+"""
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", default="config.yaml")
@@ -47,9 +86,17 @@ def main(argv: Sequence[str] | None = None) -> None:
         action="store_true",
         help="print a Chinese first-run Telegram conversation script and exit",
     )
+    parser.add_argument(
+        "--print-telegram-checklist",
+        action="store_true",
+        help="print a Chinese manual Telegram smoke-test checklist and exit",
+    )
     args = parser.parse_args(argv)
     if args.print_first_run:
         print(FIRST_RUN_SCRIPT)
+        return
+    if args.print_telegram_checklist:
+        print(TELEGRAM_CHECKLIST)
         return
     try:
         config = load_config(args.config)
