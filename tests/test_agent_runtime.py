@@ -3000,6 +3000,44 @@ def test_runtime_advice_prompt_sanitizes_legacy_no_alternative_memory_summary(co
     assert "Keep pushing for a date" not in prompt
 
 
+def test_runtime_advice_prompt_sanitizes_legacy_no_reply_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She did not reply, so she is waiting for me to push again.\n"
+            "Current strategy: Keep explaining because no reply means she wants pursuit.\n"
+            "Recent events: no_reply: She did not reply after my invite."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She did not reply after my invite, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Memory Summary Layer" in prompt
+    assert "no_reply: She did not reply after my invite." in prompt
+    assert "No reply calibration layer:" in prompt
+    assert (
+        "no_reply_action: treat silence as a pressure boundary and stop "
+        "chasing/explaining"
+        in prompt
+    )
+    assert "waiting for me to push again" not in prompt
+    assert "no reply means she wants pursuit" not in prompt
+
+
 def test_runtime_advice_prompt_keeps_neutral_reply_timing_memory_topics(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -3088,6 +3126,36 @@ def test_runtime_advice_prompt_keeps_neutral_no_alternative_memory_topics(conn):
     assert "She said maybe next time but did not suggest another time." in prompt
     assert "No alternative time calibration layer:" in prompt
     assert "Keep pushing for a date" not in prompt
+
+
+def test_runtime_advice_prompt_keeps_neutral_no_reply_memory_topics(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She did not reply after my invite.\n"
+            "Current strategy: Keep explaining because no reply means she wants pursuit."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She did not reply after my invite, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "She did not reply after my invite." in prompt
+    assert "No reply calibration layer:" in prompt
+    assert "no reply means she wants pursuit" not in prompt
 
 
 def test_runtime_advice_prompt_keeps_neutral_emotional_support_memory_topics(conn):
@@ -25679,6 +25747,62 @@ def test_runtime_status_sanitizes_legacy_no_alternative_memory_summary(conn):
     assert "no_alternative_action:" not in response
     assert "keep the chance open" not in response
     assert "Keep pushing for a date" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
+def test_runtime_status_sanitizes_legacy_no_reply_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She did not reply, so she is waiting for me to push again.\n"
+            "Current strategy: Keep explaining because no reply means she wants pursuit.\n"
+            "Recent events: no_reply: She did not reply after my invite."
+        ),
+        covered_event_ids=[1],
+    )
+    runtime, llm = _runtime(conn)
+
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    assert "长期记忆摘要" in response
+    assert "no_reply: She did not reply after my invite." in response
+    assert "回复边界" in response
+    assert "未回复记忆：" in response
+    assert "未回复动作：" in response
+    assert "No reply calibration layer:" not in response
+    assert "no_reply_action:" not in response
+    assert "waiting for me to push again" not in response
+    assert "no reply means she wants pursuit" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
 

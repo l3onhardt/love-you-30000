@@ -2122,6 +2122,8 @@ class AgentRuntime:
             "polite_low_info_action: ": "礼貌动作：",
             "No alternative time calibration layer:": "无替代时间记忆：",
             "no_alternative_action: ": "无替代时间动作：",
+            "No reply calibration layer:": "未回复记忆：",
+            "no_reply_action: ": "未回复动作：",
         }
         for prefix, label in prefix_labels.items():
             if line.startswith(prefix):
@@ -2164,6 +2166,8 @@ class AgentRuntime:
             "礼貌动作：",
             "无替代时间记忆：",
             "无替代时间动作：",
+            "未回复记忆：",
+            "未回复动作：",
             "档案摘要：",
             "记忆策略：",
             "近期事件：",
@@ -9146,6 +9150,7 @@ class AgentRuntime:
         filtered_reply_timing_boundary = False
         filtered_polite_low_info_boundary = False
         filtered_no_alternative_boundary = False
+        filtered_no_reply_boundary = False
         filtered_resource_request_boundary = False
         filtered_emotional_support_boundary = False
         content_changed = False
@@ -9227,6 +9232,17 @@ class AgentRuntime:
                     replacement = (
                         "Current strategy: Treat vague deferrals as no "
                         "commitment and wait for her to suggest specifics."
+                    )
+                    if replacement not in cleaned_lines:
+                        cleaned_lines.append(replacement)
+                continue
+            if self._memory_summary_line_overreads_no_reply_context(line):
+                filtered_no_reply_boundary = True
+                content_changed = True
+                if line.startswith("Current strategy: "):
+                    replacement = (
+                        "Current strategy: Treat silence as a pressure boundary "
+                        "and stop chasing/explaining."
                     )
                     if replacement not in cleaned_lines:
                         cleaned_lines.append(replacement)
@@ -9321,6 +9337,20 @@ class AgentRuntime:
             action = (
                 "no_alternative_action: treat vague deferrals as no commitment "
                 "and wait for her to suggest specifics"
+            )
+            if action not in cleaned_lines:
+                cleaned_lines.append(action)
+        if filtered_no_reply_boundary:
+            if "No reply calibration layer:" not in cleaned_lines:
+                cleaned_lines.append("No reply calibration layer:")
+            note = (
+                "回复边界：未回复不是兴趣升温证据，也不是她在等你继续推进；先停追问和补解释。"
+            )
+            if note not in cleaned_lines:
+                cleaned_lines.append(note)
+            action = (
+                "no_reply_action: treat silence as a pressure boundary and stop "
+                "chasing/explaining"
             )
             if action not in cleaned_lines:
                 cleaned_lines.append(action)
@@ -9523,6 +9553,54 @@ class AgentRuntime:
             "ask her on a date",
             "ask him on a date",
             "ask them on a date",
+        )
+        return any(marker in normalized for marker in overread_markers)
+
+    def _memory_summary_line_overreads_no_reply_context(
+        self,
+        line: str,
+    ) -> bool:
+        normalized = line.lower()
+        if "no_reply_action:" in normalized:
+            return False
+        if normalized.startswith("回复边界："):
+            return False
+        if normalized.startswith(("calibration_note:", "self_control_action:")):
+            return False
+        if not self._has_no_reply_signal(normalized):
+            return False
+        overread_markers = (
+            "等我继续",
+            "等你继续",
+            "继续推进",
+            "继续推",
+            "继续追",
+            "追问",
+            "补解释",
+            "解释一下",
+            "考验",
+            "试探",
+            "兴趣升温",
+            "好感",
+            "喜欢我",
+            "喜欢你",
+            "waiting for me",
+            "waiting for you",
+            "push again",
+            "wants pursuit",
+            "wants me to pursue",
+            "wants you to pursue",
+            "keep explaining",
+            "explain again",
+            "keep chasing",
+            "chase again",
+            "keep pushing",
+            "test me",
+            "testing me",
+            "test you",
+            "testing you",
+            "interested",
+            "interest",
         )
         return any(marker in normalized for marker in overread_markers)
 
@@ -13184,6 +13262,9 @@ class AgentRuntime:
             "no response",
             "hasn't replied",
             "has not replied",
+            "did not reply",
+            "didn't reply",
+            "not replying",
             "slow reply",
             "slow replies",
         )
