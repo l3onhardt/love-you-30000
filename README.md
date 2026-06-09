@@ -347,6 +347,7 @@ python -m date_agent --config config.yaml
   reminder with the
   `/feedback <发生了什么>` shape. Natural feedback such as `我按你建议发了，她回哈哈哈`
   `我刚发了你那句，她回哈哈哈`, `我按你说的发过去了，她说晚点聊`,
+  `我发过去了，她回哈哈哈`, `我照做了，她回了个表情`,
   `I sent what you suggested and she laughed.`, or
   `I followed your advice and she replied later.` routes to the same feedback
   learning path. If the same feedback message also asks how to reply next, the

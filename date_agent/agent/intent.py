@@ -1328,11 +1328,21 @@ def _looks_like_natural_feedback_request(text: str) -> bool:
         "自然版",
     ]
     chinese_action_markers = ["发了", "发过去了", "用了", "照做了", "按了"]
-    return (
+    if (
         any(marker in normalized for marker in chinese_user_markers)
         and any(marker in normalized for marker in chinese_advice_markers)
         and any(marker in normalized for marker in chinese_action_markers)
-    )
+    ):
+        return True
+
+    chinese_direct_user_feedback_markers = [
+        "我发过去了",
+        "我发给她了",
+        "我照做了",
+    ]
+    return any(
+        marker in normalized for marker in chinese_direct_user_feedback_markers
+    ) or normalized.startswith("刚发过去")
 
 
 def _looks_like_natural_cancel_request(text: str) -> bool:

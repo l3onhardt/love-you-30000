@@ -2251,6 +2251,10 @@ def test_runtime_feedback_response_shows_voice_style_calibration_context(conn):
     [
         "我按你建议发了，她回哈哈哈。",
         "我用了你给的草稿，她回了个表情。",
+        "我发过去了，她回哈哈哈。",
+        "我发给她了，她说晚点聊。",
+        "我照做了，她回了个表情。",
+        "刚发过去，对方回复哈哈。",
         "I followed your advice and she replied later.",
     ],
 )
@@ -2308,6 +2312,7 @@ def test_runtime_natural_feedback_followup_updates_latest_advice(
     "feedback_text",
     [
         "我按你建议发了，她回哈哈哈。",
+        "我发过去了，她回哈哈哈。",
         "I followed your advice and she replied later.",
     ],
 )
