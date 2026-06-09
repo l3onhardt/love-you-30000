@@ -38514,6 +38514,76 @@ def test_runtime_boundary_attribution_question_uses_read_only_status(
     _assert_no_llm_calls(llm)
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "现在能不能约她？",
+        "现在适不适合邀约？",
+        "我该不该约她喝咖啡？",
+        "要不要约她出来见面？",
+        "现在是不是可以约她吃饭？",
+    ],
+)
+def test_runtime_invite_timing_questions_are_read_only_status(conn, text):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="她回复我说周末可能有空，但还没有给具体时间。",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "关系状态：target-a" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "下一步" in response
+    assert _database_snapshot(conn) == before_snapshot
+    _assert_no_llm_calls(llm)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她问我现在能不能约她朋友一起吃饭",
+        "她说要不要约她出来见面要看天气",
+        "对方问我该不该约她同事喝咖啡",
+    ],
+)
+def test_runtime_keeps_target_side_invite_timing_words_as_evidence(conn, text):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(
+        conn,
+        facts=[{"text": "她提到邀约相关内容。", "evidence_ref": "current_input"}],
+        inferences=[
+            {
+                "claim": "这只是她说的话，还不是用户邀约时机判断。",
+                "confidence": 0.4,
+                "evidence_refs": ["current_input"],
+            }
+        ],
+    )
+    before_count = _table_count(conn, "evidence_items")
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    evidence_rows = conn.execute(
+        "SELECT raw_content FROM evidence_items WHERE target_id = ?",
+        (target.id,),
+    ).fetchall()
+    assert "关系状态：target-a" not in response
+    assert _table_count(conn, "evidence_items") == before_count + 1
+    assert evidence_rows[-1]["raw_content"] == text
+    assert llm.prompts
+
+
 def test_runtime_advice_guard_stops_resource_payment_as_progress(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

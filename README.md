@@ -638,8 +638,10 @@ python -m date_agent --config config.yaml
   panel instead of being stored as evidence.
 - Natural questions such as "Should I keep investing?", "她这么冷，我还要继续追吗",
   "她对我有兴趣吗", "她喜欢我吗", "我是不是没戏了", "她为什么突然冷了",
-  "她是不是只是礼貌", "她是不是只把我当朋友", or "她是不是在试探我" route to
-  the same read-only `/status` engine instead of creating a new advice record.
+  "她是不是只是礼貌", "她是不是只把我当朋友", "她是不是在试探我",
+  "现在能不能约她", "我该不该约她喝咖啡", or "要不要约她出来见面"
+  route to the same read-only `/status` engine instead of creating a new advice
+  record.
   Compatibility and future-result questions such as "我们合适吗", "她适合我吗",
   "我们有没有未来", "我们有没有结果", "她值不值得我认真发展",
   "Are we compatible?", or "Are we a good match?" also route through the

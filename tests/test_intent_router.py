@@ -1471,6 +1471,11 @@ def test_routes_neutral_boundary_signal_notes_as_evidence_ingest(text):
         "Should I double text her?",
         "Should I wait or text her again?",
         "She has not replied, should I wait?",
+        "现在能不能约她？",
+        "现在适不适合邀约？",
+        "我该不该约她喝咖啡？",
+        "要不要约她出来见面？",
+        "现在是不是可以约她吃饭？",
     ],
 )
 def test_routes_english_next_action_status_questions(text):
@@ -1479,6 +1484,22 @@ def test_routes_english_next_action_status_questions(text):
     intent = router.route(text)
 
     assert intent.name == "target_status_query"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她问我现在能不能约她朋友一起吃饭",
+        "她说要不要约她出来见面要看天气",
+        "对方问我该不该约她同事喝咖啡",
+    ],
+)
+def test_does_not_route_target_side_invite_timing_words_as_status_question(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "evidence_ingest"
 
 
 def test_routes_undo_command():

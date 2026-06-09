@@ -14237,12 +14237,44 @@ class AgentRuntime:
     def _looks_like_deep_context_request(self, text: str) -> bool:
         if self._looks_like_target_reply_update(text):
             return False
+        if self._looks_like_invite_timing_status_question(text):
+            return False
         normalized = text.lower()
         if any(marker in normalized for marker in DEEP_CONTEXT_REQUEST_MARKERS):
             return True
         return (
             self._looks_like_high_risk_attribution_request(text)
             and not self._looks_like_reply_advice_request(text)
+        )
+
+    def _looks_like_invite_timing_status_question(self, text: str) -> bool:
+        normalized = text.lower()
+        invite_markers = (
+            "约她",
+            "约他",
+            "约出来",
+            "邀约",
+            "约会",
+            "见面",
+            "喝咖啡",
+            "吃饭",
+            "ask her out",
+            "ask him out",
+            "invite her",
+            "invite him",
+        )
+        timing_markers = (
+            "现在",
+            "能不能",
+            "适不适合",
+            "该不该",
+            "要不要",
+            "是不是可以",
+            "should i",
+            "good time",
+        )
+        return any(marker in normalized for marker in invite_markers) and any(
+            marker in normalized for marker in timing_markers
         )
 
     def _looks_like_high_risk_attribution_request(self, text: str) -> bool:

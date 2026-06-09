@@ -132,7 +132,10 @@ class IntentRouter:
             return Intent("date_prepare")
         if "准备" in text or "约会" in text:
             return Intent("date_prepare")
-        if "复盘" in text or "见面" in text:
+        if (
+            "复盘" in text
+            or ("见面" in text and not _looks_like_target_side_report(text))
+        ):
             return Intent("date_review")
         return Intent("evidence_ingest")
 
@@ -141,6 +144,37 @@ def _matches_command(text: str, command: str) -> bool:
     if text == command:
         return True
     return text.startswith(command) and text[len(command)].isspace()
+
+
+def _looks_like_target_side_report(text: str) -> bool:
+    normalized = text.casefold()
+    markers = [
+        "she told me",
+        "she asked me",
+        "her message:",
+        "her message was",
+        "her message is",
+        "she said",
+        "she replied",
+        "她说",
+        "她问",
+        "她回",
+        "她回复",
+        "她让我",
+        "她叫我",
+        "对方说",
+        "对方问",
+        "对方回",
+        "对方回复",
+        "对方让我",
+        "女生说",
+        "女生问",
+        "女生回",
+        "女孩子说",
+        "女孩子问",
+        "女孩子回",
+    ]
+    return any(marker in text or marker in normalized for marker in markers)
 
 
 def _normalize_telegram_command_mention(text: str) -> str:
@@ -1634,6 +1668,8 @@ def _looks_like_target_creation_request(text: str) -> bool:
 def _looks_like_status_question(text: str) -> bool:
     if _looks_like_reply_advice_request(text):
         return False
+    if _looks_like_target_side_report(text):
+        return False
 
     normalized = text.lower()
     english_markers = [
@@ -1698,6 +1734,21 @@ def _looks_like_status_question(text: str) -> bool:
         "还要投入",
         "该不该继续",
         "要不要继续",
+        "能不能约她",
+        "能不能约他",
+        "能不能约出来",
+        "适不适合邀约",
+        "适不适合约",
+        "该不该约她",
+        "该不该约他",
+        "该不该邀约",
+        "要不要约她",
+        "要不要约他",
+        "要不要约出来",
+        "要不要邀约",
+        "是不是可以约她",
+        "是不是可以约他",
+        "是不是可以邀约",
         "值不值得追",
         "值不值得投入",
         "要不要放弃",
