@@ -38757,6 +38757,15 @@ def test_runtime_start_shows_first_use_short_path_without_profile(conn):
     assert "/new 小A" in response
     assert "然后发截图、聊天记录或约会复盘" in response
     assert "发送边界：我只给你建议和草稿，不会替你把消息发给对方。" in response
+    assert "像聊天一样回我一段自然自我介绍" in response
+    assert "城市/年龄段或人生阶段" in response
+    assert "工作/学习和日常节奏" in response
+    assert "你的自然聊天风格" in response
+    assert "真实优势" in response
+    assert "现实约束/边界" in response
+    assert "关系目标" in response
+    assert "不要为了追人去假装收入、身份、学历、工作、生活方式或经历" in response
+    assert "不补这些" in response
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.user_profile_prompts == []
