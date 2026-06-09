@@ -39065,6 +39065,39 @@ def test_runtime_advice_prompt_includes_long_term_target_relationship_state(conn
     assert "Open questions: Whether she prefers weekday or weekend dates" in prompt
 
 
+def test_runtime_advice_prompt_marks_public_profile_preferences_as_unverified(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            summary="She has public profile clues but no direct chat yet.",
+            relationship_context={"how_met": "saw her public Douyin profile"},
+            preferences={"topics": ["coffee", "travel"]},
+            interest_signals=[],
+            hesitation_signals=[],
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(telegram_user_id=123, text="我想用咖啡话题开场，怎么说？")
+
+    prompt = llm.prompts[0]
+    assert "Preferences: topics: ['coffee', 'travel']" in prompt
+    assert (
+        "Preference evidence boundary: these preferences come from public profile "
+        "clues and are unverified by direct interaction."
+        in prompt
+    )
+    assert (
+        "Use them only as low-pressure topic openers, not as proof of intimacy, "
+        "fit, or personal interest."
+        in prompt
+    )
+
+
 def test_runtime_advice_prompt_includes_coworker_politeness_boundary(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

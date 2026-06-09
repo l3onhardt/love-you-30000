@@ -15353,6 +15353,17 @@ class AgentRuntime:
             )
         if profile.preferences:
             lines.append("Preferences: " + self._format_collection(profile.preferences))
+            if self._needs_public_profile_direct_interaction_gap(
+                self._target_profile_dict(target, profile)
+            ):
+                lines.append(
+                    "Preference evidence boundary: these preferences come from public profile "
+                    "clues and are unverified by direct interaction."
+                )
+                lines.append(
+                    "Use them only as low-pressure topic openers, not as proof of intimacy, "
+                    "fit, or personal interest."
+                )
         if profile.boundaries_and_taboo:
             lines.append(
                 "Boundaries and taboo: "
