@@ -270,6 +270,12 @@ def test_routes_user_profile_query_command():
         "What do you know about me?",
         "What is my texting style?",
         "Show my voice profile.",
+        "What are my strengths?",
+        "Show my strengths.",
+        "What are my boundaries?",
+        "What are my constraints?",
+        "Do you remember my city?",
+        "Do you remember my job?",
         "看我的画像",
         "我的画像",
         "查看用户画像",
@@ -278,6 +284,12 @@ def test_routes_user_profile_query_command():
         "我的聊天风格",
         "我的说话风格",
         "你记得我的语气吗",
+        "我的优势是什么",
+        "我有哪些优势",
+        "我的边界是什么",
+        "我的限制是什么",
+        "你记得我的城市吗",
+        "你记得我的职业吗",
     ],
 )
 def test_routes_natural_user_profile_query_requests(text):
@@ -299,6 +311,10 @@ def test_routes_natural_user_profile_query_requests(text):
         "She asked what I know about her.",
         "She said my tone felt too sharp.",
         "She asked if I always text this directly.",
+        "She asked what my job is.",
+        "She said my strengths are not obvious yet.",
+        "她问我职业是什么",
+        "她说我的优势不明显",
     ],
 )
 def test_routes_neutral_user_profile_words_as_evidence_ingest(text):
