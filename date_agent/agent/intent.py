@@ -899,6 +899,10 @@ def _looks_like_natural_memory_request(text: str) -> bool:
         "记忆里关于她有什么",
         "记忆里有什么关于她",
         "当前记忆里有什么",
+        "长期记忆里有什么",
+        "当前对象记忆",
+        "关于她的长期记忆",
+        "你记住了她哪些事",
     ]
     return any(marker == normalized for marker in chinese_markers)
 

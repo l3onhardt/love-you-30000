@@ -34674,6 +34674,10 @@ def test_runtime_memory_panel_shows_active_target_memory_without_writing(conn):
         "What do you remember about her?",
         "你还记得她什么",
         "记忆里关于她有什么",
+        "长期记忆里有什么",
+        "当前对象记忆",
+        "关于她的长期记忆",
+        "你记住了她哪些事",
     ],
 )
 def test_runtime_natural_memory_panel_request_is_read_only(conn, text):
@@ -34704,7 +34708,7 @@ def test_runtime_natural_memory_panel_request_is_read_only(conn, text):
         ]
     }
 
-    response = runtime.handle_text(telegram_user_id=123, text="Show memory.")
+    response = runtime.handle_text(telegram_user_id=123, text=text)
 
     after_counts = {table: _table_count(conn, table) for table in before_counts}
     assert "记忆面板：target-a" in response
