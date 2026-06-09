@@ -91,6 +91,10 @@ TARGET_PROFILE_BASELINE_FIELD_PROMPTS = {
         "- any boundaries, taboo topics, or sensitive context; or say there is none"
     ),
     "desired_next_step": "- what you want the next step to be",
+    "offline_scene_details": (
+        "- for offline/workplace/shared-circle contexts: seen count, setting, "
+        "private contact, her initiative, and shared-circle boundaries"
+    ),
 }
 TARGET_PROFILE_BASELINE_FIELD_DISPLAY_PROMPTS = {
     "how_met": "- 你们怎么认识的，不只是在哪个平台看到她",
@@ -98,6 +102,10 @@ TARGET_PROFILE_BASELINE_FIELD_DISPLAY_PROMPTS = {
     "known_interests": "- 你知道的兴趣或主页线索，比如照片、简介、评论区回复",
     "boundaries_or_sensitive_context": "- 有没有边界、雷区或敏感背景；如果没有也可以直接说没有",
     "desired_next_step": "- 你希望下一步做什么：破冰、延续聊天、邀约、观察还是先停一停",
+    "offline_scene_details": (
+        "- 现实/同事/共同圈子细节：见过几次、每次场景、有没有私下联系、"
+        "她是否主动延续、共同圈子边界"
+    ),
 }
 TARGET_PROFILE_UNKNOWN_MARKERS = (
     "不知道",
@@ -7243,7 +7251,8 @@ class AgentRuntime:
         )
         acknowledged_unknown_notes: list[str] = []
         missing_fields = self._target_profile_missing_baseline_fields(
-            target_profile_update
+            target_profile_update,
+            require_offline_scene_details=True,
         )
         if target_profile_update is not None:
             acknowledged_unknown_notes = (
@@ -7258,7 +7267,8 @@ class AgentRuntime:
                     acknowledged_unknown_notes,
                 )
                 missing_fields = self._target_profile_missing_baseline_fields(
-                    target_profile_update
+                    target_profile_update,
+                    require_offline_scene_details=True,
                 )
 
         with MemoryTransaction(
@@ -7631,6 +7641,8 @@ class AgentRuntime:
     def _target_profile_missing_baseline_fields(
         self,
         profile: dict[str, object] | None,
+        *,
+        require_offline_scene_details: bool = False,
     ) -> list[str]:
         if profile is None:
             return []
@@ -7668,6 +7680,12 @@ class AgentRuntime:
             profile.get("current_strategy")
         ) and not self._has_meaningful_value(match_assessment.get("desired_next_step")):
             missing.append("desired_next_step")
+        if (
+            require_offline_scene_details
+            and self._is_offline_relationship_context(relationship_context)
+            and not self._has_offline_scene_detail_baseline(relationship_context)
+        ):
+            missing.append("offline_scene_details")
         return missing
 
     def _acknowledged_unknown_target_profile_notes(
@@ -16276,6 +16294,7 @@ class AgentRuntime:
             "what_happened_so_far",
         )
         solo_keys = (
+            "private_contact",
             "solo_interaction",
             "private_interaction",
             "alone_time",

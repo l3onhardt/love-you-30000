@@ -20286,6 +20286,9 @@ def test_runtime_target_creation_alias_followup_creates_target_and_saves_origina
                 "how_met": "coworkers",
                 "channel": "offline",
                 "conversation_status": "had lunch together",
+                "seen_count": "met once for a work lunch",
+                "private_contact": "no private contact yet",
+                "offline_initiative": "she mentioned coffee during lunch",
                 "sensitive_context": "coworker context",
             },
             "interest_signals": ["she mentioned coffee during lunch"],
@@ -20331,6 +20334,59 @@ def test_runtime_target_creation_alias_followup_creates_target_and_saves_origina
     assert second_llm.prompts == []
     assert second_llm.user_profile_prompts == []
     assert _table_count(conn, "user_profile") == 0
+
+
+def test_runtime_target_creation_keeps_offline_scene_detail_pending(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    original_text = (
+        "这是新认识的女生，帮我建档。她是我同事，今天一起吃了午饭，"
+        "她提到喜欢咖啡。我想先低压力地继续聊天。"
+    )
+    first_runtime, _first_llm = _runtime(conn)
+    first_runtime.handle_text(telegram_user_id=123, text=original_text)
+    second_runtime, second_llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "They are coworkers who had lunch and mentioned coffee.",
+            "identity": {"source": "offline coworker"},
+            "relationship_context": {
+                "how_met": "coworkers",
+                "channel": "offline",
+                "conversation_status": "had lunch together",
+                "sensitive_context": "coworker context",
+            },
+            "interest_signals": [],
+            "hesitation_signals": ["workplace politeness is not attraction evidence"],
+            "preferences": {"topics": ["coffee"]},
+            "boundaries_and_taboo": ["respect workplace boundaries"],
+            "match_assessment": {"desired_next_step": "keep chatting low pressure"},
+            "risk_summary": "Workplace context means the next step should stay respectful.",
+            "open_questions": [],
+            "relationship_stage": RelationshipStage.DISCOVERED.value,
+            "current_strategy": "Continue with a low-pressure coffee-related thread.",
+        },
+    )
+
+    response = second_runtime.handle_text(telegram_user_id=123, text="target-a")
+
+    assert "已创建并切换到对象：target-a" in response
+    assert "对象背景已保存" in response
+    assert "基础档案够用了" not in response
+    assert "还需要补几件事" in response
+    assert "现实认识补充" in response
+    assert "seen_count" in response
+    assert "private_contact" in response
+    assert "offline_initiative" in response
+    assert "礼貌互动不要直接当好感" in response
+    pending = repo.get_latest_open_pending_action(
+        action_type="target_profile_clarification",
+        target_id=repo.find_target_by_alias("target-a").id,
+    )
+    assert pending is not None
+    assert "offline_scene_details" in pending.payload["missing_fields"]
+    assert len(second_llm.target_profile_prompts) == 1
+    assert second_llm.prompts == []
 
 
 def test_runtime_pending_target_creation_collects_supplemental_text_before_alias(conn):
@@ -21689,6 +21745,9 @@ def test_runtime_target_profile_clarification_shows_extracted_target_clues(conn)
                 "how_met": "coworkers",
                 "channel": "offline",
                 "what_happened_so_far": "met three times",
+                "seen_count": "met three times",
+                "private_contact": "no private contact yet",
+                "offline_initiative": "she asks about weekend plans",
                 "sensitive_context": "workplace context",
             },
             "interest_signals": ["asks about weekend plans"],
@@ -21954,6 +22013,7 @@ def test_runtime_target_profile_clarification_reasks_with_offline_context_hint(c
         "known_interests",
         "boundaries_or_sensitive_context",
         "desired_next_step",
+        "offline_scene_details",
     ]
     assert _table_count(conn, "advice_records") == 0
     assert len(second_llm.target_profile_prompts) == 1
