@@ -176,8 +176,10 @@ python -m date_agent --config config.yaml
   context gaps, and known user baseline details such as real strengths,
   communication style, constraints, boundaries, and dating goals. `/me` reads
   are also reachable through natural self-profile questions such as
-  `看我的画像`, `你现在知道我什么`, `我的聊天风格`, `我的语气画像`,
-  `我的优势是什么`, `我的边界是什么`, `你记得我的职业吗`,
+  `看我的画像`, `你现在知道我什么`, `你还记得我什么`,
+  `我现在的画像是什么`, `我的聊天风格`, `我的语气画像`,
+  `我的优势是什么`, `我有什么优点`, `我的真实优势是什么`,
+  `我的边界是什么`, `你记得我的职业吗`,
   `What do you know about me?`, `What is my texting style?`,
   `What are my strengths?`, or `Do you remember my job?`, without writing
   those questions into the active target's memory. `/me` reads include a
