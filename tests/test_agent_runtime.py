@@ -39086,6 +39086,52 @@ def test_runtime_timeline_shows_recent_active_target_history_only(conn):
     assert llm.prompts == []
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "看互动记录",
+        "我们之前发生过什么",
+        "之前聊到哪了",
+        "What happened between us so far?",
+    ],
+)
+def test_runtime_natural_timeline_request_is_read_only(conn, text):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    evidence_a = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="A target message.",
+    )
+    repo.add_evidence(
+        target_id=target_b.id,
+        source_type="chat_text",
+        raw_content="B target message must not leak.",
+    )
+    repo.add_interaction_event(
+        target_id=target_a.id,
+        event_type="chat_reply",
+        summary="She continued the coffee thread.",
+        evidence_ids=[evidence_a.id],
+    )
+    repo.set_active_target(123, target_a.id)
+    runtime, llm = _runtime(conn)
+    before_snapshot = _database_snapshot(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    assert "时间线：target-a" in response
+    assert "只读：这页不会写入新记忆。" in response
+    assert "对象范围：仅当前对象 target-a" in response
+    assert "A target message." in response
+    assert "She continued the coffee thread." in response
+    assert "B target message must not leak." not in response
+    assert _database_snapshot(conn) == before_snapshot
+    _assert_no_llm_calls(llm)
+
+
 def test_runtime_search_returns_active_target_matches_without_writing(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

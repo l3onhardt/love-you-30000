@@ -457,7 +457,12 @@ def test_does_not_route_target_platform_question_as_privacy_panel():
     ("text", "intent_name"),
     [
         ("Show timeline.", "target_timeline"),
+        ("Show relationship history.", "target_timeline"),
+        ("What happened between us so far?", "target_timeline"),
         ("看时间线", "target_timeline"),
+        ("看互动记录", "target_timeline"),
+        ("我们之前发生过什么", "target_timeline"),
+        ("之前聊到哪了", "target_timeline"),
         ("Help", "help"),
         ("怎么用", "help"),
     ],
@@ -468,6 +473,23 @@ def test_routes_natural_read_only_panel_requests(text, intent_name):
     intent = router.route(text)
 
     assert intent.name == intent_name
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她之前说工作很忙",
+        "她今天讲了过去的经历",
+        "She told me what happened at work today.",
+        "Her history with coffee is mostly public posts.",
+    ],
+)
+def test_routes_neutral_history_words_as_evidence_ingest(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "evidence_ingest"
 
 
 @pytest.mark.parametrize(

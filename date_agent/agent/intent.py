@@ -715,6 +715,12 @@ def _looks_like_natural_timeline_request(text: str) -> bool:
         "timeline",
         "show history",
         "show relationship timeline",
+        "show relationship history",
+        "relationship history",
+        "what happened between us so far",
+        "what has happened between us so far",
+        "what happened so far",
+        "where did we leave off",
     ]
     if normalized in english_markers:
         return True
@@ -724,6 +730,15 @@ def _looks_like_natural_timeline_request(text: str) -> bool:
         "时间线",
         "关系时间线",
         "看历史",
+        "看互动记录",
+        "查看互动记录",
+        "互动记录",
+        "看关系历史",
+        "关系历史",
+        "我们之前发生过什么",
+        "之前发生过什么",
+        "之前聊到哪了",
+        "上次聊到哪了",
     ]
     return any(marker == normalized for marker in chinese_markers)
 
