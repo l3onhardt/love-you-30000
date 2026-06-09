@@ -657,13 +657,24 @@ def _looks_like_natural_privacy_boundary_question(text: str) -> bool:
         "被她看到",
         "被对方看到",
         "被别人看到",
+        "被平台看到",
         "她能看到",
         "对方能看到",
         "别人能看到",
+        "平台能看到",
         "will she see",
         "can she see",
         "will others see",
         "can others see",
+    ]
+    storage_leak_markers = [
+        "聊天记录",
+        "泄露",
+        "上传云端",
+        "上传到云端",
+        "传到云端",
+        "云端",
+        "平台看到",
     ]
     question_markers = [
         "会不会",
@@ -677,6 +688,7 @@ def _looks_like_natural_privacy_boundary_question(text: str) -> bool:
     return has_question_shape and (
         any(marker in stripped for marker in auto_send_markers)
         or any(marker in stripped for marker in visibility_markers)
+        or any(marker in stripped for marker in storage_leak_markers)
     )
 
 

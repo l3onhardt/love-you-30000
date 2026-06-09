@@ -44646,6 +44646,9 @@ def test_runtime_privacy_panel_is_read_only_and_shows_memory_controls(conn):
         "会不会自动发给她",
         "会不会被她看到",
         "这些会被别人看到吗",
+        "聊天记录会不会泄露",
+        "会不会上传云端",
+        "会不会被平台看到",
     ],
 )
 def test_runtime_natural_privacy_boundary_questions_are_read_only(conn, text):

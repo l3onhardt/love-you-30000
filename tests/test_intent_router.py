@@ -400,6 +400,9 @@ def test_does_not_route_reply_advice_search_phrasing_as_memory_search(text):
         ("会不会自动发给她", "privacy_panel"),
         ("会不会被她看到", "privacy_panel"),
         ("这些会被别人看到吗", "privacy_panel"),
+        ("聊天记录会不会泄露", "privacy_panel"),
+        ("会不会上传云端", "privacy_panel"),
+        ("会不会被平台看到", "privacy_panel"),
         ("Show memory.", "memory_panel"),
         ("看记忆", "memory_panel"),
     ],
@@ -416,6 +419,14 @@ def test_does_not_route_target_behavior_visibility_question_as_privacy_panel():
     router = IntentRouter()
 
     intent = router.route("她会不会主动发消息给我")
+
+    assert intent.name != "privacy_panel"
+
+
+def test_does_not_route_target_platform_question_as_privacy_panel():
+    router = IntentRouter()
+
+    intent = router.route("她在哪个平台最活跃")
 
     assert intent.name != "privacy_panel"
 

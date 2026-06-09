@@ -1202,8 +1202,9 @@ The app currently uses the real OpenAI-compatible client:
   evidence.
   `/privacy` shows global and active-target pending-action counts for local
   memory audit without exposing pending payload text or attachment paths.
-  Natural boundary questions such as `会不会自动发给她` or `会不会被她看到`
-  route to the same read-only privacy panel instead of being stored as evidence.
+  Natural boundary questions such as `会不会自动发给她`, `会不会被她看到`,
+  `聊天记录会不会泄露`, or `会不会上传云端` route to the same read-only privacy
+  panel instead of being stored as evidence.
   `/help` includes Telegram privacy/sending boundaries, pending-reply
   prefixes, attachment limits, pending strength-discovery reminders, a
   public-profile boundary reminder, and a plain manipulation boundary against
