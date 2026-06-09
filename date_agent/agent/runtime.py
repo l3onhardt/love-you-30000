@@ -2112,6 +2112,8 @@ class AgentRuntime:
             "reality_action: ": "现实动作：",
             "Resource request calibration layer:": "资源记忆：",
             "resource_action: ": "资源动作：",
+            "Emotional support calibration layer:": "情绪支持记忆：",
+            "emotional_support_action: ": "情绪支持动作：",
             "Light social calibration layer:": "轻社交记忆：",
             "light_social_action: ": "轻社交动作：",
         }
@@ -2146,6 +2148,8 @@ class AgentRuntime:
             "语气记忆：",
             "资源记忆：",
             "资源动作：",
+            "情绪支持记忆：",
+            "情绪支持动作：",
             "轻社交记忆：",
             "轻社交动作：",
             "档案摘要：",
@@ -9128,6 +9132,7 @@ class AgentRuntime:
         filtered_public_profile_boundary = False
         filtered_light_social_boundary = False
         filtered_resource_request_boundary = False
+        filtered_emotional_support_boundary = False
         content_changed = False
         cleaned_lines: list[str] = []
         for raw_line in content.splitlines():
@@ -9152,6 +9157,17 @@ class AgentRuntime:
                     replacement = (
                         "Current strategy: Keep resource/help requests separate "
                         "from intimacy or investment judgments."
+                    )
+                    if replacement not in cleaned_lines:
+                        cleaned_lines.append(replacement)
+                continue
+            if self._memory_summary_line_overreads_emotional_support_context(line):
+                filtered_emotional_support_boundary = True
+                content_changed = True
+                if line.startswith("Current strategy: "):
+                    replacement = (
+                        "Current strategy: Treat emotional support as care work "
+                        "and wait for reciprocal investment."
                     )
                     if replacement not in cleaned_lines:
                         cleaned_lines.append(replacement)
@@ -9188,6 +9204,21 @@ class AgentRuntime:
             action = (
                 "resource_action: keep money/gifts/help separate from intimacy "
                 "or investment judgments"
+            )
+            if action not in cleaned_lines:
+                cleaned_lines.append(action)
+        if filtered_emotional_support_boundary:
+            if "Emotional support calibration layer:" not in cleaned_lines:
+                cleaned_lines.append("Emotional support calibration layer:")
+            note = (
+                "情绪支持边界：倾诉/吐槽/要安慰不是亲密、投入、依赖或喜欢证据；"
+                "先看她是否也关心你、主动延续、尊重边界和给出具体行动。"
+            )
+            if note not in cleaned_lines:
+                cleaned_lines.append(note)
+            action = (
+                "emotional_support_action: treat comfort-seeking as care work "
+                "and wait for reciprocal investment"
             )
             if action not in cleaned_lines:
                 cleaned_lines.append(action)
@@ -9291,6 +9322,12 @@ class AgentRuntime:
             "relationship progress",
         )
         return any(marker in normalized for marker in overread_markers)
+
+    def _memory_summary_line_overreads_emotional_support_context(
+        self,
+        line: str,
+    ) -> bool:
+        return self._is_emotional_support_as_intimacy_request(line)
 
     def _prompt_context_audit_summary(
         self,

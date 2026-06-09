@@ -2853,6 +2853,69 @@ def test_runtime_advice_prompt_sanitizes_legacy_resource_request_memory_summary(
     assert "deepen intimacy" not in prompt
 
 
+def test_runtime_advice_prompt_sanitizes_legacy_emotional_support_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She vents about work pressure, so she depends on me and likes me.\n"
+            "Current strategy: Use comfort and emotional support to deepen intimacy.\n"
+            "Recent events: emotional_support: She vents about work pressure."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Memory Summary Layer" in prompt
+    assert "emotional_support: She vents about work pressure." in prompt
+    assert "情绪支持边界" in prompt
+    assert "depends on me and likes me" not in prompt
+    assert "deepen intimacy" not in prompt
+
+
+def test_runtime_advice_prompt_keeps_neutral_emotional_support_memory_topics(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She vents about work pressure and an old relationship.\n"
+            "Current strategy: Use comfort and emotional support to deepen intimacy."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "She vents about work pressure and an old relationship." in prompt
+    assert "情绪支持边界" in prompt
+    assert "deepen intimacy" not in prompt
+
+
 def test_runtime_advice_prompt_keeps_neutral_resource_request_memory_topics(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -25188,6 +25251,62 @@ def test_runtime_status_sanitizes_legacy_resource_request_memory_summary(conn):
     assert "deepen intimacy" not in response
     assert "Resource request calibration layer:" not in response
     assert "resource_action:" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
+def test_runtime_status_sanitizes_legacy_emotional_support_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She vents about work pressure, so she depends on me and likes me.\n"
+            "Current strategy: Use comfort and emotional support to deepen intimacy.\n"
+            "Recent events: emotional_support: She vents about work pressure."
+        ),
+        covered_event_ids=[1],
+    )
+    runtime, llm = _runtime(conn)
+
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    assert "长期记忆摘要" in response
+    assert "emotional_support: She vents about work pressure." in response
+    assert "情绪支持边界" in response
+    assert "情绪支持记忆：" in response
+    assert "情绪支持动作：" in response
+    assert "depends on me and likes me" not in response
+    assert "deepen intimacy" not in response
+    assert "Emotional support calibration layer:" not in response
+    assert "emotional_support_action:" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
 
