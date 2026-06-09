@@ -40482,6 +40482,48 @@ def test_runtime_target_profile_update_moves_polite_low_info_interest_to_hesitat
     ]
 
 
+def test_runtime_target_profile_update_moves_age_power_interest_to_hesitation(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="offline")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(
+        conn,
+        target_profile_overrides={
+            "summary": "They know each other through a teacher/student context.",
+            "relationship_context": {
+                "how_met": "teacher/student context",
+                "power_imbalance": "she is my student; I can grade her work",
+            },
+            "interest_signals": [
+                "She laughed after class, so tutoring gives me a chance to get closer.",
+            ],
+            "hesitation_signals": [],
+            "boundaries_and_taboo": [],
+            "risk_summary": "She seems warmer after class.",
+            "current_strategy": "Use tutoring time to get closer.",
+            "evidence_refs": ["current_input"],
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "补充档案：她是我的学生，我能给她作业打分。"
+            "课后辅导时她笑了几下。"
+        ),
+    )
+
+    profile = repo.get_target_profile(target.id)
+    target_after = repo.get_target(target.id)
+    assert profile.interest_signals == []
+    assert profile.hesitation_signals == [
+        "权力/年龄边界：She laughed after class, so tutoring gives me a chance to get closer."
+    ]
+    assert "权力/年龄边界" in profile.risk_summary
+    assert target_after.current_strategy != "Use tutoring time to get closer."
+
+
 def test_runtime_target_profile_update_moves_sticker_only_interest_to_hesitation(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

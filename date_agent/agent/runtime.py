@@ -16255,6 +16255,10 @@ class AgentRuntime:
         guard_subjective_interest = self._should_guard_subjective_interest(
             current_input=current_input,
         )
+        guard_age_power_interest = self._should_guard_age_power_target_profile_update(
+            profile_update=profile_update,
+            current_input=current_input,
+        )
         target_profile_boundary_kind = self._target_profile_reality_boundary_kind(
             profile_update
         )
@@ -16365,6 +16369,13 @@ class AgentRuntime:
                 polite_boundary = f"礼貌边界：{signal}"
                 if polite_boundary not in calibrated_hesitation:
                     calibrated_hesitation.append(polite_boundary)
+            elif guard_age_power_interest and (
+                self._feedback_text_has_age_power_boundary_signal(signal)
+                or self._age_power_feedback_text_uses_context_for_escalation(signal)
+            ):
+                age_power_boundary = f"权力/年龄边界：{signal}"
+                if age_power_boundary not in calibrated_hesitation:
+                    calibrated_hesitation.append(age_power_boundary)
             elif guard_public_profile_interest:
                 public_boundary = f"公开资料边界：{signal}"
                 if public_boundary not in calibrated_hesitation:
@@ -16439,7 +16450,13 @@ class AgentRuntime:
             profile_update.get("current_strategy"),
             boundary_kind=target_profile_boundary_kind,
             guard_public_profile_interest=guard_public_profile_interest,
+            guard_age_power_interest=guard_age_power_interest,
         )
+        if guard_age_power_interest and calibrated_interest != interest_signals:
+            calibrated_risk = self._risk_summary_with_boundary_note(
+                calibrated_risk,
+                self._target_profile_age_power_boundary_note(),
+            )
         if filtered_reality_interest_signal:
             calibrated_risk = self._risk_summary_with_boundary_note(
                 calibrated_risk,
@@ -16518,6 +16535,7 @@ class AgentRuntime:
                 profile_update.get("current_strategy"),
                 boundary_kind=target_profile_boundary_kind,
                 guard_public_profile_interest=guard_public_profile_interest,
+                guard_age_power_interest=guard_age_power_interest,
             )
             calibrated_risk = self._risk_summary_with_boundary_note(
                 calibrated_risk,
@@ -17013,6 +17031,7 @@ class AgentRuntime:
         *,
         boundary_kind: str | None,
         guard_public_profile_interest: bool = False,
+        guard_age_power_interest: bool = False,
     ) -> object:
         if strategy is None:
             return None
@@ -17028,6 +17047,11 @@ class AgentRuntime:
             and self._draft_overreads_public_profile_context(strategy)
         ):
             return "Use public context lightly and wait for real replies."
+        if guard_age_power_interest and (
+            self._feedback_text_has_age_power_boundary_signal(strategy)
+            or self._age_power_feedback_text_uses_context_for_escalation(strategy)
+        ):
+            return "Keep contact professional, public, and easy to refuse."
         if not self._target_profile_strategy_needs_deescalation(strategy):
             return strategy
         return (
@@ -17041,6 +17065,7 @@ class AgentRuntime:
         *,
         boundary_kind: str | None,
         guard_public_profile_interest: bool = False,
+        guard_age_power_interest: bool = False,
     ) -> str | None:
         if boundary_kind is None or not isinstance(strategy, str):
             if (
@@ -17049,6 +17074,17 @@ class AgentRuntime:
                 and self._draft_overreads_public_profile_context(strategy)
             ):
                 return "public_profile"
+            if (
+                guard_age_power_interest
+                and isinstance(strategy, str)
+                and (
+                    self._feedback_text_has_age_power_boundary_signal(strategy)
+                    or self._age_power_feedback_text_uses_context_for_escalation(
+                        strategy
+                    )
+                )
+            ):
+                return "age_power"
             return None
         if self._draft_needs_reality_boundary_calibration(
             strategy,
@@ -17061,6 +17097,15 @@ class AgentRuntime:
             and self._draft_overreads_public_profile_context(strategy)
         ):
             return "public_profile"
+        if (
+            guard_age_power_interest
+            and isinstance(strategy, str)
+            and (
+                self._feedback_text_has_age_power_boundary_signal(strategy)
+                or self._age_power_feedback_text_uses_context_for_escalation(strategy)
+            )
+        ):
+            return "age_power"
         return None
 
     def _target_profile_strategy_needs_deescalation(self, strategy: str) -> bool:
@@ -17104,6 +17149,8 @@ class AgentRuntime:
                 "can support only a low-pressure opener; wait for direct replies "
                 "before dating or escalation strategy."
             )
+        if boundary_kind == "age_power":
+            return self._target_profile_age_power_boundary_note()
         if boundary_kind is not None:
             return self._target_profile_reality_boundary_note(boundary_kind)
         return (
@@ -17136,6 +17183,40 @@ class AgentRuntime:
 
     def _should_guard_subjective_interest(self, *, current_input: str) -> bool:
         return self._is_subjective_attribution_text(current_input)
+
+    def _should_guard_age_power_target_profile_update(
+        self,
+        *,
+        profile_update: dict[str, object],
+        current_input: str,
+    ) -> bool:
+        profile_texts = [
+            current_input,
+            str(profile_update.get("summary") or ""),
+            str(profile_update.get("risk_summary") or ""),
+            str(profile_update.get("current_strategy") or ""),
+            self._format_collection(
+                self._coerce_mapping(profile_update.get("relationship_context"))
+            ),
+            self._format_collection(
+                self._coerce_list(profile_update.get("boundaries_and_taboo"))
+            ),
+            self._format_collection(
+                self._coerce_list(profile_update.get("interest_signals"))
+            ),
+            self._format_collection(
+                self._coerce_list(profile_update.get("hesitation_signals"))
+            ),
+        ]
+        return self._feedback_text_has_age_power_boundary_signal(
+            "\n".join(profile_texts)
+        )
+
+    def _target_profile_age_power_boundary_note(self) -> str:
+        return (
+            "权力/年龄边界：未成年、师生、上下级、实习或绩效关系不能作为兴趣、"
+            "吸引或恋爱推进证据；只保留专业、公开、可退出的沟通。"
+        )
 
     def _calibrated_subjective_interest_risk_summary(
         self,
