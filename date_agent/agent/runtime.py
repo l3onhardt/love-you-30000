@@ -6288,6 +6288,14 @@ class AgentRuntime:
         response_prefix: str,
         pending_action: PendingAction | None = None,
     ) -> str:
+        direct_send_request = self._is_direct_send_request(text)
+        task_prompt = task
+        if direct_send_request:
+            task_prompt = (
+                f"{task}\n"
+                "send_boundary: user asked for direct sending; do not claim to send; "
+                "only provide copyable drafts."
+            )
         recent_evidence = self._recent_evidence(target.id)
         evidence_ref_map = self._evidence_ref_map(recent_evidence)
         allowed_evidence_refs = {*evidence_ref_map, "current_input"}
@@ -6341,7 +6349,7 @@ class AgentRuntime:
                 self._evidence_event_text(evidence) for evidence in recent_evidence
             ],
             current_input=text,
-            task=task,
+            task=task_prompt,
         )
         output = self.llm.complete(prompt)
         validate_agent_output(
@@ -6497,6 +6505,7 @@ class AgentRuntime:
                     target_profile_update=target_profile_update,
                     pending_feedback=output.memory_patch.pending_feedback,
                 ),
+                direct_send_request=direct_send_request,
             )
         )
         return "\n\n".join(response_parts)
