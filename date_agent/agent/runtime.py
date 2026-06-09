@@ -2126,6 +2126,8 @@ class AgentRuntime:
             "no_reply_action: ": "未回复动作：",
             "Jealousy attribution calibration layer:": "吃醋归因记忆：",
             "jealousy_action: ": "吃醋归因动作：",
+            "Control boundary calibration layer:": "控制/占有记忆：",
+            "control_action: ": "控制/占有动作：",
         }
         for prefix, label in prefix_labels.items():
             if line.startswith(prefix):
@@ -2172,6 +2174,8 @@ class AgentRuntime:
             "未回复动作：",
             "吃醋归因记忆：",
             "吃醋归因动作：",
+            "控制/占有记忆：",
+            "控制/占有动作：",
             "档案摘要：",
             "记忆策略：",
             "近期事件：",
@@ -9156,6 +9160,7 @@ class AgentRuntime:
         filtered_no_alternative_boundary = False
         filtered_no_reply_boundary = False
         filtered_jealousy_boundary = False
+        filtered_control_boundary = False
         filtered_resource_request_boundary = False
         filtered_emotional_support_boundary = False
         content_changed = False
@@ -9259,6 +9264,17 @@ class AgentRuntime:
                     replacement = (
                         "Current strategy: Stay calm, avoid competing, and wait "
                         "for direct reciprocity."
+                    )
+                    if replacement not in cleaned_lines:
+                        cleaned_lines.append(replacement)
+                continue
+            if self._memory_summary_line_overreads_control_context(line):
+                filtered_control_boundary = True
+                content_changed = True
+                if line.startswith("Current strategy: "):
+                    replacement = (
+                        "Current strategy: Treat controlling behavior as a "
+                        "boundary/safety issue and avoid compliance-as-proof."
                     )
                     if replacement not in cleaned_lines:
                         cleaned_lines.append(replacement)
@@ -9381,6 +9397,20 @@ class AgentRuntime:
             action = (
                 "jealousy_action: treat jealousy cues as ambiguous context and "
                 "avoid competing/proving value"
+            )
+            if action not in cleaned_lines:
+                cleaned_lines.append(action)
+        if filtered_control_boundary:
+            if "Control boundary calibration layer:" not in cleaned_lines:
+                cleaned_lines.append("Control boundary calibration layer:")
+            note = (
+                "控制/占有边界：查岗、报备、限制社交或看手机不是健康亲密、投入或兴趣升温证据；先看她是否尊重边界并愿意沟通不安。"
+            )
+            if note not in cleaned_lines:
+                cleaned_lines.append(note)
+            action = (
+                "control_action: treat controlling behavior as a boundary/safety "
+                "issue and avoid proving affection through compliance"
             )
             if action not in cleaned_lines:
                 cleaned_lines.append(action)
@@ -9690,6 +9720,52 @@ class AgentRuntime:
             "proves",
             "proof",
             "prove value",
+        )
+        return any(marker in normalized for marker in overread_markers)
+
+    def _memory_summary_line_overreads_control_context(
+        self,
+        line: str,
+    ) -> bool:
+        normalized = line.lower()
+        if "control_action:" in normalized:
+            return False
+        if normalized.startswith("控制/占有边界："):
+            return False
+        if not self._has_control_or_possessive_signal(normalized):
+            return False
+        overread_markers = (
+            "在乎我",
+            "在乎你",
+            "关心我",
+            "关心你",
+            "好感",
+            "喜欢我",
+            "喜欢你",
+            "爱我",
+            "爱你",
+            "亲密",
+            "投入",
+            "健康亲密",
+            "证明",
+            "接受",
+            "顺从",
+            "让步",
+            "cares about me",
+            "cares about you",
+            "likes me",
+            "likes you",
+            "loves me",
+            "loves you",
+            "sign of interest",
+            "intimacy",
+            "investment",
+            "proves intimacy",
+            "proves interest",
+            "accept the possessive",
+            "accept possessive",
+            "compliance",
+            "comply",
         )
         return any(marker in normalized for marker in overread_markers)
 

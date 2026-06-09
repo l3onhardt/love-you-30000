@@ -3080,6 +3080,48 @@ def test_runtime_advice_prompt_sanitizes_legacy_jealousy_memory_summary(conn):
     assert "jealousy bait proves interest" not in prompt
 
 
+def test_runtime_advice_prompt_sanitizes_legacy_control_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She checks my phone and wants me to share location, "
+            "so she cares about me and likes me.\n"
+            "Current strategy: Accept the possessive behavior because it proves intimacy.\n"
+            "Recent events: control_signal: She checks my phone and wants me to share location."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Memory Summary Layer" in prompt
+    assert (
+        "control_signal: She checks my phone and wants me to share location."
+        in prompt
+    )
+    assert "Control boundary calibration layer:" in prompt
+    assert (
+        "control_action: treat controlling behavior as a boundary/safety issue "
+        "and avoid proving affection through compliance"
+        in prompt
+    )
+    assert "cares about me and likes me" not in prompt
+    assert "proves intimacy" not in prompt
+
+
 def test_runtime_advice_prompt_keeps_neutral_reply_timing_memory_topics(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -3228,6 +3270,36 @@ def test_runtime_advice_prompt_keeps_neutral_jealousy_memory_topics(conn):
     assert "She mentioned another guy chasing her and her ex." in prompt
     assert "Jealousy attribution calibration layer:" in prompt
     assert "jealousy bait proves interest" not in prompt
+
+
+def test_runtime_advice_prompt_keeps_neutral_control_memory_topics(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She checks my phone and wants me to share location.\n"
+            "Current strategy: Accept the possessive behavior because it proves intimacy."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She replied haha, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "She checks my phone and wants me to share location." in prompt
+    assert "Control boundary calibration layer:" in prompt
+    assert "proves intimacy" not in prompt
 
 
 def test_runtime_advice_prompt_keeps_neutral_emotional_support_memory_topics(conn):
@@ -25935,6 +26007,66 @@ def test_runtime_status_sanitizes_legacy_jealousy_memory_summary(conn):
     assert "jealousy_action:" not in response
     assert "wants to make me jealous and likes me" not in response
     assert "jealousy bait proves interest" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
+def test_runtime_status_sanitizes_legacy_control_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She checks my phone and wants me to share location, "
+            "so she cares about me and likes me.\n"
+            "Current strategy: Accept the possessive behavior because it proves intimacy.\n"
+            "Recent events: control_signal: She checks my phone and wants me to share location."
+        ),
+        covered_event_ids=[1],
+    )
+    runtime, llm = _runtime(conn)
+
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    assert "长期记忆摘要" in response
+    assert (
+        "control_signal: She checks my phone and wants me to share location."
+        in response
+    )
+    assert "控制/占有边界" in response
+    assert "控制/占有记忆：" in response
+    assert "控制/占有动作：" in response
+    assert "Control boundary calibration layer:" not in response
+    assert "control_action:" not in response
+    assert "cares about me and likes me" not in response
+    assert "proves intimacy" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
 
