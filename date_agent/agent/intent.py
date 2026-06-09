@@ -380,6 +380,14 @@ def _looks_like_natural_target_list_request(text: str) -> bool:
         "list targets",
         "what targets do i have",
         "which targets do i have",
+        "show my dossiers",
+        "show dossiers",
+        "show my target files",
+        "show target files",
+        "what target files do i have",
+        "which target files do i have",
+        "what dossiers do i have",
+        "which dossiers do i have",
     ]
     if normalized in english_markers:
         return True
@@ -391,6 +399,16 @@ def _looks_like_natural_target_list_request(text: str) -> bool:
         "查看对象列表",
         "列出对象",
         "我的对象",
+        "有哪些档案",
+        "有几个档案",
+        "档案列表",
+        "看看档案列表",
+        "查看档案列表",
+        "我的档案",
+        "我有哪些档案",
+        "我有哪些对象档案",
+        "当前有哪些对象档案",
+        "当前对象档案列表",
     ]
     return any(marker == normalized for marker in chinese_markers)
 

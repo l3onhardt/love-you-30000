@@ -133,6 +133,9 @@ python -m date_agent --config config.yaml
 - `/targets`, `/profile`, `/brief`, `/status`, `/timeline`, `/memory`, `/storage`, `/privacy`, `/undo`, and `/help` for
   target archive management. `/help` shows the derived-context boundary and
   forbidden derived `evidence_ref` list beside the `/context` command summary.
+  Natural list questions such as `有哪些档案`, `当前有哪些对象档案`, or
+  `Show my dossiers.` route to the same read-only target list instead of being
+  stored as evidence.
   `/targets` includes compact user-profile grounding,
   shows each target's current stage, compact profile maturity, and next missing
   context so thin archives are visible before asking for advice, shows compact

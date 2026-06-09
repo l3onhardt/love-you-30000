@@ -25339,7 +25339,16 @@ def test_runtime_targets_empty_state(conn):
     assert llm.prompts == []
 
 
-def test_runtime_natural_target_list_request_is_read_only(conn):
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Show my targets.",
+        "Show my dossiers.",
+        "有哪些档案",
+        "当前有哪些对象档案",
+    ],
+)
+def test_runtime_natural_target_list_request_is_read_only(conn, text):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
     target_a = repo.create_target(alias="target-a", source="telegram")
@@ -25359,7 +25368,7 @@ def test_runtime_natural_target_list_request_is_read_only(conn):
         ]
     }
 
-    response = runtime.handle_text(telegram_user_id=123, text="Show my targets.")
+    response = runtime.handle_text(telegram_user_id=123, text=text)
 
     after_counts = {table: _table_count(conn, table) for table in before_counts}
     assert "对象列表" in response

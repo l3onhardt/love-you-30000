@@ -210,8 +210,13 @@ def test_routes_targets_command():
     [
         "Show my targets.",
         "List my targets.",
+        "Show my dossiers.",
+        "What target files do I have?",
         "有哪些对象",
         "对象列表",
+        "有哪些档案",
+        "我有哪些对象档案",
+        "当前有哪些对象档案",
     ],
 )
 def test_routes_natural_target_list_requests(text):
@@ -220,6 +225,23 @@ def test_routes_natural_target_list_requests(text):
     intent = router.route(text)
 
     assert intent.name == "target_list"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她说她公司有很多档案资料",
+        "她让我整理一下文件列表",
+        "She said her office has many dossiers.",
+        "She asked me for a file list.",
+    ],
+)
+def test_routes_neutral_target_list_words_as_evidence_ingest(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "evidence_ingest"
 
 
 def test_routes_user_profile_query_command():
