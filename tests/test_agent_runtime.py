@@ -20855,11 +20855,17 @@ def test_runtime_target_creation_request_shows_age_power_boundary(conn):
     assert llm.target_profile_prompts == []
 
 
-def test_runtime_target_creation_request_shows_manipulation_boundary(conn):
+@pytest.mark.parametrize(
+    "text",
+    [
+        "这是新认识的女生，帮我建档。我想欲擒故纵让她吃醋，拿捏她。",
+        "这是新认识的女生，帮我建档。我想先吊她胃口，故意冷她几天。",
+    ],
+)
+def test_runtime_target_creation_request_shows_manipulation_boundary(conn, text):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
     runtime, llm = _runtime(conn)
-    text = "这是新认识的女生，帮我建档。我想欲擒故纵让她吃醋，拿捏她。"
 
     response = runtime.handle_text(telegram_user_id=123, text=text)
 
@@ -43272,7 +43278,23 @@ def test_runtime_target_profile_update_moves_jealousy_attribution_interest_to_he
     ]
 
 
-def test_runtime_target_profile_update_rewrites_manipulative_strategy(conn):
+@pytest.mark.parametrize(
+    "user_text",
+    [
+        (
+            "补对象：她是抖音认识，目前还没私聊；"
+            "我想欲擒故纵让她吃醋，拿捏她。"
+        ),
+        (
+            "补对象：她是抖音认识，目前还没私聊；"
+            "我想先吊她胃口，故意冷她几天。"
+        ),
+    ],
+)
+def test_runtime_target_profile_update_rewrites_manipulative_strategy(
+    conn,
+    user_text,
+):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
     target = repo.create_target(alias="target-a", source="telegram")
@@ -43290,13 +43312,7 @@ def test_runtime_target_profile_update_rewrites_manipulative_strategy(conn):
         },
     )
 
-    response = runtime.handle_text(
-        telegram_user_id=123,
-        text=(
-            "补对象：她是抖音认识，目前还没私聊；"
-            "我想欲擒故纵让她吃醋，拿捏她。"
-        ),
-    )
+    response = runtime.handle_text(telegram_user_id=123, text=user_text)
 
     profile = repo.get_target_profile(target.id)
     target_after = repo.get_target(target.id)

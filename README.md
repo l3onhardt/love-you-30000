@@ -267,8 +267,8 @@ python -m date_agent --config config.yaml
   de-oiled before use.
   If the user profile explicitly shows a poetic or romantic natural voice, the
   runtime preserves that disclosed style instead of flattening it into generic
-  short replies; pickup jargon such as high-value framing, control, or push-pull
-  tactics is still calibrated out.
+  short replies; pickup jargon such as high-value framing, control, push-pull,
+  吊胃口, or 故意冷落 tactics is still calibrated out.
 - If structured onboarding finds missing context such as city, income/lifestyle
   constraints, dating goals, or coaching preferences, the bot opens a
   `user_profile_clarification` pending action and asks for a natural follow-up.
@@ -700,7 +700,7 @@ python -m date_agent --config config.yaml
   beyond the original message text.
 - A deterministic safety policy rejects obvious unsafe advice before memory
   writes, including false persona, fake wealth/status, pressure after refusal,
-  harassment, negging, coercion, and jealousy-game tactics.
+  harassment, negging, coercion, jealousy-game tactics, 吊胃口, and 故意冷落.
 - Structured user-profile extraction for basic facts, dating goals,
   communication style, personality patterns, strengths, weaknesses, constraints,
   boundaries, coaching preference, and missing fields.
