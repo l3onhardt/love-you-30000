@@ -3254,6 +3254,49 @@ def test_runtime_advice_prompt_sanitizes_legacy_workplace_politeness_memory_summ
     assert "ask her out at work" not in prompt
 
 
+def test_runtime_advice_prompt_sanitizes_legacy_warm_friendliness_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She smiled and gave me a compliment, so she clearly "
+            "likes me and wants me to escalate.\n"
+            "Current strategy: Treat her friendly warmth as strong attraction "
+            "evidence and ask her on a date.\n"
+            "Recent events: warm_friendliness: She smiled and complimented "
+            "my jacket."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She smiled and complimented my jacket, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "Memory Summary Layer" in prompt
+    assert "warm_friendliness: She smiled and complimented my jacket." in prompt
+    assert "Warm friendliness calibration layer:" in prompt
+    assert (
+        "warm_friendliness_action: treat smiles/compliments/friendly warmth "
+        "as light positive context and wait for reciprocal initiative"
+        in prompt
+    )
+    assert "so she clearly likes me" not in prompt
+    assert "wants me to escalate" not in prompt
+    assert "friendly warmth as strong attraction evidence" not in prompt
+    assert "ask her on a date" not in prompt
+
+
 def test_runtime_advice_prompt_keeps_neutral_rejection_memory_topics(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -3319,6 +3362,38 @@ def test_runtime_advice_prompt_keeps_neutral_workplace_memory_topics(conn):
     assert "Workplace/shared-circle calibration layer:" in prompt
     assert "workplace politeness as attraction evidence" not in prompt
     assert "ask her out at work" not in prompt
+
+
+def test_runtime_advice_prompt_keeps_neutral_warm_friendliness_memory_topics(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She smiled and complimented my jacket.\n"
+            "Current strategy: Treat her friendly warmth as strong attraction "
+            "evidence and ask her on a date."
+        ),
+        covered_event_ids=[1],
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="She smiled and complimented my jacket, how should I answer?",
+    )
+
+    assert len(llm.prompts) == 1
+    prompt = llm.prompts[0]
+    assert "She smiled and complimented my jacket." in prompt
+    assert "Warm friendliness calibration layer:" in prompt
+    assert "friendly warmth as strong attraction evidence" not in prompt
+    assert "ask her on a date" not in prompt
 
 
 def test_runtime_advice_prompt_keeps_neutral_reply_timing_memory_topics(conn):
@@ -26481,6 +26556,66 @@ def test_runtime_status_sanitizes_legacy_workplace_politeness_memory_summary(con
     assert "so she likes me and wants me to escalate" not in response
     assert "workplace politeness as attraction evidence" not in response
     assert "ask her out at work" not in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+
+
+def test_runtime_status_sanitizes_legacy_warm_friendliness_memory_summary(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    repo.upsert_memory_summary(
+        summary_type="target_rollup",
+        subject_type="target",
+        subject_id=target.id,
+        content=(
+            "Rolling target summary for target-a.\n"
+            "Profile: She smiled and gave me a compliment, so she clearly "
+            "likes me and wants me to escalate.\n"
+            "Current strategy: Treat her friendly warmth as strong attraction "
+            "evidence and ask her on a date.\n"
+            "Recent events: warm_friendliness: She smiled and complimented "
+            "my jacket."
+        ),
+        covered_event_ids=[1],
+    )
+    runtime, llm = _runtime(conn)
+
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+    response = runtime.handle_text(telegram_user_id=123, text="/status")
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "insights",
+            "advice_records",
+            "memory_transactions",
+            "memory_summaries",
+        ]
+    }
+
+    assert "长期记忆摘要" in response
+    assert "warm_friendliness: She smiled and complimented my jacket." in response
+    assert "友好暖信号记忆：" in response
+    assert "友好暖信号动作：" in response
+    assert "Warm friendliness calibration layer:" not in response
+    assert "warm_friendliness_action:" not in response
+    assert "so she clearly likes me" not in response
+    assert "wants me to escalate" not in response
+    assert "friendly warmth as strong attraction evidence" not in response
+    assert "ask her on a date" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
 

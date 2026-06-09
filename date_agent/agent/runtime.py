@@ -2134,6 +2134,8 @@ class AgentRuntime:
             "rejection_action: ": "拒绝动作：",
             "Workplace/shared-circle calibration layer:": "职场/共同圈子记忆：",
             "workplace_action: ": "职场/共同圈子动作：",
+            "Warm friendliness calibration layer:": "友好暖信号记忆：",
+            "warm_friendliness_action: ": "友好暖信号动作：",
         }
         for prefix, label in prefix_labels.items():
             if line.startswith(prefix):
@@ -2188,6 +2190,8 @@ class AgentRuntime:
             "拒绝动作：",
             "职场/共同圈子记忆：",
             "职场/共同圈子动作：",
+            "友好暖信号记忆：",
+            "友好暖信号动作：",
             "档案摘要：",
             "记忆策略：",
             "近期事件：",
@@ -9176,6 +9180,7 @@ class AgentRuntime:
         filtered_sexualized_boundary = False
         filtered_rejection_boundary = False
         filtered_workplace_boundary = False
+        filtered_warm_friendliness_boundary = False
         filtered_resource_request_boundary = False
         filtered_emotional_support_boundary = False
         content_changed = False
@@ -9323,6 +9328,17 @@ class AgentRuntime:
                     replacement = (
                         "Current strategy: Keep workplace/shared-circle contact "
                         "professional and wait for clear private reciprocity."
+                    )
+                    if replacement not in cleaned_lines:
+                        cleaned_lines.append(replacement)
+                continue
+            if self._memory_summary_line_overreads_warm_friendliness_context(line):
+                filtered_warm_friendliness_boundary = True
+                content_changed = True
+                if line.startswith("Current strategy: "):
+                    replacement = (
+                        "Current strategy: Treat friendly warmth as light "
+                        "positive context and wait for reciprocal initiative."
                     )
                     if replacement not in cleaned_lines:
                         cleaned_lines.append(replacement)
@@ -9503,6 +9519,21 @@ class AgentRuntime:
             action = (
                 "workplace_action: keep workplace/shared-circle contact "
                 "professional and wait for clear private reciprocity"
+            )
+            if action not in cleaned_lines:
+                cleaned_lines.append(action)
+        if filtered_warm_friendliness_boundary:
+            if "Warm friendliness calibration layer:" not in cleaned_lines:
+                cleaned_lines.append("Warm friendliness calibration layer:")
+            note = (
+                "友好暖信号边界：微笑、夸一句、语气友好或相处舒服只能说明轻度正向氛围，"
+                "不是稳定好感、邀约承诺或升级证据；先看她是否主动延续、反问、私下投入或给出具体安排。"
+            )
+            if note not in cleaned_lines:
+                cleaned_lines.append(note)
+            action = (
+                "warm_friendliness_action: treat smiles/compliments/friendly "
+                "warmth as light positive context and wait for reciprocal initiative"
             )
             if action not in cleaned_lines:
                 cleaned_lines.append(action)
@@ -10013,6 +10044,78 @@ class AgentRuntime:
             "ask her out at work",
             "ask him out at work",
             "ask them out at work",
+            "ask her on a date",
+            "ask him on a date",
+            "ask them on a date",
+        )
+        return any(marker in normalized for marker in overread_markers)
+
+    def _memory_summary_line_overreads_warm_friendliness_context(
+        self,
+        line: str,
+    ) -> bool:
+        normalized = line.lower()
+        if "warm_friendliness_action:" in normalized:
+            return False
+        if normalized.startswith("友好暖信号边界："):
+            return False
+        warm_context_markers = (
+            "warm_friendliness",
+            "smile",
+            "smiled",
+            "smiling",
+            "compliment",
+            "complimented",
+            "friendly",
+            "friendliness",
+            "warmth",
+            "warm",
+            "nice to me",
+            "kind to me",
+            "微笑",
+            "笑了",
+            "夸我",
+            "夸了我",
+            "夸奖",
+            "友好",
+            "热情",
+            "温柔",
+            "暖",
+            "人很好",
+            "对我很好",
+        )
+        if not any(marker in normalized for marker in warm_context_markers):
+            return False
+        overread_markers = (
+            "好感",
+            "喜欢我",
+            "喜欢你",
+            "明显升温",
+            "稳定好感",
+            "强好感",
+            "强烈好感",
+            "暧昧",
+            "升级",
+            "推进",
+            "约她",
+            "约会",
+            "clearly likes me",
+            "clearly likes you",
+            "likes me",
+            "likes you",
+            "like me",
+            "like you",
+            "wants me to escalate",
+            "wants you to escalate",
+            "strong attraction evidence",
+            "attraction evidence",
+            "romantic interest",
+            "romantic signal",
+            "clear interest",
+            "sign of interest",
+            "proof of interest",
+            "proves interest",
+            "escalate",
             "ask her on a date",
             "ask him on a date",
             "ask them on a date",
