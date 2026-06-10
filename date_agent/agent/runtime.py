@@ -7278,6 +7278,26 @@ class AgentRuntime:
             ]
         )
 
+    def _conflict_repair_user_profile_self_control_line(
+        self,
+        task: str,
+    ) -> str | None:
+        if task != "conflict_repair":
+            return None
+        profile = self._safe_user_profile(self.repo.get_user_profile())
+        if profile is None:
+            return None
+        user_risks = self._coerce_list(profile.weaknesses)
+        if not user_risks:
+            user_risks = self._coerce_list(profile.personality_patterns)
+        if not user_risks:
+            return None
+        risk = str(user_risks[0])
+        return (
+            f"修复自控：你容易 {risk}；"
+            "先承认影响，不长篇辩解、不追问对方立刻表态。"
+        )
+
     def _date_review_post_offline_followup_block(
         self,
         *,
@@ -7538,6 +7558,11 @@ class AgentRuntime:
         )
         if date_prepare_checklist is not None:
             response_parts.append(date_prepare_checklist)
+        conflict_repair_self_control = (
+            self._conflict_repair_user_profile_self_control_line(task)
+        )
+        if conflict_repair_self_control is not None:
+            response_parts.append(conflict_repair_self_control)
         conflict_repair_checklist = self._conflict_repair_checklist_block(task)
         if conflict_repair_checklist is not None:
             response_parts.append(conflict_repair_checklist)
