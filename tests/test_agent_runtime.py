@@ -34826,7 +34826,10 @@ def test_runtime_memory_panel_shows_active_target_memory_without_writing(conn):
     [
         "Show memory.",
         "What do you remember about her?",
+        "What do you remember about her so far?",
         "你还记得她什么",
+        "你还记得她什么情况吗",
+        "你还记得她哪些事",
         "记忆里关于她有什么",
         "长期记忆里有什么",
         "当前对象记忆",

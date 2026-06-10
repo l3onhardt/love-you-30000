@@ -648,8 +648,9 @@ python -m date_agent --config config.yaml
   summaries with safe reply prefixes. It does not call the model, write memory,
   or mix in inactive targets. Natural memory questions such as
   `你还记得她什么`, `记忆里关于她有什么`, `长期记忆里有什么`,
-  `当前对象记忆`, `你记住了她哪些事`, or
-  `What do you remember about her?` route to this same read-only current-target
+  `当前对象记忆`, `你还记得她什么情况吗`, `你还记得她哪些事`,
+  `你记住了她哪些事`, `What do you remember about her?`, or
+  `What do you remember about her so far?` route to this same read-only current-target
   panel instead of being stored as evidence.
 - Natural questions such as "Should I keep investing?", "她这么冷，我还要继续追吗",
   "她对我有兴趣吗", "她喜欢我吗", "我是不是没戏了", "她为什么突然冷了",
