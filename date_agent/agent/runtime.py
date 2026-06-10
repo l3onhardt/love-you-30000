@@ -923,6 +923,11 @@ class AgentRuntime:
                 telegram_user_id,
                 intent.args["text"],
             )
+        if intent.name == "target_match_memory_correction":
+            return self._handle_target_match_memory_correction(
+                telegram_user_id,
+                intent.args["text"],
+            )
         if intent.name == "target_status_query":
             current_question = None if text.strip().startswith("/") else text
             return self._handle_target_status(
@@ -2292,6 +2297,7 @@ class AgentRuntime:
             f"边界与雷区：{self._format_collection(profile.boundaries_and_taboo) if profile.boundaries_and_taboo else '暂未设置'}",
             *self._target_boundary_memory_correction_hint_lines(profile),
             f"匹配评估：{self._format_collection(profile.match_assessment) if profile.match_assessment else '暂未设置'}",
+            *self._target_match_memory_correction_hint_lines(profile),
             f"风险摘要：{profile.risk_summary or '暂未设置'}",
             f"待确认问题：{self._format_collection(profile.open_questions) if profile.open_questions else '暂未设置'}",
             *self._target_profile_open_question_fill_lines(profile),
@@ -7279,6 +7285,111 @@ class AgentRuntime:
         return [
             "如果某条对象沟通风格不准，可以说："
             f"别把{example}{trailing_space}当她的沟通风格，这个对象沟通风格记错了。"
+        ]
+
+    def _handle_target_match_memory_correction(
+        self,
+        telegram_user_id: int,
+        text: str,
+    ) -> str:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return self._read_only_missing_active_target_message()
+        keywords = self._target_match_memory_correction_keywords(text)
+        if not keywords:
+            return (
+                "我看到了你在纠正对象匹配评估，但没确定要删哪一条。"
+                "可以说：别把 promising 当她的匹配评估，或用 /profile 查看当前对象档案。"
+            )
+        previous_snapshot = self.repo.get_target_profile_snapshot(active_target.id)
+        with MemoryTransaction(
+            self.conn,
+            target_id=active_target.id,
+            transaction_type="target_profile",
+        ) as transaction:
+            removed_match = self.repo.remove_target_match_memory(
+                active_target.id,
+                keywords,
+                commit=False,
+            )
+            if removed_match:
+                transaction.record_updated(
+                    "target_profile",
+                    active_target.id,
+                    previous_snapshot,
+                )
+        if not removed_match:
+            return (
+                "没有找到匹配的对象匹配评估；对象记忆没有写入新证据。"
+                "你可以用 /profile 查看当前对象档案，或用 /undo 撤销最近一次记忆写入。"
+            )
+        return "\n".join(
+            [
+                "已更新当前对象档案。",
+                "已移除匹配评估：" + self._format_collection(removed_match),
+                "对象记忆没有写入新证据。",
+                "边界：这是当前对象匹配评估校准，不是新的兴趣、犹豫或长期匹配证据。",
+                "如果删错了，可以用 /undo 撤销这次对象画像修正。",
+            ]
+        )
+
+    def _target_match_memory_correction_keywords(self, text: str) -> list[str]:
+        compact_text = self._compact_text(text)
+        keyword_candidates: list[str] = []
+        for prefix, suffix in [
+            ("别把", "当"),
+            ("不要把", "当"),
+            ("别算", "是"),
+            ("不要算", "是"),
+        ]:
+            if prefix not in compact_text:
+                continue
+            after_prefix = compact_text.split(prefix, 1)[1]
+            if suffix in after_prefix:
+                candidate = after_prefix.split(suffix, 1)[0].strip()
+                if candidate:
+                    keyword_candidates.append(candidate)
+
+        known_markers = [
+            "promising",
+            "fit",
+            "unproven",
+            "desired_next_step",
+            "low pressure",
+            "匹配",
+            "合适",
+            "适合",
+            "长期",
+        ]
+        for marker in known_markers:
+            if marker in text or marker.casefold() in text.casefold():
+                keyword_candidates.append(marker)
+
+        keywords: list[str] = []
+        for candidate in keyword_candidates:
+            cleaned = candidate.strip(" ，。；;:：\"'")
+            if cleaned and cleaned not in keywords:
+                keywords.append(cleaned)
+        return keywords
+
+    def _target_match_memory_correction_hint_lines(
+        self,
+        profile: TargetProfile,
+    ) -> list[str]:
+        match_assessment = self._coerce_mapping(profile.match_assessment)
+        if not match_assessment:
+            return []
+        first_value = next(iter(match_assessment.values()))
+        example = str(first_value).strip(" 。")
+        if not example:
+            return []
+        first_token = example.split()[0] if example[0].isascii() else example
+        if first_token and first_token[0].isascii() and not first_token.startswith(" "):
+            first_token = " " + first_token
+        trailing_space = " " if first_token.startswith(" ") else ""
+        return [
+            "如果某条对象匹配评估不准，可以说："
+            f"别把{first_token}{trailing_space}当她的匹配评估，这个对象匹配评估记错了。"
         ]
 
     def _strength_action_correction_keywords(self, text: str) -> list[str]:

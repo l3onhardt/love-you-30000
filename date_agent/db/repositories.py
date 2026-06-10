@@ -1407,6 +1407,55 @@ class Repository:
             raise
         return removed_style
 
+    def remove_target_match_memory(
+        self,
+        target_id: str,
+        keywords: list[str],
+        *,
+        commit: bool = True,
+    ) -> list[str]:
+        profile = self.get_target_profile(target_id)
+        cleaned_keywords = [keyword for keyword in keywords if keyword.strip()]
+        if not cleaned_keywords:
+            return []
+        if not isinstance(profile.match_assessment, dict):
+            return []
+
+        match_assessment = dict(profile.match_assessment)
+        removed_items: list[str] = []
+        kept_match_assessment: dict[str, object] = {}
+        for key, value in match_assessment.items():
+            item_text = f"{key}: {value}"
+            if any(keyword in item_text for keyword in cleaned_keywords):
+                removed_items.append(item_text)
+            else:
+                kept_match_assessment[key] = value
+
+        if not removed_items:
+            return []
+
+        try:
+            self.conn.execute(
+                """
+                UPDATE target_profile
+                SET match_assessment_json = ?,
+                    updated_at = ?
+                WHERE target_id = ?
+                """,
+                (
+                    json.dumps(kept_match_assessment),
+                    time.time(),
+                    target_id,
+                ),
+            )
+            if commit:
+                self.conn.commit()
+        except Exception:
+            if commit:
+                self.conn.rollback()
+            raise
+        return removed_items
+
     def add_target_profile_update(
         self,
         *,
