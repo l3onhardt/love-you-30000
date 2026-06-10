@@ -936,6 +936,8 @@ class AgentRuntime:
             return self._handle_user_strength_action_correction(intent.args["text"])
         if intent.name == "user_voice_memory_correction":
             return self._handle_user_voice_memory_correction(intent.args["text"])
+        if intent.name == "user_boundary_memory_correction":
+            return self._handle_user_boundary_memory_correction(intent.args["text"])
         if intent.name == "user_self_control_memory_correction":
             return self._handle_user_self_control_memory_correction(
                 intent.args["text"]
@@ -2914,6 +2916,7 @@ class AgentRuntime:
                 user_profile,
                 include_correction_hint=True,
                 include_self_control_correction_hint=True,
+                include_boundary_correction_hint=True,
             )
         )
         status_lines.extend(
@@ -6539,7 +6542,10 @@ class AgentRuntime:
             "",
             profile.summary,
         ]
-        profile_detail_lines = self._user_profile_display_detail_lines(profile)
+        profile_detail_lines = self._user_profile_display_detail_lines(
+            profile,
+            include_boundary_correction_hint=True,
+        )
         if profile_detail_lines:
             lines.extend(["", "现实基线"])
             lines.extend(profile_detail_lines)
@@ -6843,6 +6849,93 @@ class AgentRuntime:
         ]
         for marker in known_markers:
             if marker in text:
+                keyword_candidates.append(marker)
+
+        keywords: list[str] = []
+        for candidate in keyword_candidates:
+            cleaned = candidate.strip(" ，。；;:：\"'")
+            if cleaned and cleaned not in keywords:
+                keywords.append(cleaned)
+        return keywords
+
+    def _handle_user_boundary_memory_correction(self, text: str) -> str:
+        keywords = self._boundary_memory_correction_keywords(text)
+        if not keywords:
+            return (
+                "我看到了你在纠正现实限制/边界，但没确定要删哪一条。"
+                "可以说：别把工作日忙当我的现实限制，或用 /me 查看当前画像。"
+            )
+        previous_snapshot = self.repo.get_user_profile_snapshot()
+        with MemoryTransaction(
+            self.conn,
+            transaction_type="user_profile",
+        ) as transaction:
+            removed = self.repo.remove_user_boundary_memory(
+                keywords,
+                commit=False,
+            )
+            removed_constraints = removed["constraints"]
+            removed_boundaries = removed["boundaries"]
+            if removed_constraints or removed_boundaries:
+                transaction.record_updated(
+                    "user_profile",
+                    DEFAULT_USER_PROFILE_ID,
+                    previous_snapshot,
+                )
+        if not removed_constraints and not removed_boundaries:
+            return (
+                "没有找到匹配的现实限制或边界；对象记忆没有写入新证据。"
+                "你可以用 /me 查看当前画像，或用 /undo 撤销最近一次记忆写入。"
+            )
+        lines = [
+            "已更新你的画像。",
+        ]
+        if removed_constraints:
+            lines.append(
+                "已移除现实限制：" + self._format_collection(removed_constraints)
+            )
+        if removed_boundaries:
+            lines.append("已移除边界：" + self._format_collection(removed_boundaries))
+        lines.extend(
+            [
+                "对象记忆没有写入新证据。",
+                "边界：这是用户侧现实基线校准，不是对象兴趣或长期匹配证据。",
+                "如果删错了，可以用 /undo 撤销这次画像修正。",
+            ]
+        )
+        return "\n".join(lines)
+
+    def _boundary_memory_correction_keywords(self, text: str) -> list[str]:
+        compact_text = self._compact_text(text)
+        keyword_candidates: list[str] = []
+        for prefix, suffix in [
+            ("别把", "当"),
+            ("不要把", "当"),
+            ("别算", "是"),
+            ("不要算", "是"),
+        ]:
+            if prefix not in compact_text:
+                continue
+            after_prefix = compact_text.split(prefix, 1)[1]
+            if suffix in after_prefix:
+                candidate = after_prefix.split(suffix, 1)[0].strip()
+                if candidate:
+                    keyword_candidates.append(candidate)
+
+        known_markers = [
+            "busy weekdays",
+            "工作日忙",
+            "工作日",
+            "收入",
+            "income",
+            "通勤",
+            "commute",
+            "预算",
+            "budget",
+            "不方便",
+        ]
+        for marker in known_markers:
+            if marker in text or marker.casefold() in text.casefold():
                 keyword_candidates.append(marker)
 
         keywords: list[str] = []
@@ -14357,7 +14450,12 @@ class AgentRuntime:
             )
         return lines
 
-    def _user_profile_display_detail_lines(self, profile: UserProfile) -> list[str]:
+    def _user_profile_display_detail_lines(
+        self,
+        profile: UserProfile,
+        *,
+        include_boundary_correction_hint: bool = False,
+    ) -> list[str]:
         profile = self._safe_user_profile(profile) or profile
         lines: list[str] = []
         if profile.basic_facts:
@@ -14380,6 +14478,15 @@ class AgentRuntime:
             lines.append("现实限制：" + self._format_collection(profile.constraints))
         if profile.boundaries:
             lines.append("边界：" + self._format_collection(profile.boundaries))
+        if include_boundary_correction_hint and (
+            profile.constraints or profile.boundaries
+        ):
+            lines.append(
+                self._boundary_memory_correction_hint(
+                    self._coerce_list(profile.constraints),
+                    self._coerce_list(profile.boundaries),
+                )
+            )
         return lines
 
     def _user_profile_reality_boundary_lines(
@@ -18709,6 +18816,7 @@ class AgentRuntime:
         *,
         include_correction_hint: bool = False,
         include_self_control_correction_hint: bool = False,
+        include_boundary_correction_hint: bool = False,
     ) -> list[str]:
         user_profile = self._safe_user_profile(user_profile)
         if user_profile is None:
@@ -18754,6 +18862,13 @@ class AgentRuntime:
                     ),
                 ]
             )
+            if include_boundary_correction_hint:
+                lines.append(
+                    self._boundary_memory_correction_hint(
+                        self._coerce_list(user_profile.constraints),
+                        self._coerce_list(user_profile.boundaries),
+                    )
+                )
         if self._has_undisclosed_financial_boundary(user_profile.boundaries):
             lines.append(
                 "财务边界：不要用未披露的收入、资产、消费能力或身份地位"
@@ -18831,6 +18946,41 @@ class AgentRuntime:
             "如果某条短板不准，可以说："
             f"别把 {example} 当我的短板，这个自控风险记错了。"
         )
+
+    def _boundary_memory_correction_hint(
+        self,
+        constraints: list[object],
+        boundaries: list[object],
+    ) -> str:
+        example = self._boundary_memory_correction_example(
+            constraints,
+            boundaries,
+        )
+        trailing_space = " " if example.startswith(" ") else ""
+        return (
+            "如果某条现实限制或边界不准，可以说："
+            f"别把{example}{trailing_space}当我的现实限制，这个边界记错了。"
+        )
+
+    def _boundary_memory_correction_example(
+        self,
+        constraints: list[object],
+        boundaries: list[object],
+    ) -> str:
+        candidates = constraints or boundaries
+        example = "工作日忙"
+        if candidates:
+            candidate = str(candidates[0]).strip()
+            if candidate:
+                example = candidate
+        example = example.strip(" 。.!?！？")
+        for separator in ["，", ",", "。", ".", "！", "!", "？", "?"]:
+            if separator in example:
+                example = example.split(separator, 1)[0].strip()
+                break
+        if example and example[0].isascii() and not example.startswith(" "):
+            example = " " + example
+        return example or "工作日忙"
 
     def _status_user_voice_lines(
         self,

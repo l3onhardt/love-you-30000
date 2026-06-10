@@ -21901,6 +21901,112 @@ def test_runtime_self_control_memory_correction_updates_later_advice_grounding(
     assert "推荐发法" in advice_response
 
 
+def test_runtime_natural_boundary_memory_correction_removes_old_profile_boundary_only(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am steady, busy on weekdays, and income is private.",
+        structured_profile=user_profile_payload(
+            strengths=["steady"],
+            constraints=["busy weekdays", "long commute"],
+            boundaries=["income is private", "no fake status"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    existing_evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="Existing target memory should stay.",
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "insights",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="别把 busy weekdays 当我的现实限制，这个边界记错了。",
+    )
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert profile.constraints == ["long commute"]
+    assert profile.boundaries == ["income is private", "no fake status"]
+    assert "已更新你的画像。" in response
+    assert "已移除现实限制：busy weekdays" in response
+    assert "对象记忆没有写入新证据。" in response
+    assert before_counts == after_counts
+    assert repo.get_evidence(existing_evidence.id).raw_content == (
+        "Existing target memory should stay."
+    )
+    assert llm.prompts == []
+
+
+def test_runtime_boundary_memory_correction_can_remove_boundary_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am steady, busy on weekdays, and income is private.",
+        structured_profile=user_profile_payload(
+            strengths=["steady"],
+            constraints=["busy weekdays"],
+            boundaries=["income is private", "no fake status"],
+        ),
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="别把 income 当我的边界，这个边界记错了。",
+    )
+
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert profile.constraints == ["busy weekdays"]
+    assert profile.boundaries == ["no fake status"]
+    assert "已移除边界：income is private" in response
+    assert "已移除现实限制" not in response
+    assert "对象记忆没有写入新证据。" in response
+    assert llm.prompts == []
+
+
+def test_runtime_undo_restores_boundary_memory_correction(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am steady, busy on weekdays, and income is private.",
+        structured_profile=user_profile_payload(
+            strengths=["steady"],
+            constraints=["busy weekdays", "long commute"],
+            boundaries=["income is private", "no fake status"],
+        ),
+    )
+    runtime, _llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="别把 busy weekdays 当我的现实限制，这个边界记错了。",
+    )
+    undo_response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert profile.constraints == ["busy weekdays", "long commute"]
+    assert profile.boundaries == ["income is private", "no fake status"]
+    assert "已撤销最近一次记忆写入（用户画像记忆）。" in undo_response
+    assert "撤销内容：用户画像 1" in undo_response
+
+
 def test_runtime_undo_feedback_response_uses_human_readable_memory_type(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -32565,6 +32671,10 @@ def test_runtime_status_shows_user_constraints_to_shape_pace(conn):
     assert "可以用上的真实优势：steady" in response
     assert "你的现实限制：busy weekdays" in response
     assert "节奏提醒：约会、回复和投入强度要落在这些现实限制里，不要硬撑或编生活状态。" in response
+    assert (
+        "如果某条现实限制或边界不准，可以说：别把 busy weekdays 当我的现实限制，这个边界记错了。"
+        in response
+    )
     assert llm.prompts == []
 
 
@@ -44759,6 +44869,10 @@ def test_runtime_me_shows_structured_user_profile_capital(conn):
     assert "busy weekdays" in response
     assert "边界" in response
     assert "no fake wealth or status" in response
+    assert (
+        "如果某条现实限制或边界不准，可以说：别把 busy weekdays 当我的现实限制，这个边界记错了。"
+        in response
+    )
     assert "沟通风格" in response
     assert "cautious" in response
     assert "恋爱目标" in response

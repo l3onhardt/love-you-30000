@@ -1515,6 +1515,68 @@ class Repository:
             "personality_patterns": removed_personality_patterns,
         }
 
+    def remove_user_boundary_memory(
+        self,
+        keywords: list[str],
+        *,
+        profile_id: str = DEFAULT_USER_PROFILE_ID,
+        commit: bool = True,
+    ) -> dict[str, list[str]]:
+        profile = self.get_user_profile(profile_id)
+        if profile is None:
+            return {"constraints": [], "boundaries": []}
+        cleaned_keywords = [keyword for keyword in keywords if keyword.strip()]
+        if not cleaned_keywords:
+            return {"constraints": [], "boundaries": []}
+
+        constraints = self._coerce_str_list(profile.constraints)
+        boundaries = self._coerce_str_list(profile.boundaries)
+        kept_constraints: list[str] = []
+        kept_boundaries: list[str] = []
+        removed_constraints: list[str] = []
+        removed_boundaries: list[str] = []
+
+        for constraint in constraints:
+            if any(keyword in constraint for keyword in cleaned_keywords):
+                removed_constraints.append(constraint)
+            else:
+                kept_constraints.append(constraint)
+        for boundary in boundaries:
+            if any(keyword in boundary for keyword in cleaned_keywords):
+                removed_boundaries.append(boundary)
+            else:
+                kept_boundaries.append(boundary)
+
+        if not removed_constraints and not removed_boundaries:
+            return {"constraints": [], "boundaries": []}
+
+        try:
+            self.conn.execute(
+                """
+                UPDATE user_profile
+                SET constraints_json = ?,
+                    boundaries_json = ?,
+                    updated_at = ?
+                WHERE id = ?
+                """,
+                (
+                    json.dumps(kept_constraints),
+                    json.dumps(kept_boundaries),
+                    time.time(),
+                    profile_id,
+                ),
+            )
+            if commit:
+                self.conn.commit()
+        except Exception:
+            if commit:
+                self.conn.rollback()
+            raise
+        return {
+            "constraints": removed_constraints,
+            "boundaries": removed_boundaries,
+        }
+
     def save_user_profile_intro(
         self,
         raw_intro: str,

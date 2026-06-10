@@ -518,6 +518,30 @@ def test_routes_recent_voice_memory_correction_as_undo():
     assert intent.name == "undo"
 
 
+def test_routes_targeted_boundary_memory_correction():
+    router = IntentRouter()
+
+    intent = router.route("别把 busy weekdays 当我的现实限制，这个边界记错了。")
+
+    assert intent.name == "user_boundary_memory_correction"
+    assert intent.args["text"] == "别把 busy weekdays 当我的现实限制，这个边界记错了。"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她说工作日不方便见面，先周末再说。",
+        "她说收入话题有点敏感，不想聊这个。",
+    ],
+)
+def test_routes_target_boundary_comments_as_evidence_not_profile_correction(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "evidence_ingest"
+
+
 def test_routes_targeted_self_control_memory_correction():
     router = IntentRouter()
 
