@@ -3010,6 +3010,7 @@ def test_runtime_advice_response_shows_user_voice_sample_grounding(conn):
     assert "本轮立足点" in response
     assert "保留语气：Short, lightly self-deprecating replies fit." in response
     assert "语气样本：哈哈行，那我收着点。" in response
+    assert "如果某条语气不准，可以说：" not in response
     assert "推荐发法" in response
     assert len(llm.prompts) == 1
 
@@ -32637,6 +32638,10 @@ def test_runtime_status_shows_user_voice_to_preserve(conn):
     assert (
         "语气提醒：后续草稿要贴近这个声音，避免通用 AI 味或戏剧化台词。"
     ) in response
+    assert (
+        "如果某条语气不准，可以说：别把哈哈行当我的语气样本，这个语气记错了。"
+        in response
+    )
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.feedback_prompts == []
@@ -37455,6 +37460,7 @@ def test_runtime_context_panel_shows_user_voice_layer_without_writing(conn):
     assert "要保留的说话感觉：哈哈行，那我收着点。" in response
     assert "语气笔记：Short, lightly self-deprecating replies fit." in response
     assert "语气提醒：后续草稿要贴近这个声音，避免通用 AI 味或戏剧化台词。" in response
+    assert "如果某条语气不准，可以说：" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.user_profile_prompts == []
@@ -44727,6 +44733,10 @@ def test_runtime_me_shows_existing_profile(conn, text):
     assert "你的画像" in response
     assert "语气样本" in response
     assert "I am a quiet engineer." in response
+    assert (
+        "如果某条语气不准，可以说：别把 I am a quiet engineer 当我的语气样本，这个语气记错了。"
+        in response
+    )
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.user_profile_prompts == []

@@ -2916,7 +2916,12 @@ class AgentRuntime:
                 include_self_control_correction_hint=True,
             )
         )
-        status_lines.extend(self._status_user_voice_lines(user_profile))
+        status_lines.extend(
+            self._status_user_voice_lines(
+                user_profile,
+                include_correction_hint=True,
+            )
+        )
         status_lines.extend(self._status_user_profile_gap_lines(user_profile))
         if user_profile is not None and user_profile.summary.strip():
             user_priority_gap_lines = self._user_profile_priority_gap_lines(
@@ -6554,8 +6559,16 @@ class AgentRuntime:
         if self_control_rail_lines:
             lines.extend(["", "短板转护栏"])
             self._append_list(lines, self_control_rail_lines)
+        voice_sample_lines = list(profile.voice_samples[-3:])
+        if profile.voice_samples or profile.communication_style:
+            voice_sample_lines.append(
+                self._voice_memory_correction_hint(
+                    self._coerce_list(profile.voice_samples),
+                    self._coerce_list(profile.communication_style),
+                )
+            )
         lines.extend(["", "语气样本"])
-        self._append_list(lines, profile.voice_samples[-3:])
+        self._append_list(lines, voice_sample_lines)
         lines.extend(["", "用户画像成熟度"])
         self._append_list(lines, self._user_profile_display_maturity_lines(profile))
         lines.extend(["", "还缺的信息"])
@@ -18822,6 +18835,8 @@ class AgentRuntime:
     def _status_user_voice_lines(
         self,
         user_profile: UserProfile | None,
+        *,
+        include_correction_hint: bool = False,
     ) -> list[str]:
         user_profile = self._safe_user_profile(user_profile)
         if user_profile is None:
@@ -18851,7 +18866,49 @@ class AgentRuntime:
         lines.append(
             "语气提醒：后续草稿要贴近这个声音，避免通用 AI 味或戏剧化台词。"
         )
+        if include_correction_hint:
+            lines.append(
+                self._voice_memory_correction_hint(
+                    voice_samples,
+                    communication_style,
+                )
+            )
         return lines
+
+    def _voice_memory_correction_hint(
+        self,
+        voice_samples: list[object],
+        communication_style: list[object],
+    ) -> str:
+        example = self._voice_memory_correction_example(
+            voice_samples,
+            communication_style,
+        )
+        trailing_space = " " if example.startswith(" ") else ""
+        return (
+            "如果某条语气不准，可以说："
+            f"别把{example}{trailing_space}当我的语气样本，这个语气记错了。"
+        )
+
+    def _voice_memory_correction_example(
+        self,
+        voice_samples: list[object],
+        communication_style: list[object],
+    ) -> str:
+        candidates = voice_samples or communication_style
+        example = "哈哈行"
+        if candidates:
+            candidate = str(candidates[-1]).strip()
+            if candidate:
+                example = candidate
+        example = example.strip(" 。.!?！？")
+        for separator in ["，", ",", "。", ".", "！", "!", "？", "?"]:
+            if separator in example:
+                example = example.split(separator, 1)[0].strip()
+                break
+        if example and example[0].isascii() and not example.startswith(" "):
+            example = " " + example
+        return example or "哈哈行"
 
     def _status_user_profile_gap_lines(
         self,
