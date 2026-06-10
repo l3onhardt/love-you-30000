@@ -6530,6 +6530,10 @@ class AgentRuntime:
         if strength_action_lines:
             lines.extend(["", "优势转行动"])
             self._append_list(lines, strength_action_lines)
+        self_control_rail_lines = self._user_profile_self_control_rail_lines(profile)
+        if self_control_rail_lines:
+            lines.extend(["", "短板转护栏"])
+            self._append_list(lines, self_control_rail_lines)
         lines.extend(["", "语气样本"])
         self._append_list(lines, profile.voice_samples[-3:])
         lines.extend(["", "用户画像成熟度"])
@@ -14017,6 +14021,24 @@ class AgentRuntime:
             "把优势做出来，而不是喊出来；不要直接自夸稳定、真诚或靠谱。",
             "低压动作：准时、记得她说过的小事、给选择而不是施压。",
             "表达方式：用短句和具体安排承接聊天，不用宏大承诺证明自己。",
+        ]
+
+    def _user_profile_self_control_rail_lines(
+        self,
+        profile: UserProfile,
+    ) -> list[str]:
+        profile = self._safe_user_profile(profile) or profile
+        user_risks = self._coerce_list(profile.weaknesses)
+        if not user_risks:
+            user_risks = self._coerce_list(profile.personality_patterns)
+        if not user_risks:
+            return []
+        risk_text = self._format_collection(user_risks[:3])
+        return [
+            "需要留意：" + risk_text,
+            "先把短板当刹车线，不当身份标签；它只提醒你下一轮少做什么。",
+            "本轮只发一条短句，不连续追问、不补充解释。",
+            "如果对方没接住，先等新证据，不用立刻证明自己。",
         ]
 
     def _user_profile_gap_lines(self, profile: UserProfile) -> list[str]:

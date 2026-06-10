@@ -43926,6 +43926,41 @@ def test_runtime_me_turns_real_strengths_into_concrete_actions_without_writing(c
     assert llm.user_profile_prompts == []
 
 
+def test_runtime_me_turns_user_risks_into_self_control_rails_without_writing(conn):
+    repo = Repository(conn)
+    repo.save_user_profile_intro(
+        "I get anxious and over-explain when I like someone.",
+        structured_profile=user_profile_payload(
+            personality_patterns=["gets anxious when a reply is slow"],
+            weaknesses=["over-explains"],
+        ),
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "user_profile",
+            "user_profile_evidence",
+            "memory_transactions",
+            "evidence_items",
+            "advice_records",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text="/me")
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    assert "短板转护栏" in response
+    assert "需要留意：over-explains" in response
+    assert "性格模式：gets anxious when a reply is slow" in response
+    assert "先把短板当刹车线，不当身份标签" in response
+    assert "本轮只发一条短句，不连续追问、不补充解释" in response
+    assert "如果对方没接住，先等新证据，不用立刻证明自己" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.user_profile_prompts == []
+
+
 def test_runtime_me_shows_maturity_and_profile_gaps_for_thin_user_profile(conn):
     runtime, llm = _runtime(
         conn,

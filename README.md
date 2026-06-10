@@ -196,7 +196,10 @@ python -m date_agent --config config.yaml
   facts and raw voice samples, and cannot invent identity, income, education,
   work, experiences, lifestyle, or personality. When real strengths are known,
   `/me` reads also include an `优势转行动` section that turns them into low-pressure,
-  concrete, verifiable actions instead of direct self-praise. Harsh
+  concrete, verifiable actions instead of direct self-praise. When user-side
+  risks or chat weaknesses are known, `/me` reads include `短板转护栏`, turning
+  them into next-message self-control rails such as one short reply, no repeated
+  chasing, and waiting for new evidence instead of proving yourself. Harsh
   self-judgments such as "我很笨", "没魅力", or "不会聊天" are calibrated as
   current feelings and coaching targets before storage, not fossilized as
   permanent identity facts or unqualified weaknesses. The empty
