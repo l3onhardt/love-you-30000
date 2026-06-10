@@ -21974,15 +21974,22 @@ Rules:
                     "用户画像来源：画像证据 "
                     f"{user_profile_evidence_count} 条"
                 )
-            if user_profile.strengths:
-                strengths_text = self._format_collection(user_profile.strengths)
-                lines.append(
-                    "可用优势：" + strengths_text
-                )
+            base_strengths = self._user_profile_base_strengths(user_profile)
+            verified_actions = self._user_profile_feedback_verified_strength_actions(
+                user_profile
+            )
+            if base_strengths:
+                strengths_text = self._format_collection(base_strengths)
+                lines.append("可用优势：" + strengths_text)
                 lines.append(
                     "优势打法：用 "
                     + strengths_text
                     + " 做低压、具体、真实的推进；不要编人设或硬撩。"
+                )
+            if verified_actions:
+                lines.append("已验证优势动作：" + self._format_collection(verified_actions))
+                lines.append(
+                    "优势动作边界：这是你的执行校准，不是她稳定好感或长期匹配的证据。"
                 )
             if user_profile.communication_style:
                 lines.append(
