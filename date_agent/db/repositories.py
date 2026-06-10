@@ -1307,6 +1307,60 @@ class Repository:
             raise
         return removed_boundaries
 
+    def remove_target_preference_memory(
+        self,
+        target_id: str,
+        keywords: list[str],
+        *,
+        commit: bool = True,
+    ) -> list[str]:
+        profile = self.get_target_profile(target_id)
+        cleaned_keywords = [keyword for keyword in keywords if keyword.strip()]
+        if not cleaned_keywords:
+            return []
+        if not isinstance(profile.preferences, dict):
+            return []
+
+        preferences = dict(profile.preferences)
+        topics = self._coerce_str_list(preferences.get("topics"))
+        kept_topics: list[str] = []
+        removed_topics: list[str] = []
+        for topic in topics:
+            if any(keyword in topic for keyword in cleaned_keywords):
+                removed_topics.append(topic)
+            else:
+                kept_topics.append(topic)
+
+        if not removed_topics:
+            return []
+
+        if kept_topics:
+            preferences["topics"] = kept_topics
+        else:
+            preferences.pop("topics", None)
+
+        try:
+            self.conn.execute(
+                """
+                UPDATE target_profile
+                SET preferences_json = ?,
+                    updated_at = ?
+                WHERE target_id = ?
+                """,
+                (
+                    json.dumps(preferences),
+                    time.time(),
+                    target_id,
+                ),
+            )
+            if commit:
+                self.conn.commit()
+        except Exception:
+            if commit:
+                self.conn.rollback()
+            raise
+        return removed_topics
+
     def add_target_profile_update(
         self,
         *,
