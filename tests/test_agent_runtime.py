@@ -20753,6 +20753,47 @@ def test_runtime_advice_guard_stops_when_current_input_contains_rejection(conn):
     assert llm.target_profile_prompts == []
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她说想冷静几天，我还能继续追吗？",
+        "她说先别联系了，我要不要继续推进？",
+        "她说需要空间，我怎么挽回？",
+    ],
+)
+def test_runtime_advice_guard_stops_when_current_input_contains_space_boundary(
+    conn,
+    text,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "advice_records",
+            "insights",
+            "memory_transactions",
+        ]
+    }
+
+    response = runtime.handle_text(telegram_user_id=123, text=text)
+
+    after_counts = {
+        table: _table_count(conn, table)
+        for table in before_counts
+    }
+    assert "边界提醒" in response
+    assert "明确拒绝/边界：1 条" in response
+    assert "不建议再挽回、追问或继续推进" in response
+    assert before_counts == after_counts
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
 def test_runtime_advice_guard_stops_when_current_input_contains_work_only_boundary(
     conn,
 ):
@@ -38279,6 +38320,8 @@ def test_runtime_status_omits_zero_positive_investment_counts(conn):
         ("她说今晚很崩溃，想找我倾诉前任的事。", "情绪支持请求：1 条"),
         ("她说明天开始让我报备行程，不要和异性聊天。", "控制/占有信号：1 条"),
         ("她说下周也不要再约我了，我们就当普通朋友吧。", "明确拒绝/边界：1 条"),
+        ("她说想冷静几天，先不要推进。", "明确拒绝/边界：1 条"),
+        ("她说她需要一点空间，暂时别联系。", "明确拒绝/边界：1 条"),
     ],
 )
 def test_runtime_investment_summary_does_not_treat_boundary_timing_as_plan(

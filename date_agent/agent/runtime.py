@@ -16240,7 +16240,7 @@ class AgentRuntime:
         rejection_count = sum(
             1
             for text in direct_evidence_texts
-            if self._has_explicit_rejection_signal(text)
+            if self._has_explicit_rejection_or_boundary_signal(text)
         )
         suggested_stage = self._investment_signal_suggested_stage(
             initiative_count=initiative_count,
@@ -16634,6 +16634,20 @@ class AgentRuntime:
             "不要聊私人",
             "不要聊私事",
             "不要聊感情",
+            "想冷静",
+            "冷静几天",
+            "冷静一下",
+            "需要空间",
+            "一点空间",
+            "给她空间",
+            "给他空间",
+            "给我空间",
+            "暂时别联系",
+            "先别联系",
+            "先不要联系",
+            "先不要推进",
+            "不要推进",
+            "别推进",
             "keep it professional",
             "only about work",
             "work only",
@@ -16641,6 +16655,13 @@ class AgentRuntime:
             "don't talk about personal",
             "do not talk about personal",
             "do not discuss personal",
+            "need space",
+            "needs space",
+            "give her space",
+            "give him space",
+            "cool off",
+            "take a break",
+            "pause contact",
         )
         return any(marker in text for marker in markers)
 

@@ -754,6 +754,12 @@ python -m date_agent --config config.yaml
   her direct replies or offline interaction before judging investment. The same
   subjective-input guard strips hidden-taboo/boundary claims and downgrades
   long-term fit or deep-profile conclusions to a provisional note.
+- Ordinary advice and status views also treat direct requests for space,
+  cooling off, or no-contact as explicit relationship boundaries: phrases such
+  as `她说想冷静几天`, `她说需要空间`, or `她说先别联系` are shown as
+  `明确拒绝/边界`, not as a pursuit opportunity. If the current user asks whether
+  to keep pursuing, win her back, or push after that boundary, the bot returns a
+  deterministic boundary reminder without writing memory or calling the model.
 - Ordinary advice also has a deterministic emotional-support guard: if the user
   asks whether venting, complaining, emotional support, or comfort-seeking means
   she trusts, depends on, likes, or is investing in him, the bot returns a
