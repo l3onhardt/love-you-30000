@@ -1355,6 +1355,7 @@ The app currently uses the real OpenAI-compatible client:
   local counts without exposing draft text, attachment paths, or other targets'
   content. Exact natural requests such as `Show storage.`, `How many records
   are stored?`, `看存储`, `当前存了什么`, `你到底存了哪些东西`,
+  `你保存了哪些聊天记录`, `帮我看看保存了哪些聊天`,
   `当前对象有多少证据`, or `有多少条记忆` route to the same
   read-only audit instead of being stored as evidence.
   `/privacy` shows global and active-target pending-action counts for local
