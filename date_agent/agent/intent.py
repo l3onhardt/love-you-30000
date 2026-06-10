@@ -637,6 +637,8 @@ def _looks_like_natural_user_profile_request(text: str) -> bool:
         "what are my constraints",
         "do you remember my city",
         "do you remember my job",
+        "do you remember who i am",
+        "do you remember my background",
     ]
     if normalized in english_markers:
         return True
@@ -656,6 +658,10 @@ def _looks_like_natural_user_profile_request(text: str) -> bool:
         "你知道我什么",
         "你还记得我什么",
         "你记得关于我什么",
+        "你还记得我是谁吗",
+        "你记得我的情况吗",
+        "你记得我的基本情况吗",
+        "你记得我的背景吗",
         "我现在的画像是什么",
         "我的语气画像",
         "我的聊天风格",
