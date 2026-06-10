@@ -362,6 +362,8 @@ python -m date_agent --config config.yaml
   instead of writing a new target memory. Older verified strength actions can be
   removed without touching target evidence by saying things like
   `别把准时当优势，这个优势动作不准确`; that profile correction is itself undoable.
+  `/me` and `/status` show that correction phrasing next to verified strength
+  actions so the user can clean up stale action calibration naturally.
   It also records a
   target-scoped `user_feedback` event so `/timeline` can audit why later
   strategy or interest signals changed. Saved feedback replies include a
@@ -1092,7 +1094,9 @@ She replied: "haha, you are kind of funny." How should I answer?
     feedback learning instead of creating a new target memory.
 26. If the mistaken strength action is older than the latest write, send a
     targeted correction such as `别把准时当优势，这个优势动作不准确`; verify `/me`
-    no longer lists that verified action, and `/undo` can restore the correction.
+    and `/status` show that correction hint beside verified strength actions,
+    `/me` no longer lists the removed action after correction, and `/undo` can
+    restore the correction.
 27. Send `/undo` to revert the latest attachment, advice, feedback,
     date-preparation, date-review, conflict-repair, user-profile, or
     target-profile memory write if you want to remove it.

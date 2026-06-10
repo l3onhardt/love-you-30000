@@ -2903,7 +2903,12 @@ class AgentRuntime:
         status_lines.extend(self._status_user_match_baseline_boundary_lines(user_profile))
         status_lines.append(f"风险摘要：{profile.risk_summary or '证据还不够'}")
         status_lines.extend(self._status_target_boundary_lines(profile))
-        status_lines.extend(self._status_user_advantage_lines(user_profile))
+        status_lines.extend(
+            self._status_user_advantage_lines(
+                user_profile,
+                include_correction_hint=True,
+            )
+        )
         status_lines.extend(self._status_user_voice_lines(user_profile))
         status_lines.extend(self._status_user_profile_gap_lines(user_profile))
         if user_profile is not None and user_profile.summary.strip():
@@ -6528,7 +6533,10 @@ class AgentRuntime:
             lines.extend(profile_detail_lines)
         lines.extend(["", "真实性边界"])
         self._append_list(lines, self._user_profile_reality_boundary_lines(profile))
-        strength_action_lines = self._user_profile_strength_action_lines(profile)
+        strength_action_lines = self._user_profile_strength_action_lines(
+            profile,
+            include_correction_hint=True,
+        )
         if strength_action_lines:
             lines.extend(["", "优势转行动"])
             self._append_list(lines, strength_action_lines)
@@ -14190,6 +14198,8 @@ class AgentRuntime:
     def _user_profile_strength_action_lines(
         self,
         profile: UserProfile,
+        *,
+        include_correction_hint: bool = False,
     ) -> list[str]:
         profile = self._safe_user_profile(profile) or profile
         base_strengths = self._user_profile_base_strengths(profile)
@@ -14216,6 +14226,12 @@ class AgentRuntime:
                     "优势动作边界：这是你的动作校准，不是她稳定好感或长期匹配的证据。",
                 ]
             )
+            if include_correction_hint:
+                lines.append(
+                    self._feedback_strength_action_correction_hint(
+                        verified_actions
+                    )
+                )
         return lines
 
     def _user_profile_self_control_rail_lines(
@@ -18483,6 +18499,8 @@ class AgentRuntime:
     def _status_user_advantage_lines(
         self,
         user_profile: UserProfile | None,
+        *,
+        include_correction_hint: bool = False,
     ) -> list[str]:
         user_profile = self._safe_user_profile(user_profile)
         if user_profile is None:
@@ -18511,6 +18529,12 @@ class AgentRuntime:
             lines.append(
                 "优势动作边界：这是你的执行校准，不是她稳定好感或长期匹配的证据。"
             )
+            if include_correction_hint:
+                lines.append(
+                    self._feedback_strength_action_correction_hint(
+                        verified_actions
+                    )
+                )
         if user_profile.constraints:
             lines.extend(
                 [
@@ -18552,6 +18576,18 @@ class AgentRuntime:
             if action and action not in actions:
                 actions.append(action)
         return actions
+
+    def _feedback_strength_action_correction_hint(
+        self,
+        verified_actions: list[str],
+    ) -> str:
+        example = "准时"
+        if verified_actions:
+            first_action = str(verified_actions[0]).strip(" 。")
+            first_part = first_action.split("、", 1)[0].strip()
+            if first_part:
+                example = first_part
+        return f"如果某条不准，可以说：别把{example}当优势，这个优势动作不准确。"
 
     def _status_user_self_control_action_line(
         self,

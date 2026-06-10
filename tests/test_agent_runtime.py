@@ -8643,7 +8643,11 @@ def test_runtime_deep_report_shows_user_constraints_and_real_advantages(conn):
             "and income is private for now."
         ),
         structured_profile=user_profile_payload(
-            strengths=["steady", "sincere"],
+            strengths=[
+                "steady",
+                "sincere",
+                "反馈验证过的优势动作：准时、记得她说过的小事、不给压力。",
+            ],
             constraints=["busy weekdays"],
             boundaries=["收入范围先不说", "no fake wealth or status"],
         ),
@@ -8707,6 +8711,11 @@ def test_runtime_deep_report_shows_user_constraints_and_real_advantages(conn):
     }
     assert "深度关系判断：target-a" in response
     assert "可以用上的真实优势：steady; sincere" in response
+    assert "已验证优势动作：准时、记得她说过的小事、不给压力。" in response
+    assert (
+        "如果某条不准，可以说：别把准时当优势，这个优势动作不准确。"
+        not in response
+    )
     assert (
         "优势提醒：用这些真实优势，不要编魅力、财富、身份或另一个人格。"
         in response
@@ -16977,6 +16986,10 @@ def test_runtime_status_shows_feedback_verified_strength_actions_separately(conn
     )
     assert "已验证优势动作：准时、记得她说过的小事、不给压力。" in response
     assert "优势动作边界：这是你的执行校准，不是她稳定好感或长期匹配的证据。" in response
+    assert (
+        "如果某条不准，可以说：别把准时当优势，这个优势动作不准确。"
+        in response
+    )
     assert llm.prompts == []
 
 
@@ -17033,6 +17046,10 @@ def test_runtime_me_shows_feedback_verified_strength_actions_separately(conn):
     assert "可用优势：steady; remembers details; 反馈验证过的优势动作" not in response
     assert "已验证优势动作：准时、记得她说过的小事、不给压力。" in response
     assert "优势动作边界：这是你的动作校准，不是她稳定好感或长期匹配的证据。" in response
+    assert (
+        "如果某条不准，可以说：别把准时当优势，这个优势动作不准确。"
+        in response
+    )
     assert llm.prompts == []
 
 
