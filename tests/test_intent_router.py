@@ -669,6 +669,15 @@ def test_routes_targeted_target_identity_memory_correction():
     assert intent.args["text"] == "别把 offline coworker 当她的身份信息，这个对象身份记错了。"
 
 
+def test_routes_targeted_target_summary_memory_correction():
+    router = IntentRouter()
+
+    intent = router.route("别把 warm but unproven 当她的画像摘要，这个对象摘要记错了。")
+
+    assert intent.name == "target_summary_memory_correction"
+    assert intent.args["text"] == "别把 warm but unproven 当她的画像摘要，这个对象摘要记错了。"
+
+
 @pytest.mark.parametrize(
     "text",
     [

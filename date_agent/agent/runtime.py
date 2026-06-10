@@ -948,6 +948,11 @@ class AgentRuntime:
                 telegram_user_id,
                 intent.args["text"],
             )
+        if intent.name == "target_summary_memory_correction":
+            return self._handle_target_summary_memory_correction(
+                telegram_user_id,
+                intent.args["text"],
+            )
         if intent.name == "target_status_query":
             current_question = None if text.strip().startswith("/") else text
             return self._handle_target_status(
@@ -2296,6 +2301,7 @@ class AgentRuntime:
             "",
             "结构化画像",
             profile.summary or "暂未设置",
+            *self._target_summary_memory_correction_hint_lines(profile),
             f"身份信息：{self._format_collection(profile.identity) if profile.identity else '暂未设置'}",
             *self._target_identity_memory_correction_hint_lines(profile),
             f"关系背景：{self._format_collection(profile.relationship_context) if profile.relationship_context else '暂未设置'}",
@@ -7737,6 +7743,109 @@ class AgentRuntime:
         return [
             "如果某条对象关系背景不准，可以说："
             f"别把{example}{trailing_space}当她的关系背景，这个对象关系背景记错了。"
+        ]
+
+    def _handle_target_summary_memory_correction(
+        self,
+        telegram_user_id: int,
+        text: str,
+    ) -> str:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return self._read_only_missing_active_target_message()
+        keywords = self._target_summary_memory_correction_keywords(text)
+        if not keywords:
+            return (
+                "我看到了你在纠正对象画像摘要，但没确定要清空哪一条。"
+                "可以说：别把 warm but unproven 当她的画像摘要，"
+                "或用 /profile 查看当前对象档案。"
+            )
+        previous_snapshot = self.repo.get_target_profile_snapshot(active_target.id)
+        with MemoryTransaction(
+            self.conn,
+            target_id=active_target.id,
+            transaction_type="target_profile",
+        ) as transaction:
+            removed_summary = self.repo.clear_target_summary_memory(
+                active_target.id,
+                keywords,
+                commit=False,
+            )
+            if removed_summary is not None:
+                transaction.record_updated(
+                    "target_profile",
+                    active_target.id,
+                    previous_snapshot,
+                )
+        if removed_summary is None:
+            return (
+                "没有找到匹配的对象画像摘要；对象记忆没有写入新证据。"
+                "你可以用 /profile 查看当前对象档案，或用 /undo 撤销最近一次记忆写入。"
+            )
+        return "\n".join(
+            [
+                "已更新当前对象档案。",
+                f"已清空对象画像摘要：{removed_summary}",
+                "对象记忆没有写入新证据。",
+                "边界：画像摘要是归纳层，不是对象证据；新摘要请用补对象写入事实后重新生成。",
+                "如果删错了，可以用 /undo 撤销这次对象画像修正。",
+            ]
+        )
+
+    def _target_summary_memory_correction_keywords(
+        self,
+        text: str,
+    ) -> list[str]:
+        compact_text = self._compact_text(text)
+        keyword_candidates: list[str] = []
+        for prefix, suffix in [
+            ("别把", "当"),
+            ("不要把", "当"),
+            ("别算", "是"),
+            ("不要算", "是"),
+        ]:
+            if prefix not in compact_text:
+                continue
+            after_prefix = compact_text.split(prefix, 1)[1]
+            if suffix in after_prefix:
+                candidate = after_prefix.split(suffix, 1)[0].strip()
+                if candidate:
+                    keyword_candidates.append(candidate)
+
+        known_markers = [
+            "warm but unproven",
+            "unproven",
+            "warm",
+            "summary",
+            "画像摘要",
+            "对象摘要",
+            "摘要",
+        ]
+        for marker in known_markers:
+            if marker in text or marker.casefold() in text.casefold():
+                keyword_candidates.append(marker)
+
+        keywords: list[str] = []
+        for candidate in keyword_candidates:
+            cleaned = candidate.strip(" ，。；;:：\"'")
+            if cleaned and cleaned not in keywords:
+                keywords.append(cleaned)
+        return keywords
+
+    def _target_summary_memory_correction_hint_lines(
+        self,
+        profile: TargetProfile,
+    ) -> list[str]:
+        summary = str(profile.summary or "").strip()
+        if not summary:
+            return []
+        example = summary.split(".", 1)[0] if summary[0].isascii() else summary
+        if example and example[0].isascii() and not example.startswith(" "):
+            example = " " + example
+        trailing_space = " " if example.startswith(" ") else ""
+        return [
+            "如果对象画像摘要不准，可以说："
+            f"别把{example}{trailing_space}当她的画像摘要，这个对象摘要记错了。"
         ]
 
     def _handle_target_identity_memory_correction(

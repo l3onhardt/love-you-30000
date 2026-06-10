@@ -123,6 +123,8 @@ class IntentRouter:
             )
         if _looks_like_target_identity_memory_correction_request(text):
             return Intent("target_identity_memory_correction", {"text": text})
+        if _looks_like_target_summary_memory_correction_request(text):
+            return Intent("target_summary_memory_correction", {"text": text})
         if _looks_like_target_preference_memory_correction_request(text):
             return Intent("target_preference_memory_correction", {"text": text})
         if _looks_like_target_boundary_memory_correction_request(text):
@@ -1997,6 +1999,29 @@ def _looks_like_target_identity_memory_correction_request(text: str) -> bool:
         "删除",
     ]
     return any(marker in text for marker in identity_markers) and any(
+        marker in text for marker in correction_markers
+    )
+
+
+def _looks_like_target_summary_memory_correction_request(text: str) -> bool:
+    if any(marker in text for marker in ("刚才", "上一条", "上条", "那条")):
+        return False
+    summary_markers = [
+        "她的画像摘要",
+        "对象画像摘要",
+        "对象档案摘要",
+        "她的摘要",
+        "对象摘要",
+    ]
+    correction_markers = [
+        "别把",
+        "不要把",
+        "别算",
+        "不要算",
+        "删掉",
+        "删除",
+    ]
+    return any(marker in text for marker in summary_markers) and any(
         marker in text for marker in correction_markers
     )
 
