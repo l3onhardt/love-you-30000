@@ -534,9 +534,10 @@ python -m date_agent --config config.yaml
   Natural profile questions such as `她的画像`, `看看她的画像`, `看她的资料`,
   `看看她的资料`, `看一下她的资料`,
   `这个对象的资料`, `我现在对她了解多少`, `我们现在掌握了她哪些信息`,
+  `你还记得她是谁吗`, `你记得她的情况吗`,
   `看看这个对象的画像`, `她喜欢什么`, `她有什么偏好`, `她有什么边界`,
   `她档案里的雷区是什么`, `What do you know about her?`,
-  or `What are her preferences?` route to this same current-target-only
+  `Do you remember who she is?`, or `What are her preferences?` route to this same current-target-only
   read-only view instead of being stored as new evidence. Open-ended deep
   questions such as `她真正的雷区是什么` or hidden/real red-flag questions still
   go through the context-maturity guard instead of being downgraded to a simple
