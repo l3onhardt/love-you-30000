@@ -121,8 +121,11 @@ def test_cli_print_telegram_checklist_does_not_load_config_or_start_polling(
     assert "/me" in captured.out
     assert "/new" in captured.out
     assert "公开资料" in captured.out
+    assert "怎么回" in captured.out
+    assert "/profile" in captured.out
     assert "补图片：" in captured.out
     assert "/status" in captured.out
+    assert "/timeline" in captured.out
     assert "/privacy" in captured.out
     assert "/feedback" in captured.out
     assert "/undo" in captured.out
