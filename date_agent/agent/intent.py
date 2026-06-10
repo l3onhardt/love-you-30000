@@ -804,6 +804,7 @@ def _looks_like_natural_brief_request(text: str) -> bool:
         "quick brief",
         "show quick brief",
         "quick overview",
+        "quick recap",
         "show quick overview",
         "give me a quick summary",
         "quick summary",
@@ -826,6 +827,8 @@ def _looks_like_natural_brief_request(text: str) -> bool:
         "快速概览",
         "简单捋一下她",
         "简单捋一下这个对象",
+        "快速总结一下她",
+        "快速捋一下这个对象",
         "帮我总结一下她",
         "总结一下这个对象",
     ]

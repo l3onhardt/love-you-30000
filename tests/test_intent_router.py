@@ -857,6 +857,7 @@ def test_does_not_route_target_or_reply_search_words_as_memory_search(text):
     [
         ("Show brief.", "target_brief_status"),
         ("Quick overview.", "target_brief_status"),
+        ("Quick recap.", "target_brief_status"),
         ("Give me a quick summary.", "target_brief_status"),
         ("看简报", "target_brief_status"),
         ("对象概况", "target_brief_status"),
@@ -864,6 +865,8 @@ def test_does_not_route_target_or_reply_search_words_as_memory_search(text):
         ("快速看一下", "target_brief_status"),
         ("简单捋一下她", "target_brief_status"),
         ("简单捋一下这个对象", "target_brief_status"),
+        ("快速总结一下她", "target_brief_status"),
+        ("快速捋一下这个对象", "target_brief_status"),
         ("帮我总结一下她", "target_brief_status"),
         ("总结一下这个对象", "target_brief_status"),
         ("Show context.", "context_panel"),
@@ -988,6 +991,7 @@ def test_does_not_route_target_reply_context_gap_words_as_context_panel(text):
     [
         "她说工作概况很忙",
         "她让我快速看一下这个视频",
+        "她让我快速总结一下这个视频",
         "她让我总结一下这个视频",
         "她说帮我捋一下她的简历",
         "She gave me a quick summary of work.",
