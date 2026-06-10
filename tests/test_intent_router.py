@@ -709,6 +709,23 @@ def test_target_profile_update_alias_prefixes_are_not_read_only_queries(text):
 @pytest.mark.parametrize(
     "text",
     [
+        "补对象：她的身份信息是线下同事，关系背景是同部门认识。",
+        "补充档案：她的关系背景是朋友介绍，身份信息来自她公开主页。",
+        "她说她是设计师，不要把这当成她一定喜欢聊设计。",
+        "她的身份信息现在还不确定，只知道公开资料来自抖音主页。",
+    ],
+)
+def test_target_profile_update_words_are_not_target_memory_corrections(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "evidence_ingest"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
         "Show current target profile.",
         "Show her dossier.",
         "What do you know about her?",
