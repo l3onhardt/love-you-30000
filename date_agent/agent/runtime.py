@@ -932,6 +932,8 @@ class AgentRuntime:
             return self._handle_user_profile_query()
         if intent.name == "user_profile_update":
             return self._handle_user_profile_update(intent.args["intro"])
+        if intent.name == "user_strength_action_correction":
+            return self._handle_user_strength_action_correction(intent.args["text"])
         if intent.name == "feedback":
             return self._handle_feedback(telegram_user_id=telegram_user_id, text=text)
         if intent.name == "undo":
@@ -6676,6 +6678,59 @@ class AgentRuntime:
         if self._looks_like_strength_discovery_need(intro):
             lines.extend(["", self._strength_discovery_prompt()])
         return "\n".join(lines)
+
+    def _handle_user_strength_action_correction(self, text: str) -> str:
+        keywords = self._strength_action_correction_keywords(text)
+        if not keywords:
+            return (
+                "我看到了你在纠正优势动作，但没确定要删哪一条。"
+                "可以说：别把准时当优势，或用 /me 查看当前画像。"
+            )
+        previous_snapshot = self.repo.get_user_profile_snapshot()
+        with MemoryTransaction(
+            self.conn,
+            transaction_type="user_profile",
+        ) as transaction:
+            removed_actions = self.repo.remove_feedback_strength_actions(
+                keywords,
+                commit=False,
+            )
+            if removed_actions:
+                transaction.record_updated(
+                    "user_profile",
+                    DEFAULT_USER_PROFILE_ID,
+                    previous_snapshot,
+                )
+        if not removed_actions:
+            return (
+                "没有找到匹配的已验证优势动作；对象记忆没有写入新证据。"
+                "你可以用 /me 查看当前画像，或用 /undo 撤销最近一次记忆写入。"
+            )
+        return "\n".join(
+            [
+                "已更新你的画像。",
+                "已移除优势动作：" + self._format_collection(removed_actions),
+                "对象记忆没有写入新证据。",
+                "边界：这是用户侧动作校准，不是对象兴趣或长期匹配证据。",
+                "如果删错了，可以用 /undo 撤销这次画像修正。",
+            ]
+        )
+
+    def _strength_action_correction_keywords(self, text: str) -> list[str]:
+        keyword_by_marker = [
+            ("准时", "准时"),
+            ("记得", "记得"),
+            ("细节", "记得"),
+            ("不给压力", "不给压力"),
+            ("不施压", "不给压力"),
+            ("没催", "不给压力"),
+            ("没有催", "不给压力"),
+        ]
+        keywords: list[str] = []
+        for marker, keyword in keyword_by_marker:
+            if marker in text and keyword not in keywords:
+                keywords.append(keyword)
+        return keywords
 
     def _handle_undo(self) -> str:
         result = MemoryTransaction(self.conn, transaction_type="undo").undo_latest()

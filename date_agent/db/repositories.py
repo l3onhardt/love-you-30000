@@ -1344,6 +1344,53 @@ class Repository:
         ).fetchone()
         return int(row["count"])
 
+    def remove_feedback_strength_actions(
+        self,
+        action_keywords: list[str],
+        *,
+        profile_id: str = DEFAULT_USER_PROFILE_ID,
+        commit: bool = True,
+    ) -> list[str]:
+        profile = self.get_user_profile(profile_id)
+        if profile is None:
+            return []
+        keywords = [keyword for keyword in action_keywords if keyword.strip()]
+        if not keywords:
+            return []
+        strengths = self._coerce_str_list(profile.strengths)
+        kept_strengths: list[str] = []
+        removed_actions: list[str] = []
+        for strength in strengths:
+            if not strength.startswith("反馈验证过的优势动作："):
+                kept_strengths.append(strength)
+                continue
+            if any(keyword in strength for keyword in keywords):
+                removed_actions.append(
+                    strength.removeprefix("反馈验证过的优势动作：").strip()
+                )
+                continue
+            kept_strengths.append(strength)
+        if not removed_actions:
+            return []
+
+        try:
+            self.conn.execute(
+                """
+                UPDATE user_profile
+                SET strengths_json = ?,
+                    updated_at = ?
+                WHERE id = ?
+                """,
+                (json.dumps(kept_strengths), time.time(), profile_id),
+            )
+            if commit:
+                self.conn.commit()
+        except Exception:
+            if commit:
+                self.conn.rollback()
+            raise
+        return removed_actions
+
     def save_user_profile_intro(
         self,
         raw_intro: str,

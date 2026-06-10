@@ -359,7 +359,10 @@ python -m date_agent --config config.yaml
   without treating the action as proof of her interest. If that strength action
   was learned from a mistaken feedback turn, natural corrections such as
   `这个优势记错了，别把刚才那个当优势` route to the same undo path as `/undo`
-  instead of writing a new target memory. It also records a
+  instead of writing a new target memory. Older verified strength actions can be
+  removed without touching target evidence by saying things like
+  `别把准时当优势，这个优势动作不准确`; that profile correction is itself undoable.
+  It also records a
   target-scoped `user_feedback` event so `/timeline` can audit why later
   strategy or interest signals changed. Saved feedback replies include a
   `本次反馈学到的调整` block showing the outcome, interest delta, strategy
@@ -1087,7 +1090,10 @@ She replied: "haha, you are kind of funny." How should I answer?
 25. If a feedback-learned strength action is wrong, send a correction such as
     `这个优势记错了，别把刚才那个当优势`, or send `/undo`, to revert that latest
     feedback learning instead of creating a new target memory.
-26. Send `/undo` to revert the latest attachment, advice, feedback,
+26. If the mistaken strength action is older than the latest write, send a
+    targeted correction such as `别把准时当优势，这个优势动作不准确`; verify `/me`
+    no longer lists that verified action, and `/undo` can restore the correction.
+27. Send `/undo` to revert the latest attachment, advice, feedback,
     date-preparation, date-review, conflict-repair, user-profile, or
     target-profile memory write if you want to remove it.
 

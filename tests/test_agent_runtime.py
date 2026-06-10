@@ -21544,6 +21544,93 @@ def test_runtime_natural_strength_memory_correction_undoes_latest_feedback_learn
     assert len(llm.prompts) == prompt_count_after_feedback
 
 
+def test_runtime_natural_strength_action_correction_removes_old_profile_action_only(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "Friends say I am steady and I remember details.",
+        structured_profile=user_profile_payload(
+            strengths=[
+                "steady",
+                "remembers details",
+                "反馈验证过的优势动作：准时、记得她说过的小事、不给压力。",
+            ],
+            communication_style=[],
+            voice_samples=[],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    existing_evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="Existing target memory should stay.",
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "insights",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="别把准时当优势，这个优势动作不准确。",
+    )
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert profile.strengths == ["steady", "remembers details"]
+    assert "已移除优势动作：准时、记得她说过的小事、不给压力。" in response
+    assert "对象记忆没有写入新证据。" in response
+    assert before_counts == after_counts
+    assert repo.get_evidence(existing_evidence.id).raw_content == (
+        "Existing target memory should stay."
+    )
+    assert llm.prompts == []
+
+
+def test_runtime_undo_restores_strength_action_correction(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "Friends say I am steady and I remember details.",
+        structured_profile=user_profile_payload(
+            strengths=[
+                "steady",
+                "remembers details",
+                "反馈验证过的优势动作：准时、记得她说过的小事、不给压力。",
+            ],
+            communication_style=[],
+            voice_samples=[],
+        ),
+    )
+    runtime, _llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="别把准时当优势，这个优势动作不准确。",
+    )
+    undo_response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert profile.strengths == [
+        "steady",
+        "remembers details",
+        "反馈验证过的优势动作：准时、记得她说过的小事、不给压力。",
+    ]
+    assert "已撤销最近一次记忆写入（用户画像记忆）。" in undo_response
+    assert "撤销内容：用户画像 1" in undo_response
+
+
 def test_runtime_undo_feedback_response_uses_human_readable_memory_type(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
