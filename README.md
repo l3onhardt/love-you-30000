@@ -16,26 +16,41 @@ See `docs/superpowers/specs/2026-06-04-date-agent-design.md` for the design note
 画像给出可落地的回复、复盘和风险提醒。
 
 1. 用 BotFather 创建 Telegram bot，拿到 bot token。
-2. 复制 `config.example.yaml` 为 `config.yaml`。
-3. 在 `config.yaml` 里填入 `telegram.bot_token`，并把
+2. 安装本地包和依赖：
+
+```powershell
+python -m pip install -e .
+```
+
+3. 复制 `config.example.yaml` 为 `config.yaml`。
+4. 在 `config.yaml` 里填入 `telegram.bot_token`，并把
    `allowed_user_ids` 改成你自己的 Telegram user ID。v0.1 只允许一个操作者。
-4. 设置模型 API key，例如 PowerShell：
+5. 设置模型 API key，例如 PowerShell：
 
 ```powershell
 $env:DATE_AGENT_API_KEY="你的-api-key"
 ```
 
-5. 启动：
+6. 先做配置自检：
+
+```powershell
+python -m date_agent --config config.yaml --check-config
+```
+
+7. 启动：
 
 ```powershell
 python -m date_agent --config config.yaml
 ```
 
-6. 在 Telegram 私聊 bot，按这个顺序试：
+8. 在 Telegram 私聊 bot，按这个顺序试：
    `/start`，直接发一段自然自我介绍或用 `/me <自我介绍>`，`/new 小A`，
    然后补充这个对象的背景。
    后续可以发截图、她的回复、约会准备、约会复盘、冲突修复，或者用
    `/brief`、`/status`、`/profile`、`/timeline` 查看状态。
+   也可以运行 `python -m date_agent --print-first-run` 或
+   `python -m date_agent --print-telegram-checklist` 打印可复制的首次试聊脚本和
+   手动验收清单。
 
 ## What Works in v0.1
 

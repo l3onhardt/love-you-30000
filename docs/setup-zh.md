@@ -120,8 +120,8 @@ python -m date_agent --config config.yaml --check-config
 python -m date_agent --print-first-run
 ```
 
-如果你已经启动 bot，想按步骤确认入口、画像、对象档案、图片补充、状态、反馈和
-撤销都正常，可以打印一份手动验收清单：
+如果你已经启动 bot，想按步骤确认入口、画像、对象档案、图片补充、回复建议、
+`/profile`、`/status`、`/timeline`、隐私、反馈和撤销都正常，可以打印一份手动验收清单：
 
 ```powershell
 python -m date_agent --print-telegram-checklist
