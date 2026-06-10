@@ -651,6 +651,15 @@ def test_routes_targeted_target_open_question_memory_correction():
     )
 
 
+def test_routes_targeted_target_relationship_context_memory_correction():
+    router = IntentRouter()
+
+    intent = router.route("别把 offline colleague 当她的关系背景，这个对象关系背景记错了。")
+
+    assert intent.name == "target_relationship_context_memory_correction"
+    assert intent.args["text"] == "别把 offline colleague 当她的关系背景，这个对象关系背景记错了。"
+
+
 @pytest.mark.parametrize(
     "text",
     [

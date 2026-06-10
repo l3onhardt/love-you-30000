@@ -1539,6 +1539,55 @@ class Repository:
             raise
         return removed_questions
 
+    def remove_target_relationship_context_memory(
+        self,
+        target_id: str,
+        keywords: list[str],
+        *,
+        commit: bool = True,
+    ) -> list[str]:
+        profile = self.get_target_profile(target_id)
+        cleaned_keywords = [keyword for keyword in keywords if keyword.strip()]
+        if not cleaned_keywords:
+            return []
+        if not isinstance(profile.relationship_context, dict):
+            return []
+
+        relationship_context = dict(profile.relationship_context)
+        kept_context: dict[str, object] = {}
+        removed_items: list[str] = []
+        for key, value in relationship_context.items():
+            item_text = f"{key}: {value}"
+            if any(keyword in item_text for keyword in cleaned_keywords):
+                removed_items.append(item_text)
+            else:
+                kept_context[key] = value
+
+        if not removed_items:
+            return []
+
+        try:
+            self.conn.execute(
+                """
+                UPDATE target_profile
+                SET relationship_context_json = ?,
+                    updated_at = ?
+                WHERE target_id = ?
+                """,
+                (
+                    json.dumps(kept_context),
+                    time.time(),
+                    target_id,
+                ),
+            )
+            if commit:
+                self.conn.commit()
+        except Exception:
+            if commit:
+                self.conn.rollback()
+            raise
+        return removed_items
+
     def add_target_profile_update(
         self,
         *,
