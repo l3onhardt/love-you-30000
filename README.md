@@ -1183,10 +1183,12 @@ The app currently uses the real OpenAI-compatible client:
   interactions exist before a rolling summary has been created, it shows the
   same no-summary-yet marker without treating that marker as derived evidence.
   Natural history questions such as `看互动记录`, `我们之前发生过什么`,
-  `之前聊到哪了`, `上次建议是什么`, `上一条自然稿是什么`, `刚才你让我怎么回`,
-  `刚才让我发哪句来着`, `我有没有待反馈`, `哪些建议没闭环`,
+  `之前聊到哪了`, `上次建议是什么`, `上一条自然稿是什么`, `刚才那句怎么说来着`,
+  `刚才你让我怎么回`, `你刚才建议我发什么来着`, `刚才让我发哪句来着`,
+  `刚刚那句自然稿是什么`, `我有没有待反馈`, `哪些建议没闭环`,
   `待反馈是什么`, `还有哪条建议没反馈`, `我还要回传什么结果`,
   `我还欠什么反馈`, `What happened between us so far?`,
+  `What did you suggest I send?`, `What was the draft again?`,
   `What feedback is pending?`, or `Do I have pending feedback?` route to
   this same current-target-only read-only view instead of being stored as new
   evidence.
