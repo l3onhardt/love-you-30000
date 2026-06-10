@@ -1606,9 +1606,25 @@ def _looks_like_natural_undo_request(text: str) -> bool:
         "保存",
         "写入",
     ]
-    return any(marker in text for marker in chinese_undo_markers) and (
+    if any(marker in text for marker in chinese_undo_markers) and (
         any(marker in text for marker in chinese_recent_markers)
         or any(marker in text for marker in chinese_memory_markers)
+    ):
+        return True
+
+    chinese_strength_correction_markers = [
+        "优势记错",
+        "优势记错了",
+        "别当优势",
+        "不要当优势",
+        "别算优势",
+        "不要算优势",
+        "不是优势",
+    ]
+    return any(marker in text for marker in chinese_strength_correction_markers) and (
+        any(marker in text for marker in chinese_recent_markers)
+        or "刚才" in text
+        or "这个优势" in text
     )
 
 

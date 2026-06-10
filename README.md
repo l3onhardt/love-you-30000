@@ -356,7 +356,10 @@ python -m date_agent --config config.yaml
   target-profile signals. Strength actions learned from feedback are stored as
   user-side calibration such as being punctual, remembering small details, or
   not pressuring for the next step; they help later advice reuse real advantages
-  without treating the action as proof of her interest. It also records a
+  without treating the action as proof of her interest. If that strength action
+  was learned from a mistaken feedback turn, natural corrections such as
+  `这个优势记错了，别把刚才那个当优势` route to the same undo path as `/undo`
+  instead of writing a new target memory. It also records a
   target-scoped `user_feedback` event so `/timeline` can audit why later
   strategy or interest signals changed. Saved feedback replies include a
   `本次反馈学到的调整` block showing the outcome, interest delta, strategy
@@ -1081,7 +1084,10 @@ She replied: "haha, you are kind of funny." How should I answer?
    `I followed your advice and she replied later.` should behave the same way.
 
 24. Verify `/timeline` shows a recent `user_feedback` event for target A only.
-25. Send `/undo` to revert the latest attachment, advice, feedback,
+25. If a feedback-learned strength action is wrong, send a correction such as
+    `这个优势记错了，别把刚才那个当优势`, or send `/undo`, to revert that latest
+    feedback learning instead of creating a new target memory.
+26. Send `/undo` to revert the latest attachment, advice, feedback,
     date-preparation, date-review, conflict-repair, user-profile, or
     target-profile memory write if you want to remove it.
 

@@ -21473,6 +21473,77 @@ def test_runtime_undo_reverts_latest_feedback_learning(conn):
     assert repo.list_recent_interaction_events_for_target(target.id) == []
 
 
+def test_runtime_natural_strength_memory_correction_undoes_latest_feedback_learning(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "Friends say I am steady and I remember details.",
+        structured_profile=user_profile_payload(
+            strengths=["steady", "remembers details"],
+            communication_style=[],
+            voice_samples=[],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She agreed to coffee.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Keep the date low pressure and remember details.",
+        draft_natural="那周六下午咖啡可以，我订个不吵的位置。",
+    )
+    runtime, llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": (
+                "The user arrived on time, remembered her coffee preference, "
+                "and did not pressure her for the next date."
+            ),
+            "target_interest_delta": "unchanged",
+            "target_strategy_adjustment": None,
+            "voice_notes": [],
+            "user_voice_sample": None,
+        },
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "/feedback 今天我准时到了，记得她上次说喜欢拿铁，"
+            "也没有催她定下次见面。"
+        ),
+    )
+    profile_after_feedback = repo.get_user_profile()
+    assert profile_after_feedback is not None
+    assert any(
+        str(item).startswith("反馈验证过的优势动作：")
+        for item in profile_after_feedback.strengths
+    )
+    prompt_count_after_feedback = len(llm.prompts)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="这个优势记错了，别把刚才那个当优势。",
+    )
+
+    assert "已撤销最近一次记忆写入" in response
+    profile_after_undo = repo.get_user_profile()
+    assert profile_after_undo is not None
+    assert profile_after_undo.strengths == ["steady", "remembers details"]
+    assert [
+        item.source_type for item in repo.list_evidence_for_target(target.id)
+    ] == ["chat_text"]
+    assert repo.list_recent_interaction_events_for_target(target.id) == []
+    assert len(llm.prompts) == prompt_count_after_feedback
+
+
 def test_runtime_undo_feedback_response_uses_human_readable_memory_type(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
