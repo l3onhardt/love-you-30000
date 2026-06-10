@@ -638,6 +638,19 @@ def test_routes_targeted_target_risk_memory_correction():
     assert intent.args["text"] == "别把 Evidence is still thin 当她的风险摘要，这个对象风险摘要记错了。"
 
 
+def test_routes_targeted_target_open_question_memory_correction():
+    router = IntentRouter()
+
+    intent = router.route(
+        "别把 Does she initiate outside work context 当她的待确认问题，这个对象待确认问题记错了。"
+    )
+
+    assert intent.name == "target_open_question_memory_correction"
+    assert intent.args["text"] == (
+        "别把 Does she initiate outside work context 当她的待确认问题，这个对象待确认问题记错了。"
+    )
+
+
 @pytest.mark.parametrize(
     "text",
     [

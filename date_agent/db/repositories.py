@@ -1493,6 +1493,52 @@ class Repository:
             raise
         return risk_summary
 
+    def remove_target_open_question_memory(
+        self,
+        target_id: str,
+        keywords: list[str],
+        *,
+        commit: bool = True,
+    ) -> list[str]:
+        profile = self.get_target_profile(target_id)
+        cleaned_keywords = [keyword for keyword in keywords if keyword.strip()]
+        if not cleaned_keywords:
+            return []
+
+        open_questions = self._coerce_str_list(profile.open_questions)
+        kept_questions: list[str] = []
+        removed_questions: list[str] = []
+        for question in open_questions:
+            if any(keyword in question for keyword in cleaned_keywords):
+                removed_questions.append(question)
+            else:
+                kept_questions.append(question)
+
+        if not removed_questions:
+            return []
+
+        try:
+            self.conn.execute(
+                """
+                UPDATE target_profile
+                SET open_questions_json = ?,
+                    updated_at = ?
+                WHERE target_id = ?
+                """,
+                (
+                    json.dumps(kept_questions),
+                    time.time(),
+                    target_id,
+                ),
+            )
+            if commit:
+                self.conn.commit()
+        except Exception:
+            if commit:
+                self.conn.rollback()
+            raise
+        return removed_questions
+
     def add_target_profile_update(
         self,
         *,
