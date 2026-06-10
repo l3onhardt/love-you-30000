@@ -1588,6 +1588,55 @@ class Repository:
             raise
         return removed_items
 
+    def remove_target_identity_memory(
+        self,
+        target_id: str,
+        keywords: list[str],
+        *,
+        commit: bool = True,
+    ) -> list[str]:
+        profile = self.get_target_profile(target_id)
+        cleaned_keywords = [keyword for keyword in keywords if keyword.strip()]
+        if not cleaned_keywords:
+            return []
+        if not isinstance(profile.identity, dict):
+            return []
+
+        identity = dict(profile.identity)
+        kept_identity: dict[str, object] = {}
+        removed_items: list[str] = []
+        for key, value in identity.items():
+            item_text = f"{key}: {value}"
+            if any(keyword in item_text for keyword in cleaned_keywords):
+                removed_items.append(item_text)
+            else:
+                kept_identity[key] = value
+
+        if not removed_items:
+            return []
+
+        try:
+            self.conn.execute(
+                """
+                UPDATE target_profile
+                SET identity_json = ?,
+                    updated_at = ?
+                WHERE target_id = ?
+                """,
+                (
+                    json.dumps(kept_identity),
+                    time.time(),
+                    target_id,
+                ),
+            )
+            if commit:
+                self.conn.commit()
+        except Exception:
+            if commit:
+                self.conn.rollback()
+            raise
+        return removed_items
+
     def add_target_profile_update(
         self,
         *,
