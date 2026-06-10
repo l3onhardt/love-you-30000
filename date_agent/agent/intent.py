@@ -43,6 +43,8 @@ class IntentRouter:
             return Intent("target_profile_query")
         if _looks_like_natural_target_profile_request(text):
             return Intent("target_profile_query")
+        if _looks_like_target_signal_memory_correction_request(text):
+            return Intent("target_signal_memory_correction", {"text": text})
         if _matches_command(text, "/status"):
             return Intent("target_status_query")
         if _looks_like_natural_status_request(text):
@@ -779,6 +781,31 @@ def _looks_like_natural_target_profile_request(text: str) -> bool:
         "她档案里的雷区是什么",
     ]
     return any(marker == normalized for marker in chinese_markers)
+
+
+def _looks_like_target_signal_memory_correction_request(text: str) -> bool:
+    if any(marker in text for marker in ("刚才", "上一条", "上条", "那条")):
+        return False
+    signal_markers = [
+        "她的兴趣信号",
+        "她的犹豫信号",
+        "对象信号",
+        "兴趣信号",
+        "犹豫信号",
+        "好感信号",
+        "兴趣线索",
+    ]
+    correction_markers = [
+        "别把",
+        "不要把",
+        "别算",
+        "不要算",
+        "删掉",
+        "删除",
+    ]
+    return any(marker in text for marker in signal_markers) and any(
+        marker in text for marker in correction_markers
+    )
 
 
 def _looks_like_natural_status_request(text: str) -> bool:

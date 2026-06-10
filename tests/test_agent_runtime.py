@@ -22099,6 +22099,123 @@ def test_runtime_undo_restores_boundary_memory_correction(conn):
     assert "撤销内容：用户画像 1" in undo_response
 
 
+def test_runtime_target_signal_memory_correction_removes_current_target_signal_only(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.update_target_profile(
+        target_a.id,
+        structured_profile=target_profile_payload(
+            interest_signals=["她反问周末会去哪", "she laughed at my joke"],
+            hesitation_signals=["slow replies after work"],
+        ),
+    )
+    repo.update_target_profile(
+        target_b.id,
+        structured_profile=target_profile_payload(
+            interest_signals=["Other target interest must stay"],
+            hesitation_signals=["Other target hesitation must stay"],
+        ),
+    )
+    repo.set_active_target(123, target_a.id)
+    existing_evidence = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="Existing target memory should stay.",
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "insights",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="别把反问周末当她的兴趣信号，这个对象信号记错了。",
+    )
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    profile_a = repo.get_target_profile(target_a.id)
+    profile_b = repo.get_target_profile(target_b.id)
+    assert profile_a.interest_signals == ["she laughed at my joke"]
+    assert profile_a.hesitation_signals == ["slow replies after work"]
+    assert profile_b.interest_signals == ["Other target interest must stay"]
+    assert profile_b.hesitation_signals == ["Other target hesitation must stay"]
+    assert "已更新当前对象档案。" in response
+    assert "已移除兴趣信号：她反问周末会去哪" in response
+    assert "对象记忆没有写入新证据。" in response
+    assert before_counts == after_counts
+    assert repo.get_evidence(existing_evidence.id).raw_content == (
+        "Existing target memory should stay."
+    )
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_target_signal_memory_correction_can_remove_hesitation_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            interest_signals=["she laughed at my joke"],
+            hesitation_signals=["slow replies after work", "keeps plans vague"],
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="别把 slow replies 当她的犹豫信号，这个对象信号记错了。",
+    )
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == ["she laughed at my joke"]
+    assert profile.hesitation_signals == ["keeps plans vague"]
+    assert "已移除犹豫信号：slow replies after work" in response
+    assert "已移除兴趣信号" not in response
+    assert "对象记忆没有写入新证据。" in response
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_undo_restores_target_signal_memory_correction(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            interest_signals=["她反问周末会去哪", "she laughed at my joke"],
+            hesitation_signals=["slow replies after work"],
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="别把反问周末当她的兴趣信号，这个对象信号记错了。",
+    )
+    undo_response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.interest_signals == ["她反问周末会去哪", "she laughed at my joke"]
+    assert profile.hesitation_signals == ["slow replies after work"]
+    assert "已撤销最近一次记忆写入（target_profile）。" in undo_response
+    assert "撤销内容：对象档案 1" in undo_response
+
+
 def test_runtime_undo_feedback_response_uses_human_readable_memory_type(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -47068,6 +47185,32 @@ def test_runtime_target_profile_update_keeps_interest_when_direct_reply_exists(c
     profile = repo.get_target_profile(target.id)
     assert profile.interest_signals == ["她反问我周末会去哪里。"]
     assert profile.hesitation_signals == []
+
+
+def test_runtime_profile_shows_target_signal_correction_hint(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            interest_signals=["她反问周末会去哪", "she laughed at my joke"],
+            hesitation_signals=["slow replies after work"],
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/profile")
+
+    assert "兴趣信号：她反问周末会去哪; she laughed at my joke" in response
+    assert "犹豫信号：slow replies after work" in response
+    assert (
+        "如果某条对象信号不准，可以说：别把她反问周末会去哪当她的兴趣信号，这个对象信号记错了。"
+        in response
+    )
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
 
 
 def test_runtime_target_profile_update_keeps_interest_when_current_input_has_direct_reply(conn):

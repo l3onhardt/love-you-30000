@@ -1200,6 +1200,66 @@ class Repository:
 
         return self.get_target_profile(target_id)
 
+    def remove_target_signal_memory(
+        self,
+        target_id: str,
+        keywords: list[str],
+        *,
+        commit: bool = True,
+    ) -> dict[str, list[str]]:
+        profile = self.get_target_profile(target_id)
+        cleaned_keywords = [keyword for keyword in keywords if keyword.strip()]
+        if not cleaned_keywords:
+            return {"interest_signals": [], "hesitation_signals": []}
+
+        interest_signals = self._coerce_str_list(profile.interest_signals)
+        hesitation_signals = self._coerce_str_list(profile.hesitation_signals)
+        kept_interest_signals: list[str] = []
+        kept_hesitation_signals: list[str] = []
+        removed_interest_signals: list[str] = []
+        removed_hesitation_signals: list[str] = []
+
+        for signal in interest_signals:
+            if any(keyword in signal for keyword in cleaned_keywords):
+                removed_interest_signals.append(signal)
+            else:
+                kept_interest_signals.append(signal)
+        for signal in hesitation_signals:
+            if any(keyword in signal for keyword in cleaned_keywords):
+                removed_hesitation_signals.append(signal)
+            else:
+                kept_hesitation_signals.append(signal)
+
+        if not removed_interest_signals and not removed_hesitation_signals:
+            return {"interest_signals": [], "hesitation_signals": []}
+
+        try:
+            self.conn.execute(
+                """
+                UPDATE target_profile
+                SET interest_signals_json = ?,
+                    hesitation_signals_json = ?,
+                    updated_at = ?
+                WHERE target_id = ?
+                """,
+                (
+                    json.dumps(kept_interest_signals),
+                    json.dumps(kept_hesitation_signals),
+                    time.time(),
+                    target_id,
+                ),
+            )
+            if commit:
+                self.conn.commit()
+        except Exception:
+            if commit:
+                self.conn.rollback()
+            raise
+        return {
+            "interest_signals": removed_interest_signals,
+            "hesitation_signals": removed_hesitation_signals,
+        }
+
     def add_target_profile_update(
         self,
         *,

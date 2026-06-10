@@ -584,6 +584,30 @@ def test_routes_target_profile_query_command():
     assert intent.name == "target_profile_query"
 
 
+def test_routes_targeted_target_signal_memory_correction():
+    router = IntentRouter()
+
+    intent = router.route("别把她反问周末当她的兴趣信号，这个对象信号记错了。")
+
+    assert intent.name == "target_signal_memory_correction"
+    assert intent.args["text"] == "别把她反问周末当她的兴趣信号，这个对象信号记错了。"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "她说自己对咖啡很有兴趣，周末可能去。",
+        "她说最近回复慢，因为工作很忙。",
+    ],
+)
+def test_routes_target_signal_comments_as_evidence_not_profile_correction(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "evidence_ingest"
+
+
 @pytest.mark.parametrize(
     "text",
     [

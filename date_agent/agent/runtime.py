@@ -903,6 +903,11 @@ class AgentRuntime:
             return self._handle_target_list(telegram_user_id)
         if intent.name == "target_profile_query":
             return self._handle_target_profile(telegram_user_id)
+        if intent.name == "target_signal_memory_correction":
+            return self._handle_target_signal_memory_correction(
+                telegram_user_id,
+                intent.args["text"],
+            )
         if intent.name == "target_status_query":
             current_question = None if text.strip().startswith("/") else text
             return self._handle_target_status(
@@ -2255,6 +2260,7 @@ class AgentRuntime:
             f"沟通风格：{self._format_collection(profile.communication_style) if profile.communication_style else '暂未设置'}",
             f"兴趣信号：{self._format_collection(profile.interest_signals) if profile.interest_signals else '暂未设置'}",
             f"犹豫信号：{self._format_collection(profile.hesitation_signals) if profile.hesitation_signals else '暂未设置'}",
+            *self._target_signal_memory_correction_hint_lines(profile),
             f"偏好：{self._format_collection(profile.preferences) if profile.preferences else '暂未设置'}",
             *self._display_direct_preference_evidence_lines(
                 self._target_profile_dict(active_target, profile)
@@ -6829,6 +6835,120 @@ class AgentRuntime:
             if cleaned and cleaned not in keywords:
                 keywords.append(cleaned)
         return keywords
+
+    def _handle_target_signal_memory_correction(
+        self,
+        telegram_user_id: int,
+        text: str,
+    ) -> str:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return self._read_only_missing_active_target_message()
+        keywords = self._target_signal_memory_correction_keywords(text)
+        if not keywords:
+            return (
+                "我看到了你在纠正对象信号，但没确定要删哪一条。"
+                "可以说：别把她反问周末当她的兴趣信号，或用 /profile 查看当前对象档案。"
+            )
+        previous_snapshot = self.repo.get_target_profile_snapshot(active_target.id)
+        with MemoryTransaction(
+            self.conn,
+            target_id=active_target.id,
+            transaction_type="target_profile",
+        ) as transaction:
+            removed = self.repo.remove_target_signal_memory(
+                active_target.id,
+                keywords,
+                commit=False,
+            )
+            removed_interest = removed["interest_signals"]
+            removed_hesitation = removed["hesitation_signals"]
+            if removed_interest or removed_hesitation:
+                transaction.record_updated(
+                    "target_profile",
+                    active_target.id,
+                    previous_snapshot,
+                )
+        if not removed_interest and not removed_hesitation:
+            return (
+                "没有找到匹配的兴趣信号或犹豫信号；对象记忆没有写入新证据。"
+                "你可以用 /profile 查看当前对象档案，或用 /undo 撤销最近一次记忆写入。"
+            )
+        lines = [
+            "已更新当前对象档案。",
+        ]
+        if removed_interest:
+            lines.append("已移除兴趣信号：" + self._format_collection(removed_interest))
+        if removed_hesitation:
+            lines.append(
+                "已移除犹豫信号：" + self._format_collection(removed_hesitation)
+            )
+        lines.extend(
+            [
+                "对象记忆没有写入新证据。",
+                "边界：这是当前对象画像校准，不是新的兴趣、犹豫或长期匹配证据。",
+                "如果删错了，可以用 /undo 撤销这次对象画像修正。",
+            ]
+        )
+        return "\n".join(lines)
+
+    def _target_signal_memory_correction_keywords(self, text: str) -> list[str]:
+        compact_text = self._compact_text(text)
+        keyword_candidates: list[str] = []
+        for prefix, suffix in [
+            ("别把", "当"),
+            ("不要把", "当"),
+            ("别算", "是"),
+            ("不要算", "是"),
+        ]:
+            if prefix not in compact_text:
+                continue
+            after_prefix = compact_text.split(prefix, 1)[1]
+            if suffix in after_prefix:
+                candidate = after_prefix.split(suffix, 1)[0].strip()
+                if candidate:
+                    keyword_candidates.append(candidate)
+
+        known_markers = [
+            "反问周末",
+            "slow replies",
+            "回复慢",
+            "laugh",
+            "laughed",
+            "模糊",
+            "vague",
+        ]
+        for marker in known_markers:
+            if marker in text or marker.casefold() in text.casefold():
+                keyword_candidates.append(marker)
+
+        keywords: list[str] = []
+        for candidate in keyword_candidates:
+            cleaned = candidate.strip(" ，。；;:：\"'")
+            if cleaned and cleaned not in keywords:
+                keywords.append(cleaned)
+        return keywords
+
+    def _target_signal_memory_correction_hint_lines(
+        self,
+        profile: TargetProfile,
+    ) -> list[str]:
+        interest_signals = self._coerce_list(profile.interest_signals)
+        hesitation_signals = self._coerce_list(profile.hesitation_signals)
+        if not interest_signals and not hesitation_signals:
+            return []
+        if interest_signals:
+            example = str(interest_signals[0]).strip(" 。")
+            label = "兴趣信号"
+        else:
+            example = str(hesitation_signals[0]).strip(" 。")
+            label = "犹豫信号"
+        if not example:
+            example = "她反问周末会去哪"
+        return [
+            "如果某条对象信号不准，可以说："
+            f"别把{example}当她的{label}，这个对象信号记错了。"
+        ]
 
     def _strength_action_correction_keywords(self, text: str) -> list[str]:
         keyword_by_marker = [
