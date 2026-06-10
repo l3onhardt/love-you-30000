@@ -205,7 +205,8 @@ python -m date_agent --config config.yaml
   shortcoming or self-control risk was learned too strongly, the user can remove
   it from the user profile only with a natural correction such as
   `别把 over-explains 当我的短板，这个自控风险记错了`, without creating target
-  evidence. Harsh
+  evidence. `/me` and `/status` show that correction phrasing beside self-control
+  rails so stale shortcoming labels can be cleaned up naturally. Harsh
   self-judgments such as "我很笨", "没魅力", or "不会聊天" are calibrated as
   current feelings and coaching targets before storage, not fossilized as
   permanent identity facts or unqualified weaknesses. The empty

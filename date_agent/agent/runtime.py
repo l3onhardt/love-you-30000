@@ -2913,6 +2913,7 @@ class AgentRuntime:
             self._status_user_advantage_lines(
                 user_profile,
                 include_correction_hint=True,
+                include_self_control_correction_hint=True,
             )
         )
         status_lines.extend(self._status_user_voice_lines(user_profile))
@@ -6546,7 +6547,10 @@ class AgentRuntime:
         if strength_action_lines:
             lines.extend(["", "优势转行动"])
             self._append_list(lines, strength_action_lines)
-        self_control_rail_lines = self._user_profile_self_control_rail_lines(profile)
+        self_control_rail_lines = self._user_profile_self_control_rail_lines(
+            profile,
+            include_correction_hint=True,
+        )
         if self_control_rail_lines:
             lines.extend(["", "短板转护栏"])
             self._append_list(lines, self_control_rail_lines)
@@ -14422,6 +14426,8 @@ class AgentRuntime:
     def _user_profile_self_control_rail_lines(
         self,
         profile: UserProfile,
+        *,
+        include_correction_hint: bool = False,
     ) -> list[str]:
         profile = self._safe_user_profile(profile) or profile
         user_risks = self._coerce_list(profile.weaknesses)
@@ -14430,12 +14436,15 @@ class AgentRuntime:
         if not user_risks:
             return []
         risk_text = self._format_collection(user_risks[:3])
-        return [
+        lines = [
             "需要留意：" + risk_text,
             "先把短板当刹车线，不当身份标签；它只提醒你下一轮少做什么。",
             "本轮只发一条短句，不连续追问、不补充解释。",
             "如果对方没接住，先等新证据，不用立刻证明自己。",
         ]
+        if include_correction_hint:
+            lines.append(self._self_control_memory_correction_hint(user_risks))
+        return lines
 
     def _user_profile_gap_lines(self, profile: UserProfile) -> list[str]:
         return [
@@ -18686,6 +18695,7 @@ class AgentRuntime:
         user_profile: UserProfile | None,
         *,
         include_correction_hint: bool = False,
+        include_self_control_correction_hint: bool = False,
     ) -> list[str]:
         user_profile = self._safe_user_profile(user_profile)
         if user_profile is None:
@@ -18736,7 +18746,10 @@ class AgentRuntime:
                 "财务边界：不要用未披露的收入、资产、消费能力或身份地位"
                 "做人设或推进关系。"
             )
-        self_control_line = self._status_user_self_control_action_line(user_profile)
+        self_control_line = self._status_user_self_control_action_line(
+            user_profile,
+            include_correction_hint=include_self_control_correction_hint,
+        )
         if self_control_line is not None:
             lines.append(self_control_line)
         return lines
@@ -18777,6 +18790,8 @@ class AgentRuntime:
     def _status_user_self_control_action_line(
         self,
         user_profile: UserProfile,
+        *,
+        include_correction_hint: bool = False,
     ) -> str | None:
         user_profile = self._safe_user_profile(user_profile) or user_profile
         user_risks = self._coerce_list(user_profile.weaknesses)
@@ -18785,9 +18800,23 @@ class AgentRuntime:
         if not user_risks:
             return None
         risk = str(user_risks[0])
-        return (
+        line = (
             f"自控转行动：你容易 {risk}；"
             "本轮只发一条短句，不长篇解释、不追问、不连续加码。"
+        )
+        if include_correction_hint:
+            line += "\n" + self._self_control_memory_correction_hint(user_risks)
+        return line
+
+    def _self_control_memory_correction_hint(self, user_risks: list[object]) -> str:
+        example = "over-explains"
+        if user_risks:
+            first_risk = str(user_risks[0]).strip(" 。")
+            if first_risk:
+                example = first_risk
+        return (
+            "如果某条短板不准，可以说："
+            f"别把 {example} 当我的短板，这个自控风险记错了。"
         )
 
     def _status_user_voice_lines(

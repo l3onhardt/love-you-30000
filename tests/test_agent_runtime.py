@@ -1231,6 +1231,7 @@ def test_runtime_advice_response_shows_user_advantage_grounding(conn):
     assert "可用优势：steady; good listener" in response
     assert "优势打法：用 steady; good listener 做低压、具体、真实的推进；不要编人设或硬撩。" in response
     assert "本轮控制点：你容易 over-explains；这轮只发一条短句，别长篇解释、追问或加码。" in response
+    assert "如果某条短板不准，可以说：" not in response
     assert "你的边界：no fake wealth or status" in response
     assert "要避开的边界/雷区：avoid pressure; do not over-read slow replies" in response
     assert "推荐发法" in response
@@ -7554,6 +7555,7 @@ def test_runtime_deep_judgment_with_mature_profiles_is_read_only_report(conn):
         "Self-control reminder: because your risk is over-explains and her "
         "sensitive boundary is avoid workplace gossip and pressure"
     ) in response
+    assert "如果某条短板不准，可以说：" not in response
     assert "自我克制提醒：这段关系里你最该控制的是 over-explains" in response
     assert (
         "因为她的敏感边界是 avoid workplace gossip and pressure"
@@ -32473,6 +32475,10 @@ def test_runtime_status_shows_user_advantage_to_lean_on(conn):
         "自控转行动：你容易 over-explains when anxious；"
         "本轮只发一条短句，不长篇解释、不追问、不连续加码。"
     ) in response
+    assert (
+        "如果某条短板不准，可以说：别把 over-explains when anxious 当我的短板，这个自控风险记错了。"
+        in response
+    )
     assert "需要留意：over-explains when anxious" not in response
     assert before_counts == after_counts
     assert llm.prompts == []
@@ -44844,6 +44850,10 @@ def test_runtime_me_turns_user_risks_into_self_control_rails_without_writing(con
     assert "先把短板当刹车线，不当身份标签" in response
     assert "本轮只发一条短句，不连续追问、不补充解释" in response
     assert "如果对方没接住，先等新证据，不用立刻证明自己" in response
+    assert (
+        "如果某条短板不准，可以说：别把 over-explains 当我的短板，这个自控风险记错了。"
+        in response
+    )
     assert before_counts == after_counts
     assert llm.prompts == []
     assert llm.user_profile_prompts == []
