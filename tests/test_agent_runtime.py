@@ -17011,6 +17011,31 @@ def test_runtime_advice_response_shows_feedback_verified_strength_actions_separa
     assert "优势动作边界：这是你的执行校准，不是她稳定好感或长期匹配的证据。" in response
 
 
+def test_runtime_me_shows_feedback_verified_strength_actions_separately(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "Friends say I am steady and I remember details.",
+        structured_profile=user_profile_payload(
+            strengths=[
+                "steady",
+                "remembers details",
+                "反馈验证过的优势动作：准时、记得她说过的小事、不给压力。",
+            ],
+        ),
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/me")
+
+    assert "优势转行动" in response
+    assert "可用优势：steady; remembers details" in response
+    assert "可用优势：steady; remembers details; 反馈验证过的优势动作" not in response
+    assert "已验证优势动作：准时、记得她说过的小事、不给压力。" in response
+    assert "优势动作边界：这是你的动作校准，不是她稳定好感或长期匹配的证据。" in response
+    assert llm.prompts == []
+
+
 def test_runtime_feedback_strength_action_learning_ignores_negative_actions(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

@@ -14137,15 +14137,31 @@ class AgentRuntime:
         profile: UserProfile,
     ) -> list[str]:
         profile = self._safe_user_profile(profile) or profile
-        if not profile.strengths:
+        base_strengths = self._user_profile_base_strengths(profile)
+        verified_actions = self._user_profile_feedback_verified_strength_actions(
+            profile
+        )
+        if not base_strengths and not verified_actions:
             return []
-        strengths_text = self._format_collection(profile.strengths)
-        return [
-            "可用优势：" + strengths_text,
-            "把优势做出来，而不是喊出来；不要直接自夸稳定、真诚或靠谱。",
-            "低压动作：准时、记得她说过的小事、给选择而不是施压。",
-            "表达方式：用短句和具体安排承接聊天，不用宏大承诺证明自己。",
-        ]
+        lines: list[str] = []
+        if base_strengths:
+            strengths_text = self._format_collection(base_strengths)
+            lines.extend(
+                [
+                    "可用优势：" + strengths_text,
+                    "把优势做出来，而不是喊出来；不要直接自夸稳定、真诚或靠谱。",
+                    "低压动作：准时、记得她说过的小事、给选择而不是施压。",
+                    "表达方式：用短句和具体安排承接聊天，不用宏大承诺证明自己。",
+                ]
+            )
+        if verified_actions:
+            lines.extend(
+                [
+                    "已验证优势动作：" + self._format_collection(verified_actions),
+                    "优势动作边界：这是你的动作校准，不是她稳定好感或长期匹配的证据。",
+                ]
+            )
+        return lines
 
     def _user_profile_self_control_rail_lines(
         self,
