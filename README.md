@@ -403,9 +403,12 @@ python -m date_agent --config config.yaml
   When profile extraction succeeds, the reply includes a
   `本次准备提炼到的约会要点` block showing confirmed plans, known interests,
   boundaries, and next-step direction. Completed date-preparation replies also
-  include a deterministic low-pressure checklist for confirming logistics,
-  keeping boundaries, choosing light topics, observing continuity, and sending
-  `/feedback` after the meeting.
+  include a deterministic `准备自控` line when the user profile has known
+  weaknesses, plus a low-pressure checklist for confirming logistics, keeping
+  boundaries, choosing light topics, observing continuity, and sending
+  `/feedback` after the meeting. The self-control line keeps the user from
+  over-proving themselves, asking for relationship confirmation, or escalating
+  contact during the date.
 - Thin date-preparation requests are held as pending actions and the bot asks
   for key logistics, relationship stage, known preferences, risk areas, and the
   user's goal before generating advice. The follow-up is merged into the

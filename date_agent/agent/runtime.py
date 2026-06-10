@@ -7262,6 +7262,20 @@ class AgentRuntime:
             ]
         )
 
+    def _date_prepare_user_profile_self_control_line(
+        self,
+        task: str,
+    ) -> str | None:
+        if task != "date_prepare":
+            return None
+        risk = self._user_profile_primary_self_control_risk()
+        if risk is None:
+            return None
+        return (
+            f"准备自控：你容易 {risk}；"
+            "这次只做低压、具体、可退出的安排，不临场证明自己、追问关系或加码身体接触。"
+        )
+
     def _conflict_repair_checklist_block(self, task: str) -> str | None:
         if task != "conflict_repair":
             return None
@@ -7572,6 +7586,11 @@ class AgentRuntime:
         )
         if offline_self_control_action is not None:
             response_parts.append(offline_self_control_action)
+        date_prepare_self_control = (
+            self._date_prepare_user_profile_self_control_line(task)
+        )
+        if date_prepare_self_control is not None:
+            response_parts.append(date_prepare_self_control)
         date_prepare_checklist = self._date_prepare_low_pressure_checklist_block(
             task
         )

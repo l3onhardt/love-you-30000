@@ -11737,6 +11737,58 @@ def test_runtime_date_prepare_creates_event_advice_and_target_profile_update(con
     assert "date_prepare" in llm.target_profile_prompts[0]
 
 
+def test_runtime_date_prepare_response_shows_user_profile_self_control_rail(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29 and live in Shenzhen.",
+        structured_profile=user_profile_payload(
+            weaknesses=["over-explains"],
+            personality_patterns=["over-explains when anxious"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.add_evidence(
+        target_id=other_target.id,
+        source_type="date_prepare",
+        raw_content="Other target date prepare must not leak.",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="明天要和她吃饭，帮我准备一下约会。她喜欢咖啡，也说最近工作累。",
+    )
+
+    assert "约会准备已保存" in response
+    assert (
+        "准备自控：你容易 over-explains；"
+        "这次只做低压、具体、可退出的安排，不临场证明自己、追问关系或加码身体接触。"
+        in response
+    )
+    assert "约会准备清单" in response
+    assert "Watch risks: over-explains" in llm.prompts[0]
+    assert (
+        "Self-control action: user risk over-explains; keep this round to one "
+        "short message; do not over-explain, chase, or escalate."
+        in llm.prompts[0]
+    )
+    assert "Other target date prepare must not leak." not in llm.prompts[0]
+    evidence_rows = conn.execute(
+        "SELECT target_id, source_type, raw_content FROM evidence_items"
+    ).fetchall()
+    prepare_evidence = [
+        row
+        for row in evidence_rows
+        if row["target_id"] == target.id and row["source_type"] == "date_prepare"
+    ]
+    assert len(prepare_evidence) == 1
+    assert _table_count(conn, "interaction_events") == 1
+    assert _table_count(conn, "advice_records") == 1
+
+
 def test_runtime_date_prepare_stops_power_imbalance_romantic_pursuit(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
