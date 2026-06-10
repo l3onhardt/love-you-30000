@@ -7348,6 +7348,23 @@ class AgentRuntime:
             "约后下一步先等延续证据，不急着追问感受、确认关系或追加解释。"
         )
 
+    def _date_review_user_profile_strength_block(self, task: str) -> str | None:
+        if task != "date_review":
+            return None
+        profile = self._safe_user_profile(self.repo.get_user_profile())
+        if profile is None:
+            return None
+        strength_lines = self._user_profile_strength_action_lines(profile)
+        if not strength_lines:
+            return None
+        return "\n".join(
+            [
+                "复盘优势",
+                *strength_lines,
+                "复盘边界：这是你的动作校准，不是她稳定好感或长期匹配的证据。",
+            ]
+        )
+
     def _user_profile_primary_self_control_risk(self) -> str | None:
         profile = self._safe_user_profile(self.repo.get_user_profile())
         if profile is None:
@@ -7645,6 +7662,9 @@ class AgentRuntime:
         )
         if date_review_self_control is not None:
             response_parts.append(date_review_self_control)
+        date_review_strength = self._date_review_user_profile_strength_block(task)
+        if date_review_strength is not None:
+            response_parts.append(date_review_strength)
         post_review_followup = self._date_review_post_offline_followup_block(
             task=task,
             event=event,
