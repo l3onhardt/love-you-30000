@@ -1391,6 +1391,52 @@ class Repository:
             raise
         return removed_actions
 
+    def remove_user_strength_memory(
+        self,
+        keywords: list[str],
+        *,
+        profile_id: str = DEFAULT_USER_PROFILE_ID,
+        commit: bool = True,
+    ) -> list[str]:
+        profile = self.get_user_profile(profile_id)
+        if profile is None:
+            return []
+        cleaned_keywords = [keyword for keyword in keywords if keyword.strip()]
+        if not cleaned_keywords:
+            return []
+
+        strengths = self._coerce_str_list(profile.strengths)
+        kept_strengths: list[str] = []
+        removed_strengths: list[str] = []
+        for strength in strengths:
+            if strength.startswith("反馈验证过的优势动作："):
+                kept_strengths.append(strength)
+                continue
+            if any(keyword in strength for keyword in cleaned_keywords):
+                removed_strengths.append(strength)
+            else:
+                kept_strengths.append(strength)
+        if not removed_strengths:
+            return []
+
+        try:
+            self.conn.execute(
+                """
+                UPDATE user_profile
+                SET strengths_json = ?,
+                    updated_at = ?
+                WHERE id = ?
+                """,
+                (json.dumps(kept_strengths), time.time(), profile_id),
+            )
+            if commit:
+                self.conn.commit()
+        except Exception:
+            if commit:
+                self.conn.rollback()
+            raise
+        return removed_strengths
+
     def remove_user_voice_memory(
         self,
         keywords: list[str],

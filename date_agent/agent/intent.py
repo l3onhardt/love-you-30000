@@ -101,6 +101,8 @@ class IntentRouter:
             return Intent("cancel")
         if _matches_command(text, "/undo"):
             return Intent("undo")
+        if _looks_like_user_strength_memory_correction_request(text):
+            return Intent("user_strength_memory_correction", {"text": text})
         if _looks_like_strength_action_correction_request(text):
             return Intent("user_strength_action_correction", {"text": text})
         if _looks_like_voice_memory_correction_request(text):
@@ -1662,6 +1664,43 @@ def _looks_like_strength_action_correction_request(text: str) -> bool:
         any(marker in text for marker in action_markers)
         and any(marker in text for marker in correction_markers)
         and any(marker in text for marker in strength_markers)
+    )
+
+
+def _looks_like_user_strength_memory_correction_request(text: str) -> bool:
+    if any(marker in text for marker in ("刚才", "上一条", "上条", "那条")):
+        return False
+    if "优势动作" in text:
+        return False
+    action_markers = [
+        "准时",
+        "记得",
+        "细节",
+        "不给压力",
+        "不施压",
+        "没催",
+        "没有催",
+    ]
+    if any(marker in text for marker in action_markers) and "不准确" in text:
+        return False
+    strength_markers = [
+        "我的真实优势",
+        "真实优势",
+        "我的优势",
+        "我的优点",
+        "优点",
+        "优势",
+    ]
+    correction_markers = [
+        "别把",
+        "不要把",
+        "别算",
+        "不要算",
+        "删掉",
+        "删除",
+    ]
+    return any(marker in text for marker in strength_markers) and any(
+        marker in text for marker in correction_markers
     )
 
 

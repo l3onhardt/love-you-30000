@@ -518,6 +518,15 @@ def test_routes_recent_voice_memory_correction_as_undo():
     assert intent.name == "undo"
 
 
+def test_routes_targeted_user_strength_memory_correction():
+    router = IntentRouter()
+
+    intent = router.route("别把 steady 当我的真实优势，这个优势记错了。")
+
+    assert intent.name == "user_strength_memory_correction"
+    assert intent.args["text"] == "别把 steady 当我的真实优势，这个优势记错了。"
+
+
 def test_routes_targeted_boundary_memory_correction():
     router = IntentRouter()
 

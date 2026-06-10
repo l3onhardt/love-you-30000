@@ -934,6 +934,8 @@ class AgentRuntime:
             return self._handle_user_profile_update(intent.args["intro"])
         if intent.name == "user_strength_action_correction":
             return self._handle_user_strength_action_correction(intent.args["text"])
+        if intent.name == "user_strength_memory_correction":
+            return self._handle_user_strength_memory_correction(intent.args["text"])
         if intent.name == "user_voice_memory_correction":
             return self._handle_user_voice_memory_correction(intent.args["text"])
         if intent.name == "user_boundary_memory_correction":
@@ -6544,6 +6546,7 @@ class AgentRuntime:
         ]
         profile_detail_lines = self._user_profile_display_detail_lines(
             profile,
+            include_strength_correction_hint=True,
             include_boundary_correction_hint=True,
         )
         if profile_detail_lines:
@@ -6752,6 +6755,80 @@ class AgentRuntime:
                 "如果删错了，可以用 /undo 撤销这次画像修正。",
             ]
         )
+
+    def _handle_user_strength_memory_correction(self, text: str) -> str:
+        keywords = self._user_strength_memory_correction_keywords(text)
+        if not keywords:
+            return (
+                "我看到了你在纠正真实优势，但没确定要删哪一条。"
+                "可以说：别把 steady 当我的真实优势，或用 /me 查看当前画像。"
+            )
+        previous_snapshot = self.repo.get_user_profile_snapshot()
+        with MemoryTransaction(
+            self.conn,
+            transaction_type="user_profile",
+        ) as transaction:
+            removed_strengths = self.repo.remove_user_strength_memory(
+                keywords,
+                commit=False,
+            )
+            if removed_strengths:
+                transaction.record_updated(
+                    "user_profile",
+                    DEFAULT_USER_PROFILE_ID,
+                    previous_snapshot,
+                )
+        if not removed_strengths:
+            return (
+                "没有找到匹配的真实优势；对象记忆没有写入新证据。"
+                "你可以用 /me 查看当前画像，或用 /undo 撤销最近一次记忆写入。"
+            )
+        return "\n".join(
+            [
+                "已更新你的画像。",
+                "已移除真实优势：" + self._format_collection(removed_strengths),
+                "对象记忆没有写入新证据。",
+                "边界：这是用户侧优势校准，不是对象兴趣或长期匹配证据。",
+                "如果删错了，可以用 /undo 撤销这次画像修正。",
+            ]
+        )
+
+    def _user_strength_memory_correction_keywords(self, text: str) -> list[str]:
+        compact_text = self._compact_text(text)
+        keyword_candidates: list[str] = []
+        for prefix, suffix in [
+            ("别把", "当"),
+            ("不要把", "当"),
+            ("别算", "是"),
+            ("不要算", "是"),
+        ]:
+            if prefix not in compact_text:
+                continue
+            after_prefix = compact_text.split(prefix, 1)[1]
+            if suffix in after_prefix:
+                candidate = after_prefix.split(suffix, 1)[0].strip()
+                if candidate:
+                    keyword_candidates.append(candidate)
+
+        known_markers = [
+            "steady",
+            "sincere",
+            "靠谱",
+            "真诚",
+            "稳定",
+            "细心",
+            "幽默",
+        ]
+        for marker in known_markers:
+            if marker in text or marker.casefold() in text.casefold():
+                keyword_candidates.append(marker)
+
+        keywords: list[str] = []
+        for candidate in keyword_candidates:
+            cleaned = candidate.strip(" ，。；;:：\"'")
+            if cleaned and cleaned not in keywords:
+                keywords.append(cleaned)
+        return keywords
 
     def _strength_action_correction_keywords(self, text: str) -> list[str]:
         keyword_by_marker = [
@@ -14454,6 +14531,7 @@ class AgentRuntime:
         self,
         profile: UserProfile,
         *,
+        include_strength_correction_hint: bool = False,
         include_boundary_correction_hint: bool = False,
     ) -> list[str]:
         profile = self._safe_user_profile(profile) or profile
@@ -14470,8 +14548,13 @@ class AgentRuntime:
             lines.append(
                 "性格模式：" + self._format_collection(profile.personality_patterns)
             )
+        base_strengths = self._user_profile_base_strengths(profile)
         if profile.strengths:
             lines.append("真实优势：" + self._format_collection(profile.strengths))
+            if include_strength_correction_hint and base_strengths:
+                lines.append(
+                    self._user_strength_memory_correction_hint(base_strengths)
+                )
         if profile.weaknesses:
             lines.append("需要留意：" + self._format_collection(profile.weaknesses))
         if profile.constraints:
@@ -18840,6 +18923,10 @@ class AgentRuntime:
                     ),
                 ]
             )
+            if include_correction_hint:
+                lines.append(
+                    self._user_strength_memory_correction_hint(base_strengths)
+                )
         if verified_actions:
             lines.append("已验证优势动作：" + self._format_collection(verified_actions))
             lines.append(
@@ -18914,6 +19001,23 @@ class AgentRuntime:
             if first_part:
                 example = first_part
         return f"如果某条不准，可以说：别把{example}当优势，这个优势动作不准确。"
+
+    def _user_strength_memory_correction_hint(
+        self,
+        strengths: list[object],
+    ) -> str:
+        example = "steady"
+        if strengths:
+            first_strength = str(strengths[0]).strip(" 。")
+            if first_strength:
+                example = first_strength
+        if example and example[0].isascii() and not example.startswith(" "):
+            example = " " + example
+        trailing_space = " " if example.startswith(" ") else ""
+        return (
+            "如果某条真实优势不准，可以说："
+            f"别把{example}{trailing_space}当我的真实优势，这个优势记错了。"
+        )
 
     def _status_user_self_control_action_line(
         self,

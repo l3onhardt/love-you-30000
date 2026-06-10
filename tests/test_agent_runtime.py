@@ -21651,6 +21651,98 @@ def test_runtime_undo_restores_strength_action_correction(conn):
     assert "撤销内容：用户画像 1" in undo_response
 
 
+def test_runtime_natural_strength_memory_correction_removes_old_profile_strength_only(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "Friends say I am steady and sincere.",
+        structured_profile=user_profile_payload(
+            strengths=[
+                "steady",
+                "sincere",
+                "反馈验证过的优势动作：准时、记得她说过的小事、不给压力。",
+            ],
+            communication_style=[],
+            voice_samples=[],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    existing_evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="Existing target memory should stay.",
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "insights",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="别把 steady 当我的真实优势，这个优势记错了。",
+    )
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert profile.strengths == [
+        "sincere",
+        "反馈验证过的优势动作：准时、记得她说过的小事、不给压力。",
+    ]
+    assert "已更新你的画像。" in response
+    assert "已移除真实优势：steady" in response
+    assert "已移除优势动作" not in response
+    assert "对象记忆没有写入新证据。" in response
+    assert before_counts == after_counts
+    assert repo.get_evidence(existing_evidence.id).raw_content == (
+        "Existing target memory should stay."
+    )
+    assert llm.prompts == []
+
+
+def test_runtime_undo_restores_strength_memory_correction(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "Friends say I am steady and sincere.",
+        structured_profile=user_profile_payload(
+            strengths=[
+                "steady",
+                "sincere",
+                "反馈验证过的优势动作：准时、记得她说过的小事、不给压力。",
+            ],
+            communication_style=[],
+            voice_samples=[],
+        ),
+    )
+    runtime, _llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="别把 steady 当我的真实优势，这个优势记错了。",
+    )
+    undo_response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert profile.strengths == [
+        "steady",
+        "sincere",
+        "反馈验证过的优势动作：准时、记得她说过的小事、不给压力。",
+    ]
+    assert "已撤销最近一次记忆写入（用户画像记忆）。" in undo_response
+    assert "撤销内容：用户画像 1" in undo_response
+
+
 def test_runtime_natural_voice_memory_correction_removes_old_profile_voice_only(
     conn,
 ):
@@ -32578,6 +32670,10 @@ def test_runtime_status_shows_user_advantage_to_lean_on(conn):
         "优势转行动：把 steady; sincere 落到低压、具体、可验证的小动作里；"
         "不要用炫耀、硬撩或虚构身份推进。"
     ) in response
+    assert (
+        "如果某条真实优势不准，可以说：别把 steady 当我的真实优势，这个优势记错了。"
+        in response
+    )
     assert (
         "自控转行动：你容易 over-explains when anxious；"
         "本轮只发一条短句，不长篇解释、不追问、不连续加码。"
@@ -44865,6 +44961,10 @@ def test_runtime_me_shows_structured_user_profile_capital(conn):
 
     assert "真实优势" in response
     assert "steady" in response
+    assert (
+        "如果某条真实优势不准，可以说：别把 steady 当我的真实优势，这个优势记错了。"
+        in response
+    )
     assert "现实限制" in response
     assert "busy weekdays" in response
     assert "边界" in response
