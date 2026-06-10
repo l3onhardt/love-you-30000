@@ -109,6 +109,8 @@ class IntentRouter:
             return Intent("user_strength_action_correction", {"text": text})
         if _looks_like_voice_memory_correction_request(text):
             return Intent("user_voice_memory_correction", {"text": text})
+        if _looks_like_target_communication_memory_correction_request(text):
+            return Intent("target_communication_memory_correction", {"text": text})
         if _looks_like_target_preference_memory_correction_request(text):
             return Intent("target_preference_memory_correction", {"text": text})
         if _looks_like_target_boundary_memory_correction_request(text):
@@ -1841,6 +1843,30 @@ def _looks_like_target_preference_memory_correction_request(text: str) -> bool:
         "删除",
     ]
     return any(marker in text for marker in preference_markers) and any(
+        marker in text for marker in correction_markers
+    )
+
+
+def _looks_like_target_communication_memory_correction_request(text: str) -> bool:
+    if any(marker in text for marker in ("刚才", "上一条", "上条", "那条")):
+        return False
+    communication_markers = [
+        "她的沟通风格",
+        "对象沟通风格",
+        "她的聊天风格",
+        "对象聊天风格",
+        "对象档案沟通风格",
+        "对象档案聊天风格",
+    ]
+    correction_markers = [
+        "别把",
+        "不要把",
+        "别算",
+        "不要算",
+        "删掉",
+        "删除",
+    ]
+    return any(marker in text for marker in communication_markers) and any(
         marker in text for marker in correction_markers
     )
 

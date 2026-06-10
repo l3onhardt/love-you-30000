@@ -611,6 +611,15 @@ def test_routes_targeted_target_preference_memory_correction():
     assert intent.args["text"] == "别把 coffee 当她的偏好，这个对象偏好记错了。"
 
 
+def test_routes_targeted_target_communication_memory_correction():
+    router = IntentRouter()
+
+    intent = router.route("别把 short replies 当她的沟通风格，这个对象沟通风格记错了。")
+
+    assert intent.name == "target_communication_memory_correction"
+    assert intent.args["text"] == "别把 short replies 当她的沟通风格，这个对象沟通风格记错了。"
+
+
 @pytest.mark.parametrize(
     "text",
     [

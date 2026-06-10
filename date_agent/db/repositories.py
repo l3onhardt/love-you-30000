@@ -1361,6 +1361,52 @@ class Repository:
             raise
         return removed_topics
 
+    def remove_target_communication_memory(
+        self,
+        target_id: str,
+        keywords: list[str],
+        *,
+        commit: bool = True,
+    ) -> list[str]:
+        profile = self.get_target_profile(target_id)
+        cleaned_keywords = [keyword for keyword in keywords if keyword.strip()]
+        if not cleaned_keywords:
+            return []
+
+        communication_style = self._coerce_str_list(profile.communication_style)
+        kept_style: list[str] = []
+        removed_style: list[str] = []
+        for note in communication_style:
+            if any(keyword in note for keyword in cleaned_keywords):
+                removed_style.append(note)
+            else:
+                kept_style.append(note)
+
+        if not removed_style:
+            return []
+
+        try:
+            self.conn.execute(
+                """
+                UPDATE target_profile
+                SET communication_style_json = ?,
+                    updated_at = ?
+                WHERE target_id = ?
+                """,
+                (
+                    json.dumps(kept_style),
+                    time.time(),
+                    target_id,
+                ),
+            )
+            if commit:
+                self.conn.commit()
+        except Exception:
+            if commit:
+                self.conn.rollback()
+            raise
+        return removed_style
+
     def add_target_profile_update(
         self,
         *,

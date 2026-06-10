@@ -22394,6 +22394,103 @@ def test_runtime_undo_restores_target_preference_memory_correction(conn):
     assert "撤销内容：对象档案 1" in undo_response
 
 
+def test_runtime_target_communication_memory_correction_removes_current_target_style_only(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I prefer plain warm replies.",
+        structured_profile=user_profile_payload(
+            communication_style=["Keep my drafts short and sincere."],
+        ),
+    )
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.update_target_profile(
+        target_a.id,
+        structured_profile=target_profile_payload(
+            communication_style=["short replies", "warms up after trust"],
+            interest_signals=["she laughed at my joke"],
+            boundaries_and_taboo=["avoid pressure"],
+            preferences={"topics": ["coffee"]},
+        ),
+    )
+    repo.update_target_profile(
+        target_b.id,
+        structured_profile=target_profile_payload(
+            communication_style=["short replies"],
+        ),
+    )
+    repo.set_active_target(123, target_a.id)
+    existing_evidence = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="Existing target memory should stay.",
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "insights",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="别把 short replies 当她的沟通风格，这个对象沟通风格记错了。",
+    )
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    profile_a = repo.get_target_profile(target_a.id)
+    profile_b = repo.get_target_profile(target_b.id)
+    user_profile = repo.get_user_profile()
+    assert profile_a.communication_style == ["warms up after trust"]
+    assert profile_a.interest_signals == ["she laughed at my joke"]
+    assert profile_a.boundaries_and_taboo == ["avoid pressure"]
+    assert profile_a.preferences == {"topics": ["coffee"]}
+    assert profile_b.communication_style == ["short replies"]
+    assert user_profile is not None
+    assert user_profile.communication_style == ["Keep my drafts short and sincere."]
+    assert "已更新当前对象档案。" in response
+    assert "已移除对象沟通风格：short replies" in response
+    assert "对象记忆没有写入新证据。" in response
+    assert before_counts == after_counts
+    assert repo.get_evidence(existing_evidence.id).raw_content == (
+        "Existing target memory should stay."
+    )
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_undo_restores_target_communication_memory_correction(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            communication_style=["short replies", "warms up after trust"],
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="别把 short replies 当她的沟通风格，这个对象沟通风格记错了。",
+    )
+    undo_response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.communication_style == ["short replies", "warms up after trust"]
+    assert "已撤销最近一次记忆写入（target_profile）。" in undo_response
+    assert "撤销内容：对象档案 1" in undo_response
+
+
 def test_runtime_undo_feedback_response_uses_human_readable_memory_type(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -47433,6 +47530,30 @@ def test_runtime_profile_shows_target_preference_correction_hint(conn):
     assert "偏好：topics: ['coffee', 'weekend markets']; pace: slow" in response
     assert (
         "如果某条对象偏好不准，可以说：别把 coffee 当她的偏好，这个对象偏好记错了。"
+        in response
+    )
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_profile_shows_target_communication_correction_hint(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            communication_style=["short replies", "warms up after trust"],
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/profile")
+
+    assert "沟通风格：short replies; warms up after trust" in response
+    assert (
+        "如果某条对象沟通风格不准，可以说：别把 short replies 当她的沟通风格，这个对象沟通风格记错了。"
         in response
     )
     assert llm.prompts == []
