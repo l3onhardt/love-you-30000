@@ -993,6 +993,10 @@ class Repository:
         interest_delta = self._clean_optional_str(feedback.get("target_interest_delta"))
         voice_notes = self._clean_str_list(feedback.get("voice_notes"))
         voice_sample = self._clean_optional_str(feedback.get("user_voice_sample"))
+        strength_actions = self._feedback_strength_action_lines(
+            feedback=feedback,
+            feedback_evidence_id=feedback_evidence_id,
+        )
 
         profile_created = False
         profile_updated = False
@@ -1034,11 +1038,12 @@ class Repository:
                 )
                 target_updated = True
 
-            if voice_notes or voice_sample is not None:
+            if voice_notes or voice_sample is not None or strength_actions:
                 profile_created, profile_evidence_id = (
-                    self._apply_feedback_voice_learning(
+                    self._apply_feedback_user_learning(
                         voice_notes=voice_notes,
                         voice_sample=voice_sample,
+                        strength_actions=strength_actions,
                         feedback=feedback,
                         feedback_evidence_id=feedback_evidence_id,
                         now=now,
@@ -1493,11 +1498,12 @@ class Repository:
             previous_profile_snapshot=previous_snapshot,
         )
 
-    def _apply_feedback_voice_learning(
+    def _apply_feedback_user_learning(
         self,
         *,
         voice_notes: list[str],
         voice_sample: str | None,
+        strength_actions: list[str],
         feedback: dict[str, object],
         feedback_evidence_id: int,
         now: float,
@@ -1514,11 +1520,18 @@ class Repository:
             if previous_profile is None
             else self._coerce_str_list(previous_profile.communication_style)
         )
+        strengths = (
+            []
+            if previous_profile is None
+            else self._coerce_str_list(previous_profile.strengths)
+        )
 
         if voice_sample is not None:
             self._append_unique(voice_samples, voice_sample)
         for note in voice_notes:
             self._append_unique(communication_style, note)
+        for action in strength_actions:
+            self._append_unique(strengths, action)
 
         if profile_created:
             self.conn.execute(
@@ -1539,11 +1552,12 @@ class Repository:
                   created_at,
                   updated_at
                 )
-                VALUES (?, '{}', '[]', ?, '[]', '[]', '[]', '[]', '[]', '', ?, NULL, ?, ?)
+                VALUES (?, '{}', '[]', ?, '[]', ?, '[]', '[]', '[]', '', ?, NULL, ?, ?)
                 """,
                 (
                     DEFAULT_USER_PROFILE_ID,
                     json.dumps(communication_style),
+                    json.dumps(strengths),
                     json.dumps(voice_samples),
                     now,
                     now,
@@ -1554,12 +1568,14 @@ class Repository:
                 """
                 UPDATE user_profile
                 SET communication_style_json = ?,
+                    strengths_json = ?,
                     voice_samples_json = ?,
                     updated_at = ?
                 WHERE id = ?
                 """,
                 (
                     json.dumps(communication_style),
+                    json.dumps(strengths),
                     json.dumps(voice_samples),
                     now,
                     DEFAULT_USER_PROFILE_ID,
@@ -1571,6 +1587,8 @@ class Repository:
             linked_fields.append("communication_style")
         if voice_sample is not None:
             linked_fields.append("voice_samples")
+        if strength_actions:
+            linked_fields.append("strengths")
         cur = self.conn.execute(
             """
             INSERT INTO user_profile_evidence(
@@ -1583,16 +1601,22 @@ class Repository:
             VALUES (?, ?, ?, ?, ?)
             """,
             (
-                "feedback_voice_learning",
+                self._feedback_user_learning_source_type(
+                    voice_notes=voice_notes,
+                    voice_sample=voice_sample,
+                    strength_actions=strength_actions,
+                ),
                 self._feedback_learning_raw_content(
                     voice_notes=voice_notes,
                     voice_sample=voice_sample,
+                    strength_actions=strength_actions,
                     feedback=feedback,
                 ),
                 json.dumps(
                     {
                         "voice_notes": voice_notes,
                         "user_voice_sample": voice_sample,
+                        "strength_actions": strength_actions,
                         "feedback_evidence_id": feedback_evidence_id,
                         "evidence_refs": feedback.get("evidence_refs", []),
                     }
@@ -1602,6 +1626,106 @@ class Repository:
             ),
         )
         return profile_created, cur.lastrowid
+
+    def _feedback_user_learning_source_type(
+        self,
+        *,
+        voice_notes: list[str],
+        voice_sample: str | None,
+        strength_actions: list[str],
+    ) -> str:
+        has_voice_learning = bool(voice_notes) or voice_sample is not None
+        has_strength_learning = bool(strength_actions)
+        if has_strength_learning and not has_voice_learning:
+            return "feedback_strength_learning"
+        if has_voice_learning and not has_strength_learning:
+            return "feedback_voice_learning"
+        return "feedback_user_learning"
+
+    def _feedback_strength_action_lines(
+        self,
+        *,
+        feedback: dict[str, object],
+        feedback_evidence_id: int,
+    ) -> list[str]:
+        feedback_evidence = self.get_evidence(feedback_evidence_id)
+        texts = [
+            self._clean_optional_str(feedback_evidence.raw_content),
+            self._clean_optional_str(feedback.get("outcome_summary")),
+        ]
+        text = "\n".join(item for item in texts if item)
+        compact = text.lower().replace(" ", "")
+        action_labels: list[str] = []
+        if self._has_positive_on_time_strength_action(compact):
+            action_labels.append("准时")
+        if self._has_positive_detail_memory_strength_action(compact):
+            action_labels.append("记得她说过的小事")
+        if self._has_positive_no_pressure_strength_action(compact):
+            action_labels.append("不给压力")
+        if not action_labels:
+            return []
+        return ["反馈验证过的优势动作：" + "、".join(action_labels) + "。"]
+
+    def _has_positive_on_time_strength_action(self, compact_text: str) -> bool:
+        if any(
+            marker in compact_text
+            for marker in ("不准时", "没准时", "notontime", "noton-time", "late")
+        ):
+            return False
+        return any(marker in compact_text for marker in ("准时", "ontime", "on-time"))
+
+    def _has_positive_detail_memory_strength_action(self, compact_text: str) -> bool:
+        if any(
+            marker in compact_text
+            for marker in (
+                "不记得",
+                "没记得",
+                "忘了",
+                "忘记",
+                "forgot",
+                "didnotremember",
+                "didn'tremember",
+            )
+        ):
+            return False
+        return any(
+            marker in compact_text
+            for marker in (
+                "记得",
+                "remembered",
+                "remembers",
+                "preference",
+                "details",
+            )
+        )
+
+    def _has_positive_no_pressure_strength_action(self, compact_text: str) -> bool:
+        if any(
+            marker in compact_text
+            for marker in (
+                "还催",
+                "催她",
+                "施压",
+                "pressured",
+                "pressureher",
+            )
+        ) and not any(
+            marker in compact_text
+            for marker in ("没有催", "没催", "不给压力", "不施压", "didnotpressure")
+        ):
+            return False
+        return any(
+            marker in compact_text
+            for marker in (
+                "没有催",
+                "没催",
+                "不给压力",
+                "不施压",
+                "didnotpressure",
+                "nopressure",
+                "lowpressure",
+            )
+        )
 
     def _require_evidence_for_target(
         self, *, target_id: str, evidence_id: int, label: str
@@ -1695,12 +1819,15 @@ class Repository:
         *,
         voice_notes: list[str],
         voice_sample: str | None,
+        strength_actions: list[str],
         feedback: dict[str, object],
     ) -> str:
         if voice_sample is not None:
             return voice_sample
         if voice_notes:
             return "; ".join(voice_notes)
+        if strength_actions:
+            return "; ".join(strength_actions)
         outcome = self._clean_optional_str(feedback.get("outcome_summary"))
         return outcome or "Feedback voice learning"
 

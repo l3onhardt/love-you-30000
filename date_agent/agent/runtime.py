@@ -21392,6 +21392,14 @@ Natural draft: {latest_advice.draft_natural or ""}
                 "Do not present strengths as identity claims; show them through timing, "
                 "remembering details, offering choices, and specific plans."
             )
+            if any(
+                str(strength).startswith("反馈验证过的优势动作：")
+                for strength in self._coerce_list(profile.strengths)
+            ):
+                lines.append(
+                    "Feedback-verified strength actions are user-side calibration, "
+                    "not proof of her interest or long-term fit."
+                )
         else:
             lines.append("Use strengths: not yet known; do not invent them.")
         if profile.communication_style:

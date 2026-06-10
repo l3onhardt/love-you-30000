@@ -16876,6 +16876,140 @@ def test_runtime_feedback_voice_learning_guides_later_advice_without_full_profil
     assert "No user profile yet" not in prompt
 
 
+def test_runtime_feedback_strength_action_learning_guides_later_advice(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "Friends say I am steady and I remember details.",
+        structured_profile=user_profile_payload(
+            strengths=["steady", "remembers details"],
+            communication_style=[],
+            voice_samples=[],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She agreed to coffee.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Keep the date low pressure and remember details.",
+        draft_natural="那周六下午咖啡可以，我订个不吵的位置。",
+    )
+    runtime, llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": (
+                "The user arrived on time, remembered her coffee preference, "
+                "and did not pressure her for the next date."
+            ),
+            "target_interest_delta": "unchanged",
+            "target_strategy_adjustment": None,
+            "voice_notes": [],
+            "user_voice_sample": None,
+        },
+        target_profile_overrides={},
+    )
+
+    feedback_response = runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "/feedback 今天我准时到了，记得她上次说喜欢拿铁，"
+            "也没有催她定下次见面。"
+        ),
+    )
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="她刚刚说今天挺开心的，我下一句怎么回？",
+    )
+
+    profile = repo.get_user_profile()
+    assert profile is not None
+    strengths_text = "\n".join(str(item) for item in profile.strengths)
+    assert "反馈验证过的优势动作：准时、记得她说过的小事、不给压力。" in strengths_text
+    strength_learning = conn.execute(
+        """
+        SELECT raw_content, extracted_facts_json, linked_profile_fields_json
+        FROM user_profile_evidence
+        WHERE source_type = 'feedback_strength_learning'
+        """
+    ).fetchone()
+    assert strength_learning is not None
+    assert "准时" in strength_learning["raw_content"]
+    assert "strengths" in strength_learning["linked_profile_fields_json"]
+    assert "feedback_evidence_id" in strength_learning["extracted_facts_json"]
+    assert "用户画像 1、画像证据 1" in feedback_response
+    prompt = llm.prompts[0]
+    assert "Use strengths: steady; remembers details" in prompt
+    assert "反馈验证过的优势动作：准时、记得她说过的小事、不给压力。" in prompt
+    assert "not proof of her interest" in prompt
+
+
+def test_runtime_feedback_strength_action_learning_ignores_negative_actions(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "Friends say I am steady and I remember details.",
+        structured_profile=user_profile_payload(
+            strengths=["steady", "remembers details"],
+            communication_style=[],
+            voice_samples=[],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    trigger = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="She agreed to coffee.",
+    )
+    _insert_advice(
+        conn,
+        target_id=target.id,
+        trigger_evidence_id=trigger.id,
+        strategy="Keep the date low pressure and remember details.",
+        draft_natural="那周六下午咖啡可以，我订个不吵的位置。",
+    )
+    runtime, _llm = _runtime(
+        conn,
+        feedback_overrides={
+            "outcome_summary": (
+                "The user was not on time, forgot her coffee preference, "
+                "and pressured her for the next date."
+            ),
+            "target_interest_delta": "decreased",
+            "target_strategy_adjustment": None,
+            "voice_notes": [],
+            "user_voice_sample": None,
+        },
+    )
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text=(
+            "/feedback 今天我不准时，也不记得她上次说的咖啡，"
+            "还催她定下次见面。"
+        ),
+    )
+
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert profile.strengths == ["steady", "remembers details"]
+    strength_learning_count = conn.execute(
+        """
+        SELECT COUNT(*)
+        FROM user_profile_evidence
+        WHERE source_type = 'feedback_strength_learning'
+        """
+    ).fetchone()[0]
+    assert strength_learning_count == 0
+
+
 def test_runtime_feedback_filters_fake_wealth_strategy_and_voice_learning(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

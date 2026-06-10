@@ -349,8 +349,12 @@ python -m date_agent --config config.yaml
   inventing charm or attraction capital.
 - `/feedback` for outcome learning after you try a suggested draft: updates the
   latest advice record, stores target-scoped feedback evidence, learns user
-  voice notes, can adjust the active target strategy, and turns clear interest
-  increases/decreases into target-profile signals. It also records a
+  voice notes and feedback-verified user strength actions, can adjust the
+  active target strategy, and turns clear interest increases/decreases into
+  target-profile signals. Strength actions learned from feedback are stored as
+  user-side calibration such as being punctual, remembering small details, or
+  not pressuring for the next step; they help later advice reuse real advantages
+  without treating the action as proof of her interest. It also records a
   target-scoped `user_feedback` event so `/timeline` can audit why later
   strategy or interest signals changed. Saved feedback replies include a
   `本次反馈学到的调整` block showing the outcome, interest delta, strategy
