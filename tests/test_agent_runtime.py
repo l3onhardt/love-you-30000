@@ -11272,6 +11272,57 @@ def test_runtime_date_review_creates_event_advice_and_target_profile_update(conn
     assert "date_review" in llm.target_profile_prompts[0]
 
 
+def test_runtime_date_review_response_shows_user_profile_self_control_rail(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "I am 29 and live in Shenzhen.",
+        structured_profile=user_profile_payload(
+            weaknesses=["over-explains"],
+            personality_patterns=["over-explains when anxious"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    other_target = repo.create_target(alias="target-b", source="telegram")
+    repo.add_evidence(
+        target_id=other_target.id,
+        source_type="date_review",
+        raw_content="Other target date review must not leak.",
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="帮我复盘今天见面，我们喝咖啡两个小时，她一直笑，最后说下次再约。",
+    )
+
+    assert "约会复盘已保存" in response
+    assert (
+        "复盘自控：你容易 over-explains；"
+        "约后下一步先等延续证据，不急着追问感受、确认关系或追加解释。"
+        in response
+    )
+    assert "Watch risks: over-explains" in llm.prompts[0]
+    assert (
+        "Self-control action: user risk over-explains; keep this round to one "
+        "short message; do not over-explain, chase, or escalate."
+        in llm.prompts[0]
+    )
+    assert "Other target date review must not leak." not in llm.prompts[0]
+    evidence_rows = conn.execute(
+        "SELECT target_id, source_type, raw_content FROM evidence_items"
+    ).fetchall()
+    review_evidence = [
+        row
+        for row in evidence_rows
+        if row["target_id"] == target.id and row["source_type"] == "date_review"
+    ]
+    assert len(review_evidence) == 1
+    assert _table_count(conn, "interaction_events") == 1
+    assert _table_count(conn, "advice_records") == 1
+
+
 def test_runtime_date_review_stops_power_imbalance_romantic_pursuit(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

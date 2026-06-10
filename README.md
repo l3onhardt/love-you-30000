@@ -455,6 +455,10 @@ python -m date_agent --config config.yaml
   current/next action markers do not become profile-update evidence.
   The Telegram reply also shows the single-meeting boundary in the review
   evidence block so the user sees why post-date continuity is the next signal.
+  If the user profile has known weaknesses, the review reply also shows a
+  `复盘自控` line that turns those stable user-side risks into a next-step
+  boundary: wait for continuation evidence, avoid chasing for feelings or
+  relationship confirmation, and do not add extra explanations.
   Later advice prompts can treat the current message as prompt-only post-date
   continuity when the user says she replied, initiated, or confirmed a concrete
   next step after the meeting. The same continuity check prevents profile

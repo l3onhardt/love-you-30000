@@ -7284,6 +7284,29 @@ class AgentRuntime:
     ) -> str | None:
         if task != "conflict_repair":
             return None
+        risk = self._user_profile_primary_self_control_risk()
+        if risk is None:
+            return None
+        return (
+            f"修复自控：你容易 {risk}；"
+            "先承认影响，不长篇辩解、不追问对方立刻表态。"
+        )
+
+    def _date_review_user_profile_self_control_line(
+        self,
+        task: str,
+    ) -> str | None:
+        if task != "date_review":
+            return None
+        risk = self._user_profile_primary_self_control_risk()
+        if risk is None:
+            return None
+        return (
+            f"复盘自控：你容易 {risk}；"
+            "约后下一步先等延续证据，不急着追问感受、确认关系或追加解释。"
+        )
+
+    def _user_profile_primary_self_control_risk(self) -> str | None:
         profile = self._safe_user_profile(self.repo.get_user_profile())
         if profile is None:
             return None
@@ -7292,11 +7315,7 @@ class AgentRuntime:
             user_risks = self._coerce_list(profile.personality_patterns)
         if not user_risks:
             return None
-        risk = str(user_risks[0])
-        return (
-            f"修复自控：你容易 {risk}；"
-            "先承认影响，不长篇辩解、不追问对方立刻表态。"
-        )
+        return str(user_risks[0])
 
     def _date_review_post_offline_followup_block(
         self,
@@ -7566,6 +7585,11 @@ class AgentRuntime:
         conflict_repair_checklist = self._conflict_repair_checklist_block(task)
         if conflict_repair_checklist is not None:
             response_parts.append(conflict_repair_checklist)
+        date_review_self_control = (
+            self._date_review_user_profile_self_control_line(task)
+        )
+        if date_review_self_control is not None:
+            response_parts.append(date_review_self_control)
         post_review_followup = self._date_review_post_offline_followup_block(
             task=task,
             event=event,
