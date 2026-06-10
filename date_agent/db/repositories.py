@@ -1456,6 +1456,43 @@ class Repository:
             raise
         return removed_items
 
+    def clear_target_risk_memory(
+        self,
+        target_id: str,
+        keywords: list[str],
+        *,
+        commit: bool = True,
+    ) -> str | None:
+        profile = self.get_target_profile(target_id)
+        cleaned_keywords = [keyword for keyword in keywords if keyword.strip()]
+        risk_summary = str(profile.risk_summary or "")
+        if not risk_summary or not cleaned_keywords:
+            return None
+        if not any(keyword in risk_summary for keyword in cleaned_keywords):
+            return None
+
+        try:
+            self.conn.execute(
+                """
+                UPDATE target_profile
+                SET risk_summary = ?,
+                    updated_at = ?
+                WHERE target_id = ?
+                """,
+                (
+                    "",
+                    time.time(),
+                    target_id,
+                ),
+            )
+            if commit:
+                self.conn.commit()
+        except Exception:
+            if commit:
+                self.conn.rollback()
+            raise
+        return risk_summary
+
     def add_target_profile_update(
         self,
         *,

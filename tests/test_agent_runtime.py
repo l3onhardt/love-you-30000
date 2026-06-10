@@ -22592,6 +22592,94 @@ def test_runtime_undo_restores_target_match_memory_correction(conn):
     assert "撤销内容：对象档案 1" in undo_response
 
 
+def test_runtime_target_risk_memory_correction_clears_current_target_risk_only(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target_a = repo.create_target(alias="target-a", source="telegram")
+    target_b = repo.create_target(alias="target-b", source="telegram")
+    repo.update_target_profile(
+        target_a.id,
+        structured_profile=target_profile_payload(
+            interest_signals=["she laughed at my joke"],
+            preferences={"topics": ["coffee"]},
+            match_assessment={"fit": "promising but unproven"},
+            risk_summary="Evidence is still thin.",
+        ),
+    )
+    repo.update_target_profile(
+        target_b.id,
+        structured_profile=target_profile_payload(
+            risk_summary="Other target risk must stay.",
+        ),
+    )
+    repo.set_active_target(123, target_a.id)
+    existing_evidence = repo.add_evidence(
+        target_id=target_a.id,
+        source_type="chat_text",
+        raw_content="Existing target memory should stay.",
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "insights",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="别把 Evidence is still thin 当她的风险摘要，这个对象风险摘要记错了。",
+    )
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    profile_a = repo.get_target_profile(target_a.id)
+    profile_b = repo.get_target_profile(target_b.id)
+    assert profile_a.risk_summary == ""
+    assert profile_a.match_assessment == {"fit": "promising but unproven"}
+    assert profile_a.interest_signals == ["she laughed at my joke"]
+    assert profile_a.preferences == {"topics": ["coffee"]}
+    assert profile_b.risk_summary == "Other target risk must stay."
+    assert "已更新当前对象档案。" in response
+    assert "已清空对象风险摘要：Evidence is still thin." in response
+    assert "对象记忆没有写入新证据。" in response
+    assert before_counts == after_counts
+    assert repo.get_evidence(existing_evidence.id).raw_content == (
+        "Existing target memory should stay."
+    )
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_undo_restores_target_risk_memory_correction(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            risk_summary="Evidence is still thin.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="别把 Evidence is still thin 当她的风险摘要，这个对象风险摘要记错了。",
+    )
+    undo_response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    profile = repo.get_target_profile(target.id)
+    assert profile.risk_summary == "Evidence is still thin."
+    assert "已撤销最近一次记忆写入（target_profile）。" in undo_response
+    assert "撤销内容：对象档案 1" in undo_response
+
+
 def test_runtime_undo_feedback_response_uses_human_readable_memory_type(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
@@ -47685,6 +47773,30 @@ def test_runtime_profile_shows_target_match_correction_hint(conn):
     )
     assert (
         "如果某条对象匹配评估不准，可以说：别把 promising 当她的匹配评估，这个对象匹配评估记错了。"
+        in response
+    )
+    assert llm.prompts == []
+    assert llm.target_profile_prompts == []
+
+
+def test_runtime_profile_shows_target_risk_correction_hint(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.update_target_profile(
+        target.id,
+        structured_profile=target_profile_payload(
+            risk_summary="Evidence is still thin.",
+        ),
+    )
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(telegram_user_id=123, text="/profile")
+
+    assert "风险摘要：Evidence is still thin." in response
+    assert (
+        "如果对象风险摘要不准，可以说：别把 Evidence is still thin 当她的风险摘要，这个对象风险摘要记错了。"
         in response
     )
     assert llm.prompts == []

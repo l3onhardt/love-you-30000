@@ -629,6 +629,15 @@ def test_routes_targeted_target_match_memory_correction():
     assert intent.args["text"] == "别把 promising 当她的匹配评估，这个对象匹配评估记错了。"
 
 
+def test_routes_targeted_target_risk_memory_correction():
+    router = IntentRouter()
+
+    intent = router.route("别把 Evidence is still thin 当她的风险摘要，这个对象风险摘要记错了。")
+
+    assert intent.name == "target_risk_memory_correction"
+    assert intent.args["text"] == "别把 Evidence is still thin 当她的风险摘要，这个对象风险摘要记错了。"
+
+
 @pytest.mark.parametrize(
     "text",
     [

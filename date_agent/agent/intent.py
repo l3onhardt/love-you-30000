@@ -113,6 +113,8 @@ class IntentRouter:
             return Intent("target_communication_memory_correction", {"text": text})
         if _looks_like_target_match_memory_correction_request(text):
             return Intent("target_match_memory_correction", {"text": text})
+        if _looks_like_target_risk_memory_correction_request(text):
+            return Intent("target_risk_memory_correction", {"text": text})
         if _looks_like_target_preference_memory_correction_request(text):
             return Intent("target_preference_memory_correction", {"text": text})
         if _looks_like_target_boundary_memory_correction_request(text):
@@ -1896,8 +1898,33 @@ def _looks_like_target_match_memory_correction_request(text: str) -> bool:
     )
 
 
+def _looks_like_target_risk_memory_correction_request(text: str) -> bool:
+    if any(marker in text for marker in ("刚才", "上一条", "上条", "那条")):
+        return False
+    risk_markers = [
+        "她的风险摘要",
+        "对象风险摘要",
+        "对象档案风险摘要",
+        "她的风险判断",
+        "对象风险判断",
+    ]
+    correction_markers = [
+        "别把",
+        "不要把",
+        "别算",
+        "不要算",
+        "删掉",
+        "删除",
+    ]
+    return any(marker in text for marker in risk_markers) and any(
+        marker in text for marker in correction_markers
+    )
+
+
 def _looks_like_self_control_memory_correction_request(text: str) -> bool:
     if any(marker in text for marker in ("刚才", "上一条", "上条", "那条")):
+        return False
+    if any(marker in text for marker in ("她的风险摘要", "对象风险摘要", "对象档案风险摘要")):
         return False
     risk_markers = [
         "我的短板",
