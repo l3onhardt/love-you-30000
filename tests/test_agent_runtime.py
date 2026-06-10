@@ -11789,6 +11789,35 @@ def test_runtime_date_prepare_response_shows_user_profile_self_control_rail(conn
     assert _table_count(conn, "advice_records") == 1
 
 
+def test_runtime_date_prepare_response_turns_user_strengths_into_actions(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "Friends say I am steady and I remember details.",
+        structured_profile=user_profile_payload(
+            strengths=["steady", "remembers details"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="明天要和她吃饭，帮我准备一下约会。她喜欢咖啡，也说最近工作累。",
+    )
+
+    assert "约会准备已保存" in response
+    assert "准备优势" in response
+    assert "可用优势：steady; remembers details" in response
+    assert "把优势做出来，而不是喊出来；不要直接自夸稳定、真诚或靠谱。" in response
+    assert "低压动作：准时、记得她说过的小事、给选择而不是施压。" in response
+    assert "Use strengths: steady; remembers details" in llm.prompts[0]
+    assert _table_count(conn, "evidence_items") == 1
+    assert _table_count(conn, "interaction_events") == 1
+    assert _table_count(conn, "advice_records") == 1
+
+
 def test_runtime_date_prepare_stops_power_imbalance_romantic_pursuit(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

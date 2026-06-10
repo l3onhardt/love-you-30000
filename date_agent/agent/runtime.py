@@ -7276,6 +7276,17 @@ class AgentRuntime:
             "这次只做低压、具体、可退出的安排，不临场证明自己、追问关系或加码身体接触。"
         )
 
+    def _date_prepare_user_profile_strength_block(self, task: str) -> str | None:
+        if task != "date_prepare":
+            return None
+        profile = self._safe_user_profile(self.repo.get_user_profile())
+        if profile is None:
+            return None
+        strength_lines = self._user_profile_strength_action_lines(profile)
+        if not strength_lines:
+            return None
+        return "\n".join(["准备优势", *strength_lines])
+
     def _conflict_repair_checklist_block(self, task: str) -> str | None:
         if task != "conflict_repair":
             return None
@@ -7591,6 +7602,9 @@ class AgentRuntime:
         )
         if date_prepare_self_control is not None:
             response_parts.append(date_prepare_self_control)
+        date_prepare_strength = self._date_prepare_user_profile_strength_block(task)
+        if date_prepare_strength is not None:
+            response_parts.append(date_prepare_strength)
         date_prepare_checklist = self._date_prepare_low_pressure_checklist_block(
             task
         )
