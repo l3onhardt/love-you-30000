@@ -1391,6 +1391,68 @@ class Repository:
             raise
         return removed_actions
 
+    def remove_user_voice_memory(
+        self,
+        keywords: list[str],
+        *,
+        profile_id: str = DEFAULT_USER_PROFILE_ID,
+        commit: bool = True,
+    ) -> dict[str, list[str]]:
+        profile = self.get_user_profile(profile_id)
+        if profile is None:
+            return {"voice_samples": [], "communication_style": []}
+        cleaned_keywords = [keyword for keyword in keywords if keyword.strip()]
+        if not cleaned_keywords:
+            return {"voice_samples": [], "communication_style": []}
+
+        voice_samples = self._coerce_str_list(profile.voice_samples)
+        communication_style = self._coerce_str_list(profile.communication_style)
+        kept_voice_samples: list[str] = []
+        kept_communication_style: list[str] = []
+        removed_voice_samples: list[str] = []
+        removed_communication_style: list[str] = []
+
+        for sample in voice_samples:
+            if any(keyword in sample for keyword in cleaned_keywords):
+                removed_voice_samples.append(sample)
+            else:
+                kept_voice_samples.append(sample)
+        for note in communication_style:
+            if any(keyword in note for keyword in cleaned_keywords):
+                removed_communication_style.append(note)
+            else:
+                kept_communication_style.append(note)
+
+        if not removed_voice_samples and not removed_communication_style:
+            return {"voice_samples": [], "communication_style": []}
+
+        try:
+            self.conn.execute(
+                """
+                UPDATE user_profile
+                SET voice_samples_json = ?,
+                    communication_style_json = ?,
+                    updated_at = ?
+                WHERE id = ?
+                """,
+                (
+                    json.dumps(kept_voice_samples),
+                    json.dumps(kept_communication_style),
+                    time.time(),
+                    profile_id,
+                ),
+            )
+            if commit:
+                self.conn.commit()
+        except Exception:
+            if commit:
+                self.conn.rollback()
+            raise
+        return {
+            "voice_samples": removed_voice_samples,
+            "communication_style": removed_communication_style,
+        }
+
     def save_user_profile_intro(
         self,
         raw_intro: str,

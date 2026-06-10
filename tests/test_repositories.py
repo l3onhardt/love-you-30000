@@ -428,6 +428,40 @@ def test_apply_feedback_updates_latest_advice_and_user_voice(conn):
     assert profile.communication_style == ["The natural draft felt like the user."]
 
 
+def test_remove_user_voice_memory_removes_matching_samples_and_style_notes(conn):
+    repo = Repository(conn)
+    repo.save_user_profile_intro(
+        "I prefer short replies.",
+        structured_profile={
+            "summary": "Short reply user.",
+            "communication_style": [
+                "Short, lightly self-deprecating replies fit.",
+                "Keep a warm but plain tone.",
+            ],
+            "evidence_refs": ["self_intro"],
+        },
+    )
+    conn.execute(
+        """
+        UPDATE user_profile
+        SET voice_samples_json = ?
+        WHERE id = ?
+        """,
+        (json.dumps(["哈哈行，那我收着点。", "我先不急，慢慢来。"]), "default"),
+    )
+
+    removed = repo.remove_user_voice_memory(["哈哈行", "self-deprecating"])
+
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert removed == {
+        "voice_samples": ["哈哈行，那我收着点。"],
+        "communication_style": ["Short, lightly self-deprecating replies fit."],
+    }
+    assert profile.voice_samples == ["我先不急，慢慢来。"]
+    assert profile.communication_style == ["Keep a warm but plain tone."]
+
+
 def test_get_latest_advice_for_target_is_target_scoped(conn):
     repo = Repository(conn)
     target_a = repo.create_target(alias="target-a", source="telegram")

@@ -493,6 +493,31 @@ def test_routes_user_profile_update_command():
     assert intent.args["intro"] == "I am a quiet engineer."
 
 
+def test_routes_targeted_voice_memory_correction():
+    router = IntentRouter()
+
+    intent = router.route("别把哈哈行当我的语气样本，这个语气记错了。")
+
+    assert intent.name == "user_voice_memory_correction"
+    assert intent.args["text"] == "别把哈哈行当我的语气样本，这个语气记错了。"
+
+
+def test_routes_target_voice_comment_as_evidence_not_voice_memory_correction():
+    router = IntentRouter()
+
+    intent = router.route("她说我的语气太硬，感觉不像我平时。")
+
+    assert intent.name == "evidence_ingest"
+
+
+def test_routes_recent_voice_memory_correction_as_undo():
+    router = IntentRouter()
+
+    intent = router.route("刚才那个语气记错了，别保存。")
+
+    assert intent.name == "undo"
+
+
 def test_routes_target_profile_query_command():
     router = IntentRouter()
 

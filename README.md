@@ -364,6 +364,10 @@ python -m date_agent --config config.yaml
   `别把准时当优势，这个优势动作不准确`; that profile correction is itself undoable.
   `/me` and `/status` show that correction phrasing next to verified strength
   actions so the user can clean up stale action calibration naturally.
+  Older voice samples or voice-style notes can also be removed from the user
+  profile only by saying things like `别把哈哈行当我的语气样本，这个语气记错了`;
+  this keeps stale voice calibration out of future drafts without writing new
+  target evidence.
   It also records a
   target-scoped `user_feedback` event so `/timeline` can audit why later
   strategy or interest signals changed. Saved feedback replies include a
@@ -1097,7 +1101,11 @@ She replied: "haha, you are kind of funny." How should I answer?
     and `/status` show that correction hint beside verified strength actions,
     `/me` no longer lists the removed action after correction, and `/undo` can
     restore the correction.
-27. Send `/undo` to revert the latest attachment, advice, feedback,
+27. If an older learned voice sample or voice-style note is wrong, send a
+    targeted correction such as `别把哈哈行当我的语气样本，这个语气记错了`; verify
+    `/me` no longer lists the removed voice item, no target evidence is added,
+    and `/undo` can restore the correction.
+28. Send `/undo` to revert the latest attachment, advice, feedback,
     date-preparation, date-review, conflict-repair, user-profile, or
     target-profile memory write if you want to remove it.
 

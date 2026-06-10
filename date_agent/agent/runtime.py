@@ -934,6 +934,8 @@ class AgentRuntime:
             return self._handle_user_profile_update(intent.args["intro"])
         if intent.name == "user_strength_action_correction":
             return self._handle_user_strength_action_correction(intent.args["text"])
+        if intent.name == "user_voice_memory_correction":
+            return self._handle_user_voice_memory_correction(intent.args["text"])
         if intent.name == "feedback":
             return self._handle_feedback(telegram_user_id=telegram_user_id, text=text)
         if intent.name == "undo":
@@ -6738,6 +6740,95 @@ class AgentRuntime:
         for marker, keyword in keyword_by_marker:
             if marker in text and keyword not in keywords:
                 keywords.append(keyword)
+        return keywords
+
+    def _handle_user_voice_memory_correction(self, text: str) -> str:
+        keywords = self._voice_memory_correction_keywords(text)
+        if not keywords:
+            return (
+                "我看到了你在纠正语气记忆，但没确定要删哪一条。"
+                "可以说：别把哈哈行当我的语气样本，或用 /me 查看当前画像。"
+            )
+        previous_snapshot = self.repo.get_user_profile_snapshot()
+        with MemoryTransaction(
+            self.conn,
+            transaction_type="user_profile",
+        ) as transaction:
+            removed = self.repo.remove_user_voice_memory(
+                keywords,
+                commit=False,
+            )
+            removed_voice_samples = removed["voice_samples"]
+            removed_style_notes = removed["communication_style"]
+            if removed_voice_samples or removed_style_notes:
+                transaction.record_updated(
+                    "user_profile",
+                    DEFAULT_USER_PROFILE_ID,
+                    previous_snapshot,
+                )
+        if not removed_voice_samples and not removed_style_notes:
+            return (
+                "没有找到匹配的语气样本或语气笔记；对象记忆没有写入新证据。"
+                "你可以用 /me 查看当前画像，或用 /undo 撤销最近一次记忆写入。"
+            )
+        lines = [
+            "已更新你的画像。",
+        ]
+        if removed_voice_samples:
+            lines.append(
+                "已移除语气样本：" + self._format_collection(removed_voice_samples)
+            )
+        if removed_style_notes:
+            lines.append(
+                "已移除语气笔记：" + self._format_collection(removed_style_notes)
+            )
+        lines.extend(
+            [
+                "对象记忆没有写入新证据。",
+                "边界：这是用户侧语气校准，不是对象兴趣或长期匹配证据。",
+                "如果删错了，可以用 /undo 撤销这次画像修正。",
+            ]
+        )
+        return "\n".join(lines)
+
+    def _voice_memory_correction_keywords(self, text: str) -> list[str]:
+        compact_text = self._compact_text(text)
+        keyword_candidates: list[str] = []
+        for prefix, suffix in [
+            ("别把", "当"),
+            ("不要把", "当"),
+            ("别算", "是"),
+            ("不要算", "是"),
+        ]:
+            if prefix not in compact_text:
+                continue
+            after_prefix = compact_text.split(prefix, 1)[1]
+            if suffix in after_prefix:
+                candidate = after_prefix.split(suffix, 1)[0].strip()
+                if candidate:
+                    keyword_candidates.append(candidate)
+
+        known_markers = [
+            "哈哈行",
+            "收着点",
+            "慢慢来",
+            "机器人",
+            "AI",
+            "ai",
+            "油腻",
+            "戏剧化",
+            "短句",
+            "自嘲",
+        ]
+        for marker in known_markers:
+            if marker in text:
+                keyword_candidates.append(marker)
+
+        keywords: list[str] = []
+        for candidate in keyword_candidates:
+            cleaned = candidate.strip(" ，。；;:：\"'")
+            if cleaned and cleaned not in keywords:
+                keywords.append(cleaned)
         return keywords
 
     def _handle_undo(self) -> str:

@@ -103,6 +103,8 @@ class IntentRouter:
             return Intent("undo")
         if _looks_like_strength_action_correction_request(text):
             return Intent("user_strength_action_correction", {"text": text})
+        if _looks_like_voice_memory_correction_request(text):
+            return Intent("user_voice_memory_correction", {"text": text})
         if _looks_like_natural_undo_request(text):
             return Intent("undo")
         if _matches_command(text, "/start"):
@@ -1656,6 +1658,35 @@ def _looks_like_strength_action_correction_request(text: str) -> bool:
         any(marker in text for marker in action_markers)
         and any(marker in text for marker in correction_markers)
         and any(marker in text for marker in strength_markers)
+    )
+
+
+def _looks_like_voice_memory_correction_request(text: str) -> bool:
+    if any(marker in text for marker in ("刚才", "上一条", "上条", "那条")):
+        return False
+    voice_markers = [
+        "我的语气",
+        "语气样本",
+        "语气记忆",
+        "说话风格",
+        "聊天风格",
+        "我的风格",
+        "像我",
+        "不像我",
+    ]
+    correction_markers = [
+        "别把",
+        "不要把",
+        "别算",
+        "不要算",
+        "不算",
+        "不准确",
+        "记错",
+        "删掉",
+        "删除",
+    ]
+    return any(marker in text for marker in voice_markers) and any(
+        marker in text for marker in correction_markers
     )
 
 

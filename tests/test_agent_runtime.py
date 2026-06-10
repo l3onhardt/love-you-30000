@@ -21648,6 +21648,144 @@ def test_runtime_undo_restores_strength_action_correction(conn):
     assert "撤销内容：用户画像 1" in undo_response
 
 
+def test_runtime_natural_voice_memory_correction_removes_old_profile_voice_only(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "Friends say I am steady and direct.",
+        structured_profile=user_profile_payload(
+            strengths=["steady"],
+            communication_style=[
+                "Short, lightly self-deprecating replies fit.",
+                "Keep a warm but plain tone.",
+            ],
+        ),
+    )
+    conn.execute(
+        """
+        UPDATE user_profile
+        SET voice_samples_json = ?
+        WHERE id = ?
+        """,
+        (json.dumps(["哈哈行，那我收着点。", "我先不急，慢慢来。"]), "default"),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    existing_evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="Existing target memory should stay.",
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "insights",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="别把哈哈行当我的语气样本，这个语气记错了。",
+    )
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert profile.voice_samples == ["我先不急，慢慢来。"]
+    assert profile.communication_style == [
+        "Short, lightly self-deprecating replies fit.",
+        "Keep a warm but plain tone.",
+    ]
+    assert "已更新你的画像。" in response
+    assert "已移除语气样本：哈哈行，那我收着点。" in response
+    assert "对象记忆没有写入新证据。" in response
+    assert before_counts == after_counts
+    assert repo.get_evidence(existing_evidence.id).raw_content == (
+        "Existing target memory should stay."
+    )
+    assert llm.prompts == []
+
+
+def test_runtime_undo_restores_voice_memory_correction(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "Friends say I am steady and direct.",
+        structured_profile=user_profile_payload(
+            strengths=["steady"],
+            communication_style=["Short, lightly self-deprecating replies fit."],
+        ),
+    )
+    conn.execute(
+        """
+        UPDATE user_profile
+        SET voice_samples_json = ?
+        WHERE id = ?
+        """,
+        (json.dumps(["哈哈行，那我收着点。", "我先不急，慢慢来。"]), "default"),
+    )
+    runtime, _llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="别把哈哈行当我的语气样本，这个语气记错了。",
+    )
+    undo_response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert profile.voice_samples == ["哈哈行，那我收着点。", "我先不急，慢慢来。"]
+    assert profile.communication_style == [
+        "Short, lightly self-deprecating replies fit."
+    ]
+    assert "已撤销最近一次记忆写入（用户画像记忆）。" in undo_response
+    assert "撤销内容：用户画像 1" in undo_response
+
+
+def test_runtime_voice_memory_correction_can_remove_style_note_only(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "Friends say I am steady and direct.",
+        structured_profile=user_profile_payload(
+            strengths=["steady"],
+            communication_style=[
+                "Short, lightly self-deprecating replies fit.",
+                "Keep a warm but plain tone.",
+            ],
+        ),
+    )
+    conn.execute(
+        """
+        UPDATE user_profile
+        SET voice_samples_json = ?
+        WHERE id = ?
+        """,
+        (json.dumps(["哈哈行，那我收着点。"]), "default"),
+    )
+    runtime, llm = _runtime(conn)
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="别把 self-deprecating 当我的说话风格，这个语气记错了。",
+    )
+
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert profile.voice_samples == ["哈哈行，那我收着点。"]
+    assert profile.communication_style == ["Keep a warm but plain tone."]
+    assert "已移除语气笔记：Short, lightly self-deprecating replies fit." in response
+    assert "已移除语气样本" not in response
+    assert "对象记忆没有写入新证据。" in response
+    assert llm.prompts == []
+
+
 def test_runtime_undo_feedback_response_uses_human_readable_memory_type(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)
