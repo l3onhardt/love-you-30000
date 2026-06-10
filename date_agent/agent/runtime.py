@@ -908,6 +908,11 @@ class AgentRuntime:
                 telegram_user_id,
                 intent.args["text"],
             )
+        if intent.name == "target_boundary_memory_correction":
+            return self._handle_target_boundary_memory_correction(
+                telegram_user_id,
+                intent.args["text"],
+            )
         if intent.name == "target_status_query":
             current_question = None if text.strip().startswith("/") else text
             return self._handle_target_status(
@@ -2273,6 +2278,7 @@ class AgentRuntime:
                 self._target_profile_dict(active_target, profile)
             ),
             f"边界与雷区：{self._format_collection(profile.boundaries_and_taboo) if profile.boundaries_and_taboo else '暂未设置'}",
+            *self._target_boundary_memory_correction_hint_lines(profile),
             f"匹配评估：{self._format_collection(profile.match_assessment) if profile.match_assessment else '暂未设置'}",
             f"风险摘要：{profile.risk_summary or '暂未设置'}",
             f"待确认问题：{self._format_collection(profile.open_questions) if profile.open_questions else '暂未设置'}",
@@ -6948,6 +6954,106 @@ class AgentRuntime:
         return [
             "如果某条对象信号不准，可以说："
             f"别把{example}当她的{label}，这个对象信号记错了。"
+        ]
+
+    def _handle_target_boundary_memory_correction(
+        self,
+        telegram_user_id: int,
+        text: str,
+    ) -> str:
+        active_target = self.repo.get_active_target(telegram_user_id)
+        if active_target is None:
+            return self._read_only_missing_active_target_message()
+        keywords = self._target_boundary_memory_correction_keywords(text)
+        if not keywords:
+            return (
+                "我看到了你在纠正对象边界，但没确定要删哪一条。"
+                "可以说：别把 avoid pressure 当她的边界，或用 /profile 查看当前对象档案。"
+            )
+        previous_snapshot = self.repo.get_target_profile_snapshot(active_target.id)
+        with MemoryTransaction(
+            self.conn,
+            target_id=active_target.id,
+            transaction_type="target_profile",
+        ) as transaction:
+            removed_boundaries = self.repo.remove_target_boundary_memory(
+                active_target.id,
+                keywords,
+                commit=False,
+            )
+            if removed_boundaries:
+                transaction.record_updated(
+                    "target_profile",
+                    active_target.id,
+                    previous_snapshot,
+                )
+        if not removed_boundaries:
+            return (
+                "没有找到匹配的对象边界或雷区；对象记忆没有写入新证据。"
+                "你可以用 /profile 查看当前对象档案，或用 /undo 撤销最近一次记忆写入。"
+            )
+        return "\n".join(
+            [
+                "已更新当前对象档案。",
+                "已移除对象边界：" + self._format_collection(removed_boundaries),
+                "对象记忆没有写入新证据。",
+                "边界：这是当前对象边界校准，不是新的兴趣、犹豫或长期匹配证据。",
+                "如果删错了，可以用 /undo 撤销这次对象画像修正。",
+            ]
+        )
+
+    def _target_boundary_memory_correction_keywords(self, text: str) -> list[str]:
+        compact_text = self._compact_text(text)
+        keyword_candidates: list[str] = []
+        for prefix, suffix in [
+            ("别把", "当"),
+            ("不要把", "当"),
+            ("别算", "是"),
+            ("不要算", "是"),
+        ]:
+            if prefix not in compact_text:
+                continue
+            after_prefix = compact_text.split(prefix, 1)[1]
+            if suffix in after_prefix:
+                candidate = after_prefix.split(suffix, 1)[0].strip()
+                if candidate:
+                    keyword_candidates.append(candidate)
+
+        known_markers = [
+            "avoid pressure",
+            "pressure",
+            "workplace",
+            "gossip",
+            "边界",
+            "雷区",
+            "压力",
+            "八卦",
+        ]
+        for marker in known_markers:
+            if marker in text or marker.casefold() in text.casefold():
+                keyword_candidates.append(marker)
+
+        keywords: list[str] = []
+        for candidate in keyword_candidates:
+            cleaned = candidate.strip(" ，。；;:：\"'")
+            if cleaned and cleaned not in keywords:
+                keywords.append(cleaned)
+        return keywords
+
+    def _target_boundary_memory_correction_hint_lines(
+        self,
+        profile: TargetProfile,
+    ) -> list[str]:
+        boundaries = self._coerce_list(profile.boundaries_and_taboo)
+        if not boundaries:
+            return []
+        example = str(boundaries[0]).strip(" 。")
+        if example and example[0].isascii() and not example.startswith(" "):
+            example = " " + example
+        trailing_space = " " if example.startswith(" ") else ""
+        return [
+            "如果某条对象边界不准，可以说："
+            f"别把{example}{trailing_space}当她的边界，这个对象边界记错了。"
         ]
 
     def _strength_action_correction_keywords(self, text: str) -> list[str]:

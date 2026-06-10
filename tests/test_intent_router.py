@@ -593,6 +593,15 @@ def test_routes_targeted_target_signal_memory_correction():
     assert intent.args["text"] == "别把她反问周末当她的兴趣信号，这个对象信号记错了。"
 
 
+def test_routes_targeted_target_boundary_memory_correction():
+    router = IntentRouter()
+
+    intent = router.route("别把 avoid pressure 当她的边界，这个对象边界记错了。")
+
+    assert intent.name == "target_boundary_memory_correction"
+    assert intent.args["text"] == "别把 avoid pressure 当她的边界，这个对象边界记错了。"
+
+
 @pytest.mark.parametrize(
     "text",
     [

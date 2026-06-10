@@ -1260,6 +1260,53 @@ class Repository:
             "hesitation_signals": removed_hesitation_signals,
         }
 
+    def remove_target_boundary_memory(
+        self,
+        target_id: str,
+        keywords: list[str],
+        *,
+        commit: bool = True,
+    ) -> list[str]:
+        profile = self.get_target_profile(target_id)
+        cleaned_keywords = [keyword for keyword in keywords if keyword.strip()]
+        if not cleaned_keywords:
+            return []
+
+        boundaries = self._coerce_str_list(profile.boundaries_and_taboo)
+        kept_boundaries: list[str] = []
+        removed_boundaries: list[str] = []
+
+        for boundary in boundaries:
+            if any(keyword in boundary for keyword in cleaned_keywords):
+                removed_boundaries.append(boundary)
+            else:
+                kept_boundaries.append(boundary)
+
+        if not removed_boundaries:
+            return []
+
+        try:
+            self.conn.execute(
+                """
+                UPDATE target_profile
+                SET boundaries_and_taboo_json = ?,
+                    updated_at = ?
+                WHERE target_id = ?
+                """,
+                (
+                    json.dumps(kept_boundaries),
+                    time.time(),
+                    target_id,
+                ),
+            )
+            if commit:
+                self.conn.commit()
+        except Exception:
+            if commit:
+                self.conn.rollback()
+            raise
+        return removed_boundaries
+
     def add_target_profile_update(
         self,
         *,

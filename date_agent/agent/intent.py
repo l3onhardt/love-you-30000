@@ -109,6 +109,8 @@ class IntentRouter:
             return Intent("user_strength_action_correction", {"text": text})
         if _looks_like_voice_memory_correction_request(text):
             return Intent("user_voice_memory_correction", {"text": text})
+        if _looks_like_target_boundary_memory_correction_request(text):
+            return Intent("target_boundary_memory_correction", {"text": text})
         if _looks_like_boundary_memory_correction_request(text):
             return Intent("user_boundary_memory_correction", {"text": text})
         if _looks_like_self_control_memory_correction_request(text):
@@ -1763,8 +1765,12 @@ def _looks_like_voice_memory_correction_request(text: str) -> bool:
 def _looks_like_boundary_memory_correction_request(text: str) -> bool:
     if any(marker in text for marker in ("刚才", "上一条", "上条", "那条")):
         return False
+    if any(marker in text for marker in ("她的边界", "她的雷区", "对象边界", "对象雷区")):
+        return False
     boundary_markers = [
         "现实限制",
+        "我的现实限制",
+        "我的边界",
         "限制",
         "边界",
         "约束",
@@ -1775,6 +1781,30 @@ def _looks_like_boundary_memory_correction_request(text: str) -> bool:
         "工作日",
         "通勤",
         "预算",
+    ]
+    correction_markers = [
+        "别把",
+        "不要把",
+        "别算",
+        "不要算",
+        "删掉",
+        "删除",
+    ]
+    return any(marker in text for marker in boundary_markers) and any(
+        marker in text for marker in correction_markers
+    )
+
+
+def _looks_like_target_boundary_memory_correction_request(text: str) -> bool:
+    if any(marker in text for marker in ("刚才", "上一条", "上条", "那条")):
+        return False
+    boundary_markers = [
+        "她的边界",
+        "她的雷区",
+        "对象边界",
+        "对象雷区",
+        "她的禁忌",
+        "边界与雷区",
     ]
     correction_markers = [
         "别把",
