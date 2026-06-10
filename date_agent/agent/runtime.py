@@ -936,6 +936,10 @@ class AgentRuntime:
             return self._handle_user_strength_action_correction(intent.args["text"])
         if intent.name == "user_voice_memory_correction":
             return self._handle_user_voice_memory_correction(intent.args["text"])
+        if intent.name == "user_self_control_memory_correction":
+            return self._handle_user_self_control_memory_correction(
+                intent.args["text"]
+            )
         if intent.name == "feedback":
             return self._handle_feedback(telegram_user_id=telegram_user_id, text=text)
         if intent.name == "undo":
@@ -6819,6 +6823,96 @@ class AgentRuntime:
             "戏剧化",
             "短句",
             "自嘲",
+        ]
+        for marker in known_markers:
+            if marker in text:
+                keyword_candidates.append(marker)
+
+        keywords: list[str] = []
+        for candidate in keyword_candidates:
+            cleaned = candidate.strip(" ，。；;:：\"'")
+            if cleaned and cleaned not in keywords:
+                keywords.append(cleaned)
+        return keywords
+
+    def _handle_user_self_control_memory_correction(self, text: str) -> str:
+        keywords = self._self_control_memory_correction_keywords(text)
+        if not keywords:
+            return (
+                "我看到了你在纠正短板/自控记忆，但没确定要删哪一条。"
+                "可以说：别把 over-explains 当我的短板，或用 /me 查看当前画像。"
+            )
+        previous_snapshot = self.repo.get_user_profile_snapshot()
+        with MemoryTransaction(
+            self.conn,
+            transaction_type="user_profile",
+        ) as transaction:
+            removed = self.repo.remove_user_self_control_memory(
+                keywords,
+                commit=False,
+            )
+            removed_weaknesses = removed["weaknesses"]
+            removed_patterns = removed["personality_patterns"]
+            if removed_weaknesses or removed_patterns:
+                transaction.record_updated(
+                    "user_profile",
+                    DEFAULT_USER_PROFILE_ID,
+                    previous_snapshot,
+                )
+        if not removed_weaknesses and not removed_patterns:
+            return (
+                "没有找到匹配的短板或自控风险；对象记忆没有写入新证据。"
+                "你可以用 /me 查看当前画像，或用 /undo 撤销最近一次记忆写入。"
+            )
+        lines = [
+            "已更新你的画像。",
+        ]
+        if removed_weaknesses:
+            lines.append(
+                "已移除自控风险：" + self._format_collection(removed_weaknesses)
+            )
+        if removed_patterns:
+            lines.append(
+                "已移除性格模式：" + self._format_collection(removed_patterns)
+            )
+        lines.extend(
+            [
+                "对象记忆没有写入新证据。",
+                "边界：这是用户侧短板/自控校准，不是对象兴趣或长期匹配证据。",
+                "如果删错了，可以用 /undo 撤销这次画像修正。",
+            ]
+        )
+        return "\n".join(lines)
+
+    def _self_control_memory_correction_keywords(self, text: str) -> list[str]:
+        compact_text = self._compact_text(text)
+        keyword_candidates: list[str] = []
+        for prefix, suffix in [
+            ("别把", "当"),
+            ("不要把", "当"),
+            ("别算", "是"),
+            ("不要算", "是"),
+        ]:
+            if prefix not in compact_text:
+                continue
+            after_prefix = compact_text.split(prefix, 1)[1]
+            if suffix in after_prefix:
+                candidate = after_prefix.split(suffix, 1)[0].strip()
+                if candidate:
+                    keyword_candidates.append(candidate)
+
+        known_markers = [
+            "over-explains",
+            "over explains",
+            "解释太多",
+            "推进太快",
+            "给压力",
+            "追问",
+            "上头",
+            "焦虑",
+            "慢热",
+            "犹豫",
+            "不主动",
         ]
         for marker in known_markers:
             if marker in text:

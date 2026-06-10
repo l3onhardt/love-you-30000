@@ -105,6 +105,8 @@ class IntentRouter:
             return Intent("user_strength_action_correction", {"text": text})
         if _looks_like_voice_memory_correction_request(text):
             return Intent("user_voice_memory_correction", {"text": text})
+        if _looks_like_self_control_memory_correction_request(text):
+            return Intent("user_self_control_memory_correction", {"text": text})
         if _looks_like_natural_undo_request(text):
             return Intent("undo")
         if _matches_command(text, "/start"):
@@ -1686,6 +1688,37 @@ def _looks_like_voice_memory_correction_request(text: str) -> bool:
         "删除",
     ]
     return any(marker in text for marker in voice_markers) and any(
+        marker in text for marker in correction_markers
+    )
+
+
+def _looks_like_self_control_memory_correction_request(text: str) -> bool:
+    if any(marker in text for marker in ("刚才", "上一条", "上条", "那条")):
+        return False
+    risk_markers = [
+        "我的短板",
+        "聊天短板",
+        "短板",
+        "自控风险",
+        "自控",
+        "风险",
+        "性格模式",
+        "雷点",
+        "弱点",
+    ]
+    correction_markers = [
+        "别把",
+        "不要把",
+        "别算",
+        "不要算",
+        "不算",
+        "不是",
+        "不准确",
+        "记错",
+        "删掉",
+        "删除",
+    ]
+    return any(marker in text for marker in risk_markers) and any(
         marker in text for marker in correction_markers
     )
 

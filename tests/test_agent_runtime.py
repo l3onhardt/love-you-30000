@@ -21786,6 +21786,118 @@ def test_runtime_voice_memory_correction_can_remove_style_note_only(conn):
     assert llm.prompts == []
 
 
+def test_runtime_natural_self_control_memory_correction_removes_old_profile_risk_only(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "Friends say I am steady, but I sometimes over-explain.",
+        structured_profile=user_profile_payload(
+            strengths=["steady"],
+            personality_patterns=["over-explains when anxious", "slow to initiate"],
+            weaknesses=["over-explains", "hesitates too long"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    existing_evidence = repo.add_evidence(
+        target_id=target.id,
+        source_type="chat_text",
+        raw_content="Existing target memory should stay.",
+    )
+    runtime, llm = _runtime(conn)
+    before_counts = {
+        table: _table_count(conn, table)
+        for table in [
+            "evidence_items",
+            "interaction_events",
+            "advice_records",
+            "insights",
+        ]
+    }
+
+    response = runtime.handle_text(
+        telegram_user_id=123,
+        text="别把 over-explains 当我的短板，这个自控风险记错了。",
+    )
+
+    after_counts = {table: _table_count(conn, table) for table in before_counts}
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert profile.weaknesses == ["hesitates too long"]
+    assert profile.personality_patterns == ["slow to initiate"]
+    assert "已更新你的画像。" in response
+    assert "已移除自控风险：over-explains" in response
+    assert "已移除性格模式：over-explains when anxious" in response
+    assert "对象记忆没有写入新证据。" in response
+    assert before_counts == after_counts
+    assert repo.get_evidence(existing_evidence.id).raw_content == (
+        "Existing target memory should stay."
+    )
+    assert llm.prompts == []
+
+
+def test_runtime_undo_restores_self_control_memory_correction(conn):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "Friends say I am steady, but I sometimes over-explain.",
+        structured_profile=user_profile_payload(
+            strengths=["steady"],
+            personality_patterns=["over-explains when anxious", "slow to initiate"],
+            weaknesses=["over-explains", "hesitates too long"],
+        ),
+    )
+    runtime, _llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="别把 over-explains 当我的短板，这个自控风险记错了。",
+    )
+    undo_response = runtime.handle_text(telegram_user_id=123, text="/undo")
+
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert profile.weaknesses == ["over-explains", "hesitates too long"]
+    assert profile.personality_patterns == [
+        "over-explains when anxious",
+        "slow to initiate",
+    ]
+    assert "已撤销最近一次记忆写入（用户画像记忆）。" in undo_response
+    assert "撤销内容：用户画像 1" in undo_response
+
+
+def test_runtime_self_control_memory_correction_updates_later_advice_grounding(
+    conn,
+):
+    repo = Repository(conn)
+    repo.upsert_telegram_user(123, allowed=True)
+    repo.save_user_profile_intro(
+        "Friends say I am steady, but I sometimes over-explain.",
+        structured_profile=user_profile_payload(
+            strengths=["steady"],
+            personality_patterns=[],
+            weaknesses=["over-explains"],
+        ),
+    )
+    target = repo.create_target(alias="target-a", source="telegram")
+    repo.set_active_target(123, target.id)
+    runtime, _llm = _runtime(conn)
+
+    runtime.handle_text(
+        telegram_user_id=123,
+        text="别把 over-explains 当我的短板，这个自控风险记错了。",
+    )
+    advice_response = runtime.handle_text(
+        telegram_user_id=123,
+        text="她回：哈哈",
+    )
+
+    assert "本轮控制点：你容易 over-explains" not in advice_response
+    assert "推荐发法" in advice_response
+
+
 def test_runtime_undo_feedback_response_uses_human_readable_memory_type(conn):
     repo = Repository(conn)
     repo.upsert_telegram_user(123, allowed=True)

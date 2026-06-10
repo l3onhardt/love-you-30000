@@ -1453,6 +1453,68 @@ class Repository:
             "communication_style": removed_communication_style,
         }
 
+    def remove_user_self_control_memory(
+        self,
+        keywords: list[str],
+        *,
+        profile_id: str = DEFAULT_USER_PROFILE_ID,
+        commit: bool = True,
+    ) -> dict[str, list[str]]:
+        profile = self.get_user_profile(profile_id)
+        if profile is None:
+            return {"weaknesses": [], "personality_patterns": []}
+        cleaned_keywords = [keyword for keyword in keywords if keyword.strip()]
+        if not cleaned_keywords:
+            return {"weaknesses": [], "personality_patterns": []}
+
+        weaknesses = self._coerce_str_list(profile.weaknesses)
+        personality_patterns = self._coerce_str_list(profile.personality_patterns)
+        kept_weaknesses: list[str] = []
+        kept_personality_patterns: list[str] = []
+        removed_weaknesses: list[str] = []
+        removed_personality_patterns: list[str] = []
+
+        for weakness in weaknesses:
+            if any(keyword in weakness for keyword in cleaned_keywords):
+                removed_weaknesses.append(weakness)
+            else:
+                kept_weaknesses.append(weakness)
+        for pattern in personality_patterns:
+            if any(keyword in pattern for keyword in cleaned_keywords):
+                removed_personality_patterns.append(pattern)
+            else:
+                kept_personality_patterns.append(pattern)
+
+        if not removed_weaknesses and not removed_personality_patterns:
+            return {"weaknesses": [], "personality_patterns": []}
+
+        try:
+            self.conn.execute(
+                """
+                UPDATE user_profile
+                SET weaknesses_json = ?,
+                    personality_patterns_json = ?,
+                    updated_at = ?
+                WHERE id = ?
+                """,
+                (
+                    json.dumps(kept_weaknesses),
+                    json.dumps(kept_personality_patterns),
+                    time.time(),
+                    profile_id,
+                ),
+            )
+            if commit:
+                self.conn.commit()
+        except Exception:
+            if commit:
+                self.conn.rollback()
+            raise
+        return {
+            "weaknesses": removed_weaknesses,
+            "personality_patterns": removed_personality_patterns,
+        }
+
     def save_user_profile_intro(
         self,
         raw_intro: str,

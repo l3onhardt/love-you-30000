@@ -518,6 +518,31 @@ def test_routes_recent_voice_memory_correction_as_undo():
     assert intent.name == "undo"
 
 
+def test_routes_targeted_self_control_memory_correction():
+    router = IntentRouter()
+
+    intent = router.route("别把 over-explains 当我的短板，这个自控风险记错了。")
+
+    assert intent.name == "user_self_control_memory_correction"
+    assert intent.args["text"] == "别把 over-explains 当我的短板，这个自控风险记错了。"
+
+
+def test_routes_target_self_control_comment_as_evidence_not_profile_correction():
+    router = IntentRouter()
+
+    intent = router.route("她说我解释太多，让她有压力。")
+
+    assert intent.name == "evidence_ingest"
+
+
+def test_routes_recent_self_control_memory_correction_as_undo():
+    router = IntentRouter()
+
+    intent = router.route("刚才那个短板记错了，别保存。")
+
+    assert intent.name == "undo"
+
+
 def test_routes_target_profile_query_command():
     router = IntentRouter()
 

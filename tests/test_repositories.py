@@ -462,6 +462,33 @@ def test_remove_user_voice_memory_removes_matching_samples_and_style_notes(conn)
     assert profile.communication_style == ["Keep a warm but plain tone."]
 
 
+def test_remove_user_self_control_memory_removes_matching_risks_and_patterns(conn):
+    repo = Repository(conn)
+    repo.save_user_profile_intro(
+        "I sometimes over-explain when anxious.",
+        structured_profile={
+            "summary": "Steady user with a calibration risk.",
+            "personality_patterns": [
+                "over-explains when anxious",
+                "slow to initiate",
+            ],
+            "weaknesses": ["over-explains", "hesitates too long"],
+            "evidence_refs": ["self_intro"],
+        },
+    )
+
+    removed = repo.remove_user_self_control_memory(["over-explains"])
+
+    profile = repo.get_user_profile()
+    assert profile is not None
+    assert removed == {
+        "weaknesses": ["over-explains"],
+        "personality_patterns": ["over-explains when anxious"],
+    }
+    assert profile.weaknesses == ["hesitates too long"]
+    assert profile.personality_patterns == ["slow to initiate"]
+
+
 def test_get_latest_advice_for_target_is_target_scoped(conn):
     repo = Repository(conn)
     target_a = repo.create_target(alias="target-a", source="telegram")

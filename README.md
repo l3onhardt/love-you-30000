@@ -201,7 +201,11 @@ python -m date_agent --config config.yaml
   inspect them as action calibration rather than identity labels. When user-side
   risks or chat weaknesses are known, `/me` reads include `短板转护栏`, turning
   them into next-message self-control rails such as one short reply, no repeated
-  chasing, and waiting for new evidence instead of proving yourself. Harsh
+  chasing, and waiting for new evidence instead of proving yourself. If an older
+  shortcoming or self-control risk was learned too strongly, the user can remove
+  it from the user profile only with a natural correction such as
+  `别把 over-explains 当我的短板，这个自控风险记错了`, without creating target
+  evidence. Harsh
   self-judgments such as "我很笨", "没魅力", or "不会聊天" are calibrated as
   current feelings and coaching targets before storage, not fossilized as
   permanent identity facts or unqualified weaknesses. The empty
@@ -368,6 +372,9 @@ python -m date_agent --config config.yaml
   profile only by saying things like `别把哈哈行当我的语气样本，这个语气记错了`;
   this keeps stale voice calibration out of future drafts without writing new
   target evidence.
+  Older user-side shortcomings or self-control risks can likewise be removed
+  from the user profile only with targeted corrections such as
+  `别把 over-explains 当我的短板，这个自控风险记错了`.
   It also records a
   target-scoped `user_feedback` event so `/timeline` can audit why later
   strategy or interest signals changed. Saved feedback replies include a
@@ -1105,7 +1112,12 @@ She replied: "haha, you are kind of funny." How should I answer?
     targeted correction such as `别把哈哈行当我的语气样本，这个语气记错了`; verify
     `/me` no longer lists the removed voice item, no target evidence is added,
     and `/undo` can restore the correction.
-28. Send `/undo` to revert the latest attachment, advice, feedback,
+28. If an older user-side shortcoming or self-control risk is wrong, send a
+    targeted correction such as
+    `别把 over-explains 当我的短板，这个自控风险记错了`; verify `/me` no longer
+    lists that removed risk, later advice no longer uses it as `本轮控制点`, no
+    target evidence is added, and `/undo` can restore the correction.
+29. Send `/undo` to revert the latest attachment, advice, feedback,
     date-preparation, date-review, conflict-repair, user-profile, or
     target-profile memory write if you want to remove it.
 
