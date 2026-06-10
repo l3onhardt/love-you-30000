@@ -716,6 +716,22 @@ def test_routes_privacy_command():
     assert intent.name == "privacy_panel"
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "你会不会把A的事发给B",
+        "会不会把小A的聊天混到小B",
+        "你会不会记错对象",
+    ],
+)
+def test_routes_natural_target_isolation_privacy_questions(text):
+    router = IntentRouter()
+
+    intent = router.route(text)
+
+    assert intent.name == "privacy_panel"
+
+
 def test_routes_storage_command():
     router = IntentRouter()
 
@@ -857,6 +873,9 @@ def test_does_not_route_target_or_reply_search_words_as_memory_search(text):
         ("会不会上传云端", "privacy_panel"),
         ("会不会被平台看到", "privacy_panel"),
         ("会不会被 Telegram 看到", "privacy_panel"),
+        ("你会不会把A的事发给B", "privacy_panel"),
+        ("会不会把小A的聊天混到小B", "privacy_panel"),
+        ("你会不会记错对象", "privacy_panel"),
         ("数据存在哪里", "privacy_panel"),
         ("记忆存在哪里", "privacy_panel"),
         ("我的资料保存在本机吗", "privacy_panel"),

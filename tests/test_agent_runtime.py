@@ -46312,6 +46312,7 @@ def test_runtime_privacy_panel_is_read_only_and_shows_memory_controls(conn):
     assert "本地附件目录" in response
     assert "只处理授权用户的 Telegram 私聊" in response
     assert "不会替你把消息发给对方" in response
+    assert "对象隔离：每个对象的档案、证据、建议和摘要按对象分开读取" in response
     assert "用户画像：1 条" in response
     assert "对象档案：1 个" in response
     assert "证据：1 条" in response
@@ -46351,6 +46352,9 @@ def test_runtime_privacy_panel_is_read_only_and_shows_memory_controls(conn):
         "会不会上传云端",
         "会不会被平台看到",
         "会不会被 Telegram 看到",
+        "你会不会把A的事发给B",
+        "会不会把小A的聊天混到小B",
+        "你会不会记错对象",
         "数据存在哪里",
         "记忆存在哪里",
         "我的资料保存在本机吗",
@@ -46385,6 +46389,7 @@ def test_runtime_natural_privacy_boundary_questions_are_read_only(conn, text):
     assert "隐私与记忆控制" in response
     assert "只读：这页不会写入新记忆，也不会调用模型。" in response
     assert "不会替你把消息发给对方" in response
+    assert "对象隔离：每个对象的档案、证据、建议和摘要按对象分开读取" in response
     assert _database_snapshot(conn) == before_snapshot
     _assert_no_llm_calls(llm)
 

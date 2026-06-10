@@ -1362,8 +1362,11 @@ The app currently uses the real OpenAI-compatible client:
   Natural boundary questions such as `会不会自动发给她`, `你会不会帮我发消息`,
   `她会知道我用这个吗`, `聊天记录会不会泄露`, `这些记录安全吗`,
   `会不会上传云端`, `数据存在哪里`, `我的资料保存在本机吗`,
-  `是不是只存在本地`, or `Where is my data stored?` route to the same read-only
-  privacy panel instead of being stored as evidence. Natural memory-control
+  `是不是只存在本地`, `你会不会把A的事发给B`, `会不会把小A的聊天混到小B`,
+  `你会不会记错对象`, or `Where is my data stored?` route to the same read-only
+  privacy panel instead of being stored as evidence. The panel explicitly
+  states that each target's dossier, evidence, advice, and summaries are read
+  by target scope. Natural memory-control
   questions such as `怎么导出记忆`, `怎么备份聊天记录`, `怎么删除全部记忆`, or
   `How do I delete my data?` also route there so the bot explains the local
   export/backup/delete workflow without writing a new target memory.

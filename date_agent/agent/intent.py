@@ -1102,6 +1102,8 @@ def _looks_like_natural_privacy_boundary_question(text: str) -> bool:
         "误发",
         "发给她",
         "发给对方",
+        "发给b",
+        "发给 b",
         "send automatically",
         "auto send",
         "send to her",
@@ -1154,6 +1156,19 @@ def _looks_like_natural_privacy_boundary_question(text: str) -> bool:
         "stored on this computer",
         "where is my data stored",
     ]
+    target_isolation_markers = [
+        "把a的事发给b",
+        "把 a 的事发给 b",
+        "把小a的聊天混到小b",
+        "混到小b",
+        "混到别的对象",
+        "记错对象",
+        "对象会不会混",
+        "对象会混吗",
+        "cross target",
+        "mix targets",
+        "wrong target",
+    ]
     question_markers = [
         "会不会",
         "会被",
@@ -1177,6 +1192,7 @@ def _looks_like_natural_privacy_boundary_question(text: str) -> bool:
         any(marker in stripped for marker in auto_send_markers)
         or any(marker in stripped for marker in visibility_markers)
         or any(marker in stripped for marker in storage_leak_markers)
+        or any(marker in stripped for marker in target_isolation_markers)
     )
 
 
