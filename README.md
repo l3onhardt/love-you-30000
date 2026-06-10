@@ -482,11 +482,13 @@ python -m date_agent --config config.yaml
   profile extraction succeeds, the reply includes a `本次修复提炼到的关系变化`
   block showing the current repair status, hesitation signals, boundaries, and
   next-step direction. Conflict-repair replies also include a deterministic
-  `修复自控` line when the user profile has known weaknesses, plus a `修复清单`
-  that keeps the action grounded: acknowledge the concrete impact, avoid
-  long defensive explanations or pressure for an immediate answer, send one
-  repair message, give space, respect explicit boundaries, and report the
-  result with `/feedback`.
+  `修复自控` line when the user profile has known weaknesses, a `修复优势` block
+  when real strengths are known, plus a `修复清单` that keeps the action grounded:
+  acknowledge the concrete impact, avoid long defensive explanations or
+  pressure for an immediate answer, send one repair message, give space,
+  respect explicit boundaries, and report the result with `/feedback`. The
+  repair-strength block turns strengths into consistency after the apology
+  instead of direct self-praise.
 - Telegram photo, video, and document messages are downloaded to local attachment
   storage. If an active target exists, the attachment is recorded immediately as
   target-scoped evidence. If no target is active yet, the bot asks for an alias

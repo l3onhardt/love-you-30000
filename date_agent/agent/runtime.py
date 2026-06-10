@@ -7317,6 +7317,23 @@ class AgentRuntime:
             "先承认影响，不长篇辩解、不追问对方立刻表态。"
         )
 
+    def _conflict_repair_user_profile_strength_block(self, task: str) -> str | None:
+        if task != "conflict_repair":
+            return None
+        profile = self._safe_user_profile(self.repo.get_user_profile())
+        if profile is None:
+            return None
+        strength_lines = self._user_profile_strength_action_lines(profile)
+        if not strength_lines:
+            return None
+        return "\n".join(
+            [
+                "修复优势",
+                *strength_lines,
+                "修复动作：少解释，多承认影响；后续用一致行动证明调整。",
+            ]
+        )
+
     def _date_review_user_profile_self_control_line(
         self,
         task: str,
@@ -7615,6 +7632,11 @@ class AgentRuntime:
         )
         if conflict_repair_self_control is not None:
             response_parts.append(conflict_repair_self_control)
+        conflict_repair_strength = (
+            self._conflict_repair_user_profile_strength_block(task)
+        )
+        if conflict_repair_strength is not None:
+            response_parts.append(conflict_repair_strength)
         conflict_repair_checklist = self._conflict_repair_checklist_block(task)
         if conflict_repair_checklist is not None:
             response_parts.append(conflict_repair_checklist)
