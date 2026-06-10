@@ -18417,8 +18417,12 @@ class AgentRuntime:
         if user_profile is None:
             return []
         lines: list[str] = []
-        if user_profile.strengths:
-            strengths_text = self._format_collection(user_profile.strengths)
+        base_strengths = self._user_profile_base_strengths(user_profile)
+        verified_actions = self._user_profile_feedback_verified_strength_actions(
+            user_profile
+        )
+        if base_strengths:
+            strengths_text = self._format_collection(base_strengths)
             lines.extend(
                 [
                     "可以用上的真实优势：" + strengths_text,
@@ -18430,6 +18434,11 @@ class AgentRuntime:
                         "不要用炫耀、硬撩或虚构身份推进。"
                     ),
                 ]
+            )
+        if verified_actions:
+            lines.append("已验证优势动作：" + self._format_collection(verified_actions))
+            lines.append(
+                "优势动作边界：这是你的执行校准，不是她稳定好感或长期匹配的证据。"
             )
         if user_profile.constraints:
             lines.extend(
@@ -18451,6 +18460,27 @@ class AgentRuntime:
         if self_control_line is not None:
             lines.append(self_control_line)
         return lines
+
+    def _user_profile_base_strengths(self, user_profile: UserProfile) -> list[str]:
+        return [
+            str(strength)
+            for strength in self._coerce_list(user_profile.strengths)
+            if not str(strength).startswith("反馈验证过的优势动作：")
+        ]
+
+    def _user_profile_feedback_verified_strength_actions(
+        self,
+        user_profile: UserProfile,
+    ) -> list[str]:
+        actions: list[str] = []
+        for strength in self._coerce_list(user_profile.strengths):
+            text = str(strength)
+            if not text.startswith("反馈验证过的优势动作："):
+                continue
+            action = text.removeprefix("反馈验证过的优势动作：").strip()
+            if action and action not in actions:
+                actions.append(action)
+        return actions
 
     def _status_user_self_control_action_line(
         self,

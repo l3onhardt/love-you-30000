@@ -1263,8 +1263,11 @@ The app currently uses the real OpenAI-compatible client:
   private contact, or clear arrangements.
 - `/status` can also show stored user strengths as advantages to lean on, but
   it does not score attraction capital or turn those strengths into a fake
-  persona. When the user has declined financial details, `/status` also keeps
-  that as a visible boundary rather than turning it into attraction material.
+  persona. Feedback-verified strength actions are displayed separately from
+  baseline strengths as execution calibration, not as evidence of her stable
+  interest or long-term fit. When the user has declined financial details,
+  `/status` also keeps that as a visible boundary rather than turning it into
+  attraction material.
 - `/status` also surfaces stored user constraints, such as time, money,
   lifestyle, distance, or energy limits, so pacing advice stays inside the
   user's real life instead of asking them to overextend or fake a lifestyle.
